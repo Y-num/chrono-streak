@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=9" />
+  <link rel="stylesheet" href="css/style.css?v=10" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -26,14 +26,15 @@
       </div>
 
       <div class="hud-stats" id="hud-stats">
-        <div class="stat-pill stat-pill--life" id="hud-life-pill" style="display:none;" title="残機（3連続クリアで♥+1）">
-          ♥<span id="hud-lives">3</span><span class="life-pips" id="hud-life-pips">○○○</span>
+        <div class="stat-pill stat-pill--life is-interactive" id="hud-life-pill" style="display:none;" role="button" tabindex="0">
+          <span class="life-heart-red">♥<span id="hud-lives">3</span></span>
+          <span class="life-heart-cyan" id="hud-rewind-wrap" style="display:none;">+♥<span id="hud-rewind">0</span></span>
+          <span class="life-pips" id="hud-life-pips">○○○</span>
         </div>
-        <div class="stat-pill stat-pill--streak" id="hud-streak-pill" style="display:none;" title="連続成功数">🔥<span id="hud-streak">0</span></div>
-        <div class="stat-pill stat-pill--shield" id="hud-rewind-pill" style="display:none;" title="ミスやり直しお守り">🛡<span id="hud-rewind">0</span></div>
-        <div class="stat-pill stat-pill--gold" title="保有ポイント">🪙<span id="hud-pt">0</span></div>
-        <div class="stat-pill stat-pill--balls" id="hud-balls-pill" style="display:none;" title="パチンコ玉">⚪<span id="hud-balls">0</span></div>
-        <div class="stat-pill stat-pill--ticket" id="hud-ticket-pill" style="display:none;" title="無料玉券（+3玉）">🎟<span id="hud-ticket">0</span></div>
+        <div class="stat-pill stat-pill--streak is-interactive" id="hud-streak-pill" style="display:none;" role="button" tabindex="0">🔥<span id="hud-streak">0</span></div>
+        <div class="stat-pill stat-pill--gold is-interactive" id="hud-pt-pill" role="button" tabindex="0">🪙<span id="hud-pt">0</span></div>
+        <div class="stat-pill stat-pill--balls is-interactive" id="hud-balls-pill" style="display:none;" role="button" tabindex="0">⚪<span id="hud-balls">0</span></div>
+        <div class="stat-pill stat-pill--ticket is-interactive" id="hud-ticket-pill" style="display:none;" role="button" tabindex="0">🎟<span id="hud-ticket">0</span></div>
       </div>
 
       <div class="hud-actions">
@@ -267,8 +268,8 @@
               <div class="round-left">
                 <div class="round-badge-row">
                   <span class="round-chip" id="round-chip">STAGE 1</span>
-                  <span class="trial-chip" id="trial-chip" style="display:none;">⚡</span>
-                  <span class="speed-chip" id="clock-speed-pill" style="display:none;">⚡<span id="clock-speed-text">1.00倍</span></span>
+                  <span class="trial-chip is-interactive" id="trial-chip" style="display:none;" role="button" tabindex="0">⚡</span>
+                  <span class="speed-chip is-interactive" id="clock-speed-pill" style="display:none;" role="button" tabindex="0">⚡<span id="clock-speed-text">1.00倍</span></span>
                 </div>
                 <div class="target-main">
                   <span class="target-label">目標</span>
@@ -473,11 +474,11 @@
     </div>
   </div>
 
-  <script defer src="js/data.js?v=9"></script>
-  <script defer src="js/engine.js?v=9"></script>
-  <script defer src="js/audio.js?v=9"></script>
-  <script defer src="js/effects.js?v=9"></script>
-  <script defer src="js/shateki.js?v=9"></script>
-  <script defer src="js/app.js?v=9"></script>
+  <script defer src="js/data.js?v=10"></script>
+  <script defer src="js/engine.js?v=10"></script>
+  <script defer src="js/audio.js?v=10"></script>
+  <script defer src="js/effects.js?v=10"></script>
+  <script defer src="js/shateki.js?v=10"></script>
+  <script defer src="js/app.js?v=10"></script>
 </body>
 </html>

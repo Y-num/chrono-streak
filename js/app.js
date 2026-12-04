@@ -25,6 +25,7 @@
     charmRafId: null,
     charmLastTs: 0,
     charmTipTimer: null,
+    infoTipTimer: null,
     soundBeatTimer: null,
     ownedPage: 0,
     run: null,
@@ -172,10 +173,11 @@
       const filled = Math.min(req, state.run.lifeStreak || 0);
       $('hud-life-pips').textContent = '●'.repeat(filled) + '○'.repeat(Math.max(0, req - filled));
       $('hud-streak').textContent = String(state.run.streak);
-      $('hud-rewind-pill').style.display = state.run.rewindCharges > 0 ? 'inline-flex' : 'none';
-      $('hud-rewind').textContent = String(state.run.rewindCharges || 0);
+      const rew = state.run.rewindCharges || 0;
+      $('hud-rewind-wrap').style.display = rew > 0 ? 'inline-flex' : 'none';
+      $('hud-rewind').textContent = String(rew);
     } else {
-      $('hud-rewind-pill').style.display = 'none';
+      $('hud-rewind-wrap').style.display = 'none';
     }
   }
 
@@ -521,11 +523,28 @@
 
     $('slot-count-badge').textContent = `${meta.starterDeck.length}/${slotLimit}`;
 
-    $('sleeve-inventory-pills').innerHTML = `
-      <span class="sleeve-pill sleeve-pill--guard${unlockedSleeves.guard > 0 ? ' is-unlocked' : ''}">🛡${usedSleeves.guard}/${unlockedSleeves.guard}</span>
-      <span class="sleeve-pill sleeve-pill--gold${unlockedSleeves.gold > 0 ? ' is-unlocked' : ''}">✨${usedSleeves.gold}/${unlockedSleeves.gold}</span>
-      <span class="sleeve-pill sleeve-pill--gold_guard${unlockedSleeves.gold_guard > 0 ? ' is-unlocked' : ''}">👑${usedSleeves.gold_guard}/${unlockedSleeves.gold_guard}</span>
+    const sleeveInvEl = $('sleeve-inventory-pills');
+    sleeveInvEl.innerHTML = `
+      <span class="sleeve-pill sleeve-pill--guard is-interactive${unlockedSleeves.guard > 0 ? ' is-unlocked' : ''}" data-sleeve-info="guard" role="button" tabindex="0">🛡${usedSleeves.guard}/${unlockedSleeves.guard}</span>
+      <span class="sleeve-pill sleeve-pill--gold is-interactive${unlockedSleeves.gold > 0 ? ' is-unlocked' : ''}" data-sleeve-info="gold" role="button" tabindex="0">✨${usedSleeves.gold}/${unlockedSleeves.gold}</span>
+      <span class="sleeve-pill sleeve-pill--gold_guard is-interactive${unlockedSleeves.gold_guard > 0 ? ' is-unlocked' : ''}" data-sleeve-info="gold_guard" role="button" tabindex="0">👑${usedSleeves.gold_guard}/${unlockedSleeves.gold_guard}</span>
     `;
+    sleeveInvEl.querySelectorAll('[data-sleeve-info]').forEach((el) => {
+      const key = el.dataset.sleeveInfo;
+      const sd = Data.SLEEVE_TYPES[key];
+      if (!sd) return;
+      const unlockHintMap = {
+        guard: '3・6・9連続クリアで最大3枠解放',
+        gold: '4・8連続クリアで最大2枠解放',
+        gold_guard: '10連続クリアで1枠解放',
+      };
+      bindTooltipTrigger(el, () => ({
+        name: `${sd.icon} ${sd.name}`,
+        tag: `所持 ${unlockedSleeves[key]}/${sd.maxOwned}`,
+        tagColor: sd.color,
+        desc: `${sd.desc}\n解放条件：${unlockHintMap[key]}`,
+      }));
+    });
 
     const deckSyn = Engine.getDeckArchetypeSummary(meta);
     renderResonanceBadges($('deck-resonance-bar'), deckSyn.active);
@@ -802,7 +821,7 @@
     if (cb.slowPct > 0) parts.push(`減速-${cb.slowPct}%`);
     if (cb.justBonusPt > 0) parts.push(`ピタリ+${cb.justBonusPt}`);
     if (cb.shatekiBallChance > 0) parts.push(`玉+${cb.shatekiBallChance}%`);
-    if (cb.startRewind > 0) parts.push(`🛡+${cb.startRewind}`);
+    if (cb.startRewind > 0) parts.push(`水色♥+${cb.startRewind}`);
     if (cb.startLife > 0) parts.push(`♥+${cb.startLife}`);
     $('charm-bonus-summary').textContent = parts.length > 0 ? `合計：${parts.join(' / ')}` : 'チャーム未装備';
 
@@ -1371,31 +1390,181 @@
 
   // ==================== TOOLTIP ====================
   function showTooltip(part, lv, event, extraText = '') {
-    const tt = $('floating-tooltip');
     const rar = Data.RARITY[part.rarity];
     const arch = Data.ARCHETYPES[part.archetype] || Data.ARCHETYPES.early;
-    $('tt-name').textContent = `${arch.mana} ${part.name}${lv ? ` (Lv.${lv})` : ''}`;
-    $('tt-rarity').textContent = `${rar.label} · ${part.typeLine}`;
-    $('tt-rarity').style.color = rar.color;
     const body = `${part.desc(lv || 1)}${extraText ? ` ／ ${extraText}` : ''}${part.flavor ? `\n${part.flavor}` : ''}`;
-    $('tt-desc').textContent = body;
+    showInfoTooltip(
+      {
+        name: `${arch.mana} ${part.name}${lv ? ` (Lv.${lv})` : ''}`,
+        tag: `${rar.label} · ${part.typeLine}`,
+        tagColor: rar.color,
+        desc: body,
+      },
+      event
+    );
+  }
+
+  function showInfoTooltip(info, event, anchorEl = null) {
+    if (!info) return;
+    const tt = $('floating-tooltip');
+    $('tt-name').textContent = info.name || '';
+    $('tt-rarity').textContent = info.tag || '';
+    $('tt-rarity').style.color = info.tagColor || '#a5f3fc';
+    $('tt-desc').textContent = info.desc || '';
     tt.classList.add('is-visible');
-    moveTooltip(event);
+    if (anchorEl && (!event || event.type === 'click' || event.pointerType === 'touch')) {
+      positionTooltipNearElement(anchorEl);
+    } else if (event) {
+      moveTooltip(event);
+    }
+  }
+
+  function positionTooltipNearElement(el) {
+    const tt = $('floating-tooltip');
+    const rect = el.getBoundingClientRect();
+    const tw = tt.offsetWidth || 250;
+    const th = tt.offsetHeight || 84;
+    let x = rect.left + rect.width / 2 - tw / 2;
+    let y = rect.bottom + 8;
+    if (x + tw > window.innerWidth - 8) x = window.innerWidth - tw - 8;
+    if (x < 8) x = 8;
+    if (y + th > window.innerHeight - 8) y = rect.top - th - 8;
+    tt.style.left = `${Math.round(x)}px`;
+    tt.style.top = `${Math.round(Math.max(8, y))}px`;
   }
 
   function moveTooltip(event) {
     const tt = $('floating-tooltip');
     const pad = 12;
+    const tw = tt.offsetWidth || 250;
+    const th = tt.offsetHeight || 96;
     let x = event.clientX + pad;
     let y = event.clientY + pad;
-    if (x + 260 > window.innerWidth) x = event.clientX - 260 - pad;
-    if (y + 110 > window.innerHeight) y = event.clientY - 110 - pad;
-    tt.style.left = `${Math.max(8, x)}px`;
-    tt.style.top = `${Math.max(8, y)}px`;
+    if (x + tw > window.innerWidth - 8) x = event.clientX - tw - pad;
+    if (y + th > window.innerHeight - 8) y = event.clientY - th - pad;
+    tt.style.left = `${Math.round(Math.max(8, x))}px`;
+    tt.style.top = `${Math.round(Math.max(8, y))}px`;
   }
 
   function hideTooltip() {
+    clearTimeout(state.infoTipTimer);
     $('floating-tooltip').classList.remove('is-visible');
+  }
+
+  function bindTooltipTrigger(el, getInfo) {
+    if (!el) return;
+    el.addEventListener('mouseenter', (e) => {
+      clearTimeout(state.infoTipTimer);
+      showInfoTooltip(getInfo(), e, el);
+    });
+    el.addEventListener('mousemove', (e) => moveTooltip(e));
+    el.addEventListener('mouseleave', hideTooltip);
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const tt = $('floating-tooltip');
+      if (tt.classList.contains('is-visible') && tt.dataset.anchorId === (el.id || el.dataset.sleeveInfo || '')) {
+        hideTooltip();
+        return;
+      }
+      tt.dataset.anchorId = el.id || el.dataset.sleeveInfo || '';
+      showInfoTooltip(getInfo(), e, el);
+      clearTimeout(state.infoTipTimer);
+      state.infoTipTimer = setTimeout(hideTooltip, 3800);
+    });
+  }
+
+  function bindHudTooltips() {
+    bindTooltipTrigger($('hud-life-pill'), () => {
+      const run = state.run;
+      const lives = run ? run.lives : 0;
+      const rew = run ? run.rewindCharges || 0 : 0;
+      const req = Data.SHATEKI_CONFIG.streakForExtraLife || 3;
+      const filled = run ? Math.min(req, run.lifeStreak || 0) : 0;
+      const remain = Math.max(1, req - filled);
+      return {
+        name: rew > 0 ? '♥ 残機 ＆ 🩵 水色ハート' : '♥ 残機（ライフ）',
+        tag: rew > 0 ? `赤${lives} ＋ 水色${rew}` : `あと${remain}連続で+1`,
+        tagColor: rew > 0 ? '#38bdf8' : '#fda4af',
+        desc:
+          `赤♥（現在 ${lives}）：ミスで-1され🔥連続記録が0に戻ります（3連続クリアごとに+1回復／あと${remain}回）。\n` +
+          `水色♥（現在 ${rew}）：ミスを自動でやり直し！赤♥も🔥連続記録も途切れません。`,
+      };
+    });
+
+    bindTooltipTrigger($('hud-streak-pill'), () => {
+      const run = state.run;
+      const m = state.meta || {};
+      const st = run ? run.streak : 0;
+      return {
+        name: '🔥 連続クリア数',
+        tag: `最高 ${m.bestStreak || 0}連続`,
+        tagColor: '#00e68a',
+        desc:
+          `現在 ${st}連続クリア中！連続するほど獲得PTアップ＆3連続ごとに赤♥+1UP。\n` +
+          `3・4・5・6・8・9・10連続達成でスリーブ・初期♥+1・射的ばら撒きが解放されます！`,
+      };
+    });
+
+    bindTooltipTrigger($('hud-pt-pill'), () => {
+      const pt = (state.meta && state.meta.points) || 0;
+      return {
+        name: '🪙 保有ポイント',
+        tag: `${pt} PT`,
+        tagColor: '#ffb800',
+        desc: '射的場でパチンコを撃つと自動で消費されます（1発15PT／3発40PT／5発60PT／10発110PT）。',
+      };
+    });
+
+    bindTooltipTrigger($('hud-balls-pill'), () => {
+      const b = (state.meta && state.meta.balls) || 0;
+      return {
+        name: '⚪ 無料パチンコ玉',
+        tag: `${b} 玉`,
+        tagColor: '#f1f5f9',
+        desc: '射的を撃つ際、PTより先に自動で消費されます（1玉＝15PT分）。',
+      };
+    });
+
+    bindTooltipTrigger($('hud-ticket-pill'), () => {
+      const t = (state.meta && state.meta.freeTickets) || 0;
+      return {
+        name: '🎟 無料玉券',
+        tag: `${t} 枚`,
+        tagColor: '#c084fc',
+        desc: '射的場の下部「🎁+3玉」ボタンで無料パチンコ玉3個と交換できます。',
+      };
+    });
+
+    bindTooltipTrigger($('trial-chip'), () => {
+      const tr = state.roundConfig && state.roundConfig.trial;
+      return {
+        name: tr ? `⚡ ${tr.label}` : '⚡ トライアル',
+        tag: tr ? `PT ${tr.ptMult}倍` : '特殊ステージ',
+        tagColor: '#fb7185',
+        desc: tr
+          ? `5ステージごとに発生する特殊ルール！クリアで獲得PT ${tr.ptMult}倍＆🎟無料玉券を1枚獲得！`
+          : '特殊ルールステージです。',
+      };
+    });
+
+    bindTooltipTrigger($('clock-speed-pill'), () => {
+      const spd =
+        state.roundConfig && state.run
+          ? Engine.computeClockSpeed(state.roundConfig, state.elapsed, state.run, state.activeEffects)
+          : 1;
+      return {
+        name: '⚡ 現在の時計スピード',
+        tag: `${spd.toFixed(2)}倍速`,
+        tagColor: '#00e5ff',
+        desc: '1.00倍が通常速度。スロー系カードで遅くなり、トライアルや禁断の全知眼で速くなります。',
+      };
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.is-interactive') && !e.target.closest('.part-chip') && !e.target.closest('.res-badge') && !e.target.closest('.charm-pendulum')) {
+        hideTooltip();
+      }
+    });
   }
 
   // ==================== RUN & STAGE FLOW ====================
@@ -2041,7 +2210,8 @@
         impulseAllCharms(-340);
         FX.burst(cx, cy, '#00e5ff', 28, 250);
         FX.shake($('chrono-panel'), 'light');
-        bEl.innerHTML = `<span class="b-chip b-chip--split">🛡️ お守り発動！やり直し</span>`;
+        FX.spawnFloatText($('chrono-panel'), '🩵 やり直し!', '#00e5ff', false);
+        bEl.innerHTML = `<span class="b-chip b-chip--split">🩵 水色♥発動！連続維持でやり直し</span>`;
 
         renderTopHud();
         renderWatchAppearance();
@@ -2175,6 +2345,7 @@
   }
 
   function bindEvents() {
+    bindHudTooltips();
     $('btn-start-run').addEventListener('click', startNewRun);
 
     $('btn-open-shateki').addEventListener('click', () => {

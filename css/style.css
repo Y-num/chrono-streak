@@ -1892,7 +1892,33 @@ button {
 .floating-tooltip.is-visible { opacity: 1; }
 .tooltip-title { font-size: 12px; margin-bottom: 2px; display: flex; gap: 6px; align-items: center; }
 .tooltip-rarity { font-family: var(--mono); font-size: 10px; }
-.tooltip-desc { font-size: 11px; line-height: 1.4; color: var(--text-dim); }
+.life-heart-red {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  color: #fda4af;
+}
+
+.life-heart-cyan {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  color: #38bdf8;
+  text-shadow: 0 0 6px rgba(0, 229, 255, 0.75);
+  margin-left: 2px;
+}
+
+.is-interactive {
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.is-interactive:hover {
+  filter: brightness(1.16);
+}
+
+.tooltip-desc { font-size: 11px; line-height: 1.45; color: var(--text-dim); white-space: pre-line; }
 
 .toast {
   position: fixed;
