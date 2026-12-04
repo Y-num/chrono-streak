@@ -34,6 +34,55 @@
     return `${sign}${Math.abs(r).toFixed(2)}秒`;
   }
 
+  // ==================== 5-COLOR BUILD ARCHETYPE & RESONANCE SYNERGY ====================
+  function getArchetypeCounts(partIdsOrMap) {
+    const counts = { early: 0, mid: 0, late: 0, precision: 0, risk: 0 };
+    if (!partIdsOrMap) return counts;
+    if (Array.isArray(partIdsOrMap)) {
+      const seen = new Set();
+      for (const pid of partIdsOrMap) {
+        if (!pid || seen.has(pid)) continue;
+        const p = Data.PART_MAP[pid];
+        if (p && p.archetype && counts[p.archetype] !== undefined) {
+          seen.add(pid);
+          counts[p.archetype] += 1;
+        }
+      }
+    } else {
+      for (const [pid, lv] of Object.entries(partIdsOrMap)) {
+        if (!lv || lv <= 0) continue;
+        const p = Data.PART_MAP[pid];
+        if (p && p.archetype && counts[p.archetype] !== undefined) {
+          counts[p.archetype] += 1;
+        }
+      }
+    }
+    return counts;
+  }
+
+  function getActiveArchetypes(run) {
+    const counts = getArchetypeCounts(run && run.parts);
+    const active = [];
+    for (const arch of Data.ARCHETYPE_LIST) {
+      const c = counts[arch.id] || 0;
+      if (c >= arch.resonanceThreshold) {
+        active.push({ ...arch, count: c });
+      }
+    }
+    return { counts, active, has: (id) => (counts[id] || 0) >= (Data.ARCHETYPES[id]?.resonanceThreshold || 2) };
+  }
+
+  function getDeckArchetypeSummary(meta) {
+    const ids = meta && Array.isArray(meta.deckSlots)
+      ? meta.deckSlots.map((s) => s && s.partId).filter(Boolean)
+      : [];
+    const counts = getArchetypeCounts(ids);
+    const active = Data.ARCHETYPE_LIST
+      .filter((a) => (counts[a.id] || 0) >= a.resonanceThreshold)
+      .map((a) => ({ ...a, count: counts[a.id] }));
+    return { counts, active };
+  }
+
   // ==================== PERSISTENT META, SLEEVES, CARD BOX & EQUIPMENT BOX ====================
   function getDefaultUnlockedPartIds() {
     return Data.PARTS.filter((p) => p.defaultUnlocked).map((p) => p.id);
@@ -48,14 +97,14 @@
       totalShotsFired: 0,
       unlockedMilestones: [],
       unlockedParts: getDefaultUnlockedPartIds(),
-      stock: {}, // Card Box: { [partId]: number }
+      stock: {},
       deckSlots: [
         { partId: null, sleeve: null },
         { partId: null, sleeve: null },
       ],
-      starterDeck: [], // Synced mirror of equipped partIds for convenience
-      charmBox: [], // Equipment Box: [{ uid, templateId, rarity, name, stats, createdAt }]
-      equippedCharms: [], // Max 2: [{ uid, angleDeg }]
+      starterDeck: [],
+      charmBox: [],
+      equippedCharms: [],
       bestStreak: 0,
       totalJust: 0,
       bestErrorMs: null,
@@ -335,7 +384,7 @@
       return {
         ok: false,
         reason: 'no_sleeve',
-        message: `${Data.SLEEVE_TYPES[sleeveType].name}の空きがありません（連続クリア実績で解放！）`,
+        message: `${Data.SLEEVE_TYPES[sleeveType].name}の空きがありません`,
       };
     }
     meta.deckSlots[slotIndex].sleeve = sleeveType;
@@ -365,16 +414,23 @@
         return { ok: true, sleeve: cand };
       }
     }
-    return { ok: false, message: 'まだスリーブが未解放です（3連続クリアでガードスリーブ解放！）' };
+    return { ok: false, message: '3連続クリアでガードスリーブ解放！' };
   }
 
-  function autoFillStarterDeck(meta) {
+  function autoFillStarterDeck(meta, preferredArchetype = null) {
     syncStarterDeckWithStock(meta);
     const order = { UR: 4, SSR: 3, SR: 2, R: 1 };
     const entries = Object.entries(meta.stock || {})
       .filter(([id, cnt]) => Data.PART_MAP[id] && cnt > 0)
       .map(([id, cnt]) => ({ part: Data.PART_MAP[id], cnt }))
-      .sort((a, b) => order[b.part.rarity] - order[a.part.rarity] || b.cnt - a.cnt);
+      .sort((a, b) => {
+        if (preferredArchetype) {
+          const am = a.part.archetype === preferredArchetype ? 1 : 0;
+          const bm = b.part.archetype === preferredArchetype ? 1 : 0;
+          if (bm !== am) return bm - am;
+        }
+        return order[b.part.rarity] - order[a.part.rarity] || b.cnt - a.cnt;
+      });
 
     for (const s of meta.deckSlots) s.partId = null;
     for (let i = 0; i < meta.deckSlots.length && i < entries.length; i++) {
@@ -384,19 +440,14 @@
     return meta.starterDeck;
   }
 
-  // ==================== RANDOM-STAT CHARM GENERATOR & EQUIPMENT BOX ====================
+  // ==================== RANDOM-STAT CHARMS ====================
   function rollRandomCharm({ rarity = null, templateId = null, shelfRow = 1, rng = Math.random } = {}) {
-    // Higher shelf row (0 = top) yields much rarer drops!
     let finalRarity = rarity;
     if (!finalRarity) {
       const r = rng();
-      if (shelfRow === 0) {
-        finalRarity = r < 0.28 ? 'UR' : r < 0.78 ? 'SSR' : 'SR';
-      } else if (shelfRow === 1) {
-        finalRarity = r < 0.08 ? 'UR' : r < 0.36 ? 'SSR' : r < 0.82 ? 'SR' : 'R';
-      } else {
-        finalRarity = r < 0.02 ? 'UR' : r < 0.14 ? 'SSR' : r < 0.48 ? 'SR' : 'R';
-      }
+      if (shelfRow === 0) finalRarity = r < 0.28 ? 'UR' : r < 0.78 ? 'SSR' : 'SR';
+      else if (shelfRow === 1) finalRarity = r < 0.08 ? 'UR' : r < 0.36 ? 'SSR' : r < 0.82 ? 'SR' : 'R';
+      else finalRarity = r < 0.02 ? 'UR' : r < 0.14 ? 'SSR' : r < 0.48 ? 'SR' : 'R';
     }
 
     const tpl =
@@ -404,26 +455,14 @@
       Data.CHARM_TEMPLATES[Math.floor(rng() * Data.CHARM_TEMPLATES.length)];
 
     const statCount =
-      finalRarity === 'UR'
-        ? 3
-        : finalRarity === 'SSR'
-        ? rng() < 0.45
-          ? 3
-          : 2
-        : finalRarity === 'SR'
-        ? 2
-        : 1;
+      finalRarity === 'UR' ? 3 : finalRarity === 'SSR' ? (rng() < 0.45 ? 3 : 2) : finalRarity === 'SR' ? 2 : 1;
 
     const allDefs = Object.values(Data.CHARM_STAT_DEFS);
-    const eligible = allDefs.filter((d) => {
-      if (!d.ranges[finalRarity]) return false;
-      return true;
-    });
+    const eligible = allDefs.filter((d) => Boolean(d.ranges[finalRarity]));
 
     const stats = [];
     const chosenTypes = new Set();
 
-    // Favor template's theme stat first if eligible for this rarity!
     const themeDef = Data.CHARM_STAT_DEFS[tpl.themeStat];
     if (themeDef && themeDef.ranges[finalRarity] && (finalRarity === 'UR' || finalRarity === 'SSR' || rng() < 0.65)) {
       const [lo, hi] = themeDef.ranges[finalRarity];
@@ -431,14 +470,12 @@
       chosenTypes.add(themeDef.type);
     }
 
-    // Fill remaining stats without duplicates
     let guardLoop = 0;
     while (stats.length < statCount && guardLoop < 30) {
       guardLoop++;
       const pool = eligible.filter((d) => !chosenTypes.has(d.type));
       if (!pool.length) break;
       const pick = pool[Math.floor(rng() * pool.length)];
-      // Rare-only stats (startLife/startRewind) have extra rarity weighting on SSR
       if (pick.rareOnly && finalRarity === 'SSR' && rng() > 0.45) continue;
       const [lo, hi] = pick.ranges[finalRarity];
       stats.push({ type: pick.type, value: randInt(lo, hi, rng) });
@@ -478,14 +515,12 @@
 
     const existing = meta.equippedCharms.find((e) => e.uid === charmUid);
     if (existing) {
-      if (angleDeg !== null) {
-        existing.angleDeg = Math.round(((angleDeg % 360) + 360) % 360);
-      }
+      if (angleDeg !== null) existing.angleDeg = Math.round(((angleDeg % 360) + 360) % 360);
       return { ok: true, equipped: existing };
     }
 
     if (meta.equippedCharms.length >= Data.SHATEKI_CONFIG.maxEquippedCharms) {
-      return { ok: false, reason: 'full', message: 'チャームは最大2個まで装備できます（先に外してね）' };
+      return { ok: false, reason: 'full', message: 'チャームは最大2個まで装備できます' };
     }
 
     const defaultAngles = [45, 315];
@@ -571,14 +606,10 @@
         meta.unlockedMilestones.push(m.id);
         if (m.unlockParts) {
           for (const pid of m.unlockParts) {
-            if (!meta.unlockedParts.includes(pid)) {
-              meta.unlockedParts.push(pid);
-            }
+            if (!meta.unlockedParts.includes(pid)) meta.unlockedParts.push(pid);
           }
         }
-        if (m.bonusPt) {
-          meta.points = (meta.points || 0) + m.bonusPt;
-        }
+        if (m.bonusPt) meta.points = (meta.points || 0) + m.bonusPt;
         newlyUnlocked.push(m);
       }
     }
@@ -586,10 +617,10 @@
     return newlyUnlocked;
   }
 
-  // ==================== RUN START (INITIAL LIVES + SLEEVED DECK + CHARMS) ====================
+  // ==================== RUN START ====================
   function createNewRun(meta = null, { consumeDeck = true } = {}) {
     const parts = {};
-    const goldParts = {}; // { [partId]: numberOfGoldCopies } -> each gold copy gives 5x effect!
+    const goldParts = {};
     let rewindCharges = 0;
     const carriedIn = [];
     let guardedCount = 0;
@@ -614,26 +645,18 @@
           meta.stock[pid] = Math.max(0, avail - 1);
           if (meta.stock[pid] === 0) delete meta.stock[pid];
         }
-        if (sleeveDef && !sleeveDef.consumesStock) {
-          guardedCount += 1;
-        }
+        if (sleeveDef && !sleeveDef.consumesStock) guardedCount += 1;
 
         parts[pid] = Math.min(part.maxLv, (parts[pid] || 0) + 1);
         if (isGold) {
           goldParts[pid] = (goldParts[pid] || 0) + 1;
           goldCount += 1;
-          if (part.maxLv === 1 && pid !== 'eco_golden_all') {
-            goldToggleInstruments += 1;
-          }
+          if (part.maxLv === 1 && pid !== 'eco_golden_all') goldToggleInstruments += 1;
         }
-        if (pid === 'ast_rewind') {
-          rewindCharges += isGold ? 5 : 1;
-        }
+        if (pid === 'ast_rewind') rewindCharges += isGold ? 5 : 1;
         carriedIn.push({ partId: pid, sleeve: slot.sleeve || null });
       }
-      if (consumeDeck) {
-        syncStarterDeckWithStock(meta);
-      }
+      if (consumeDeck) syncStarterDeckWithStock(meta);
     }
 
     const charmBonus = computeEquippedCharmBonuses(meta);
@@ -715,10 +738,6 @@
     return run.parts[partId] || 0;
   }
 
-  /**
-   * Effective power of a part in this run:
-   * Normal copy = +1 power. Each Gold / Gold Guard sleeved copy = +5 power (+4 extra on top of base 1)!
-   */
   function getPartEffectivePower(run, partId) {
     const lv = getPartLevel(run, partId);
     if (lv <= 0) return 0;
@@ -734,19 +753,26 @@
     return Boolean(run && run.goldParts && run.goldParts[partId] > 0);
   }
 
-  function getMagnetAssist(run) {
-    const partMag = getPartEffectivePower(run, 'ast_magnet') * 0.025;
+  function getMagnetAssist(run, rawAbsDelta = null) {
+    const pow = getPartEffectivePower(run, 'ast_magnet');
+    let partMag = pow * 0.025;
+    if (pow > 0 && rawAbsDelta !== null && rawAbsDelta <= 0.105) {
+      partMag += 0.015; // 【技巧】Near-pin extra pull!
+    }
+    const syn = getActiveArchetypes(run);
+    const synMag = syn.has('precision') ? 0.015 : 0;
     const charmMag = (run && run.charmBonus && run.charmBonus.magnetSec) || 0;
-    return round3(partMag + charmMag);
+    return round3(partMag + synMag + charmMag);
   }
 
   function getPeekConfig(run) {
     const pow = getPartEffectivePower(run, 'mod_peek_unit');
     if (pow <= 0) return { unlocked: false, charges: 0, duration: 0 };
     const gold = isGoldPart(run, 'mod_peek_unit');
+    const midExtra = (run && run.round >= 5) ? 1 : 0; // 【中盤】STAGE 5+ extra charge!
     return {
       unlocked: true,
-      charges: gold ? Math.min(9, 4 + Math.floor(pow / 2)) : Math.min(3, 1 + Math.floor((pow - 1) / 2)),
+      charges: (gold ? Math.min(9, 4 + Math.floor(pow / 2)) : Math.min(3, 1 + Math.floor((pow - 1) / 2))) + midExtra,
       duration: round2(0.32 + (pow - 1) * 0.16),
     };
   }
@@ -755,16 +781,17 @@
     const pow = getPartEffectivePower(run, 'mod_slowmo_unit');
     if (pow <= 0) return { unlocked: false, charges: 0, duration: 0 };
     const gold = isGoldPart(run, 'mod_slowmo_unit');
+    const lateBoost = (run && run.round >= 7) ? 1 : 0; // 【覚醒】STAGE 7+ bonus!
     return {
       unlocked: true,
-      charges: gold ? 5 : 1,
-      duration: round2(1.1 + (pow - 1) * 0.45),
+      charges: (gold ? 5 : 1) + lateBoost,
+      duration: round2(1.1 + (pow - 1) * 0.45 + lateBoost * 0.5),
     };
   }
 
   function getBaseWindowForRound(round, run) {
     const brakePow = getPartEffectivePower(run, 'ast_shrink_brake');
-    const brakeFactor = Math.min(0.92, brakePow * 0.2);
+    const brakeFactor = Math.min(0.88, brakePow * 0.22);
     const effStep = Math.max(0, round - 1) * (1 - brakeFactor);
     const raw = 0.5 * Math.pow(0.91, effStep);
     return Math.max(0.01, round2(raw));
@@ -773,25 +800,52 @@
   function getEffectiveWindows(round, run) {
     const base = getBaseWindowForRound(round, run);
     const nextBase = getBaseWindowForRound(round + 1, run);
-    const wideBonus = round3(getPartEffectivePower(run, 'ast_wide_bezel') * 0.035);
-    const earlyExtra = round3(getPartEffectivePower(run, 'ast_early_pad') * 0.05);
-    const lateExtra = round3(getPartEffectivePower(run, 'ast_late_pad') * 0.05);
-    const charmSafe = (run && run.charmBonus && run.charmBonus.safeWindowSec) || 0;
-    const goldInstSafe = ((run && run.goldToggleInstruments) || 0) * 0.05;
 
-    const early = round2(base + wideBonus + earlyExtra + charmSafe + goldInstSafe);
-    const late = round2(base + wideBonus + lateExtra + charmSafe + goldInstSafe);
-    const nextEarly = round2(nextBase + wideBonus + earlyExtra + charmSafe + goldInstSafe);
-    const nextLate = round2(nextBase + wideBonus + lateExtra + charmSafe + goldInstSafe);
+    const calcFor = (r, b) => {
+      const syn = getActiveArchetypes(run);
+      const widePow = getPartEffectivePower(run, 'ast_wide_bezel');
+      let flat = widePow * 0.035;
+      if (widePow > 0 && r <= 5) flat += 0.05; // 🟢【初動】STAGE 1〜5 bonus
+
+      const earlyExtra = getPartEffectivePower(run, 'ast_early_pad') * 0.055;
+      const latePow = getPartEffectivePower(run, 'ast_late_pad');
+      const lateExtra = latePow * 0.055;
+      if (latePow > 0 && run && run.lives === 1) flat += 0.08; // 🟣【背水】残機♥1 bonus
+
+      if (hasPart(run, 'mod_half_flash') && r >= 5 && r <= 10) flat += 0.04; // 🔵【中盤】S5〜10
+      if (hasPart(run, 'ast_shrink_brake') && r >= 7) flat += 0.05; // 🟣【覚醒】S7+
+      if (hasPart(run, 'eco_blind_master') && !hasPart(run, 'mod_full_display')) flat += 0.025; // 🔴【心眼】
+
+      // 🔴【制約】強欲の契約書 (eco_discount) narrows safe window for massive PT!
+      const greedPow = getPartEffectivePower(run, 'eco_discount');
+      if (greedPow > 0) flat -= Math.min(0.14, greedPow * 0.025);
+
+      // 5-Color Archetype Resonance Bonuses!
+      if (syn.has('early') && r <= 4) flat += 0.08;
+      if (syn.has('mid') && r >= 5 && r <= 10) flat += 0.05;
+      if (syn.has('late') && (r >= 7 || (run && run.streak >= 5))) flat += 0.06;
+      if (syn.has('risk') && !hasPart(run, 'mod_full_display')) flat += 0.03;
+
+      const charmSafe = (run && run.charmBonus && run.charmBonus.safeWindowSec) || 0;
+      const goldInstSafe = ((run && run.goldToggleInstruments) || 0) * 0.05;
+
+      return {
+        early: Math.max(0.02, round2(b + flat + earlyExtra + charmSafe + goldInstSafe)),
+        late: Math.max(0.02, round2(b + flat + lateExtra + charmSafe + goldInstSafe)),
+      };
+    };
+
+    const cur = calcFor(round, base);
+    const nxt = calcFor(round + 1, nextBase);
 
     return {
       base,
       nextBase,
-      early,
-      late,
-      nextEarly,
-      nextLate,
-      isSymmetric: Math.abs(early - late) < 0.005,
+      early: cur.early,
+      late: cur.late,
+      nextEarly: nxt.early,
+      nextLate: nxt.late,
+      isSymmetric: Math.abs(cur.early - cur.late) < 0.005,
     };
   }
 
@@ -866,9 +920,21 @@
       speed = 1.0 + Math.sin(elapsed * 3.8) * roundConfig.waveAmp;
     }
 
+    // 🔵 調律のメトロノーム dampens mid-game trial speed gimmicks by 35%!
+    if (hasPart(run, 'mod_metronome') && roundConfig.round >= 5 && roundConfig.round <= 10) {
+      speed = 1.0 + (speed - 1.0) * 0.65;
+    }
+
+    // 🔴【制約】禁断の全知眼 (mod_full_display) drawback: +25% clock speed!
+    if (hasPart(run, 'mod_full_display')) {
+      speed *= 1.25;
+    }
+
+    // 🟣 重力の魔導 (ast_time_slow) scales with consecutive streak!
     const slowPow = getPartEffectivePower(run, 'ast_time_slow');
+    const streakSlow = slowPow > 0 && run ? (run.streak || 0) * 1.5 : 0;
     const charmSlowPct = (run && run.charmBonus && run.charmBonus.slowPct) || 0;
-    const totalSlowPct = Math.min(58, slowPow * 8 + charmSlowPct);
+    const totalSlowPct = Math.min(55, slowPow * 8 + streakSlow + charmSlowPct);
     if (totalSlowPct > 0) {
       speed *= 1 - totalSlowPct / 100;
     }
@@ -876,11 +942,12 @@
     if (activeEffects && activeEffects.slowmoRemaining > 0) {
       speed *= 0.45;
     }
-    return clamp(speed, 0.22, 2.5);
+    return clamp(speed, 0.24, 2.5);
   }
 
   function formatDisplayValue(roundConfig, elapsed, precision) {
     if (precision === 'hidden') return '--.--';
+    if (precision === 'blackout') return '??.--';
     let value = elapsed;
     let neg = false;
     if (roundConfig.countdown) {
@@ -900,6 +967,12 @@
     return '--.--';
   }
 
+  /**
+   * Computes exact clock visibility including display constraints!
+   * - mod_whole_sec (砂時計の刻印): BLACKS OUT in the final 1.00s (0.85s at Lv2, 0.70s at Lv3, min 0.55s)!
+   * - mod_tenth_digit (残像のコンマ計): BLACKS OUT in the final 0.55s!
+   * - mod_first_second (始動のレンズ): 2x duration on STAGE 1..4!
+   */
   function getClockDisplayState(roundConfig, elapsed, run, activeEffects) {
     const peeking = Boolean(activeEffects && activeEffects.peekRemaining > 0);
     const jammed =
@@ -912,13 +985,22 @@
     const showSpeed = peeking || hasPart(run, 'mod_speedometer');
 
     const alertPow = getPartEffectivePower(run, 'mod_countdown_ring');
-    const alertSpan = alertPow > 0 ? round2(0.5 + (alertPow - 1) * 0.2) : 0;
+    const trialAlertBonus = roundConfig.isTrial ? 0.25 : 0;
+    const alertSpan = alertPow > 0 ? round2(0.5 + (alertPow - 1) * 0.2 + trialAlertBonus) : 0;
     const remaining = roundConfig.target - elapsed;
     const approachingAlert = alertPow > 0 && remaining <= alertSpan && remaining >= -0.08;
 
     const firstPow = getPartEffectivePower(run, 'mod_first_second');
-    const firstWindow = firstPow > 0 ? round2(1.0 + (firstPow - 1) * 0.6) : 0;
+    const firstBase = firstPow > 0 ? round2(1.0 + (firstPow - 1) * 0.5) : 0;
+    const firstWindow = roundConfig.round <= 4 ? round2(firstBase * 2) : firstBase;
     const inInitialWindow = firstWindow > 0 && elapsed <= firstWindow;
+
+    const wholePow = getPartEffectivePower(run, 'mod_whole_sec');
+    const wholeBlackoutSec = wholePow > 0 ? Math.max(0.55, round2(1.0 - (wholePow - 1) * 0.15)) : 1.0;
+    const wholeBlackedOut = wholePow > 0 && remaining <= wholeBlackoutSec;
+
+    const hasTenth = hasPart(run, 'mod_tenth_digit');
+    const tenthBlackedOut = hasTenth && remaining <= 0.55;
 
     let precision = 'hidden';
     let visibility = 'hidden';
@@ -933,19 +1015,25 @@
       } else if (inInitialWindow) {
         precision = 'full';
         visibility = 'initial';
-      } else if (hasPart(run, 'mod_tenth_digit')) {
-        precision = 'tenth';
-        visibility = 'tenth';
-      } else if (hasPart(run, 'mod_whole_sec')) {
-        precision = 'whole';
-        visibility = 'whole';
+      } else if (hasTenth) {
+        if (tenthBlackedOut) {
+          precision = 'blackout';
+          visibility = 'blackout';
+        } else {
+          precision = 'tenth';
+          visibility = 'tenth';
+        }
+      } else if (wholePow > 0) {
+        if (wholeBlackedOut) {
+          precision = 'blackout';
+          visibility = 'blackout';
+        } else {
+          precision = 'whole';
+          visibility = 'whole';
+        }
       }
     } else {
-      const ownsDigital =
-        hasPart(run, 'mod_full_display') ||
-        firstPow > 0 ||
-        hasPart(run, 'mod_tenth_digit') ||
-        hasPart(run, 'mod_whole_sec');
+      const ownsDigital = hasPart(run, 'mod_full_display') || firstPow > 0 || hasTenth || wholePow > 0;
       visibility = ownsDigital ? 'jammed' : 'hidden';
     }
 
@@ -954,52 +1042,13 @@
       precision,
       visibility,
       isFullyVisible: precision === 'full',
+      isBlackout: visibility === 'blackout',
       showHand,
       showSpeed,
       approachingAlert,
       jammed,
       peeking,
     };
-  }
-
-  function getModuleStatusSummary(run) {
-    let lcdLabel = '非表示';
-    let lcdActive = false;
-    if (hasPart(run, 'mod_full_display')) {
-      lcdLabel = '全部';
-      lcdActive = true;
-    } else if (hasPart(run, 'mod_tenth_digit')) {
-      lcdLabel = '0.1秒';
-      lcdActive = true;
-    } else if (hasPart(run, 'mod_whole_sec')) {
-      lcdLabel = '秒のみ';
-      lcdActive = true;
-    } else if (hasPart(run, 'mod_first_second')) {
-      const sec = round2(1.0 + (getPartEffectivePower(run, 'mod_first_second') - 1) * 0.6);
-      lcdLabel = `最初${sec.toFixed(1)}s`;
-      lcdActive = true;
-    }
-
-    let audioLabel = 'なし';
-    let audioActive = false;
-    if (hasPart(run, 'mod_metronome')) {
-      audioLabel = '0.5秒';
-      audioActive = true;
-    } else if (hasPart(run, 'mod_heartbeat_1s')) {
-      audioLabel = '1秒音';
-      audioActive = true;
-    }
-
-    const magnet = getMagnetAssist(run);
-
-    return [
-      { id: 'lcd', name: '数字', value: lcdLabel, active: lcdActive },
-      { id: 'hand', name: '針', value: hasPart(run, 'mod_analog_hand') ? 'あり' : 'なし', active: hasPart(run, 'mod_analog_hand') },
-      { id: 'audio', name: '音', value: audioLabel, active: audioActive },
-      { id: 'half', name: '半分光', value: hasPart(run, 'mod_half_flash') ? 'あり' : 'なし', active: hasPart(run, 'mod_half_flash') },
-      { id: 'alert', name: '合図', value: hasPart(run, 'mod_countdown_ring') ? 'あり' : 'なし', active: hasPart(run, 'mod_countdown_ring') },
-      { id: 'magnet', name: '補正', value: magnet > 0 ? `${magnet.toFixed(2)}s` : 'なし', active: magnet > 0 },
-    ];
   }
 
   function inspectDigits(timeValue) {
@@ -1015,20 +1064,22 @@
     return { formatted, wholeStr, fracStr, isRepdigit, isZeroFrac, isEvenLast, sevenCount };
   }
 
-  // ==================== GENEROUS PT SCORING + GOLD SLEEVE ×5 + CHARM BONUSES ====================
+  // ==================== SCORING WITH 5-COLOR BUILD SYNERGIES & MTG EFFECTS ====================
   function evaluateAttempt({
     rawElapsed,
     roundConfig,
     run,
     wasBlinded = true,
+    wasBlackout = false,
+    speedAtStop = 1.0,
     timedOut = false,
     rng = Math.random,
   }) {
     const target = roundConfig.target;
     const windows = getEffectiveWindows(roundConfig.round, run);
-    const magnet = timedOut ? 0 : getMagnetAssist(run);
-
     const rawDelta = rawElapsed - target;
+    const magnet = timedOut ? 0 : getMagnetAssist(run, Math.abs(rawDelta));
+
     let effectiveTime = rawElapsed;
     let magnetApplied = 0;
     if (!timedOut && magnet > 0 && Math.abs(rawDelta) > 0.0001) {
@@ -1043,9 +1094,7 @@
     const digits = inspectDigits(effectiveTime);
 
     const triggeredParts = [];
-    if (magnetApplied > 0 && hasPart(run, 'ast_magnet')) {
-      triggeredParts.push('ast_magnet');
-    }
+    if (magnetApplied > 0 && hasPart(run, 'ast_magnet')) triggeredParts.push('ast_magnet');
 
     let inWindow = !timedOut && delta >= -windows.early - 0.0001 && delta <= windows.late + 0.0001;
     let zeroMiracle = false;
@@ -1070,125 +1119,143 @@
     const nextStreak = inWindow ? run.streak + 1 : 0;
 
     if (inWindow) {
+      const syn = getActiveArchetypes(run);
       const basePt = 28 + Math.min(40, roundConfig.round * 3);
       const gradeBonusMap = { JUST: 65, PERFECT: 35, GREAT: 20, SAFE: 12 };
-      const gradeLabelMap = { JUST: 'ピタリ賞!', PERFECT: '超おしい!', GREAT: 'ナイス!', SAFE: 'セーフ' };
       const gradePt = gradeBonusMap[grade];
-      breakdown.push({ label: 'クリア', value: `+${basePt}PT`, type: 'base' });
-      breakdown.push({ label: gradeLabelMap[grade], value: `+${gradePt}PT`, type: 'grade' });
-
       let subtotal = basePt + gradePt;
+
+      // 🟡 零秒の奇跡 bonus
+      if (zeroMiracle) {
+        subtotal += 120;
+        breakdown.push({ label: '零秒奇跡', value: '+120PT', type: 'relic' });
+      }
 
       // Charm JUST bonus
       const charmJust = (run && run.charmBonus && run.charmBonus.justBonusPt) || 0;
-      if (grade === 'JUST' && charmJust > 0) {
-        subtotal += charmJust;
-        breakdown.push({ label: 'チャームピタリ', value: `+${charmJust}PT`, type: 'relic' });
+      if (grade === 'JUST' && charmJust > 0) subtotal += charmJust;
+
+      // 🟢 初動 cards
+      if (hasPart(run, 'ast_early_pad') && roundConfig.round <= 3) {
+        subtotal += 25;
+        triggeredParts.push('ast_early_pad');
+      }
+      if (hasPart(run, 'ast_rewind') && run.lives >= 3) {
+        subtotal += 30;
+        triggeredParts.push('ast_rewind');
       }
 
+      // 🔵 中盤 cards
+      if (hasPart(run, 'mod_speedometer') && Math.abs(speedAtStop - 1.0) > 0.03) {
+        subtotal += 45;
+        triggeredParts.push('mod_speedometer');
+      }
+
+      // 🔴 残像のコンマ計 blackout bonus
+      if (hasPart(run, 'mod_tenth_digit') && wasBlackout) {
+        subtotal += 35;
+        triggeredParts.push('mod_tenth_digit');
+      }
+
+      // 🟣 連撃の契約 (2x at 5+ streak!)
       const streakEcoPow = getPartEffectivePower(run, 'eco_streak_pt');
-      const streakPt = nextStreak * (4 + streakEcoPow * 5);
-      subtotal += streakPt;
-      breakdown.push({
-        label: `${nextStreak}連続`,
-        value: `+${streakPt}PT`,
-        type: streakEcoPow > 0 ? 'relic' : 'base',
-      });
+      const streakMult = nextStreak >= 5 ? 2 : 1;
+      subtotal += nextStreak * (4 + streakEcoPow * 5 * streakMult);
       if (streakEcoPow > 0) triggeredParts.push('eco_streak_pt');
 
+      // 🟡 狙撃手の報酬 (3x on JUST!)
       const precPow = getPartEffectivePower(run, 'eco_precision_pt');
       if (precPow > 0 && absDelta <= 0.08) {
-        const pt = precPow * 28;
-        subtotal += pt;
+        subtotal += precPow * (grade === 'JUST' ? 90 : 30);
         triggeredParts.push('eco_precision_pt');
-        breakdown.push({ label: 'ニアピン', value: `+${pt}PT`, type: 'relic' });
       }
 
+      // 🟡 技巧共鳴 bonus
+      if (syn.has('precision') && absDelta <= 0.08) {
+        subtotal += 35;
+      }
+
+      // 🟢 序盤の収穫
       const evenPow = getPartEffectivePower(run, 'eco_even_pt');
       if (evenPow > 0 && digits.isEvenLast) {
-        const pt = evenPow * 20;
-        subtotal += pt;
+        subtotal += evenPow * 22;
         triggeredParts.push('eco_even_pt');
-        breakdown.push({ label: '偶数', value: `+${pt}PT`, type: 'relic' });
       }
 
+      // 🟡 双子のダイス
       const repPow = getPartEffectivePower(run, 'eco_repdigit_pt');
       if (repPow > 0 && digits.isRepdigit) {
-        const pt = repPow * 70;
-        subtotal += pt;
+        subtotal += repPow * 75 + (nextStreak >= 3 ? 45 : 0);
         triggeredParts.push('eco_repdigit_pt');
-        breakdown.push({ label: `ゾロ目(.${digits.fracStr})`, value: `+${pt}PT`, type: 'relic' });
       }
 
+      // 🟡 幸運のセブン (2+ sevens -> free ball!)
       const l7Pow = getPartEffectivePower(run, 'eco_lucky7_pt');
       if (l7Pow > 0 && digits.sevenCount > 0) {
-        const pt = digits.sevenCount * l7Pow * 36;
-        subtotal += pt;
+        subtotal += digits.sevenCount * l7Pow * 40;
+        if (digits.sevenCount >= 2) bonusBallsEarned += 1;
         triggeredParts.push('eco_lucky7_pt');
-        breakdown.push({ label: `7×${digits.sevenCount}`, value: `+${pt}PT`, type: 'relic' });
       }
 
       let mult = 1.0;
 
-      const ptBoostPow = getPartEffectivePower(run, 'eco_discount');
-      if (ptBoostPow > 0) {
-        const m = round2(1 + ptBoostPow * 0.35);
-        mult *= m;
+      // 🟢 序盤の収穫 STAGE 1..4 PT+30%
+      if (evenPow > 0 && roundConfig.round <= 4) mult *= 1.3;
+
+      // 🔴 強欲の契約書 (+45% per power!)
+      const greedPow = getPartEffectivePower(run, 'eco_discount');
+      if (greedPow > 0) {
+        mult *= round2(1 + greedPow * 0.45);
         triggeredParts.push('eco_discount');
-        breakdown.push({ label: 'PT大増量', value: `×${m.toFixed(2)}`, type: 'relic' });
       }
 
+      // 🔴 心眼の極意 & 紅の秒針
       const blindPow = getPartEffectivePower(run, 'eco_blind_master');
       if (blindPow > 0 && wasBlinded) {
-        const bMult = round2(1.5 + (blindPow - 1) * 0.4);
-        mult *= bMult;
+        mult *= round2(1.6 + (blindPow - 1) * 0.4);
         triggeredParts.push('eco_blind_master');
-        breakdown.push({ label: '見ずに成功', value: `×${bMult.toFixed(2)}`, type: 'relic' });
+      }
+      if (hasPart(run, 'mod_analog_hand') && wasBlinded) {
+        mult *= 1.3;
+        triggeredParts.push('mod_analog_hand');
       }
 
+      // 🔴【制約】禁断の全知眼 drawback: -25% PT!
+      if (hasPart(run, 'mod_full_display')) {
+        mult *= 0.75;
+      }
+
+      // 🟣 終焉の黄金王冠 (evolves x1.8 -> x2.5 at STAGE 8+!)
       if (hasPart(run, 'eco_golden_all')) {
         const isGold = isGoldPart(run, 'eco_golden_all');
-        const gMult = isGold ? 5.0 : 1.8;
+        const gMult = isGold ? 5.0 : roundConfig.round >= 8 ? 2.5 : 1.8;
         mult *= gMult;
         triggeredParts.push('eco_golden_all');
-        breakdown.push({ label: isGold ? '黄金×5' : '黄金クロック', value: `×${gMult.toFixed(1)}`, type: 'relic' });
-        if (isGold || nextStreak % 3 === 0) {
-          freeTicketsEarned += 1;
-          breakdown.push({ label: isGold ? '黄金特典' : '3連続特典', value: '無料玉券+1', type: 'split' });
-        }
+        if (isGold || nextStreak % 3 === 0) freeTicketsEarned += 1;
       }
 
-      // Gold Sleeve bonus on maxLv:1 instrument/toggle cards!
+      // 5-Color Archetype Resonance PT multipliers!
+      if (syn.has('early') && roundConfig.round <= 4) mult *= 1.25;
+      if (syn.has('mid') && roundConfig.isTrial) mult *= 1.45;
+      if (syn.has('late') && (roundConfig.round >= 7 || nextStreak >= 5)) mult *= 1.45;
+      if (syn.has('risk') && wasBlinded) mult *= 1.35;
+
+      // Gold Sleeve bonus on maxLv:1 instrument cards
       if ((run.goldToggleInstruments || 0) > 0) {
-        const gm = round2(1 + run.goldToggleInstruments * 0.5);
-        mult *= gm;
-        breakdown.push({ label: '金スリーブ', value: `×${gm.toFixed(2)}`, type: 'relic' });
+        mult *= round2(1 + run.goldToggleInstruments * 0.5);
       }
 
-      // Equipped Charm PT% bonus
+      // Charm PT% bonus
       const charmPtPct = (run && run.charmBonus && run.charmBonus.ptPct) || 0;
-      if (charmPtPct > 0) {
-        const cm = round2(1 + charmPtPct / 100);
-        mult *= cm;
-        breakdown.push({ label: 'チャームPT', value: `+${charmPtPct}%`, type: 'relic' });
-      }
+      if (charmPtPct > 0) mult *= round2(1 + charmPtPct / 100);
 
       if (roundConfig.isTrial && roundConfig.trial) {
         mult *= roundConfig.trial.ptMult;
         freeTicketsEarned += 1;
-        breakdown.push({
-          label: '5回ボーナス',
-          value: `×${roundConfig.trial.ptMult.toFixed(1)} & 無料玉券`,
-          type: 'split',
-        });
       }
 
-      // Equipped Charm random ball drop chance!
       const ballChance = (run && run.charmBonus && run.charmBonus.shatekiBallChance) || 0;
-      if (ballChance > 0 && rng() * 100 < ballChance) {
-        bonusBallsEarned += 1;
-        breakdown.push({ label: 'チャーム幸運', value: '⚪玉+1', type: 'split' });
-      }
+      if (ballChance > 0 && rng() * 100 < ballChance) bonusBallsEarned += 1;
 
       pointsEarned = Math.max(1, Math.round(subtotal * mult));
     }
@@ -1215,16 +1282,20 @@
     };
   }
 
-  // ==================== VAMPIRE SURVIVORS 4-CHOICE STAGE REWARD ====================
+  // ==================== VAMPIRE SURVIVORS 4-CHOICE (WITH BUILD-SYNERGY BIAS!) ====================
   function rollStageChoices(run, meta, count = Data.SHATEKI_CONFIG.stageChoiceCount || 4, rng = Math.random) {
     const unlockedSet = new Set(meta && meta.unlockedParts ? meta.unlockedParts : getDefaultUnlockedPartIds());
     const eligible = Data.PARTS.filter((p) => unlockedSet.has(p.id) && getPartLevel(run, p.id) < p.maxLv);
 
+    const archCounts = getArchetypeCounts(run && run.parts);
     const luckBoost = Math.min(0.7, (run.round || 1) * 0.045);
+
     const weightOf = (p) => {
       const base = Data.RARITY[p.rarity].weight;
       let w = p.rarity === 'R' ? Math.max(26, base * (1 - luckBoost * 0.5)) : base * (1 + luckBoost * 0.9);
-      if (getPartLevel(run, p.id) > 0) w *= 1.25;
+      if (getPartLevel(run, p.id) > 0) w *= 1.2;
+      // Gently favor archetypes the player is already building so coherent decks come together!
+      if ((archCounts[p.archetype] || 0) > 0) w *= 1.35;
       return w;
     };
 
@@ -1261,29 +1332,23 @@
     const newLv = prevLv + 1;
     run.parts[partId] = newLv;
     run.stagePicks = (run.stagePicks || 0) + 1;
-    if (partId === 'ast_rewind') {
-      run.rewindCharges = (run.rewindCharges || 0) + 1;
-    }
+    if (partId === 'ast_rewind') run.rewindCharges = (run.rewindCharges || 0) + 1;
     return { part, prevLv, newLv, isNew: prevLv === 0 };
   }
 
-  // ==================== POWERPRO-STYLE PACHINKO SHATEKI ENGINE (CARDS + CHARMS!) ====================
+  // ==================== PACHINKO SHATEKI ENGINE (WIDE LANES FOR 3RD ROW!) ====================
   function buyShootingBalls(meta, pack = false) {
     const cfg = Data.SHATEKI_CONFIG;
     const cost = pack ? cfg.ballPackCost : cfg.ballSingleCost;
     const count = pack ? cfg.ballPackCount : 1;
-    if ((meta.points || 0) < cost) {
-      return { ok: false, reason: 'insufficient_points', cost };
-    }
+    if ((meta.points || 0) < cost) return { ok: false, reason: 'insufficient_points', cost };
     meta.points -= cost;
     meta.balls = (meta.balls || 0) + count;
     return { ok: true, added: count, costPaid: cost, balls: meta.balls };
   }
 
   function redeemFreeBallTicket(meta) {
-    if ((meta.freeTickets || 0) <= 0) {
-      return { ok: false, reason: 'no_ticket' };
-    }
+    if ((meta.freeTickets || 0) <= 0) return { ok: false, reason: 'no_ticket' };
     meta.freeTickets -= 1;
     const added = Data.SHATEKI_CONFIG.ticketBalls || 3;
     meta.balls = (meta.balls || 0) + added;
@@ -1310,15 +1375,14 @@
   function pickFromRarityPreference(unlockedParts, preferredRarities, rng) {
     for (const rList of preferredRarities) {
       const candidates = unlockedParts.filter((p) => rList.includes(p.rarity));
-      if (candidates.length > 0) {
-        return candidates[Math.floor(rng() * candidates.length)];
-      }
+      if (candidates.length > 0) return candidates[Math.floor(rng() * candidates.length)];
     }
     return unlockedParts[Math.floor(rng() * unlockedParts.length)];
   }
 
   /**
-   * Generates 3 moving shooting shelves containing BOTH collectible cards AND dangling rare charms!
+   * Generates 3 shooting shelves with wide open lanes on lower rows (3 items each)
+   * so Row 0 (top / 3rd shelf) is cleanly reachable both through gaps AND via high-power lob shots!
    */
   function generateShelfLineup(meta, rng = Math.random) {
     const unlockedSet = new Set(meta && meta.unlockedParts ? meta.unlockedParts : getDefaultUnlockedPartIds());
@@ -1326,7 +1390,6 @@
 
     const makeCharmEntry = (rowIdx, i) => {
       const tpl = Data.CHARM_TEMPLATES[Math.floor(rng() * Data.CHARM_TEMPLATES.length)];
-      // Preview rarity tier on shelf (higher shelves feature SSR/UR rare charms!)
       let rarity;
       const r = rng();
       if (rowIdx === 0) rarity = r < 0.35 ? 'UR' : 'SSR';
@@ -1363,9 +1426,9 @@
     };
 
     return [
-      makeRow(0, 4, [['UR', 'SSR'], ['SR'], ['R']], Math.floor(rng() * 4)), // Top: 3 SSR/UR cards + 1 Rare Charm!
-      makeRow(1, 5, [['SR', 'SSR'], ['R', 'UR']], Math.floor(rng() * 5)), // Mid: 4 SR/SSR cards + 1 Charm!
-      makeRow(2, 5, [['R', 'SR'], ['SSR', 'UR']], rng() < 0.5 ? Math.floor(rng() * 5) : -1), // Bottom: R/SR cards (+50% chance Charm)
+      makeRow(0, 4, [['UR', 'SSR'], ['SR'], ['R']], Math.floor(rng() * 4)), // 3rd row (top): 4 high-rarity prizes!
+      makeRow(1, 3, [['SR', 'SSR'], ['R', 'UR']], Math.floor(rng() * 3)), // 2nd row (mid): 3 widely-spaced prizes!
+      makeRow(2, 3, [['R', 'SR'], ['SSR', 'UR']], rng() < 0.5 ? Math.floor(rng() * 3) : -1), // 1st row (bottom): 3 widely-spaced prizes!
     ];
   }
 
@@ -1375,6 +1438,9 @@
     round3,
     formatTime,
     formatDelta,
+    getArchetypeCounts,
+    getActiveArchetypes,
+    getDeckArchetypeSummary,
     getDefaultUnlockedPartIds,
     createDefaultMeta,
     normalizeMeta,
@@ -1417,7 +1483,6 @@
     generateRoundConfig,
     computeClockSpeed,
     getClockDisplayState,
-    getModuleStatusSummary,
     inspectDigits,
     evaluateAttempt,
     rollStageChoices,

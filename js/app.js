@@ -32,6 +32,7 @@
     peekChargesLeft: 0,
     slowmoChargesLeft: 0,
     hasTriggeredJamSfx: false,
+    hasTriggeredBlackoutSfx: false,
     hasTriggeredHalfFlash: false,
     hasTriggeredApproachBeep: false,
     lastHalfTickIdx: 0,
@@ -53,6 +54,46 @@
   function charmSpriteHtml(charmOrTplId, cls = 'px-icon-sm') {
     const tplId = typeof charmOrTplId === 'string' ? charmOrTplId : charmOrTplId.templateId;
     return `<img class="px-sprite ${cls}" src="assets/pixel/charms/${tplId}.png" alt="チャーム" loading="lazy" />`;
+  }
+
+  function formatMtgRules(text) {
+    return String(text || '').replace(/(【[^】]+】)/g, (m) =>
+      m === '【制約】' ? `<span class="mtg-kw--warn">${m}</span>` : `<span class="mtg-kw">${m}</span>`
+    );
+  }
+
+  function renderResonanceBadges(targetEl, activeList) {
+    if (!targetEl) return;
+    if (!activeList || activeList.length === 0) {
+      targetEl.style.display = 'none';
+      targetEl.innerHTML = '';
+      return;
+    }
+    targetEl.style.display = 'flex';
+    targetEl.innerHTML = '';
+    for (const arch of activeList) {
+      const b = document.createElement('span');
+      b.className = 'res-badge';
+      b.style.setProperty('--res-color', arch.accent);
+      b.textContent = `${arch.mana}${arch.resonanceName}(${arch.count})`;
+      const tip = (e) => {
+        const tt = $('floating-tooltip');
+        $('tt-name').textContent = `${arch.mana} ${arch.resonanceName}（${arch.name}ビルド）`;
+        $('tt-rarity').textContent = `${arch.count}枚発動`;
+        $('tt-rarity').style.color = arch.accent;
+        $('tt-desc').textContent = arch.resonanceDesc;
+        tt.classList.add('is-visible');
+        moveTooltip(e);
+      };
+      b.addEventListener('mouseenter', tip);
+      b.addEventListener('mousemove', moveTooltip);
+      b.addEventListener('mouseleave', hideTooltip);
+      b.addEventListener('click', (e) => {
+        tip(e);
+        setTimeout(hideTooltip, 2600);
+      });
+      targetEl.appendChild(b);
+    }
   }
 
   // ==================== PERSISTENT META STORAGE ====================
@@ -425,6 +466,9 @@
       <span class="sleeve-pill sleeve-pill--gold_guard${unlockedSleeves.gold_guard > 0 ? ' is-unlocked' : ''}">👑${usedSleeves.gold_guard}/${unlockedSleeves.gold_guard}</span>
     `;
 
+    const deckSyn = Engine.getDeckArchetypeSummary(meta);
+    renderResonanceBadges($('deck-resonance-bar'), deckSyn.active);
+
     const slotsEl = $('starter-slots-grid');
     slotsEl.innerHTML = '';
     const slotHints = ['', '', '3連解放', '7連解放', '12連解放'];
@@ -506,7 +550,7 @@
     } else if (state.deckTab === 'all') {
       filtered = [...Data.PARTS];
     } else {
-      filtered = Data.PARTS.filter((p) => p.machine === state.deckTab);
+      filtered = Data.PARTS.filter((p) => p.archetype === state.deckTab);
     }
 
     filtered.sort((a, b) => {
@@ -544,42 +588,46 @@
       const equippedCnt = Engine.getEquippedCountInDeck(meta, p.id);
       const availToAdd = stockCnt - equippedCnt;
       const rar = Data.RARITY[p.rarity];
+      const arch = Data.ARCHETYPES[p.archetype] || Data.ARCHETYPES.early;
 
       const card = document.createElement('div');
-      card.className = `deck-card collect-card collect-card--${p.rarity}${
+      card.className = `deck-card mtg-card mtg-card--${arch.colorKey} mtg-rar--${p.rarity}${
         !unlocked ? ' is-locked' : stockCnt > 0 ? ' is-in-deck' : ' is-excluded'
       }`;
 
       if (!unlocked) {
         const cond = Engine.getUnlockConditionForPart(p.id);
         card.innerHTML = `
-          <div class="collect-meta-row">
-            <span style="color:${rar.color};font-weight:700;">${rar.label}</span>
-            <span class="collect-no">${p.cardNo}</span>
+          <div class="mtg-head">
+            <span class="mtg-name">🔒 ${p.name}</span>
+            <span class="mtg-mana">${arch.mana}<span style="color:${rar.color};">${rar.label}</span></span>
           </div>
-          <div class="dc-art-stage collect-art-bg is-locked-art">
-            ${cardSpriteHtml(p, 'px-icon-md')}
+          <div class="mtg-art is-locked-art">${cardSpriteHtml(p, 'px-icon-md')}</div>
+          <div class="mtg-type-line"><span>${p.typeLine}</span></div>
+          <div class="mtg-rules-box">
+            <div class="mtg-rules-text" style="color:#fde68a;">解放：${cond}</div>
           </div>
-          <div class="dc-title">🔒 ${p.name}</div>
-          <div class="dc-lock-cond">${cond}</div>
         `;
       } else {
         const canEquip = availToAdd > 0 && meta.starterDeck.length < slotLimit && equippedCnt < p.maxLv;
         card.innerHTML = `
-          <div class="collect-meta-row">
-            <span style="color:${rar.color};font-weight:700;">${rar.label} ${rar.stars}</span>
-            <span class="stock-badge${stockCnt === 0 ? ' is-zero' : ''}">×${stockCnt}</span>
+          <div class="mtg-head">
+            <span class="mtg-name">${p.name}</span>
+            <span class="mtg-mana">${arch.mana}<span style="color:${rar.color};">${rar.label}</span></span>
           </div>
-          <div class="dc-art-stage collect-art-bg" style="border-color:${rar.color};">
+          <div class="mtg-art">
             ${cardSpriteHtml(p, 'px-icon-md')}
-            <span class="collect-tag-pill">${p.cardNo}</span>
+            <span class="mtg-stock-corner${stockCnt === 0 ? ' is-zero' : ''}">×${stockCnt}</span>
           </div>
-          <div class="dc-title">${p.name}</div>
-          <div class="dc-desc">${p.shortDesc}</div>
-          <div class="dc-actions">
+          <div class="mtg-type-line"><span>${p.typeLine}</span></div>
+          <div class="mtg-rules-box">
+            <div class="mtg-rules-text">${formatMtgRules(isMobile ? p.shortDesc : p.desc(1))}</div>
+          </div>
+          <div class="mtg-footer">
             <button class="dc-btn${equippedCnt > 0 ? ' is-equipped' : canEquip ? ' is-on' : ''}" data-act="equip" type="button" ${
           !canEquip ? 'disabled' : ''
         }>${stockCnt === 0 ? '射的で入手' : equippedCnt > 0 ? `✓ セット(${equippedCnt})` : '＋ セット'}</button>
+            <span class="mtg-pt-box">${p.statBadge(1)}</span>
           </div>
         `;
 
@@ -998,6 +1046,10 @@
       sweepEl.setAttribute('stroke', '#00e5ff');
       modeTag.textContent = 'チラ見';
       modeTag.style.color = '#00e5ff';
+    } else if (display.visibility === 'blackout') {
+      digitsEl.classList.add('is-blinded');
+      modeTag.textContent = '制約暗転!';
+      modeTag.style.color = '#fb7185';
     } else if (display.visibility === 'jammed') {
       digitsEl.classList.add('is-blinded');
       modeTag.textContent = '妨害!';
@@ -1061,10 +1113,12 @@
   function showTooltip(part, lv, event, extraText = '') {
     const tt = $('floating-tooltip');
     const rar = Data.RARITY[part.rarity];
-    $('tt-name').textContent = `${part.cardNo} ${part.name}${lv ? ` (Lv.${lv})` : ''}`;
-    $('tt-rarity').textContent = rar.label;
+    const arch = Data.ARCHETYPES[part.archetype] || Data.ARCHETYPES.early;
+    $('tt-name').textContent = `${arch.mana} ${part.name}${lv ? ` (Lv.${lv})` : ''}`;
+    $('tt-rarity').textContent = `${rar.label} · ${part.typeLine}`;
     $('tt-rarity').style.color = rar.color;
-    $('tt-desc').textContent = extraText ? `${part.desc(lv || 1)} ／ ${extraText}` : part.desc(lv || 1);
+    const body = `${part.desc(lv || 1)}${extraText ? ` ／ ${extraText}` : ''}${part.flavor ? `\n${part.flavor}` : ''}`;
+    $('tt-desc').textContent = body;
     tt.classList.add('is-visible');
     moveTooltip(event);
   }
@@ -1108,6 +1162,7 @@
     state.phase = 'ready';
     state.elapsed = 0;
     state.hasTriggeredJamSfx = false;
+    state.hasTriggeredBlackoutSfx = false;
     state.hasTriggeredHalfFlash = false;
     state.hasTriggeredApproachBeep = false;
     state.lastHalfTickIdx = 0;
@@ -1223,6 +1278,8 @@
     if (targetEl.id === 'parts-grid') {
       $('owned-count').textContent = String(entries.length);
       $('btn-open-owned').style.display = entries.length > 0 ? 'inline-block' : 'none';
+      const syn = Engine.getActiveArchetypes(run);
+      renderResonanceBadges($('play-resonance-bar'), syn.active);
     }
     if (entries.length === 0) {
       targetEl.innerHTML = '<div class="parts-empty">クリアで4択カード追加</div>';
@@ -1328,19 +1385,29 @@
     choices.forEach((c) => {
       const p = c.part;
       const rar = Data.RARITY[p.rarity];
+      const arch = Data.ARCHETYPES[p.archetype] || Data.ARCHETYPES.early;
       const lvLabel = c.isNew ? 'NEW' : `Lv.${c.nextLv}`;
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `vs-card-btn collect-card collect-card--${p.rarity}`;
-      btn.style.setProperty('--vs-color', rar.color);
+      btn.className = `mtg-card vs-mtg-btn mtg-card--${arch.colorKey} mtg-rar--${p.rarity}`;
       btn.innerHTML = `
-        <div class="vs-card-top">
-          <span class="oc-rar" style="color:${rar.color};border:1px solid ${rar.color};background:${rar.color}22;">${rar.label}</span>
-          <span class="oc-lv-tag">${lvLabel}</span>
+        <div class="mtg-head">
+          <span class="mtg-name">${p.name}</span>
+          <span class="mtg-mana">${arch.mana}<span style="color:${rar.color};">${rar.label}</span></span>
         </div>
-        <div class="vs-art collect-art-bg">${cardSpriteHtml(p, 'px-icon-lg')}</div>
-        <div class="vs-name">${p.name}</div>
-        <div class="vs-desc">${p.shortDesc}</div>
+        <div class="mtg-art mtg-art--lg">${cardSpriteHtml(p, 'px-icon-lg')}</div>
+        <div class="mtg-type-line">
+          <span>${p.typeLine}</span>
+          <span style="color:var(--amber);font-family:var(--mono);">${lvLabel}</span>
+        </div>
+        <div class="mtg-rules-box">
+          <div class="mtg-rules-text">${formatMtgRules(p.desc(c.nextLv))}</div>
+          <div class="mtg-flavor">${p.flavor}</div>
+        </div>
+        <div class="mtg-footer">
+          <span class="mtg-no">${p.cardNo}</span>
+          <span class="mtg-pt-box">${p.statBadge(c.nextLv)}</span>
+        </div>
       `;
       btn.addEventListener('click', () => pickStageChoice(p.id));
       grid.appendChild(btn);
@@ -1413,6 +1480,7 @@
     state.lastHalfTickIdx = 0;
     state.lastWholeSecIdx = 0;
     state.hasTriggeredJamSfx = false;
+    state.hasTriggeredBlackoutSfx = false;
     state.hasTriggeredHalfFlash = false;
     state.hasTriggeredApproachBeep = false;
 
@@ -1457,6 +1525,10 @@
         state.hasTriggeredJamSfx = true;
         Audio.playBlindShutter();
       }
+      if (display.visibility === 'blackout' && !state.hasTriggeredBlackoutSfx) {
+        state.hasTriggeredBlackoutSfx = true;
+        Audio.playBlindShutter();
+      }
 
       if (
         !state.hasTriggeredHalfFlash &&
@@ -1477,6 +1549,7 @@
 
       const hasMetro = Engine.hasPart(state.run, 'mod_metronome');
       const has1sChime = Engine.hasPart(state.run, 'mod_heartbeat_1s');
+      const hasEarlyHalfBeat = has1sChime && state.roundConfig.round <= 5;
 
       const wholeSecIdx = Math.floor(state.elapsed);
       if (wholeSecIdx > state.lastWholeSecIdx) {
@@ -1490,10 +1563,10 @@
       const halfTickIdx = Math.floor(state.elapsed / 0.5);
       if (halfTickIdx > state.lastHalfTickIdx) {
         state.lastHalfTickIdx = halfTickIdx;
-        if (hasMetro) {
+        if (hasMetro || hasEarlyHalfBeat) {
           const isWhole = halfTickIdx % 2 === 0;
           if (!(isWhole && has1sChime)) {
-            Audio.playMetronome(isWhole);
+            Audio.playMetronome(hasMetro ? isWhole : false);
             triggerBeatRing('is-pulse');
           }
         }
@@ -1542,6 +1615,8 @@
       roundConfig: state.roundConfig,
       run: state.run,
       wasBlinded: !displayAtStop.isFullyVisible,
+      wasBlackout: displayAtStop.isBlackout,
+      speedAtStop: speed,
       timedOut,
     });
 
@@ -1881,7 +1956,8 @@
 
     $('btn-deck-auto').addEventListener('click', () => {
       Audio.playCoin();
-      Engine.autoFillStarterDeck(state.meta);
+      const pref = Data.ARCHETYPES[state.deckTab] ? state.deckTab : null;
+      Engine.autoFillStarterDeck(state.meta, pref);
       saveMeta();
       renderBoxScreen();
     });

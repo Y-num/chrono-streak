@@ -166,6 +166,7 @@
                 <button class="preset-btn" id="btn-deck-clear" type="button">解除</button>
               </div>
             </div>
+            <div class="resonance-strip" id="deck-resonance-bar" style="display:none;"></div>
             <div class="starter-slots-grid" id="starter-slots-grid"></div>
           </div>
 
@@ -173,10 +174,12 @@
             <div class="deck-controls-top">
               <div class="deck-tabs" id="deck-tabs">
                 <button class="deck-tab is-active" data-tab="stock" type="button">在庫</button>
-                <button class="deck-tab" data-tab="all" type="button">すべて</button>
-                <button class="deck-tab" data-tab="instrument" type="button">⚙️</button>
-                <button class="deck-tab" data-tab="assist" type="button">🧲</button>
-                <button class="deck-tab" data-tab="economy" type="button">💎</button>
+                <button class="deck-tab" data-tab="all" type="button">全28</button>
+                <button class="deck-tab" data-tab="early" type="button">🟢初動</button>
+                <button class="deck-tab" data-tab="mid" type="button">🔵中盤</button>
+                <button class="deck-tab" data-tab="late" type="button">🟣終盤</button>
+                <button class="deck-tab" data-tab="precision" type="button">🟡技巧</button>
+                <button class="deck-tab" data-tab="risk" type="button">🔴心眼</button>
               </div>
               <div class="deck-pager-inline">
                 <button class="icon-btn icon-btn--xs" id="btn-deck-prev" type="button">◀</button>
@@ -334,12 +337,14 @@
           <!-- COMPACT ACTIVE BUILD DOCK -->
           <aside class="panel build-panel" id="build-panel">
             <div class="inventory-head">
-              <span>⚡ 装備中 (<span id="owned-count">0</span>)</span>
+              <span>⚡ 構築 (<span id="owned-count">0</span>)</span>
               <div style="display:flex;gap:5px;align-items:center;">
                 <button class="rates-btn" id="btn-open-owned" type="button" style="display:none;">一覧</button>
                 <button class="rates-btn" id="btn-play-shateki-peek" type="button">🎯 射的</button>
               </div>
             </div>
+
+            <div class="resonance-strip" id="play-resonance-bar" style="display:none;"></div>
 
             <div class="parts-grid" id="parts-grid">
               <div class="parts-empty">クリアで4択カード追加</div>
@@ -432,12 +437,12 @@
         <p>時計は最初非表示！OK範囲で止めるとクリア＆4択で強化。初期ライフ♥3（5連続実績で♥4）、3連続ごとに♥+1UP！</p>
       </div>
       <div class="guide-section">
-        <h3>② 引っ張りパチンコ射的</h3>
-        <p>PTで玉を買い、後ろ（下）に引っ張って角度をつけ離すと直線発射！壁バウンドも使ってカードやランダム性能チャームを撃ち落とそう。</p>
+        <h3>② 5色ビルド＆共鳴シナジー</h3>
+        <p><strong>🟢初動</strong>(S1〜4安定)・<strong>🔵中盤</strong>(ギミック制御)・<strong>🟣終盤</strong>(後半覚醒)・<strong>🟡技巧</strong>(精密/ゾロ目)・<strong>🔴心眼</strong>(制約ハイリターン)の5色！同色2枚以上で共鳴ボーナス発動！</p>
       </div>
       <div class="guide-section">
-        <h3>③ スリーブ＆チャーム装備</h3>
-        <p><strong>3/6/9連：</strong>🛡ガード(無消費) ／ <strong>4/8連：</strong>✨ゴールド(効果×5) ／ <strong>10連：</strong>👑金ガード(無消費×5)。チャームは装備BOXで時計の好きな位置に2個まで配置OK！</p>
+        <h3>③ 引っ張りパチンコ射的＆装備</h3>
+        <p>後ろ（下）に引っ張って直線発射！<strong>弱〜中引き＝1・2列目</strong>、<strong>強引き（金色オーラ）＝手前を飛び越えて3列目貫通！</strong>チャームは時計の好きな位置に2個まで装備OK！</p>
       </div>
     </div>
   </div>

@@ -124,9 +124,12 @@
       if (!this.rows.length) return;
       const L = this._getLayout();
       const specs = [
-        { dir: -1, scaleH: 0.84, speedRatio: 0.23, minSpd: 72, maxSpd: 185, label: '上 SSR+' },
-        { dir: 1, scaleH: 0.9, speedRatio: 0.15, minSpd: 50, maxSpd: 132, label: '中 SR+' },
-        { dir: -1, scaleH: 0.96, speedRatio: 0.095, minSpd: 34, maxSpd: 88, label: '下 R+' },
+        // Row 0 (3rd shelf - Top): calmer speed & clear targets, directly reachable with high-power lob OR gaps!
+        { dir: -1, scaleH: 0.86, speedRatio: 0.155, minSpd: 46, maxSpd: 122, gapMult: 1.9, label: '3列目 SSR+' },
+        // Row 1 (2nd shelf - Mid): 3 wide-spaced targets -> 60%+ open sky!
+        { dir: 1, scaleH: 0.9, speedRatio: 0.125, minSpd: 40, maxSpd: 105, gapMult: 2.55, label: '2列目 SR+' },
+        // Row 2 (1st shelf - Bottom): 3 wide-spaced targets -> 62%+ open sky!
+        { dir: -1, scaleH: 0.94, speedRatio: 0.088, minSpd: 30, maxSpd: 78, gapMult: 2.65, label: '1列目 R+' },
       ];
 
       this.rows.forEach((row, idx) => {
@@ -134,9 +137,8 @@
         const cardH = clamp(Math.round((L.bandH - 9) * s.scaleH), 42, 78);
         const cardW = clamp(Math.round(cardH * 0.86), 38, 72);
         const shelfY = Math.round(L.top + (idx + 1) * L.bandH - 5);
-        const count = row.items.length || 4;
-        // Generous gap between targets so players can thread straight shots to upper shelves!
-        const spacing = Math.max(cardW + 46, (L.W + cardW + 64) / count);
+        const count = row.items.length || 3;
+        const spacing = Math.max(Math.round(cardW * s.gapMult), (L.W + cardW + 48) / count);
         const trackLen = spacing * count;
 
         row.dir = s.dir;
@@ -380,7 +382,10 @@
       }
 
       const L = this._getLayout();
-      const speed = 460 + clamp(power, 0.15, 1) * 480;
+      const clampedPwr = clamp(power, 0.15, 1);
+      // High-power shot (>= 72% pull): arcs cleanly OVER 1st & 2nd shelves straight into the 3rd row!
+      const lobToTop = clampedPwr >= 0.72;
+      const speed = 470 + clampedPwr * 470;
       const vx = Math.cos(angle) * speed;
       const vy = Math.sin(angle) * speed;
 
@@ -392,7 +397,8 @@
         y: L.slingY - 12,
         vx,
         vy,
-        r: 7,
+        r: lobToTop ? 8 : 7,
+        lobToTop,
         bounces: 0,
         trail: [],
       });
@@ -414,10 +420,13 @@
       return { x, y, w: row.cardW, h: row.cardH + 5, cx, cy: y + row.cardH * 0.5 };
     }
 
-    _findTargetCollision(bx, by, br) {
-      // Check bottom shelf (row 2) -> mid (row 1) -> top (row 0) so foreground shelves block cleanly!
-      for (let rIdx = this.rows.length - 1; rIdx >= 0; rIdx--) {
+    _findTargetCollision(bx, by, br, lobToTop = false) {
+      // High-power golden shot flies cleanly over 1st & 2nd shelves and hits the 3rd row (index 0) directly!
+      const startRow = lobToTop ? 0 : this.rows.length - 1;
+      const endRow = 0;
+      for (let rIdx = startRow; rIdx >= endRow; rIdx--) {
         const row = this.rows[rIdx];
+        if (!row) continue;
         for (const item of row.items) {
           if (!item.alive) continue;
           const rect = this._getTargetRect(row, item);
@@ -582,8 +591,8 @@
             }
           }
 
-          // Check straight-line target hit!
-          const hit = this._findTargetCollision(b.x, b.y, b.r);
+          // Check straight-line target hit! (Golden high-power shots fly cleanly over lower rows to hit Row 0!)
+          const hit = this._findTargetCollision(b.x, b.y, b.r, b.lobToTop);
           if (hit) {
             this._handleTargetHit(hit, b);
             done = true;
@@ -778,66 +787,66 @@
         ctx.font = '8px DotGothic16, monospace';
         ctx.fillText('ランダム装備', w * 0.5, h - 8.5, w - 8);
       } else if (item.part) {
-        // Collectible Trading Card target on wooden stand!
+        // MTG-style 5-Color Trading Card target on wooden stand!
         const part = item.part;
+        const arch = Data.ARCHETYPES[part.archetype] || Data.ARCHETYPES.early;
         ctx.fillStyle = '#3b210e';
         ctx.fillRect(Math.round(w * 0.14), h - 1, Math.round(w * 0.72), 6);
         ctx.fillStyle = '#8b5a2b';
         ctx.fillRect(Math.round(w * 0.18), h - 2, Math.round(w * 0.64), 4);
 
-        // Foil card body
-        ctx.fillStyle = '#111629';
+        // Outer black MTG border + inner 5-color archetype frame
+        ctx.fillStyle = '#07080d';
         ctx.fillRect(0, 0, w, h - 2);
+        ctx.fillStyle = arch.frameDark;
+        ctx.fillRect(2, 2, w - 4, h - 6);
+        ctx.fillStyle = arch.frameLight;
+        ctx.fillRect(2, 2, w - 4, 13);
+
         if (part.rarity === 'UR' || part.rarity === 'SSR') {
-          ctx.fillStyle = `${rar.color}24`;
-          ctx.fillRect(2, 2, w - 4, h - 6);
-          // Animated holo diagonal shimmer bar on SSR/UR cards!
           const shine = ((this.time * 48 + x) % (w + h)) - h * 0.5;
-          ctx.fillStyle = 'rgba(255,255,255,0.16)';
+          ctx.fillStyle = 'rgba(255,255,255,0.2)';
           ctx.fillRect(clamp(Math.round(shine), 2, w - 8), 2, 5, h - 6);
         }
 
-        // Crisp collectible double pixel border
+        // Colored pinline border
         ctx.strokeStyle = rar.color;
-        ctx.lineWidth = 2;
-        ctx.strokeRect(1, 1, w - 2, h - 4);
-        ctx.strokeStyle = 'rgba(255,255,255,0.25)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(3.5, 3.5, w - 7, h - 9);
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(2, 2, w - 4, h - 6);
 
-        // Collector header bar: Rarity + #No
+        // Rarity badge + archetype accent dot
         const badgeW = part.rarity.length > 2 ? 23 : 17;
         ctx.fillStyle = rar.color;
-        ctx.fillRect(2, 2, badgeW, 11);
+        ctx.fillRect(3, 3, badgeW, 10);
         ctx.fillStyle = '#090b10';
-        ctx.font = 'bold 8px Silkscreen, monospace';
+        ctx.font = 'bold 7.5px Silkscreen, monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(rar.label, 2 + badgeW * 0.5, 7.8);
+        ctx.fillText(rar.label, 3 + badgeW * 0.5, 8.2);
 
-        ctx.fillStyle = '#94a3b8';
-        ctx.font = '7.5px Silkscreen, monospace';
-        ctx.textAlign = 'right';
-        ctx.fillText(part.cardNo || '', w - 4, 8);
+        ctx.fillStyle = arch.accent;
+        ctx.fillRect(w - 10, 4, 6, 6);
 
-        // Card sprite
-        const sp = this._getSprite(`assets/pixel/cards/${part.id}.png`);
-        const artSize = Math.max(20, Math.min(w - 10, h - 24));
+        // Card sprite inside sunken art window
+        const artSize = Math.max(20, Math.min(w - 12, h - 25));
         const artX = Math.round((w - artSize) * 0.5);
-        const artY = Math.round(13 + (h - 27 - artSize) * 0.5);
+        const artY = Math.round(14 + (h - 28 - artSize) * 0.5);
+        ctx.fillStyle = '#0b0e18';
+        ctx.fillRect(4, 14, w - 8, h - 28);
+        const sp = this._getSprite(`assets/pixel/cards/${part.id}.png`);
         if (sp && sp.complete && sp.naturalWidth > 0) {
           ctx.drawImage(sp, artX, artY, artSize, artSize);
         }
 
-        // Nameplate
-        ctx.fillStyle = 'rgba(7, 9, 16, 0.9)';
-        ctx.fillRect(2, h - 14, w - 4, 11);
+        // Bottom nameplate bar
+        ctx.fillStyle = 'rgba(7, 9, 16, 0.92)';
+        ctx.fillRect(3, h - 14, w - 6, 10);
         ctx.fillStyle = '#f8fafc';
         ctx.font = `${w < 48 ? 7.5 : 8.5}px DotGothic16, monospace`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         const shortName = part.name.length > 6 ? part.name.slice(0, 6) : part.name;
-        ctx.fillText(shortName, w * 0.5, h - 8.2, w - 6);
+        ctx.fillText(shortName, w * 0.5, h - 8.5, w - 8);
       }
 
       ctx.restore();
@@ -921,25 +930,26 @@
       const forkY = slingTopY + Math.round(slingSize * 0.24);
 
       if (aiming) {
+        const isHighLob = pwr >= 0.72;
         const stretchLen = 14 + pwr * 42;
-        const vib = pwr > 0.78 ? Math.sin(this.time * 55) * 1.3 : 0;
+        const vib = isHighLob ? Math.sin(this.time * 55) * 1.3 : 0;
         const pouchX = slingX - Math.cos(this.launchAngle) * stretchLen + vib;
         const pouchY = L.slingY - 10 - Math.sin(this.launchAngle) * stretchLen;
 
-        // Short dotted straight-line launch guide (first ~120px ONLY — takes real angle judgment!)
-        const guideDots = 6;
+        // Short dotted straight-line launch guide (golden when >=72% = flies over lower shelves to 3rd row!)
+        const guideDots = isHighLob ? 8 : 6;
         const guideStep = 14 + pwr * 11;
         for (let d = 1; d <= guideDots; d++) {
           const gx = slingX + Math.cos(this.launchAngle) * (d * guideStep);
           const gy = L.slingY - 12 + Math.sin(this.launchAngle) * (d * guideStep);
-          const alpha = 1 - d / (guideDots + 1.5);
+          const alpha = 1 - d / (guideDots + 1.6);
           ctx.fillStyle = '#090b10';
           ctx.fillRect(Math.round(gx - 4), Math.round(gy - 4), 8, 8);
-          ctx.fillStyle = pwr > 0.78 ? `rgba(255, 184, 0, ${alpha})` : `rgba(0, 229, 255, ${alpha})`;
+          ctx.fillStyle = isHighLob ? `rgba(255, 208, 70, ${alpha})` : `rgba(0, 229, 255, ${alpha})`;
           ctx.fillRect(Math.round(gx - 3), Math.round(gy - 3), 6, 6);
         }
 
-        // Stretched crimson pixel rubber bands pulling backward!
+        // Stretched rubber bands pulling backward!
         ctx.strokeStyle = '#090b10';
         ctx.lineWidth = 7;
         ctx.beginPath();
@@ -948,7 +958,7 @@
         ctx.lineTo(forkRightX, forkY);
         ctx.stroke();
 
-        ctx.strokeStyle = pwr > 0.78 ? '#ff4d6d' : '#dc2626';
+        ctx.strokeStyle = isHighLob ? '#ffb800' : '#dc2626';
         ctx.lineWidth = 4;
         ctx.beginPath();
         ctx.moveTo(forkLeftX, forkY);
@@ -956,34 +966,37 @@
         ctx.lineTo(forkRightX, forkY);
         ctx.stroke();
 
-        // Steel pachinko ball seated in pulled-back leather pouch!
+        // Steel pachinko ball (golden aura when 3rd-row high-lob is charged!)
         ctx.fillStyle = '#090b10';
         ctx.beginPath();
-        ctx.arc(pouchX, pouchY, 9.5, 0, Math.PI * 2);
+        ctx.arc(pouchX, pouchY, isHighLob ? 10.5 : 9.5, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#cbd5e1';
+        ctx.fillStyle = isHighLob ? '#fde047' : '#cbd5e1';
         ctx.beginPath();
-        ctx.arc(pouchX, pouchY, 7.5, 0, Math.PI * 2);
+        ctx.arc(pouchX, pouchY, isHighLob ? 8.5 : 7.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(Math.round(pouchX - 3), Math.round(pouchY - 3), 3, 3);
 
-        // Compact power & angle readout next to slingshot
+        // Compact power & mode badge next to slingshot
         const degFromUp = Math.round(((this.launchAngle + Math.PI / 2) * 180) / Math.PI);
-        const barW = 72;
+        const barW = 80;
         const barH = 8;
-        const bx = slingX + slingSize * 0.52;
+        const bx = slingX + slingSize * 0.5;
         const by = L.slingY + 8;
-        if (bx + barW < L.W - 8) {
-          ctx.fillStyle = '#fde68a';
-          ctx.font = 'bold 9.5px Silkscreen, monospace';
+        if (bx + barW < L.W - 6) {
+          ctx.fillStyle = isHighLob ? '#fde047' : '#a5f3fc';
+          ctx.font = 'bold 9.5px DotGothic16, monospace';
           ctx.textAlign = 'left';
           ctx.textBaseline = 'bottom';
-          ctx.fillText(`${degFromUp >= 0 ? `+${degFromUp}` : degFromUp}°`, bx, by - 2);
+          ctx.fillText(isHighLob ? `🔥3列貫通 ${degFromUp}°` : `${degFromUp}° 通常`, bx, by - 2);
           ctx.fillStyle = '#090b10';
           ctx.fillRect(bx, by, barW, barH);
-          ctx.fillStyle = pwr > 0.78 ? '#ffb800' : '#00e5ff';
+          ctx.fillStyle = isHighLob ? '#ffb800' : '#00e5ff';
           ctx.fillRect(bx + 1, by + 1, Math.round((barW - 2) * pwr), barH - 2);
+          // 72% threshold notch on bar
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(bx + Math.round(barW * 0.72), by - 1, 2, barH + 2);
           ctx.strokeStyle = '#ffffff';
           ctx.lineWidth = 1;
           ctx.strokeRect(bx, by, barW, barH);
@@ -995,7 +1008,7 @@
         const pulse = 0.72 + 0.28 * Math.sin(this.time * 4.6);
         ctx.save();
         ctx.globalAlpha = pulse;
-        const bw = Math.min(L.W - 40, 178);
+        const bw = Math.min(L.W - 28, 224);
         const bx = Math.round((L.W - bw) * 0.5);
         const by = Math.round(counterTop - 24);
         ctx.fillStyle = 'rgba(15, 19, 34, 0.9)';
@@ -1004,10 +1017,10 @@
         ctx.lineWidth = 2;
         ctx.strokeRect(bx, by, bw, 20);
         ctx.fillStyle = ballCount > 0 ? '#a5f3fc' : '#fde68a';
-        ctx.font = 'bold 10.5px DotGothic16, monospace';
+        ctx.font = 'bold 10px DotGothic16, monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(ballCount > 0 ? '↓ 引っ張って発射' : '⚪ 下で玉を購入', L.W * 0.5, by + 10);
+        ctx.fillText(ballCount > 0 ? '↓ 弱=1・2列 ／ 強引き=🔥3列貫通' : '⚪ 下で玉を購入', L.W * 0.5, by + 10);
         ctx.restore();
       }
     }
@@ -1021,24 +1034,27 @@
       }
 
       for (const b of this.balls) {
+        const isGold = Boolean(b.lobToTop);
         for (let i = 0; i < b.trail.length; i++) {
           const tr = b.trail[i];
           const ratio = (i + 1) / (b.trail.length + 1);
-          ctx.fillStyle = `rgba(226, 232, 240, ${ratio * 0.42})`;
+          ctx.fillStyle = isGold
+            ? `rgba(255, 208, 70, ${ratio * 0.55})`
+            : `rgba(226, 232, 240, ${ratio * 0.42})`;
           ctx.beginPath();
-          ctx.arc(tr.x, tr.y, b.r * ratio * 0.85, 0, Math.PI * 2);
+          ctx.arc(tr.x, tr.y, b.r * ratio * 0.9, 0, Math.PI * 2);
           ctx.fill();
         }
 
         ctx.fillStyle = '#090b10';
         ctx.beginPath();
-        ctx.arc(b.x, b.y, b.r + 1.5, 0, Math.PI * 2);
+        ctx.arc(b.x, b.y, b.r + 1.8, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#cbd5e1';
+        ctx.fillStyle = isGold ? '#fde047' : '#cbd5e1';
         ctx.beginPath();
         ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#64748b';
+        ctx.fillStyle = isGold ? '#d97706' : '#64748b';
         ctx.beginPath();
         ctx.arc(b.x + 1.6, b.y + 1.6, b.r * 0.62, 0, Math.PI * 2);
         ctx.fill();
