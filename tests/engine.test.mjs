@@ -286,6 +286,45 @@ test('shateki auto-pay uses free balls first, deducts PT automatically, and unlo
   assert.equal(cantAfford10.ptCost, 110);
 });
 
+test('attempt analytics records early/late/timeout misses, signed bias, phase/duration breakdown, and advice', () => {
+  const meta = Engine.createDefaultMeta();
+  const rcEarly = { round: 2, target: 3.0, isTrial: false };
+  const rcTrial = { round: 5, target: 4.2, isTrial: true };
+
+  // Record 1 clear + 3 early misses + 1 timeout
+  Engine.recordAttemptAnalytics(meta, {
+    res: { success: true, timedOut: false, rawElapsed: 2.95, delta: -0.05 },
+    roundConfig: rcEarly,
+  });
+  for (let i = 0; i < 3; i++) {
+    Engine.recordAttemptAnalytics(meta, {
+      res: { success: false, timedOut: false, rawElapsed: 2.3, delta: -0.7 },
+      roundConfig: rcEarly,
+    });
+  }
+  Engine.recordAttemptAnalytics(meta, {
+    res: { success: false, timedOut: true, rawElapsed: 7.4, delta: 3.2 },
+    roundConfig: rcTrial,
+  });
+
+  const sum = Engine.summarizeAnalytics(meta);
+  assert.equal(sum.totalAttempts, 5);
+  assert.equal(sum.totalClears, 1);
+  assert.equal(sum.totalMisses, 4);
+  assert.equal(sum.earlyMisses, 3);
+  assert.equal(sum.lateMisses, 0);
+  assert.equal(sum.timeoutMisses, 1);
+  assert.equal(sum.earlyMissPct, 75);
+  assert.ok(sum.avgSignedDelta < -0.4, 'Signed bias reflects early pressing');
+  assert.equal(sum.biasLabel, '⏪ 早押し傾向');
+  assert.ok(sum.advice.includes('早押しミス'), 'Advice diagnoses early miss tendency');
+  assert.equal(sum.phaseRows.find((r) => r.id === 'trial').misses, 1);
+  assert.equal(sum.recentAttempts.length, 5);
+
+  Engine.resetAnalytics(meta);
+  assert.equal(Engine.summarizeAnalytics(meta).totalAttempts, 0);
+});
+
 test('all static DOM IDs referenced in app.js exist in index.html', () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');

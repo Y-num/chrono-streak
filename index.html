@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=12" />
+  <link rel="stylesheet" href="css/style.css?v=13" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -38,6 +38,7 @@
       </div>
 
       <div class="hud-actions">
+        <button class="icon-btn" id="btn-stats" type="button" title="失敗傾向・統計">📊</button>
         <button class="icon-btn" id="btn-mute" type="button" title="効果音 ON/OFF">🔊</button>
         <button class="icon-btn" id="btn-guide" type="button" title="遊び方">？</button>
         <button class="icon-btn" id="btn-home" type="button" style="display:none;" title="タイトルへ戻る">↺</button>
@@ -394,6 +395,10 @@
           </div>
 
           <div class="summary-stats-grid" id="summary-stats"></div>
+          <button class="summary-tendency-bar" id="summary-tendency-bar" type="button">
+            <span id="summary-tendency-text">📊 失敗傾向・統計を見る</span>
+            <span class="summary-tendency-cta">統計 ›</span>
+          </button>
           <div class="next-goals-box" id="summary-next-goals"></div>
 
           <div class="summary-actions">
@@ -440,6 +445,60 @@
     </div>
   </div>
 
+  <!-- MISS & TIMING ANALYTICS MODAL -->
+  <div class="modal-backdrop" id="stats-modal" role="dialog" aria-modal="true" aria-labelledby="stats-title">
+    <div class="modal-card stats-modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title" id="stats-title">📊 失敗傾向・タイミング統計</h2>
+        <div style="display:flex;gap:5px;align-items:center;">
+          <button class="rates-btn" id="btn-reset-stats" type="button" title="統計データをリセット">🗑 リセット</button>
+          <button class="icon-btn" id="btn-close-stats" type="button">✕</button>
+        </div>
+      </div>
+
+      <div class="stats-kpi-grid" id="stats-kpi-grid"></div>
+
+      <div class="stats-section">
+        <div class="stats-sec-head">
+          <span>💥 ミス原因の内訳</span>
+          <span class="stats-sec-sub" id="stats-miss-total">累計 0ミス</span>
+        </div>
+        <div class="stats-stacked-bar" id="stats-miss-bar"></div>
+        <div class="stats-miss-legend" id="stats-miss-legend"></div>
+      </div>
+
+      <div class="stats-two-col">
+        <div class="stats-section">
+          <div class="stats-sec-head"><span>📍 ステージ帯別ミス</span></div>
+          <div class="stats-mini-list" id="stats-phase-list"></div>
+        </div>
+        <div class="stats-section">
+          <div class="stats-sec-head"><span>⏱ 目標秒数別のズレ</span></div>
+          <div class="stats-mini-list" id="stats-duration-list"></div>
+        </div>
+      </div>
+
+      <div class="stats-section">
+        <div class="stats-sec-head">
+          <span>🎯 直近24回の着弾分布</span>
+          <span class="stats-sec-sub">←早 / 遅→</span>
+        </div>
+        <div class="stats-scatter-wrap">
+          <div class="stats-scatter-axis">
+            <span>-0.8s</span>
+            <span>0.00</span>
+            <span>+0.8s</span>
+          </div>
+          <div class="stats-scatter-track" id="stats-scatter-track">
+            <div class="stats-scatter-center"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-advice-box" id="stats-advice-box"></div>
+    </div>
+  </div>
+
   <!-- FLOATING TOOLTIP -->
   <div class="floating-tooltip" id="floating-tooltip" role="tooltip">
     <div class="tooltip-title">
@@ -474,11 +533,11 @@
     </div>
   </div>
 
-  <script defer src="js/data.js?v=12"></script>
-  <script defer src="js/engine.js?v=12"></script>
-  <script defer src="js/audio.js?v=12"></script>
-  <script defer src="js/effects.js?v=12"></script>
-  <script defer src="js/shateki.js?v=12"></script>
-  <script defer src="js/app.js?v=12"></script>
+  <script defer src="js/data.js?v=13"></script>
+  <script defer src="js/engine.js?v=13"></script>
+  <script defer src="js/audio.js?v=13"></script>
+  <script defer src="js/effects.js?v=13"></script>
+  <script defer src="js/shateki.js?v=13"></script>
+  <script defer src="js/app.js?v=13"></script>
 </body>
 </html>

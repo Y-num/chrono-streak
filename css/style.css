@@ -4420,3 +4420,237 @@ button {
   .preview-charm-pendulum img { width: 18px; height: 18px; }
   .preview-chain { height: 7px; }
 }
+
+/* ==================== MISS & TIMING ANALYTICS MODAL ==================== */
+.summary-tendency-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: rgba(0, 229, 255, 0.1);
+  border: 2px solid rgba(0, 229, 255, 0.48);
+  border-radius: 3px;
+  color: #e0f2fe;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #05070d;
+}
+
+.summary-tendency-bar:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #05070d;
+}
+
+.summary-tendency-cta {
+  flex-shrink: 0;
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 1px 6px;
+  background: rgba(0, 229, 255, 0.2);
+  border: 1px solid var(--cyan);
+  color: #a5f3fc;
+}
+
+.stats-modal-card {
+  max-width: 520px;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.stats-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.stats-kpi-cell {
+  background: #0b0e18;
+  border: 2px solid var(--border);
+  padding: 6px 4px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stats-kpi-label {
+  font-size: 9.5px;
+  color: var(--text-muted);
+}
+
+.stats-kpi-val {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.stats-section {
+  background: #0b0e18;
+  border: 2px solid var(--border);
+  padding: 7px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.stats-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.stats-sec-sub {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.stats-stacked-bar {
+  height: 14px;
+  background: #14192b;
+  border: 2px solid var(--border-strong);
+  display: flex;
+  overflow: hidden;
+}
+
+.stats-bar-seg {
+  height: 100%;
+  transition: width 0.2s ease;
+}
+.stats-bar-seg--early   { background: #38bdf8; }
+.stats-bar-seg--late    { background: #fb7185; }
+.stats-bar-seg--timeout { background: #ffb800; }
+
+.stats-miss-legend {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 10px;
+}
+
+.stats-leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-dim);
+}
+
+.stats-leg-dot {
+  width: 8px;
+  height: 8px;
+  border: 1px solid #090b10;
+  display: inline-block;
+}
+
+.stats-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.stats-mini-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stats-mini-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+.stats-mini-val {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.stats-scatter-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.stats-scatter-axis {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--text-muted);
+}
+
+.stats-scatter-track {
+  position: relative;
+  height: 26px;
+  background:
+    linear-gradient(90deg, rgba(56, 189, 248, 0.14) 0%, rgba(0, 230, 138, 0.14) 50%, rgba(251, 113, 133, 0.14) 100%);
+  border: 2px solid var(--border-strong);
+  overflow: hidden;
+}
+
+.stats-scatter-center {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--amber);
+  transform: translateX(-50%);
+}
+
+.stats-scatter-dot {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border: 1px solid #090b10;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.stats-scatter-dot--ok   { background: #00e68a; }
+.stats-scatter-dot--miss { background: #ff3355; box-shadow: 0 0 5px rgba(255, 51, 85, 0.75); }
+
+.stats-advice-box {
+  padding: 7px 9px;
+  background: rgba(255, 184, 0, 0.12);
+  border: 2px solid rgba(255, 184, 0, 0.55);
+  color: #fef3c7;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+@media (max-width: 880px) {
+  .stats-modal-card {
+    padding: 10px;
+    gap: 6px;
+  }
+  .stats-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .stats-kpi-val {
+    font-size: 12px;
+  }
+  .stats-two-col {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .stats-advice-box {
+    font-size: 10.5px;
+  }
+}

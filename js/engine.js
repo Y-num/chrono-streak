@@ -88,6 +88,247 @@
     return Data.PARTS.filter((p) => p.defaultUnlocked).map((p) => p.id);
   }
 
+  function createDefaultAnalytics() {
+    return {
+      totalAttempts: 0,
+      totalClears: 0,
+      totalMisses: 0,
+      earlyMisses: 0,
+      lateMisses: 0,
+      timeoutMisses: 0,
+      sumSignedDelta: 0,
+      sumAbsDelta: 0,
+      timedAttempts: 0,
+      byPhase: {
+        early: { attempts: 0, misses: 0 },
+        mid: { attempts: 0, misses: 0 },
+        late: { attempts: 0, misses: 0 },
+        trial: { attempts: 0, misses: 0 },
+      },
+      byDuration: {
+        short: { attempts: 0, misses: 0, sumDelta: 0 },
+        medium: { attempts: 0, misses: 0, sumDelta: 0 },
+        long: { attempts: 0, misses: 0, sumDelta: 0 },
+      },
+      recentAttempts: [],
+    };
+  }
+
+  function normalizeAnalytics(raw) {
+    const base = createDefaultAnalytics();
+    if (!raw || typeof raw !== 'object') return base;
+    const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+    const int0 = (v) => Math.max(0, Math.floor(num(v)));
+
+    base.totalAttempts = int0(raw.totalAttempts);
+    base.totalClears = int0(raw.totalClears);
+    base.totalMisses = int0(raw.totalMisses);
+    base.earlyMisses = int0(raw.earlyMisses);
+    base.lateMisses = int0(raw.lateMisses);
+    base.timeoutMisses = int0(raw.timeoutMisses);
+    base.sumSignedDelta = num(raw.sumSignedDelta);
+    base.sumAbsDelta = Math.max(0, num(raw.sumAbsDelta));
+    base.timedAttempts = int0(raw.timedAttempts);
+
+    if (raw.byPhase && typeof raw.byPhase === 'object') {
+      for (const k of ['early', 'mid', 'late', 'trial']) {
+        if (raw.byPhase[k]) {
+          base.byPhase[k] = {
+            attempts: int0(raw.byPhase[k].attempts),
+            misses: int0(raw.byPhase[k].misses),
+          };
+        }
+      }
+    }
+
+    if (raw.byDuration && typeof raw.byDuration === 'object') {
+      for (const k of ['short', 'medium', 'long']) {
+        if (raw.byDuration[k]) {
+          base.byDuration[k] = {
+            attempts: int0(raw.byDuration[k].attempts),
+            misses: int0(raw.byDuration[k].misses),
+            sumDelta: num(raw.byDuration[k].sumDelta),
+          };
+        }
+      }
+    }
+
+    if (Array.isArray(raw.recentAttempts)) {
+      base.recentAttempts = raw.recentAttempts
+        .slice(-24)
+        .filter((it) => it && typeof it === 'object')
+        .map((it) => ({
+          delta: round2(num(it.delta)),
+          rawDelta: round2(num(it.rawDelta)),
+          success: Boolean(it.success),
+          timedOut: Boolean(it.timedOut),
+          round: Math.max(1, int0(it.round) || 1),
+          target: round2(Math.max(0.5, num(it.target) || 3)),
+          isTrial: Boolean(it.isTrial),
+        }));
+    }
+
+    return base;
+  }
+
+  function recordAttemptAnalytics(meta, { res, roundConfig }) {
+    if (!meta || !res || !roundConfig) return;
+    if (!meta.analytics) meta.analytics = createDefaultAnalytics();
+    const an = meta.analytics;
+
+    const rawDelta = round2((res.rawElapsed || 0) - (roundConfig.target || 0));
+    const isMiss = !res.success;
+    const isTimeout = Boolean(res.timedOut);
+
+    an.totalAttempts += 1;
+    if (res.success) {
+      an.totalClears += 1;
+    } else {
+      an.totalMisses += 1;
+      if (isTimeout) an.timeoutMisses += 1;
+      else if (res.delta < 0) an.earlyMisses += 1;
+      else an.lateMisses += 1;
+    }
+
+    if (!isTimeout) {
+      an.timedAttempts += 1;
+      an.sumSignedDelta = round3(an.sumSignedDelta + rawDelta);
+      an.sumAbsDelta = round3(an.sumAbsDelta + Math.abs(rawDelta));
+    }
+
+    const r = roundConfig.round || 1;
+    const phaseKey = r <= 4 ? 'early' : r <= 10 ? 'mid' : 'late';
+    an.byPhase[phaseKey].attempts += 1;
+    if (isMiss) an.byPhase[phaseKey].misses += 1;
+    if (roundConfig.isTrial) {
+      an.byPhase.trial.attempts += 1;
+      if (isMiss) an.byPhase.trial.misses += 1;
+    }
+
+    const t = roundConfig.target || 3;
+    const durKey = t <= 2.5 ? 'short' : t <= 3.8 ? 'medium' : 'long';
+    an.byDuration[durKey].attempts += 1;
+    if (isMiss) an.byDuration[durKey].misses += 1;
+    if (!isTimeout) an.byDuration[durKey].sumDelta = round3(an.byDuration[durKey].sumDelta + rawDelta);
+
+    an.recentAttempts.push({
+      delta: round2(res.delta || 0),
+      rawDelta,
+      success: Boolean(res.success),
+      timedOut: isTimeout,
+      round: r,
+      target: round2(t),
+      isTrial: Boolean(roundConfig.isTrial),
+    });
+    if (an.recentAttempts.length > 24) {
+      an.recentAttempts.splice(0, an.recentAttempts.length - 24);
+    }
+  }
+
+  function summarizeAnalytics(meta) {
+    const an = normalizeAnalytics(meta && meta.analytics);
+    const clearRatePct = an.totalAttempts > 0 ? Math.round((an.totalClears / an.totalAttempts) * 100) : 0;
+    const avgSignedDelta = an.timedAttempts > 0 ? round3(an.sumSignedDelta / an.timedAttempts) : 0;
+    const avgAbsDelta = an.timedAttempts > 0 ? round3(an.sumAbsDelta / an.timedAttempts) : 0;
+
+    const earlyMissPct = an.totalMisses > 0 ? Math.round((an.earlyMisses / an.totalMisses) * 100) : 0;
+    const lateMissPct = an.totalMisses > 0 ? Math.round((an.lateMisses / an.totalMisses) * 100) : 0;
+    const timeoutMissPct = an.totalMisses > 0 ? Math.max(0, 100 - earlyMissPct - lateMissPct) : 0;
+
+    let biasLabel = 'データなし';
+    let biasColor = '#94a3b8';
+    if (an.timedAttempts > 0) {
+      if (avgSignedDelta <= -0.04) {
+        biasLabel = '⏪ 早押し傾向';
+        biasColor = '#38bdf8';
+      } else if (avgSignedDelta >= 0.04) {
+        biasLabel = '⏩ 遅押し傾向';
+        biasColor = '#fb7185';
+      } else {
+        biasLabel = '🎯 中央バランス';
+        biasColor = '#00e68a';
+      }
+    }
+
+    const phaseMeta = [
+      { id: 'early', label: '🟢 序盤(S1〜4)' },
+      { id: 'mid', label: '🔵 中盤(S5〜10)' },
+      { id: 'late', label: '🟣 終盤(S11〜)' },
+      { id: 'trial', label: '⚡ ギミック戦' },
+    ];
+    const phaseRows = phaseMeta.map((pm) => {
+      const b = an.byPhase[pm.id];
+      return {
+        ...pm,
+        attempts: b.attempts,
+        misses: b.misses,
+        missRatePct: b.attempts > 0 ? Math.round((b.misses / b.attempts) * 100) : 0,
+      };
+    });
+
+    const durMeta = [
+      { id: 'short', label: '短(〜2.5s)' },
+      { id: 'medium', label: '中(2.5〜3.8s)' },
+      { id: 'long', label: '長(3.8s〜)' },
+    ];
+    const durationRows = durMeta.map((dm) => {
+      const b = an.byDuration[dm.id];
+      const timedCnt = Math.max(0, b.attempts);
+      return {
+        ...dm,
+        attempts: b.attempts,
+        misses: b.misses,
+        avgDelta: timedCnt > 0 ? round2(b.sumDelta / timedCnt) : 0,
+      };
+    });
+
+    const trialRow = phaseRows.find((x) => x.id === 'trial');
+    let advice = 'まずは数ステージ遊んでタイミング傾向を集計しよう！';
+    if (an.totalAttempts >= 3) {
+      if (an.totalMisses === 0) {
+        advice = '🎉 ミスゼロで絶好調！このまま連続記録を伸ばそう！';
+      } else if (an.timeoutMisses >= Math.max(2, an.totalMisses * 0.4)) {
+        advice = '⌛ 時間切れが多め！目標直前で光る「🚨警告の蒼輪」や「🎵調律のメトロノーム」が効きます。';
+      } else if (an.earlyMisses >= an.lateMisses + 2 || earlyMissPct >= 62) {
+        advice = `⏪ 早押しミスが多め（${earlyMissPct}%）！少し長めに数えるか「⏪早撃ちの構え」がおすすめ！`;
+      } else if (an.lateMisses >= an.earlyMisses + 2 || lateMissPct >= 62) {
+        advice = `⏩ 遅押しミスが多め（${lateMissPct}%）！半拍早めに押すか「⏩粘り腰の呪印」がおすすめ！`;
+      } else if (trialRow && trialRow.misses >= 2 && trialRow.missRatePct >= 40) {
+        advice = '⚡ 5回毎ギミック戦でのミスが多め！「🎵調律のメトロノーム」で速度変化を無効化しよう！';
+      } else if (an.byDuration.long.misses >= 2 && an.byDuration.long.misses >= an.byDuration.short.misses + 1) {
+        advice = '⏱ 長い目標（3.8秒〜）でズレやすい傾向！「✨折り返しの閃光」や「🔔旅立ちの鐘」で刻もう！';
+      } else {
+        advice = '⚖️ 早押し・遅押しが半々！「⭕開拓者の外枠」や「🧲引力の磁石」でさらに安定度UP！';
+      }
+    }
+
+    return {
+      totalAttempts: an.totalAttempts,
+      totalClears: an.totalClears,
+      totalMisses: an.totalMisses,
+      clearRatePct,
+      earlyMisses: an.earlyMisses,
+      lateMisses: an.lateMisses,
+      timeoutMisses: an.timeoutMisses,
+      earlyMissPct,
+      lateMissPct,
+      timeoutMissPct,
+      avgSignedDelta,
+      avgAbsDelta,
+      biasLabel,
+      biasColor,
+      phaseRows,
+      durationRows,
+      recentAttempts: an.recentAttempts,
+      advice,
+    };
+  }
+
+  function resetAnalytics(meta) {
+    if (!meta) return;
+    meta.analytics = createDefaultAnalytics();
+  }
+
   function createDefaultMeta() {
     return {
       points: 0,
@@ -109,6 +350,7 @@
       totalJust: 0,
       bestErrorMs: null,
       totalRuns: 0,
+      analytics: createDefaultAnalytics(),
     };
   }
 
@@ -316,6 +558,7 @@
       totalJust: Number(raw.totalJust) || 0,
       bestErrorMs: raw.bestErrorMs === null || raw.bestErrorMs === undefined ? null : Number(raw.bestErrorMs),
       totalRuns: Number(raw.totalRuns) || 0,
+      analytics: normalizeAnalytics(raw.analytics),
     };
 
     // Retroactively grant any milestones already earned by bestStreak / totalJust / bestErrorMs!
@@ -1582,6 +1825,11 @@
     getActiveArchetypes,
     getDeckArchetypeSummary,
     getDefaultUnlockedPartIds,
+    createDefaultAnalytics,
+    normalizeAnalytics,
+    recordAttemptAnalytics,
+    summarizeAnalytics,
+    resetAnalytics,
     createDefaultMeta,
     normalizeMeta,
     getStarterSlotLimit,

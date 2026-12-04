@@ -166,6 +166,7 @@
     $('hud-life-pill').style.display = inPlay ? 'inline-flex' : 'none';
     $('hud-streak-pill').style.display = inPlay ? 'inline-flex' : 'none';
     $('btn-home').style.display = inPlay ? 'inline-flex' : 'none';
+    $('btn-stats').style.display = inPlay ? 'none' : 'inline-flex';
 
     if (inPlay) {
       $('hud-lives').textContent = String(state.run.lives);
@@ -2203,6 +2204,7 @@
     const run = state.run;
     const meta = state.meta;
 
+    Engine.recordAttemptAnalytics(meta, { res, roundConfig: state.roundConfig });
     run.stats.attempts += 1;
     run.stats.totalAbsError += res.absDelta;
     if (run.stats.bestError === null || res.absDelta < run.stats.bestError) {
@@ -2430,6 +2432,18 @@
       <div class="sum-stat"><span class="sum-stat-label">平均ズレ</span><span class="sum-stat-val" style="color:var(--mint)">${avgErrMs}ms</span></div>
     `;
 
+    const anSum = Engine.summarizeAnalytics(meta);
+    if (anSum.totalAttempts > 0) {
+      const biasSigned = `${anSum.avgSignedDelta >= 0 ? '+' : ''}${anSum.avgSignedDelta.toFixed(2)}s`;
+      const missHint =
+        anSum.totalMisses > 0
+          ? `早${anSum.earlyMissPct}% / 遅${anSum.lateMissPct}%`
+          : 'ミス0';
+      $('summary-tendency-text').innerHTML = `📊 <strong style="color:${anSum.biasColor};">${anSum.biasLabel}</strong>（平均 ${biasSigned}・${missHint}）`;
+    } else {
+      $('summary-tendency-text').textContent = '📊 失敗傾向・タイミング統計を見る';
+    }
+
     const nextGoals = Data.UNLOCK_MILESTONES.filter((m) => !meta.unlockedMilestones.includes(m.id)).slice(0, 1);
     const goalsEl = $('summary-next-goals');
     if (nextGoals.length > 0) {
@@ -2453,6 +2467,95 @@
       carried > 0 ? (consumed === 0 ? `▶ もう1回` : `▶ もう1回(-${consumed})`) : '▶ もう1回';
 
     switchScreen('summary');
+  }
+
+  // ==================== MISS & TIMING ANALYTICS MODAL ====================
+  function openStatsModal() {
+    renderStatsModal();
+    $('stats-modal').classList.add('is-open');
+  }
+
+  function renderStatsModal() {
+    const s = Engine.summarizeAnalytics(state.meta);
+    const signedStr = s.totalAttempts > 0 ? `${s.avgSignedDelta >= 0 ? '+' : ''}${s.avgSignedDelta.toFixed(2)}s` : '--';
+
+    $('stats-kpi-grid').innerHTML = `
+      <div class="stats-kpi-cell">
+        <span class="stats-kpi-label">累計試行</span>
+        <span class="stats-kpi-val">${s.totalAttempts}回</span>
+      </div>
+      <div class="stats-kpi-cell">
+        <span class="stats-kpi-label">成功率</span>
+        <span class="stats-kpi-val" style="color:var(--mint);">${s.totalAttempts > 0 ? `${s.clearRatePct}%` : '--'}</span>
+      </div>
+      <div class="stats-kpi-cell">
+        <span class="stats-kpi-label">平均ズレ</span>
+        <span class="stats-kpi-val" style="color:${s.biasColor};">${signedStr}</span>
+      </div>
+      <div class="stats-kpi-cell">
+        <span class="stats-kpi-label">押し方傾向</span>
+        <span class="stats-kpi-val" style="color:${s.biasColor};font-size:11px;">${s.biasLabel}</span>
+      </div>
+    `;
+
+    $('stats-miss-total').textContent = `累計 ${s.totalMisses}ミス`;
+    const missBar = $('stats-miss-bar');
+    if (s.totalMisses === 0) {
+      missBar.innerHTML = `<div class="stats-bar-seg" style="width:100%;background:rgba(255,255,255,0.08);"></div>`;
+    } else {
+      missBar.innerHTML = `
+        <div class="stats-bar-seg stats-bar-seg--early" style="width:${s.earlyMissPct}%;"></div>
+        <div class="stats-bar-seg stats-bar-seg--late" style="width:${s.lateMissPct}%;"></div>
+        <div class="stats-bar-seg stats-bar-seg--timeout" style="width:${s.timeoutMissPct}%;"></div>
+      `;
+    }
+
+    $('stats-miss-legend').innerHTML = `
+      <span class="stats-leg-item"><i class="stats-leg-dot" style="background:#38bdf8;"></i>⏪早押し <strong>${s.earlyMisses}</strong>(${s.earlyMissPct}%)</span>
+      <span class="stats-leg-item"><i class="stats-leg-dot" style="background:#fb7185;"></i>⏩遅押し <strong>${s.lateMisses}</strong>(${s.lateMissPct}%)</span>
+      <span class="stats-leg-item"><i class="stats-leg-dot" style="background:#ffb800;"></i>⌛時間切れ <strong>${s.timeoutMisses}</strong>(${s.timeoutMissPct}%)</span>
+    `;
+
+    $('stats-phase-list').innerHTML = s.phaseRows
+      .map(
+        (r) => `<div class="stats-mini-row">
+          <span>${r.label}</span>
+          <span class="stats-mini-val" style="color:${r.misses > 0 ? '#fda4af' : '#94a3b8'};">${
+            r.attempts > 0 ? `${r.misses}/${r.attempts} (${r.missRatePct}%)` : '--'
+          }</span>
+        </div>`
+      )
+      .join('');
+
+    $('stats-duration-list').innerHTML = s.durationRows
+      .map((r) => {
+        const dStr = `${r.avgDelta >= 0 ? '+' : ''}${r.avgDelta.toFixed(2)}s`;
+        const col = r.avgDelta <= -0.04 ? '#38bdf8' : r.avgDelta >= 0.04 ? '#fb7185' : '#00e68a';
+        return `<div class="stats-mini-row">
+          <span>${r.label}</span>
+          <span class="stats-mini-val">${
+            r.attempts > 0
+              ? `<span style="color:${col};">${dStr}</span> <span style="color:#fda4af;">(${r.misses}ミス)</span>`
+              : '--'
+          }</span>
+        </div>`;
+      })
+      .join('');
+
+    const track = $('stats-scatter-track');
+    const dotsHtml = s.recentAttempts
+      .map((a, idx) => {
+        const val = a.timedOut ? 0.8 : a.rawDelta;
+        const pct = Engine.clamp(50 + (val / 0.8) * 48, 3, 97);
+        const yPct = 26 + (idx % 3) * 24;
+        const cls = a.success ? 'stats-scatter-dot--ok' : 'stats-scatter-dot--miss';
+        const tip = `S${a.round}: ${a.timedOut ? '時間切れ' : `${val >= 0 ? '+' : ''}${val.toFixed(2)}s`} (${a.success ? '成功' : 'ミス'})`;
+        return `<span class="stats-scatter-dot ${cls}" style="left:${pct.toFixed(1)}%;top:${yPct}%;" title="${tip}"></span>`;
+      })
+      .join('');
+    track.innerHTML = `<div class="stats-scatter-center"></div>${dotsHtml}`;
+
+    $('stats-advice-box').textContent = `💡 ${s.advice}`;
   }
 
   // ==================== INPUT WIRING ====================
@@ -2665,6 +2768,26 @@
       switchScreen('title');
     });
 
+    $('btn-stats').addEventListener('click', () => {
+      Audio.playUiClick();
+      openStatsModal();
+    });
+    $('summary-tendency-bar').addEventListener('click', () => {
+      Audio.playUiClick();
+      openStatsModal();
+    });
+    $('btn-close-stats').addEventListener('click', () => $('stats-modal').classList.remove('is-open'));
+    $('stats-modal').addEventListener('click', (e) => {
+      if (e.target === $('stats-modal')) $('stats-modal').classList.remove('is-open');
+    });
+    $('btn-reset-stats').addEventListener('click', () => {
+      Engine.resetAnalytics(state.meta);
+      saveMeta();
+      Audio.playUiClick();
+      renderStatsModal();
+      showToast('🗑 統計データをリセットしました');
+    });
+
     $('btn-mute').addEventListener('click', () => {
       Audio.toggleMute();
       updateMuteButton();
@@ -2692,6 +2815,10 @@
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
 
+      if ($('stats-modal').classList.contains('is-open')) {
+        if (e.code === 'Escape') $('stats-modal').classList.remove('is-open');
+        return;
+      }
       if ($('guide-modal').classList.contains('is-open')) {
         if (e.code === 'Escape') $('guide-modal').classList.remove('is-open');
         return;
