@@ -1,0 +1,1158 @@
+(function (root) {
+  'use strict';
+
+  const Data = root.ChronoData;
+  const Engine = root.ChronoEngine;
+  const Audio = root.ChronoAudio;
+
+  function clamp(v, min, max) {
+    return Math.max(min, Math.min(max, v));
+  }
+
+  class ShatekiGame {
+    constructor() {
+      this.canvas = null;
+      this.ctx = null;
+      this.callbacks = {};
+      this.active = false;
+      this.rafId = null;
+      this.lastTs = 0;
+      this.time = 0;
+
+      this.width = 400;
+      this.height = 400;
+      this.dpr = 1;
+
+      this.slingshotImg = null;
+      this.spriteCache = new Map();
+
+      this.rows = [];
+      this.lastUnlockedCount = 0;
+      this.balls = [];
+      this.fallingTargets = [];
+      this.ricochets = [];
+      this.particles = [];
+      this.popups = [];
+      this.rings = [];
+      this.shakeTime = 0;
+      this.shakeMag = 0;
+      this.recoil = 0;
+
+      // Pull-back slingshot aiming state!
+      this.pointerId = null;
+      this.isPulling = false;
+      this.pullOriginX = 200;
+      this.pullOriginY = 300;
+      this.pullCurX = 200;
+      this.pullCurY = 300;
+      this.launchAngle = -Math.PI / 2; // Straight up default
+      this.pullPower = 0; // 0..1
+      this.pullValid = false;
+      this.keyAimMode = false;
+      this.keyPower = 0.78;
+      this.keys = new Set();
+
+      this._boundPointerDown = this._onPointerDown.bind(this);
+      this._boundPointerMove = this._onPointerMove.bind(this);
+      this._boundPointerUp = this._onPointerUp.bind(this);
+      this._boundPointerCancel = this._onPointerCancel.bind(this);
+      this._boundKeyDown = this._onKeyDown.bind(this);
+      this._boundKeyUp = this._onKeyUp.bind(this);
+      this._boundLoop = this._loop.bind(this);
+    }
+
+    init(canvas, callbacks = {}) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext('2d');
+      this.callbacks = callbacks;
+
+      const sling = new Image();
+      sling.src = 'assets/pixel/slingshot.png';
+      this.slingshotImg = sling;
+
+      canvas.addEventListener('pointerdown', this._boundPointerDown);
+      canvas.addEventListener('pointermove', this._boundPointerMove);
+      canvas.addEventListener('pointerup', this._boundPointerUp);
+      canvas.addEventListener('pointercancel', this._boundPointerCancel);
+      window.addEventListener('keydown', this._boundKeyDown);
+      window.addEventListener('keyup', this._boundKeyUp);
+    }
+
+    _getSprite(path) {
+      if (this.spriteCache.has(path)) return this.spriteCache.get(path);
+      const img = new Image();
+      img.src = path;
+      this.spriteCache.set(path, img);
+      return img;
+    }
+
+    resize() {
+      if (!this.canvas) return;
+      const parent = this.canvas.parentElement;
+      const rect = parent ? parent.getBoundingClientRect() : this.canvas.getBoundingClientRect();
+      const w = Math.max(260, Math.floor(rect.width));
+      const h = Math.max(220, Math.floor(rect.height));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      this.width = w;
+      this.height = h;
+      this.dpr = dpr;
+      this.canvas.width = Math.floor(w * dpr);
+      this.canvas.height = Math.floor(h * dpr);
+      this.canvas.style.width = `${w}px`;
+      this.canvas.style.height = `${h}px`;
+
+      this._layoutRowGeometry();
+    }
+
+    _getLayout() {
+      const W = this.width;
+      const H = this.height;
+      const awningH = clamp(Math.round(H * 0.075), 20, 32);
+      const bannerH = 22;
+      const slingZoneH = clamp(Math.round(H * 0.25), 76, 118);
+      const top = awningH + bannerH + 6;
+      const bottom = H - slingZoneH - 4;
+      const bandH = Math.max(48, (bottom - top) / 3);
+      const slingX = Math.round(W * 0.5);
+      const slingY = Math.round(H - slingZoneH * 0.54);
+      const maxPullDist = clamp(Math.round(H * 0.22), 56, 108);
+      return { W, H, awningH, bannerH, slingZoneH, top, bottom, bandH, slingX, slingY, maxPullDist };
+    }
+
+    _layoutRowGeometry() {
+      if (!this.rows.length) return;
+      const L = this._getLayout();
+      const specs = [
+        { dir: -1, scaleH: 0.82, speedRatio: 0.23, minSpd: 72, maxSpd: 185, label: '上段 SSR/UR!' },
+        { dir: 1, scaleH: 0.88, speedRatio: 0.15, minSpd: 50, maxSpd: 132, label: '中段 SR/SSR' },
+        { dir: -1, scaleH: 0.94, speedRatio: 0.095, minSpd: 34, maxSpd: 88, label: '下段 R/SR' },
+      ];
+
+      this.rows.forEach((row, idx) => {
+        const s = specs[idx];
+        const cardH = clamp(Math.round((L.bandH - 9) * s.scaleH), 42, 78);
+        const cardW = clamp(Math.round(cardH * 0.86), 38, 72);
+        const shelfY = Math.round(L.top + (idx + 1) * L.bandH - 5);
+        const count = row.items.length || 4;
+        // Generous gap between targets so players can thread straight shots to upper shelves!
+        const spacing = Math.max(cardW + 46, (L.W + cardW + 64) / count);
+        const trackLen = spacing * count;
+
+        row.dir = s.dir;
+        row.speed = clamp(L.W * s.speedRatio, s.minSpd, s.maxSpd);
+        row.cardW = cardW;
+        row.cardH = cardH;
+        row.shelfY = shelfY;
+        row.spacing = spacing;
+        row.trackLen = trackLen;
+        row.label = s.label;
+
+        row.items.forEach((it, i) => {
+          if (typeof it.pos !== 'number' || Number.isNaN(it.pos)) {
+            it.pos = i * spacing + (idx % 2 === 0 ? 18 : 54);
+          } else {
+            it.pos = ((it.pos % trackLen) + trackLen) % trackLen;
+          }
+        });
+      });
+    }
+
+    _preloadItemSprite(item) {
+      if (item.kind === 'charm' && item.charmTemplate) {
+        this._getSprite(`assets/pixel/charms/${item.charmTemplate.id}.png`);
+      } else if (item.part) {
+        this._getSprite(`assets/pixel/cards/${item.part.id}.png`);
+      }
+    }
+
+    refreshShelves(meta) {
+      const lineup = Engine.generateShelfLineup(meta);
+      this.rows = lineup.map((items, rowIdx) => ({
+        rowIdx,
+        dir: rowIdx === 1 ? 1 : -1,
+        speed: 90,
+        cardW: 52,
+        cardH: 58,
+        shelfY: 120 + rowIdx * 84,
+        spacing: 120,
+        trackLen: 600,
+        label: '',
+        items: items.map((item, i) => {
+          this._preloadItemSprite(item);
+          return {
+            uid: item.uid,
+            row: rowIdx,
+            kind: item.kind || 'card',
+            part: item.part || null,
+            charmTemplate: item.charmTemplate || null,
+            rarity: item.rarity || (item.part ? item.part.rarity : 'R'),
+            alive: true,
+            respawnTimer: 0,
+            popScale: 0.25,
+            pos: NaN,
+            slotIdx: i,
+          };
+        }),
+      }));
+      this._layoutRowGeometry();
+    }
+
+    start(meta) {
+      this.active = true;
+      this.isPulling = false;
+      this.pullValid = false;
+      this.pointerId = null;
+      this.keys.clear();
+      this.balls = [];
+      this.fallingTargets = [];
+      this.ricochets = [];
+      this.particles = [];
+      this.popups = [];
+      this.rings = [];
+
+      this.resize();
+      const unlockedCount = meta && meta.unlockedParts ? meta.unlockedParts.length : 0;
+      if (!this.rows.length || unlockedCount !== this.lastUnlockedCount) {
+        this.lastUnlockedCount = unlockedCount;
+        this.refreshShelves(meta);
+      } else {
+        this._layoutRowGeometry();
+      }
+
+      this.lastTs = performance.now();
+      cancelAnimationFrame(this.rafId);
+      this.rafId = requestAnimationFrame(this._boundLoop);
+    }
+
+    stop() {
+      this.active = false;
+      this.isPulling = false;
+      this.pullValid = false;
+      this.pointerId = null;
+      this.keys.clear();
+      if (this.rafId) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+    }
+
+    _canvasCoords(e) {
+      const rect = this.canvas.getBoundingClientRect();
+      return {
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top,
+      };
+    }
+
+    _computePullVector() {
+      const L = this._getLayout();
+      // Pull vector = current finger/mouse position minus drag origin
+      // Pulling DOWN & LEFT launches UP & RIGHT!
+      const rawDx = this.pullCurX - this.pullOriginX;
+      const rawDy = this.pullCurY - this.pullOriginY;
+      const dist = Math.hypot(rawDx, rawDy);
+
+      // Must pull backward (downward) at least 14px so accidental taps never misfire!
+      if (dist < 14 || rawDy < 8) {
+        this.pullValid = false;
+        this.pullPower = 0;
+        return;
+      }
+
+      // Opposite direction of pull!
+      const launchDx = -rawDx;
+      const launchDy = -rawDy;
+      let ang = Math.atan2(launchDy, launchDx); // -PI..0 is upward hemisphere
+      // Clamp launch angle between -162 deg (up-left) and -18 deg (up-right)
+      const minAng = (-162 * Math.PI) / 180;
+      const maxAng = (-18 * Math.PI) / 180;
+      ang = clamp(ang, minAng, maxAng);
+
+      this.launchAngle = ang;
+      this.pullPower = clamp((dist - 12) / L.maxPullDist, 0.12, 1.0);
+      this.pullValid = true;
+    }
+
+    _onPointerDown(e) {
+      if (!this.active) return;
+      e.preventDefault();
+      const pt = this._canvasCoords(e);
+      this.pointerId = e.pointerId;
+      this.isPulling = true;
+      this.keyAimMode = false;
+      this.pullOriginX = pt.x;
+      this.pullOriginY = pt.y;
+      this.pullCurX = pt.x;
+      this.pullCurY = pt.y;
+      this.pullValid = false;
+      this.pullPower = 0;
+
+      const meta = this.callbacks.getMeta ? this.callbacks.getMeta() : null;
+      if (meta && (meta.balls || 0) > 0) {
+        Audio.playSlingshotPull();
+      }
+
+      try {
+        this.canvas.setPointerCapture(e.pointerId);
+      } catch (_) {}
+    }
+
+    _onPointerMove(e) {
+      if (!this.active || !this.isPulling || e.pointerId !== this.pointerId) return;
+      const pt = this._canvasCoords(e);
+      this.pullCurX = pt.x;
+      this.pullCurY = pt.y;
+      this._computePullVector();
+    }
+
+    _onPointerUp(e) {
+      if (!this.active || !this.isPulling || e.pointerId !== this.pointerId) return;
+      e.preventDefault();
+      const pt = this._canvasCoords(e);
+      this.pullCurX = pt.x;
+      this.pullCurY = pt.y;
+      this._computePullVector();
+
+      const valid = this.pullValid;
+      const ang = this.launchAngle;
+      const pwr = this.pullPower;
+
+      this.isPulling = false;
+      this.pullValid = false;
+      this.pullPower = 0;
+      this.pointerId = null;
+
+      try {
+        this.canvas.releasePointerCapture(e.pointerId);
+      } catch (_) {}
+
+      if (valid) {
+        this.fireLinearShot(ang, pwr);
+      } else {
+        const L = this._getLayout();
+        this.popups.push({
+          x: L.W * 0.5,
+          y: L.slingY - 34,
+          text: '↓ 後ろに引っ張って角度をつけよう！',
+          sub: '',
+          color: '#fde68a',
+          life: 0.9,
+          maxLife: 0.9,
+        });
+      }
+    }
+
+    _onPointerCancel(e) {
+      if (e.pointerId === this.pointerId) {
+        this.isPulling = false;
+        this.pullValid = false;
+        this.pullPower = 0;
+        this.pointerId = null;
+      }
+    }
+
+    _onKeyDown(e) {
+      if (!this.active) return;
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) {
+        e.preventDefault();
+        this.keyAimMode = true;
+        this.keys.add(e.code);
+      } else if (e.code === 'Space' || e.code === 'Enter') {
+        if (document.querySelector('.modal-backdrop.is-open')) return;
+        e.preventDefault();
+        this.keyAimMode = true;
+        this.fireLinearShot(this.launchAngle, this.keyPower);
+      }
+    }
+
+    _onKeyUp(e) {
+      this.keys.delete(e.code);
+    }
+
+    fireLinearShot(angle, power) {
+      if (!this.active) return;
+      const consumed = this.callbacks.onConsumeBall ? this.callbacks.onConsumeBall() : true;
+      if (!consumed) {
+        this.shakeTime = 0.16;
+        this.shakeMag = 3;
+        return;
+      }
+
+      const L = this._getLayout();
+      const speed = 460 + clamp(power, 0.15, 1) * 480;
+      const vx = Math.cos(angle) * speed;
+      const vy = Math.sin(angle) * speed;
+
+      this.recoil = 1.0;
+      Audio.playSlingshotShoot();
+
+      this.balls.push({
+        x: L.slingX,
+        y: L.slingY - 12,
+        vx,
+        vy,
+        r: 7,
+        bounces: 0,
+        trail: [],
+      });
+    }
+
+    _pickReplacementItem(rowIdx) {
+      const meta = this.callbacks.getMeta ? this.callbacks.getMeta() : null;
+      const lineup = Engine.generateShelfLineup(meta);
+      const rowItems = lineup[rowIdx] || lineup[2];
+      const chosen = rowItems[Math.floor(Math.random() * rowItems.length)];
+      this._preloadItemSprite(chosen);
+      return chosen;
+    }
+
+    _getTargetRect(row, item) {
+      const cx = item.pos - row.cardW * 0.5;
+      const x = cx - row.cardW * 0.5;
+      const y = row.shelfY - row.cardH - 5;
+      return { x, y, w: row.cardW, h: row.cardH + 5, cx, cy: y + row.cardH * 0.5 };
+    }
+
+    _findTargetCollision(bx, by, br) {
+      // Check bottom shelf (row 2) -> mid (row 1) -> top (row 0) so foreground shelves block cleanly!
+      for (let rIdx = this.rows.length - 1; rIdx >= 0; rIdx--) {
+        const row = this.rows[rIdx];
+        for (const item of row.items) {
+          if (!item.alive) continue;
+          const rect = this._getTargetRect(row, item);
+          const closestX = clamp(bx, rect.x, rect.x + rect.w);
+          const closestY = clamp(by, rect.y, rect.y + rect.h);
+          const distSq = (bx - closestX) ** 2 + (by - closestY) ** 2;
+          if (distSq <= (br + 1) ** 2) {
+            return { row, item, rect };
+          }
+        }
+      }
+      return null;
+    }
+
+    _spawnSparks(x, y, color, count = 20) {
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+        const spd = 75 + Math.random() * 195;
+        this.particles.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 35,
+          size: Math.random() > 0.45 ? 5 : 3,
+          color: i % 4 === 0 ? '#ffffff' : color,
+          life: 0.42 + Math.random() * 0.26,
+          maxLife: 0.68,
+        });
+      }
+    }
+
+    _handleTargetHit(hit, ball) {
+      const { row, item, rect } = hit;
+      const rar = Data.RARITY[item.rarity || 'R'];
+
+      item.alive = false;
+      item.respawnTimer = 2.1;
+
+      this.fallingTargets.push({
+        x: rect.cx,
+        y: rect.cy,
+        w: row.cardW,
+        h: row.cardH,
+        kind: item.kind,
+        part: item.part,
+        charmTemplate: item.charmTemplate,
+        rarity: item.rarity,
+        vx: ball.vx * 0.22 + row.dir * 35,
+        vy: -155,
+        rot: 0,
+        vrot: (Math.random() > 0.5 ? 1 : -1) * 8.2,
+        alpha: 1,
+      });
+
+      this._spawnSparks(ball.x, ball.y, rar.color, item.rarity === 'UR' || item.kind === 'charm' ? 32 : 22);
+      this.rings.push({ x: ball.x, y: ball.y, r: 8, maxR: 56, color: rar.color, life: 0.32, maxLife: 0.32 });
+
+      if (item.kind === 'charm' && item.charmTemplate) {
+        this.popups.push({
+          x: clamp(ball.x, 82, this.width - 82),
+          y: Math.max(66, ball.y - 12),
+          text: `💍 ${item.charmTemplate.name} GET!`,
+          sub: `[${rar.label}] ランダム性能ロール!`,
+          color: rar.color,
+          life: 1.3,
+          maxLife: 1.3,
+        });
+        this.shakeTime = 0.28;
+        this.shakeMag = 6;
+        Audio.playTargetHit(item.rarity);
+        if (this.callbacks.onHitCharm) {
+          this.callbacks.onHitCharm(item.charmTemplate, item.rarity, row.rowIdx);
+        }
+      } else if (item.part) {
+        this.popups.push({
+          x: clamp(ball.x, 76, this.width - 76),
+          y: Math.max(66, ball.y - 12),
+          text: `GET! ${item.part.name}`,
+          sub: `[${rar.label}] カードBOX+1`,
+          color: rar.color,
+          life: 1.2,
+          maxLife: 1.2,
+        });
+        this.shakeTime = item.rarity === 'UR' || item.rarity === 'SSR' ? 0.26 : 0.16;
+        this.shakeMag = item.rarity === 'UR' ? 6.5 : 4;
+        Audio.playTargetHit(item.rarity);
+        if (this.callbacks.onHitCard) {
+          this.callbacks.onHitCard(item.part, row.rowIdx);
+        }
+      }
+    }
+
+    _update(dt) {
+      this.time += dt;
+      const L = this._getLayout();
+
+      // Keyboard angle/power adjustment
+      if (this.keys.size > 0) {
+        const minAng = (-162 * Math.PI) / 180;
+        const maxAng = (-18 * Math.PI) / 180;
+        if (this.keys.has('ArrowLeft') || this.keys.has('KeyA')) {
+          this.launchAngle = clamp(this.launchAngle - 1.55 * dt, minAng, maxAng);
+        }
+        if (this.keys.has('ArrowRight') || this.keys.has('KeyD')) {
+          this.launchAngle = clamp(this.launchAngle + 1.55 * dt, minAng, maxAng);
+        }
+        if (this.keys.has('ArrowUp') || this.keys.has('KeyW')) {
+          this.keyPower = clamp(this.keyPower + 0.85 * dt, 0.25, 1.0);
+        }
+        if (this.keys.has('ArrowDown') || this.keys.has('KeyS')) {
+          this.keyPower = clamp(this.keyPower - 0.85 * dt, 0.25, 1.0);
+        }
+      }
+
+      // Advance moving wooden shelves
+      for (const row of this.rows) {
+        for (const item of row.items) {
+          item.pos += row.dir * row.speed * dt;
+          if (item.pos > row.trackLen) item.pos -= row.trackLen;
+          if (item.pos < 0) item.pos += row.trackLen;
+
+          if (item.alive) {
+            if (item.popScale < 1) {
+              item.popScale = Math.min(1, item.popScale + dt * 4.5);
+            }
+          } else {
+            item.respawnTimer -= dt;
+            if (item.respawnTimer <= 0) {
+              const rep = this._pickReplacementItem(row.rowIdx);
+              item.kind = rep.kind || 'card';
+              item.part = rep.part || null;
+              item.charmTemplate = rep.charmTemplate || null;
+              item.rarity = rep.rarity || (rep.part ? rep.part.rarity : 'R');
+              item.alive = true;
+              item.popScale = 0.2;
+            }
+          }
+        }
+      }
+
+      // Sub-stepped linear ball flight + 1 wall bounce + live shelf collision!
+      const subSteps = 4;
+      const subDt = dt / subSteps;
+      for (let i = this.balls.length - 1; i >= 0; i--) {
+        const b = this.balls[i];
+        let done = false;
+
+        for (let step = 0; step < subSteps; step++) {
+          b.x += b.vx * subDt;
+          b.y += b.vy * subDt;
+
+          // Bank-shot bounce off side wooden pillars (up to 1 bank bounce!)
+          if (b.x <= 14 || b.x >= L.W - 14) {
+            b.x = clamp(b.x, 14, L.W - 14);
+            b.vx = -b.vx;
+            b.bounces += 1;
+            this._spawnSparks(b.x, b.y, '#c49a6c', 7);
+            Audio.playWoodClank();
+            if (b.bounces > 2) {
+              done = true;
+              break;
+            }
+          }
+
+          // Check straight-line target hit!
+          const hit = this._findTargetCollision(b.x, b.y, b.r);
+          if (hit) {
+            this._handleTargetHit(hit, b);
+            done = true;
+            break;
+          }
+
+          // Missed off top wooden awning
+          if (b.y < L.awningH + 4 || b.y > L.H + 30) {
+            this._spawnSparks(clamp(b.x, 16, L.W - 16), L.awningH + 8, '#c49a6c', 9);
+            this.ricochets.push({
+              x: clamp(b.x, 16, L.W - 16),
+              y: L.awningH + 10,
+              vx: -b.vx * 0.18,
+              vy: 90,
+              r: 5,
+              life: 0.45,
+            });
+            this.popups.push({
+              x: clamp(b.x, 52, L.W - 52),
+              y: L.awningH + 28,
+              text: 'コンッ…',
+              sub: '',
+              color: '#cbd5e1',
+              life: 0.55,
+              maxLife: 0.55,
+            });
+            Audio.playWoodClank();
+            if (this.callbacks.onMiss) this.callbacks.onMiss();
+            done = true;
+            break;
+          }
+        }
+
+        b.trail.push({ x: b.x, y: b.y });
+        if (b.trail.length > 7) b.trail.shift();
+
+        if (done) {
+          this.balls.splice(i, 1);
+        }
+      }
+
+      // Falling targets
+      for (let i = this.fallingTargets.length - 1; i >= 0; i--) {
+        const f = this.fallingTargets[i];
+        f.vy += 680 * dt;
+        f.x += f.vx * dt;
+        f.y += f.vy * dt;
+        f.rot += f.vrot * dt;
+        f.alpha -= dt * 1.45;
+        if (f.alpha <= 0 || f.y > L.H + 80) this.fallingTargets.splice(i, 1);
+      }
+
+      for (let i = this.ricochets.length - 1; i >= 0; i--) {
+        const rc = this.ricochets[i];
+        rc.vy += 580 * dt;
+        rc.x += rc.vx * dt;
+        rc.y += rc.vy * dt;
+        rc.life -= dt;
+        if (rc.life <= 0) this.ricochets.splice(i, 1);
+      }
+
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const p = this.particles[i];
+        p.vy += 420 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) this.particles.splice(i, 1);
+      }
+
+      for (let i = this.rings.length - 1; i >= 0; i--) {
+        const r = this.rings[i];
+        r.life -= dt;
+        const prog = 1 - Math.max(0, r.life / r.maxLife);
+        r.r = 8 + (r.maxR - 8) * prog;
+        if (r.life <= 0) this.rings.splice(i, 1);
+      }
+
+      for (let i = this.popups.length - 1; i >= 0; i--) {
+        const pop = this.popups[i];
+        pop.y -= 26 * dt;
+        pop.life -= dt;
+        if (pop.life <= 0) this.popups.splice(i, 1);
+      }
+
+      if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - dt);
+      if (this.recoil > 0) this.recoil = Math.max(0, this.recoil - dt * 7);
+    }
+
+    _drawBackground(ctx, L) {
+      ctx.fillStyle = '#231511';
+      ctx.fillRect(0, 0, L.W, L.H);
+
+      const plankH = 26;
+      for (let y = L.awningH; y < L.H - L.slingZoneH; y += plankH) {
+        ctx.fillStyle = Math.floor(y / plankH) % 2 === 0 ? '#2b1a14' : '#251611';
+        ctx.fillRect(0, y, L.W, plankH - 2);
+        ctx.fillStyle = '#180d0a';
+        ctx.fillRect(0, y + plankH - 2, L.W, 2);
+      }
+
+      // Side wooden bank-shot pillars
+      ctx.fillStyle = '#4c2c16';
+      ctx.fillRect(0, L.awningH, 10, L.H);
+      ctx.fillRect(L.W - 10, L.awningH, 10, L.H);
+      ctx.fillStyle = '#8b5a2b';
+      ctx.fillRect(8, L.awningH, 2, L.H);
+      ctx.fillRect(L.W - 10, L.awningH, 2, L.H);
+
+      const g1 = ctx.createRadialGradient(34, L.awningH + 22, 4, 34, L.awningH + 22, 90);
+      g1.addColorStop(0, 'rgba(255, 184, 0, 0.22)');
+      g1.addColorStop(1, 'rgba(255, 184, 0, 0)');
+      ctx.fillStyle = g1;
+      ctx.fillRect(0, L.awningH, 130, 120);
+
+      const g2 = ctx.createRadialGradient(L.W - 34, L.awningH + 22, 4, L.W - 34, L.awningH + 22, 90);
+      g2.addColorStop(0, 'rgba(255, 184, 0, 0.22)');
+      g2.addColorStop(1, 'rgba(255, 184, 0, 0)');
+      ctx.fillStyle = g2;
+      ctx.fillRect(L.W - 130, L.awningH, 130, 120);
+    }
+
+    _drawAwningAndBanner(ctx, L) {
+      const stripeW = clamp(Math.round(L.W / 12), 24, 42);
+      const count = Math.ceil(L.W / stripeW) + 1;
+      for (let i = 0; i < count; i++) {
+        const sx = i * stripeW;
+        ctx.fillStyle = i % 2 === 0 ? '#c82333' : '#fef3c7';
+        ctx.fillRect(sx, 0, stripeW, L.awningH - 4);
+        ctx.fillStyle = i % 2 === 0 ? '#8e1622' : '#d6c69c';
+        ctx.fillRect(sx, L.awningH - 4, stripeW, 4);
+      }
+      ctx.fillStyle = '#090b10';
+      ctx.fillRect(0, L.awningH, L.W, 2);
+
+      const by = L.awningH + 2;
+      ctx.fillStyle = 'rgba(11, 14, 24, 0.88)';
+      ctx.fillRect(10, by, L.W - 20, L.bannerH);
+      ctx.strokeStyle = this.pullValid ? '#ffb800' : 'rgba(255,255,255,0.22)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(11, by + 1, L.W - 22, L.bannerH - 2);
+
+      ctx.font = `bold ${L.W < 420 ? 10 : 11.5}px DotGothic16, monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      if (this.pullValid || this.keyAimMode) {
+        const degFromUp = Math.round(((this.launchAngle + Math.PI / 2) * 180) / Math.PI);
+        const pwrPct = Math.round((this.isPulling ? this.pullPower : this.keyPower) * 100);
+        ctx.fillStyle = '#fde68a';
+        ctx.fillText(
+          `🎯 角度 ${degFromUp >= 0 ? `+${degFromUp}` : degFromUp}° ／ パワー ${pwrPct}%（壁バウンドOK! 離して発射!）`,
+          L.W * 0.5,
+          by + L.bannerH * 0.5 + 1,
+          L.W - 30
+        );
+      } else {
+        ctx.fillStyle = '#a5f3fc';
+        ctx.fillText(
+          '👇 後ろ（下）に引っ張って角度を決め、離すと直線ショット！（💍チャームも出現！）',
+          L.W * 0.5,
+          by + L.bannerH * 0.5 + 1,
+          L.W - 30
+        );
+      }
+    }
+
+    _drawTargetItem(ctx, x, y, w, h, item, scale = 1) {
+      const rar = Data.RARITY[item.rarity || 'R'];
+      ctx.save();
+      ctx.translate(x + w * 0.5, y + h);
+      ctx.scale(scale, scale);
+      ctx.translate(-(w * 0.5), -h);
+
+      if (item.kind === 'charm' && item.charmTemplate) {
+        // Hanging rare collectible charm target on velvet jewel stand!
+        const sway = Math.sin(this.time * 4.2 + x * 0.04) * 0.09;
+        // Pedestal base
+        ctx.fillStyle = '#3b1528';
+        ctx.fillRect(Math.round(w * 0.14), h - 2, Math.round(w * 0.72), 7);
+        ctx.fillStyle = '#db2777';
+        ctx.fillRect(Math.round(w * 0.18), h - 3, Math.round(w * 0.64), 4);
+
+        // Glowing jewel backdrop
+        ctx.fillStyle = '#1b1030';
+        ctx.fillRect(2, 2, w - 4, h - 5);
+        ctx.fillStyle = `${rar.color}30`;
+        ctx.fillRect(4, 4, w - 8, h - 9);
+
+        // Sparkling double border
+        ctx.strokeStyle = rar.color;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(2, 2, w - 4, h - 5);
+
+        // Top charm badge
+        ctx.fillStyle = rar.color;
+        ctx.fillRect(2, 2, w - 4, 12);
+        ctx.fillStyle = '#090b10';
+        ctx.font = 'bold 8px DotGothic16, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`💍${rar.label}チャーム`, w * 0.5, 8.5, w - 6);
+
+        // Gently swaying pixel charm sprite
+        const sp = this._getSprite(`assets/pixel/charms/${item.charmTemplate.id}.png`);
+        const artSize = Math.max(24, Math.min(w - 8, h - 24));
+        ctx.save();
+        ctx.translate(w * 0.5, 14);
+        ctx.rotate(sway);
+        if (sp && sp.complete && sp.naturalWidth > 0) {
+          ctx.drawImage(sp, Math.round(-artSize * 0.5), 2, artSize, artSize);
+        } else {
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '22px sans-serif';
+          ctx.fillText(item.charmTemplate.icon, 0, artSize * 0.5);
+        }
+        ctx.restore();
+
+        // Bottom sparkle label
+        ctx.fillStyle = 'rgba(11, 8, 22, 0.9)';
+        ctx.fillRect(3, h - 14, w - 6, 11);
+        ctx.fillStyle = '#fde68a';
+        ctx.font = '8px DotGothic16, monospace';
+        ctx.fillText('ランダム装備', w * 0.5, h - 8.5, w - 8);
+      } else if (item.part) {
+        // Collectible Trading Card target on wooden stand!
+        const part = item.part;
+        ctx.fillStyle = '#3b210e';
+        ctx.fillRect(Math.round(w * 0.14), h - 1, Math.round(w * 0.72), 6);
+        ctx.fillStyle = '#8b5a2b';
+        ctx.fillRect(Math.round(w * 0.18), h - 2, Math.round(w * 0.64), 4);
+
+        // Foil card body
+        ctx.fillStyle = '#111629';
+        ctx.fillRect(0, 0, w, h - 2);
+        if (part.rarity === 'UR' || part.rarity === 'SSR') {
+          ctx.fillStyle = `${rar.color}24`;
+          ctx.fillRect(2, 2, w - 4, h - 6);
+          // Animated holo diagonal shimmer bar on SSR/UR cards!
+          const shine = ((this.time * 48 + x) % (w + h)) - h * 0.5;
+          ctx.fillStyle = 'rgba(255,255,255,0.16)';
+          ctx.fillRect(clamp(Math.round(shine), 2, w - 8), 2, 5, h - 6);
+        }
+
+        // Crisp collectible double pixel border
+        ctx.strokeStyle = rar.color;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(1, 1, w - 2, h - 4);
+        ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(3.5, 3.5, w - 7, h - 9);
+
+        // Collector header bar: Rarity + #No
+        const badgeW = part.rarity.length > 2 ? 23 : 17;
+        ctx.fillStyle = rar.color;
+        ctx.fillRect(2, 2, badgeW, 11);
+        ctx.fillStyle = '#090b10';
+        ctx.font = 'bold 8px Silkscreen, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(rar.label, 2 + badgeW * 0.5, 7.8);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '7.5px Silkscreen, monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(part.cardNo || '', w - 4, 8);
+
+        // Card sprite
+        const sp = this._getSprite(`assets/pixel/cards/${part.id}.png`);
+        const artSize = Math.max(20, Math.min(w - 10, h - 24));
+        const artX = Math.round((w - artSize) * 0.5);
+        const artY = Math.round(13 + (h - 27 - artSize) * 0.5);
+        if (sp && sp.complete && sp.naturalWidth > 0) {
+          ctx.drawImage(sp, artX, artY, artSize, artSize);
+        }
+
+        // Nameplate
+        ctx.fillStyle = 'rgba(7, 9, 16, 0.9)';
+        ctx.fillRect(2, h - 14, w - 4, 11);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = `${w < 48 ? 7.5 : 8.5}px DotGothic16, monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const shortName = part.name.length > 6 ? part.name.slice(0, 6) : part.name;
+        ctx.fillText(shortName, w * 0.5, h - 8.2, w - 6);
+      }
+
+      ctx.restore();
+    }
+
+    _drawShelvesAndTargets(ctx, L) {
+      for (const row of this.rows) {
+        const sy = row.shelfY;
+
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.fillRect(10, sy + 9, L.W - 20, 6);
+        ctx.fillStyle = '#5a3519';
+        ctx.fillRect(10, sy, L.W - 20, 10);
+        ctx.fillStyle = '#945f32';
+        ctx.fillRect(10, sy, L.W - 20, 3);
+        ctx.fillStyle = '#331c0b';
+        ctx.fillRect(10, sy + 8, L.W - 20, 2);
+
+        const step = 28;
+        const shift = (((this.time * row.speed * row.dir) % step) + step) % step;
+        ctx.fillStyle = 'rgba(255, 227, 130, 0.25)';
+        for (let bx = 14 + shift - step; bx < L.W - 14; bx += step) {
+          if (bx >= 12 && bx <= L.W - 18) ctx.fillRect(Math.round(bx), sy + 4, 6, 2);
+        }
+
+        ctx.fillStyle = row.rowIdx === 0 ? '#ffb800' : row.rowIdx === 1 ? '#00e5ff' : '#00e68a';
+        ctx.font = 'bold 8.5px DotGothic16, monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(row.label, 14, sy - row.cardH - 5 > L.top ? sy - row.cardH - 2 : sy - 2);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(10, L.awningH + L.bannerH + 2, L.W - 20, L.H);
+        ctx.clip();
+
+        for (const item of row.items) {
+          if (!item.alive) continue;
+          const r = this._getTargetRect(row, item);
+          if (r.x + r.w < 4 || r.x > L.W - 4) continue;
+          this._drawTargetItem(ctx, Math.round(r.x), Math.round(r.y), row.cardW, row.cardH, item, item.popScale);
+        }
+        ctx.restore();
+      }
+    }
+
+    _drawFallingTargets(ctx) {
+      for (const f of this.fallingTargets) {
+        ctx.save();
+        ctx.globalAlpha = clamp(f.alpha, 0, 1);
+        ctx.translate(f.x, f.y);
+        ctx.rotate(f.rot);
+        this._drawTargetItem(ctx, -f.w * 0.5, -f.h * 0.5, f.w, f.h, f, 1);
+        ctx.restore();
+      }
+    }
+
+    _drawSlingshotAndAim(ctx, L) {
+      const counterTop = L.H - L.slingZoneH + 10;
+      ctx.fillStyle = '#3c2110';
+      ctx.fillRect(0, counterTop, L.W, L.H - counterTop);
+      ctx.fillStyle = '#7c4c26';
+      ctx.fillRect(0, counterTop, L.W, 5);
+      ctx.fillStyle = '#180c06';
+      ctx.fillRect(0, counterTop + 5, L.W, 2);
+
+      const slingSize = clamp(Math.round(L.slingZoneH * 0.92), 64, 96);
+      const slingX = L.slingX;
+      const recoilShift = Math.round(this.recoil * 9);
+      const slingTopY = Math.round(L.slingY - slingSize * 0.36 - recoilShift);
+
+      // Draw pixel wooden slingshot frame
+      if (this.slingshotImg && this.slingshotImg.complete && this.slingshotImg.naturalWidth > 0) {
+        ctx.drawImage(this.slingshotImg, Math.round(slingX - slingSize * 0.5), slingTopY, slingSize, slingSize);
+      }
+
+      const aiming = this.pullValid || this.keyAimMode;
+      const pwr = this.isPulling ? this.pullPower : this.keyPower;
+      const forkLeftX = slingX - Math.round(slingSize * 0.24);
+      const forkRightX = slingX + Math.round(slingSize * 0.24);
+      const forkY = slingTopY + Math.round(slingSize * 0.24);
+
+      if (aiming) {
+        const stretchLen = 14 + pwr * 42;
+        const vib = pwr > 0.78 ? Math.sin(this.time * 55) * 1.3 : 0;
+        const pouchX = slingX - Math.cos(this.launchAngle) * stretchLen + vib;
+        const pouchY = L.slingY - 10 - Math.sin(this.launchAngle) * stretchLen;
+
+        // Short dotted straight-line launch guide (first ~120px ONLY — takes real angle judgment!)
+        const guideDots = 6;
+        const guideStep = 14 + pwr * 11;
+        for (let d = 1; d <= guideDots; d++) {
+          const gx = slingX + Math.cos(this.launchAngle) * (d * guideStep);
+          const gy = L.slingY - 12 + Math.sin(this.launchAngle) * (d * guideStep);
+          const alpha = 1 - d / (guideDots + 1.5);
+          ctx.fillStyle = '#090b10';
+          ctx.fillRect(Math.round(gx - 4), Math.round(gy - 4), 8, 8);
+          ctx.fillStyle = pwr > 0.78 ? `rgba(255, 184, 0, ${alpha})` : `rgba(0, 229, 255, ${alpha})`;
+          ctx.fillRect(Math.round(gx - 3), Math.round(gy - 3), 6, 6);
+        }
+
+        // Stretched crimson pixel rubber bands pulling backward!
+        ctx.strokeStyle = '#090b10';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(forkLeftX, forkY);
+        ctx.lineTo(pouchX, pouchY);
+        ctx.lineTo(forkRightX, forkY);
+        ctx.stroke();
+
+        ctx.strokeStyle = pwr > 0.78 ? '#ff4d6d' : '#dc2626';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(forkLeftX, forkY);
+        ctx.lineTo(pouchX, pouchY);
+        ctx.lineTo(forkRightX, forkY);
+        ctx.stroke();
+
+        // Steel pachinko ball seated in pulled-back leather pouch!
+        ctx.fillStyle = '#090b10';
+        ctx.beginPath();
+        ctx.arc(pouchX, pouchY, 9.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#cbd5e1';
+        ctx.beginPath();
+        ctx.arc(pouchX, pouchY, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(Math.round(pouchX - 3), Math.round(pouchY - 3), 3, 3);
+
+        // Compact power gauge next to slingshot
+        const barW = 72;
+        const barH = 8;
+        const bx = slingX + slingSize * 0.52;
+        const by = L.slingY + 8;
+        if (bx + barW < L.W - 8) {
+          ctx.fillStyle = '#090b10';
+          ctx.fillRect(bx, by, barW, barH);
+          ctx.fillStyle = pwr > 0.78 ? '#ffb800' : '#00e5ff';
+          ctx.fillRect(bx + 1, by + 1, Math.round((barW - 2) * pwr), barH - 2);
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(bx, by, barW, barH);
+        }
+      } else {
+        // Gentle pulsing downward-pull indicator right over slingshot when idle
+        const meta = this.callbacks.getMeta ? this.callbacks.getMeta() : null;
+        const ballCount = meta ? meta.balls || 0 : 0;
+        const pulse = 0.72 + 0.28 * Math.sin(this.time * 5.2);
+        ctx.save();
+        ctx.globalAlpha = pulse;
+        const bw = Math.min(L.W - 28, 286);
+        const bx = Math.round((L.W - bw) * 0.5);
+        const by = Math.round(counterTop - 28);
+        ctx.fillStyle = 'rgba(15, 19, 34, 0.92)';
+        ctx.fillRect(bx, by, bw, 22);
+        ctx.strokeStyle = ballCount > 0 ? '#00e5ff' : '#ffb800';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx, by, bw, 22);
+        ctx.fillStyle = ballCount > 0 ? '#a5f3fc' : '#fde68a';
+        ctx.font = 'bold 10.5px DotGothic16, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(
+          ballCount > 0 ? '👇 下に引っ張って角度をつけ、離すと発射！' : '⚪ 下のボタンで玉を買って引っ張ろう！',
+          L.W * 0.5,
+          by + 11
+        );
+        ctx.restore();
+      }
+    }
+
+    _drawBalls(ctx) {
+      for (const rc of this.ricochets) {
+        ctx.fillStyle = '#94a3b8';
+        ctx.beginPath();
+        ctx.arc(rc.x, rc.y, rc.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      for (const b of this.balls) {
+        for (let i = 0; i < b.trail.length; i++) {
+          const tr = b.trail[i];
+          const ratio = (i + 1) / (b.trail.length + 1);
+          ctx.fillStyle = `rgba(226, 232, 240, ${ratio * 0.42})`;
+          ctx.beginPath();
+          ctx.arc(tr.x, tr.y, b.r * ratio * 0.85, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = '#090b10';
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r + 1.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#cbd5e1';
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#64748b';
+        ctx.beginPath();
+        ctx.arc(b.x + 1.6, b.y + 1.6, b.r * 0.62, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(Math.round(b.x - 3), Math.round(b.y - 3), 3, 3);
+      }
+    }
+
+    _drawEffects(ctx) {
+      for (const r of this.rings) {
+        ctx.save();
+        ctx.globalAlpha = clamp(r.life / r.maxLife, 0, 1);
+        ctx.strokeStyle = r.color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      for (const p of this.particles) {
+        ctx.save();
+        ctx.globalAlpha = clamp(p.life / p.maxLife, 0, 1);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(Math.round(p.x - p.size * 0.5), Math.round(p.y - p.size * 0.5), p.size, p.size);
+        ctx.restore();
+      }
+
+      for (const pop of this.popups) {
+        ctx.save();
+        ctx.globalAlpha = clamp(pop.life / (pop.maxLife * 0.5), 0, 1);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = 'bold 12.5px DotGothic16, monospace';
+        ctx.fillStyle = '#090b10';
+        ctx.fillText(pop.text, Math.round(pop.x) + 2, Math.round(pop.y) + 2);
+        ctx.fillStyle = pop.color;
+        ctx.fillText(pop.text, Math.round(pop.x), Math.round(pop.y));
+        if (pop.sub) {
+          ctx.font = 'bold 9.5px Silkscreen, DotGothic16, monospace';
+          ctx.fillStyle = '#090b10';
+          ctx.fillText(pop.sub, Math.round(pop.x) + 1, Math.round(pop.y) + 14);
+          ctx.fillStyle = '#fef3c7';
+          ctx.fillText(pop.sub, Math.round(pop.x), Math.round(pop.y) + 13);
+        }
+        ctx.restore();
+      }
+    }
+
+    _render() {
+      const ctx = this.ctx;
+      if (!ctx) return;
+      const L = this._getLayout();
+
+      ctx.save();
+      ctx.scale(this.dpr, this.dpr);
+      ctx.imageSmoothingEnabled = false;
+
+      if (this.shakeTime > 0) {
+        ctx.translate(
+          Math.round((Math.random() - 0.5) * 2 * this.shakeMag),
+          Math.round((Math.random() - 0.5) * 2 * this.shakeMag)
+        );
+      }
+
+      this._drawBackground(ctx, L);
+      this._drawShelvesAndTargets(ctx, L);
+      this._drawFallingTargets(ctx);
+      this._drawAwningAndBanner(ctx, L);
+      this._drawSlingshotAndAim(ctx, L);
+      this._drawBalls(ctx);
+      this._drawEffects(ctx);
+
+      ctx.restore();
+    }
+
+    _loop(now) {
+      if (!this.active) return;
+      const dt = Math.min(0.05, Math.max(0, (now - this.lastTs) / 1000));
+      this.lastTs = now;
+      this._update(dt);
+      this._render();
+      this.rafId = requestAnimationFrame(this._boundLoop);
+    }
+  }
+
+  root.ChronoShateki = new ShatekiGame();
+})(typeof globalThis !== 'undefined' ? globalThis : window);

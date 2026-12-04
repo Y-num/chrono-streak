@@ -1,0 +1,10 @@
+{
+  "name": "CHRONO STREAK",
+  "short_name": "CHRONO STREAK",
+  "description": "ドット絵ストップウォッチ × 4択ローグライク × パチンコ射的",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0e101c",
+  "theme_color": "#111322"
+}

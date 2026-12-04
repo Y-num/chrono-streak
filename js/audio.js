@@ -1,0 +1,309 @@
+(function (root) {
+  'use strict';
+
+  class SoundEngine {
+    constructor() {
+      this.ctx = null;
+      this.muted = false;
+      try {
+        this.muted = localStorage.getItem('chrono_break_muted') === '1';
+      } catch (_) {}
+    }
+
+    ensure() {
+      if (this.muted) return null;
+      if (!this.ctx) {
+        const AudioCtx = root.AudioContext || root.webkitAudioContext;
+        if (!AudioCtx) return null;
+        this.ctx = new AudioCtx();
+      }
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      return this.ctx;
+    }
+
+    setMuted(m) {
+      this.muted = Boolean(m);
+      try {
+        localStorage.setItem('chrono_break_muted', this.muted ? '1' : '0');
+      } catch (_) {}
+    }
+
+    toggleMute() {
+      this.setMuted(!this.muted);
+      return this.muted;
+    }
+
+    _tone({ freq = 440, endFreq = null, duration = 0.08, type = 'sine', gain = 0.14, delay = 0 }) {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq !== null) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+      }
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(gain, now + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    playStart() {
+      // Crisp mechanical chronograph crown click
+      this._tone({ freq: 1320, endFreq: 760, duration: 0.045, type: 'triangle', gain: 0.16 });
+      this._tone({ freq: 440, endFreq: 880, duration: 0.06, type: 'sine', gain: 0.09, delay: 0.015 });
+    }
+
+    playTick(accent = false) {
+      this._tone({
+        freq: accent ? 1680 : 1080,
+        endFreq: accent ? 1100 : 720,
+        duration: 0.028,
+        type: 'triangle',
+        gain: accent ? 0.1 : 0.055,
+      });
+    }
+
+    playMetronome(strong = false) {
+      this._tone({
+        freq: strong ? 980 : 660,
+        endFreq: strong ? 740 : 520,
+        duration: 0.045,
+        type: 'sine',
+        gain: strong ? 0.13 : 0.08,
+      });
+    }
+
+    playSecondChime(secNumber = 1) {
+      // Ascending pentatonic chime per elapsed second (1s, 2s, 3s, 4s...)
+      const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+      const freq = scale[Math.min(scale.length - 1, Math.max(0, secNumber - 1))];
+      this._tone({ freq, duration: 0.14, type: 'triangle', gain: 0.13 });
+      this._tone({ freq: freq * 2, duration: 0.1, type: 'sine', gain: 0.05, delay: 0.015 });
+    }
+
+    playHalfwayFlash() {
+      this._tone({ freq: 1046.5, duration: 0.08, type: 'sine', gain: 0.13 });
+      this._tone({ freq: 1567.98, duration: 0.14, type: 'triangle', gain: 0.12, delay: 0.04 });
+    }
+
+    playApproachingBeep() {
+      this._tone({ freq: 880, endFreq: 960, duration: 0.09, type: 'sine', gain: 0.11 });
+    }
+
+    playModuleUnlock() {
+      const notes = [440, 554.37, 659.25, 880];
+      notes.forEach((n, i) => {
+        this._tone({ freq: n, duration: 0.2, type: 'triangle', gain: 0.12, delay: i * 0.045 });
+      });
+    }
+
+    playGachaCrank() {
+      // Realistic gachapon handle ratchet: "gacha-gacha-GACHAN!"
+      const clicks = [
+        { t: 0.0, f: 420, e: 210, g: 0.13 },
+        { t: 0.08, f: 480, e: 230, g: 0.14 },
+        { t: 0.16, f: 560, e: 260, g: 0.15 },
+        { t: 0.25, f: 640, e: 280, g: 0.16 },
+        { t: 0.36, f: 320, e: 140, g: 0.18 },
+        { t: 0.44, f: 880, e: 440, g: 0.14 },
+      ];
+      clicks.forEach((c) => {
+        this._tone({ freq: c.f, endFreq: c.e, duration: 0.055, type: 'square', gain: c.g * 0.6, delay: c.t });
+        this._tone({ freq: c.f * 1.5, endFreq: c.e, duration: 0.05, type: 'triangle', gain: c.g, delay: c.t });
+      });
+    }
+
+    playCapsuleDrop(delay = 0) {
+      // Hollow plastic capsule "koron-kon!" bounce in the chute
+      this._tone({ freq: 290, endFreq: 165, duration: 0.09, type: 'sine', gain: 0.17, delay });
+      this._tone({ freq: 410, endFreq: 260, duration: 0.065, type: 'triangle', gain: 0.11, delay: delay + 0.1 });
+      this._tone({ freq: 520, endFreq: 380, duration: 0.045, type: 'sine', gain: 0.07, delay: delay + 0.18 });
+    }
+
+    playGachaUpgrade() {
+      // Electric lightning fake-out upgrade! Silver -> SSR/UR!
+      const bolts = [320, 640, 480, 960, 720, 1440];
+      bolts.forEach((f, i) => {
+        this._tone({ freq: f, endFreq: f * 1.4, duration: 0.07, type: 'sawtooth', gain: 0.11, delay: i * 0.045 });
+      });
+      this._tone({ freq: 523.25, endFreq: 1567.98, duration: 0.32, type: 'triangle', gain: 0.15, delay: 0.22 });
+    }
+
+    playCapsuleCrack(rarity = 'R') {
+      // Crisp plastic shell snap "paka!" + rarity fanfare
+      this._tone({ freq: 1120, endFreq: 340, duration: 0.045, type: 'triangle', gain: 0.17 });
+      this.playGachaReveal(rarity);
+    }
+
+    playGachaSpin() {
+      this.playGachaCrank();
+    }
+
+    playGachaReveal(rarity = 'R') {
+      if (rarity === 'UR') {
+        this._tone({ freq: 110, endFreq: 55, duration: 0.3, type: 'sine', gain: 0.22 });
+        [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98].forEach((n, i) => {
+          this._tone({ freq: n, duration: 0.36, type: 'triangle', gain: 0.11, delay: i * 0.04 });
+        });
+      } else if (rarity === 'SSR') {
+        [587.33, 739.99, 880, 1174.66].forEach((n, i) => {
+          this._tone({ freq: n, duration: 0.28, type: 'triangle', gain: 0.12, delay: i * 0.045 });
+        });
+      } else if (rarity === 'SR') {
+        [523.25, 659.25, 783.99].forEach((n, i) => {
+          this._tone({ freq: n, duration: 0.2, type: 'triangle', gain: 0.12, delay: i * 0.045 });
+        });
+      } else {
+        this._tone({ freq: 523.25, duration: 0.12, type: 'triangle', gain: 0.12 });
+        this._tone({ freq: 659.25, duration: 0.16, type: 'sine', gain: 0.11, delay: 0.05 });
+      }
+    }
+
+    playBlindShutter() {
+      this._tone({ freq: 290, endFreq: 95, duration: 0.12, type: 'sawtooth', gain: 0.08 });
+      this._tone({ freq: 160, endFreq: 60, duration: 0.11, type: 'triangle', gain: 0.09, delay: 0.02 });
+    }
+
+    playLap(success) {
+      if (success) {
+        this._tone({ freq: 880, duration: 0.07, type: 'sine', gain: 0.14 });
+        this._tone({ freq: 1318.5, duration: 0.13, type: 'triangle', gain: 0.15, delay: 0.045 });
+      } else {
+        this._tone({ freq: 420, endFreq: 310, duration: 0.08, type: 'triangle', gain: 0.09 });
+      }
+    }
+
+    playSkill(skillId) {
+      if (skillId === 'peek') {
+        this._tone({ freq: 620, endFreq: 1480, duration: 0.16, type: 'sine', gain: 0.13 });
+        this._tone({ freq: 1240, endFreq: 1860, duration: 0.14, type: 'triangle', gain: 0.08, delay: 0.05 });
+      } else if (skillId === 'slowmo') {
+        this._tone({ freq: 520, endFreq: 130, duration: 0.32, type: 'sine', gain: 0.16 });
+        this._tone({ freq: 260, endFreq: 85, duration: 0.34, type: 'triangle', gain: 0.1, delay: 0.03 });
+      } else if (skillId === 'overdrive') {
+        this._tone({ freq: 220, endFreq: 660, duration: 0.18, type: 'sawtooth', gain: 0.11 });
+        this._tone({ freq: 440, endFreq: 1120, duration: 0.2, type: 'triangle', gain: 0.12, delay: 0.06 });
+      }
+    }
+
+    playGrade(grade) {
+      if (grade === 'JUST') {
+        // Radiant harmonic major-9th burst + deep sub impact
+        this._tone({ freq: 110, endFreq: 52, duration: 0.28, type: 'sine', gain: 0.24 });
+        const notes = [523.25, 659.25, 783.99, 1046.5, 1174.66];
+        notes.forEach((n, idx) => {
+          this._tone({ freq: n, duration: 0.36, type: 'triangle', gain: 0.11, delay: idx * 0.032 });
+        });
+      } else if (grade === 'PERFECT') {
+        this._tone({ freq: 140, endFreq: 65, duration: 0.18, type: 'sine', gain: 0.19 });
+        this._tone({ freq: 587.33, duration: 0.16, type: 'triangle', gain: 0.13, delay: 0.01 });
+        this._tone({ freq: 880, duration: 0.22, type: 'sine', gain: 0.14, delay: 0.05 });
+        this._tone({ freq: 1174.66, duration: 0.24, type: 'triangle', gain: 0.11, delay: 0.09 });
+      } else if (grade === 'GREAT') {
+        this._tone({ freq: 440, duration: 0.11, type: 'triangle', gain: 0.13 });
+        this._tone({ freq: 659.25, duration: 0.15, type: 'sine', gain: 0.12, delay: 0.04 });
+      } else if (grade === 'GOOD') {
+        this._tone({ freq: 392, duration: 0.1, type: 'triangle', gain: 0.11 });
+        this._tone({ freq: 493.88, duration: 0.1, type: 'sine', gain: 0.09, delay: 0.04 });
+      } else {
+        // MISS buzzer + thud
+        this._tone({ freq: 185, endFreq: 88, duration: 0.22, type: 'sawtooth', gain: 0.14 });
+        this._tone({ freq: 132, endFreq: 62, duration: 0.26, type: 'square', gain: 0.09, delay: 0.05 });
+      }
+    }
+
+    playRewind() {
+      this._tone({ freq: 240, endFreq: 960, duration: 0.18, type: 'sawtooth', gain: 0.1 });
+      this._tone({ freq: 420, endFreq: 1320, duration: 0.22, type: 'triangle', gain: 0.12, delay: 0.08 });
+    }
+
+    playDamageTaken() {
+      this._tone({ freq: 120, endFreq: 42, duration: 0.24, type: 'sawtooth', gain: 0.18 });
+    }
+
+    playCoin() {
+      this._tone({ freq: 987.77, duration: 0.07, type: 'sine', gain: 0.1 });
+      this._tone({ freq: 1318.51, duration: 0.14, type: 'sine', gain: 0.11, delay: 0.055 });
+    }
+
+    playVictory() {
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((n, i) => {
+        this._tone({ freq: n, duration: 0.24, type: 'triangle', gain: 0.13, delay: i * 0.07 });
+      });
+    }
+
+    playPhaseShift() {
+      this._tone({ freq: 180, endFreq: 520, duration: 0.24, type: 'sawtooth', gain: 0.11 });
+      this._tone({ freq: 260, endFreq: 780, duration: 0.28, type: 'sawtooth', gain: 0.11, delay: 0.14 });
+    }
+
+    playUiClick() {
+      this._tone({ freq: 720, endFreq: 520, duration: 0.035, type: 'triangle', gain: 0.08 });
+    }
+
+    playOneUp() {
+      // Classic upbeat 16-bit extra-life (1UP!) jingle
+      const notes = [659.25, 783.99, 1318.51, 1046.5, 1174.66, 1567.98];
+      notes.forEach((n, i) => {
+        this._tone({ freq: n, duration: 0.11, type: 'square', gain: 0.075, delay: i * 0.075 });
+        this._tone({ freq: n, duration: 0.13, type: 'triangle', gain: 0.11, delay: i * 0.075 });
+      });
+    }
+
+    playLifeLost() {
+      // Distinct life-down buzzer (lighter than full game-over)
+      this._tone({ freq: 320, endFreq: 190, duration: 0.11, type: 'sawtooth', gain: 0.11 });
+      this._tone({ freq: 210, endFreq: 115, duration: 0.16, type: 'square', gain: 0.08, delay: 0.09 });
+    }
+
+    playSlingshotPull() {
+      // Subtle rubber stretch tick
+      this._tone({ freq: 220, endFreq: 310, duration: 0.055, type: 'triangle', gain: 0.07 });
+    }
+
+    playSlingshotShoot() {
+      // Snappy elastic twang + high steel ball zip
+      this._tone({ freq: 190, endFreq: 680, duration: 0.075, type: 'triangle', gain: 0.16 });
+      this._tone({ freq: 520, endFreq: 1240, duration: 0.08, type: 'sine', gain: 0.09, delay: 0.02 });
+    }
+
+    playWoodClank() {
+      // Hollow wooden festival booth knock when missing a target
+      this._tone({ freq: 260, endFreq: 120, duration: 0.065, type: 'triangle', gain: 0.14 });
+      this._tone({ freq: 170, endFreq: 85, duration: 0.07, type: 'square', gain: 0.05, delay: 0.015 });
+    }
+
+    playTargetHit(rarity = 'R') {
+      // Crisp prize knockdown "PAKON!" + rarity chime
+      this._tone({ freq: 920, endFreq: 320, duration: 0.05, type: 'square', gain: 0.11 });
+      this._tone({ freq: 540, endFreq: 210, duration: 0.07, type: 'triangle', gain: 0.15, delay: 0.01 });
+      if (rarity === 'UR') {
+        [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98].forEach((n, i) => {
+          this._tone({ freq: n, duration: 0.28, type: 'triangle', gain: 0.11, delay: 0.03 + i * 0.04 });
+        });
+      } else if (rarity === 'SSR') {
+        [587.33, 739.99, 880, 1174.66].forEach((n, i) => {
+          this._tone({ freq: n, duration: 0.24, type: 'triangle', gain: 0.12, delay: 0.03 + i * 0.045 });
+        });
+      } else if (rarity === 'SR') {
+        [523.25, 659.25, 880].forEach((n, i) => {
+          this._tone({ freq: n, duration: 0.18, type: 'triangle', gain: 0.11, delay: 0.03 + i * 0.045 });
+        });
+      } else {
+        this._tone({ freq: 659.25, duration: 0.11, type: 'triangle', gain: 0.11, delay: 0.03 });
+        this._tone({ freq: 880, duration: 0.15, type: 'sine', gain: 0.1, delay: 0.08 });
+      }
+    }
+  }
+
+  root.ChronoAudio = new SoundEngine();
+})(typeof globalThis !== 'undefined' ? globalThis : window);

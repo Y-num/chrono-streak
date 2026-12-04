@@ -1,0 +1,1431 @@
+(function (root) {
+  'use strict';
+
+  const Data = root.ChronoData;
+
+  function clamp(v, min, max) {
+    return Math.max(min, Math.min(max, v));
+  }
+
+  function round2(n) {
+    return Math.round(n * 100) / 100;
+  }
+
+  function round3(n) {
+    return Math.round(n * 1000) / 1000;
+  }
+
+  function randInt(min, max, rng = Math.random) {
+    return Math.floor(rng() * (max - min + 1)) + min;
+  }
+
+  function formatTime(sec) {
+    const clamped = Math.max(0, sec);
+    const centis = Math.round(clamped * 100);
+    const whole = Math.floor(centis / 100);
+    const frac = centis % 100;
+    return `${String(whole).padStart(2, '0')}.${String(frac).padStart(2, '0')}`;
+  }
+
+  function formatDelta(delta) {
+    const r = round2(delta);
+    if (Math.abs(r) < 0.005) return '±0.00秒';
+    const sign = r > 0 ? '+' : '-';
+    return `${sign}${Math.abs(r).toFixed(2)}秒`;
+  }
+
+  // ==================== PERSISTENT META, SLEEVES, CARD BOX & EQUIPMENT BOX ====================
+  function getDefaultUnlockedPartIds() {
+    return Data.PARTS.filter((p) => p.defaultUnlocked).map((p) => p.id);
+  }
+
+  function createDefaultMeta() {
+    return {
+      points: 0,
+      balls: 0,
+      freeTickets: 0,
+      totalShatekiHits: 0,
+      totalShotsFired: 0,
+      unlockedMilestones: [],
+      unlockedParts: getDefaultUnlockedPartIds(),
+      stock: {}, // Card Box: { [partId]: number }
+      deckSlots: [
+        { partId: null, sleeve: null },
+        { partId: null, sleeve: null },
+      ],
+      starterDeck: [], // Synced mirror of equipped partIds for convenience
+      charmBox: [], // Equipment Box: [{ uid, templateId, rarity, name, stats, createdAt }]
+      equippedCharms: [], // Max 2: [{ uid, angleDeg }]
+      bestStreak: 0,
+      totalJust: 0,
+      bestErrorMs: null,
+      totalRuns: 0,
+    };
+  }
+
+  function getStarterSlotLimit(meta) {
+    let slots = Data.SHATEKI_CONFIG.baseStarterSlots || 2;
+    if (!meta || !Array.isArray(meta.unlockedMilestones)) return slots;
+    for (const m of Data.UNLOCK_MILESTONES) {
+      if (m.starterSlots && meta.unlockedMilestones.includes(m.id)) {
+        slots = Math.max(slots, m.starterSlots);
+      }
+    }
+    return slots;
+  }
+
+  function getInitialLivesForMeta(meta) {
+    let lives = Data.SHATEKI_CONFIG.initialLives || 3;
+    if (meta && Array.isArray(meta.unlockedMilestones)) {
+      for (const m of Data.UNLOCK_MILESTONES) {
+        if (m.bonusInitialLives && meta.unlockedMilestones.includes(m.id)) {
+          lives += m.bonusInitialLives;
+        }
+      }
+    }
+    return Math.min(Data.SHATEKI_CONFIG.maxLives, lives);
+  }
+
+  function getUnlockedSleeveCounts(meta) {
+    let guard = 0;
+    let gold = 0;
+    let gold_guard = 0;
+    if (meta && Array.isArray(meta.unlockedMilestones)) {
+      for (const m of Data.UNLOCK_MILESTONES) {
+        if (!meta.unlockedMilestones.includes(m.id)) continue;
+        if (m.guardSleeves) guard = Math.max(guard, m.guardSleeves);
+        if (m.goldSleeves) gold = Math.max(gold, m.goldSleeves);
+        if (m.goldGuardSleeves) gold_guard = Math.max(gold_guard, m.goldGuardSleeves);
+      }
+    }
+    return { guard, gold, gold_guard };
+  }
+
+  function getUsedSleeveCounts(meta) {
+    const used = { guard: 0, gold: 0, gold_guard: 0 };
+    if (!meta || !Array.isArray(meta.deckSlots)) return used;
+    for (const s of meta.deckSlots) {
+      if (s && s.sleeve && used[s.sleeve] !== undefined) {
+        used[s.sleeve] += 1;
+      }
+    }
+    return used;
+  }
+
+  function getStockCount(meta, partId) {
+    if (!meta || !meta.stock) return 0;
+    return Math.max(0, Math.floor(meta.stock[partId] || 0));
+  }
+
+  function getTotalStockCount(meta) {
+    if (!meta || !meta.stock) return 0;
+    return Object.values(meta.stock).reduce((sum, n) => sum + Math.max(0, Math.floor(n || 0)), 0);
+  }
+
+  function getEquippedCountInDeck(meta, partId) {
+    if (!meta || !Array.isArray(meta.deckSlots)) return 0;
+    let c = 0;
+    for (const s of meta.deckSlots) {
+      if (s && s.partId === partId) c++;
+    }
+    return c;
+  }
+
+  function syncStarterDeckWithStock(meta) {
+    const slotLimit = getStarterSlotLimit(meta);
+    const unlockedSleeves = getUnlockedSleeveCounts(meta);
+    const sleeveUsed = { guard: 0, gold: 0, gold_guard: 0 };
+    const cardUsed = {};
+
+    if (!Array.isArray(meta.deckSlots)) {
+      meta.deckSlots = [];
+      if (Array.isArray(meta.starterDeck)) {
+        for (const pid of meta.starterDeck) {
+          meta.deckSlots.push({ partId: pid, sleeve: null });
+        }
+      }
+    }
+
+    const nextSlots = [];
+    for (let i = 0; i < slotLimit; i++) {
+      const raw = meta.deckSlots[i] || { partId: null, sleeve: null };
+      let sleeve = raw.sleeve && Data.SLEEVE_TYPES[raw.sleeve] ? raw.sleeve : null;
+      if (sleeve) {
+        if (sleeveUsed[sleeve] < unlockedSleeves[sleeve]) {
+          sleeveUsed[sleeve] += 1;
+        } else {
+          sleeve = null;
+        }
+      }
+
+      let partId = raw.partId && Data.PART_MAP[raw.partId] ? raw.partId : null;
+      if (partId) {
+        const part = Data.PART_MAP[partId];
+        const stockAvail = getStockCount(meta, partId);
+        const cur = cardUsed[partId] || 0;
+        if (cur < stockAvail && cur < part.maxLv) {
+          cardUsed[partId] = cur + 1;
+        } else {
+          partId = null;
+        }
+      }
+
+      nextSlots.push({ partId, sleeve });
+    }
+
+    meta.deckSlots = nextSlots;
+    meta.starterDeck = nextSlots.filter((s) => s.partId).map((s) => s.partId);
+    return meta.starterDeck;
+  }
+
+  function syncEquippedCharms(meta) {
+    if (!Array.isArray(meta.charmBox)) meta.charmBox = [];
+    if (!Array.isArray(meta.equippedCharms)) meta.equippedCharms = [];
+    const byUid = new Map(meta.charmBox.map((c) => [c.uid, c]));
+    const seen = new Set();
+    const clean = [];
+    for (const eq of meta.equippedCharms) {
+      if (!eq || !byUid.has(eq.uid) || seen.has(eq.uid)) continue;
+      if (clean.length >= Data.SHATEKI_CONFIG.maxEquippedCharms) break;
+      seen.add(eq.uid);
+      const deg = ((Number(eq.angleDeg) || 0) % 360 + 360) % 360;
+      clean.push({ uid: eq.uid, angleDeg: Math.round(deg) });
+    }
+    meta.equippedCharms = clean;
+    return clean;
+  }
+
+  function normalizeMeta(raw) {
+    const base = createDefaultMeta();
+    if (!raw || typeof raw !== 'object') return base;
+
+    const unlockedMilestones = Array.isArray(raw.unlockedMilestones)
+      ? Array.from(new Set(raw.unlockedMilestones))
+      : [];
+
+    const unlockedSet = new Set(base.unlockedParts);
+    if (Array.isArray(raw.unlockedParts)) {
+      for (const id of raw.unlockedParts) {
+        if (Data.PART_MAP[id]) unlockedSet.add(id);
+      }
+    }
+    for (const mId of unlockedMilestones) {
+      const m = Data.UNLOCK_MILESTONES.find((x) => x.id === mId);
+      if (m && m.unlockParts) {
+        for (const pid of m.unlockParts) unlockedSet.add(pid);
+      }
+    }
+
+    const stock = {};
+    if (raw.stock && typeof raw.stock === 'object') {
+      for (const [id, count] of Object.entries(raw.stock)) {
+        if (Data.PART_MAP[id] && Number(count) > 0) {
+          stock[id] = Math.floor(Number(count));
+        }
+      }
+    }
+
+    const charmBox = [];
+    if (Array.isArray(raw.charmBox)) {
+      for (const c of raw.charmBox) {
+        if (c && c.uid && Data.CHARM_TEMPLATE_MAP[c.templateId] && Array.isArray(c.stats)) {
+          charmBox.push({
+            uid: String(c.uid),
+            templateId: c.templateId,
+            rarity: Data.RARITY[c.rarity] ? c.rarity : 'R',
+            name: String(c.name || Data.CHARM_TEMPLATE_MAP[c.templateId].name),
+            stats: c.stats.filter((s) => s && Data.CHARM_STAT_DEFS[s.type] && Number(s.value) > 0),
+          });
+        }
+      }
+    }
+
+    let deckSlots = null;
+    if (Array.isArray(raw.deckSlots)) {
+      deckSlots = raw.deckSlots.map((s) => ({
+        partId: s && s.partId ? s.partId : null,
+        sleeve: s && s.sleeve ? s.sleeve : null,
+      }));
+    } else if (Array.isArray(raw.starterDeck)) {
+      deckSlots = raw.starterDeck.map((pid) => ({ partId: pid, sleeve: null }));
+    }
+
+    const meta = {
+      points: Math.max(0, Math.floor(Number(raw.points) || 0)),
+      balls: Math.max(0, Math.floor(Number(raw.balls) || 0)),
+      freeTickets: Math.max(0, Math.floor(Number(raw.freeTickets) || 0)),
+      totalShatekiHits: Math.max(0, Math.floor(Number(raw.totalShatekiHits) || 0)),
+      totalShotsFired: Math.max(0, Math.floor(Number(raw.totalShotsFired) || 0)),
+      unlockedMilestones,
+      unlockedParts: Array.from(unlockedSet),
+      stock,
+      deckSlots: deckSlots || [],
+      starterDeck: [],
+      charmBox,
+      equippedCharms: Array.isArray(raw.equippedCharms) ? [...raw.equippedCharms] : [],
+      bestStreak: Number(raw.bestStreak) || 0,
+      totalJust: Number(raw.totalJust) || 0,
+      bestErrorMs: raw.bestErrorMs === null || raw.bestErrorMs === undefined ? null : Number(raw.bestErrorMs),
+      totalRuns: Number(raw.totalRuns) || 0,
+    };
+
+    syncStarterDeckWithStock(meta);
+    syncEquippedCharms(meta);
+    return meta;
+  }
+
+  function equipStockCardToDeck(meta, partId, preferredSlotIdx = null) {
+    syncStarterDeckWithStock(meta);
+    const part = Data.PART_MAP[partId];
+    if (!part) return { ok: false, reason: 'invalid' };
+
+    const inStock = getStockCount(meta, partId);
+    const equipped = getEquippedCountInDeck(meta, partId);
+    if (equipped >= inStock) {
+      return { ok: false, reason: 'no_stock', message: '在庫が足りません（射的で景品を落とそう！）' };
+    }
+    if (equipped >= part.maxLv) {
+      return { ok: false, reason: 'max_lv', message: `このカードは最大 Lv.${part.maxLv} まで持ち込めます` };
+    }
+
+    let targetIdx = -1;
+    if (
+      preferredSlotIdx !== null &&
+      preferredSlotIdx >= 0 &&
+      preferredSlotIdx < meta.deckSlots.length &&
+      !meta.deckSlots[preferredSlotIdx].partId
+    ) {
+      targetIdx = preferredSlotIdx;
+    } else {
+      targetIdx = meta.deckSlots.findIndex((s) => !s.partId);
+    }
+
+    if (targetIdx === -1) {
+      return { ok: false, reason: 'slots_full', message: `持ち込み枠がいっぱいです（最大${meta.deckSlots.length}枠）` };
+    }
+
+    meta.deckSlots[targetIdx].partId = partId;
+    syncStarterDeckWithStock(meta);
+    return { ok: true, slotIndex: targetIdx };
+  }
+
+  function removeDeckSlot(meta, slotIndex) {
+    syncStarterDeckWithStock(meta);
+    if (slotIndex < 0 || slotIndex >= meta.deckSlots.length) return false;
+    meta.deckSlots[slotIndex].partId = null;
+    syncStarterDeckWithStock(meta);
+    return true;
+  }
+
+  function setSlotSleeve(meta, slotIndex, sleeveType) {
+    syncStarterDeckWithStock(meta);
+    if (slotIndex < 0 || slotIndex >= meta.deckSlots.length) return { ok: false, reason: 'invalid_slot' };
+    if (sleeveType === null) {
+      meta.deckSlots[slotIndex].sleeve = null;
+      return { ok: true, sleeve: null };
+    }
+    if (!Data.SLEEVE_TYPES[sleeveType]) return { ok: false, reason: 'invalid_sleeve' };
+
+    const unlocked = getUnlockedSleeveCounts(meta)[sleeveType] || 0;
+    const usedElsewhere = meta.deckSlots.reduce(
+      (sum, s, i) => sum + (i !== slotIndex && s.sleeve === sleeveType ? 1 : 0),
+      0
+    );
+    if (usedElsewhere >= unlocked) {
+      return {
+        ok: false,
+        reason: 'no_sleeve',
+        message: `${Data.SLEEVE_TYPES[sleeveType].name}の空きがありません（連続クリア実績で解放！）`,
+      };
+    }
+    meta.deckSlots[slotIndex].sleeve = sleeveType;
+    return { ok: true, sleeve: sleeveType };
+  }
+
+  function cycleSlotSleeve(meta, slotIndex) {
+    syncStarterDeckWithStock(meta);
+    if (slotIndex < 0 || slotIndex >= meta.deckSlots.length) return { ok: false };
+    const unlocked = getUnlockedSleeveCounts(meta);
+    const current = meta.deckSlots[slotIndex].sleeve;
+    const order = [null, 'guard', 'gold', 'gold_guard'];
+    const startIdx = order.indexOf(current);
+
+    for (let step = 1; step <= order.length; step++) {
+      const cand = order[(startIdx + step) % order.length];
+      if (cand === null) {
+        meta.deckSlots[slotIndex].sleeve = null;
+        return { ok: true, sleeve: null };
+      }
+      const usedElsewhere = meta.deckSlots.reduce(
+        (sum, s, i) => sum + (i !== slotIndex && s.sleeve === cand ? 1 : 0),
+        0
+      );
+      if (usedElsewhere < (unlocked[cand] || 0)) {
+        meta.deckSlots[slotIndex].sleeve = cand;
+        return { ok: true, sleeve: cand };
+      }
+    }
+    return { ok: false, message: 'まだスリーブが未解放です（3連続クリアでガードスリーブ解放！）' };
+  }
+
+  function autoFillStarterDeck(meta) {
+    syncStarterDeckWithStock(meta);
+    const order = { UR: 4, SSR: 3, SR: 2, R: 1 };
+    const entries = Object.entries(meta.stock || {})
+      .filter(([id, cnt]) => Data.PART_MAP[id] && cnt > 0)
+      .map(([id, cnt]) => ({ part: Data.PART_MAP[id], cnt }))
+      .sort((a, b) => order[b.part.rarity] - order[a.part.rarity] || b.cnt - a.cnt);
+
+    for (const s of meta.deckSlots) s.partId = null;
+    for (let i = 0; i < meta.deckSlots.length && i < entries.length; i++) {
+      meta.deckSlots[i].partId = entries[i].part.id;
+    }
+    syncStarterDeckWithStock(meta);
+    return meta.starterDeck;
+  }
+
+  // ==================== RANDOM-STAT CHARM GENERATOR & EQUIPMENT BOX ====================
+  function rollRandomCharm({ rarity = null, templateId = null, shelfRow = 1, rng = Math.random } = {}) {
+    // Higher shelf row (0 = top) yields much rarer drops!
+    let finalRarity = rarity;
+    if (!finalRarity) {
+      const r = rng();
+      if (shelfRow === 0) {
+        finalRarity = r < 0.28 ? 'UR' : r < 0.78 ? 'SSR' : 'SR';
+      } else if (shelfRow === 1) {
+        finalRarity = r < 0.08 ? 'UR' : r < 0.36 ? 'SSR' : r < 0.82 ? 'SR' : 'R';
+      } else {
+        finalRarity = r < 0.02 ? 'UR' : r < 0.14 ? 'SSR' : r < 0.48 ? 'SR' : 'R';
+      }
+    }
+
+    const tpl =
+      (templateId && Data.CHARM_TEMPLATE_MAP[templateId]) ||
+      Data.CHARM_TEMPLATES[Math.floor(rng() * Data.CHARM_TEMPLATES.length)];
+
+    const statCount =
+      finalRarity === 'UR'
+        ? 3
+        : finalRarity === 'SSR'
+        ? rng() < 0.45
+          ? 3
+          : 2
+        : finalRarity === 'SR'
+        ? 2
+        : 1;
+
+    const allDefs = Object.values(Data.CHARM_STAT_DEFS);
+    const eligible = allDefs.filter((d) => {
+      if (!d.ranges[finalRarity]) return false;
+      return true;
+    });
+
+    const stats = [];
+    const chosenTypes = new Set();
+
+    // Favor template's theme stat first if eligible for this rarity!
+    const themeDef = Data.CHARM_STAT_DEFS[tpl.themeStat];
+    if (themeDef && themeDef.ranges[finalRarity] && (finalRarity === 'UR' || finalRarity === 'SSR' || rng() < 0.65)) {
+      const [lo, hi] = themeDef.ranges[finalRarity];
+      stats.push({ type: themeDef.type, value: randInt(lo, hi, rng) });
+      chosenTypes.add(themeDef.type);
+    }
+
+    // Fill remaining stats without duplicates
+    let guardLoop = 0;
+    while (stats.length < statCount && guardLoop < 30) {
+      guardLoop++;
+      const pool = eligible.filter((d) => !chosenTypes.has(d.type));
+      if (!pool.length) break;
+      const pick = pool[Math.floor(rng() * pool.length)];
+      // Rare-only stats (startLife/startRewind) have extra rarity weighting on SSR
+      if (pick.rareOnly && finalRarity === 'SSR' && rng() > 0.45) continue;
+      const [lo, hi] = pick.ranges[finalRarity];
+      stats.push({ type: pick.type, value: randInt(lo, hi, rng) });
+      chosenTypes.add(pick.type);
+    }
+
+    const prefixes = Data.CHARM_PREFIXES[finalRarity] || ['輝く'];
+    const prefix = prefixes[Math.floor(rng() * prefixes.length)];
+    const uid = `ch_${Date.now().toString(36)}_${Math.floor(rng() * 1e6).toString(36)}`;
+
+    return {
+      uid,
+      templateId: tpl.id,
+      rarity: finalRarity,
+      name: `${prefix}${tpl.name}`,
+      stats,
+    };
+  }
+
+  function formatCharmStat(stat) {
+    const def = Data.CHARM_STAT_DEFS[stat.type];
+    return def ? def.format(stat.value) : `${stat.type}:${stat.value}`;
+  }
+
+  function awardShatekiCharm(meta, { rarity = null, templateId = null, shelfRow = 1, rng = Math.random } = {}) {
+    const charm = rollRandomCharm({ rarity, templateId, shelfRow, rng });
+    if (!Array.isArray(meta.charmBox)) meta.charmBox = [];
+    meta.charmBox.unshift(charm);
+    meta.totalShatekiHits = (meta.totalShatekiHits || 0) + 1;
+    return charm;
+  }
+
+  function equipCharm(meta, charmUid, angleDeg = null) {
+    syncEquippedCharms(meta);
+    const charm = meta.charmBox.find((c) => c.uid === charmUid);
+    if (!charm) return { ok: false, reason: 'not_found' };
+
+    const existing = meta.equippedCharms.find((e) => e.uid === charmUid);
+    if (existing) {
+      if (angleDeg !== null) {
+        existing.angleDeg = Math.round(((angleDeg % 360) + 360) % 360);
+      }
+      return { ok: true, equipped: existing };
+    }
+
+    if (meta.equippedCharms.length >= Data.SHATEKI_CONFIG.maxEquippedCharms) {
+      return { ok: false, reason: 'full', message: 'チャームは最大2個まで装備できます（先に外してね）' };
+    }
+
+    const defaultAngles = [45, 315];
+    const deg =
+      angleDeg !== null
+        ? Math.round(((angleDeg % 360) + 360) % 360)
+        : defaultAngles[meta.equippedCharms.length % defaultAngles.length];
+
+    const entry = { uid: charmUid, angleDeg: deg };
+    meta.equippedCharms.push(entry);
+    return { ok: true, equipped: entry };
+  }
+
+  function unequipCharm(meta, charmUid) {
+    syncEquippedCharms(meta);
+    const before = meta.equippedCharms.length;
+    meta.equippedCharms = meta.equippedCharms.filter((e) => e.uid !== charmUid);
+    return meta.equippedCharms.length !== before;
+  }
+
+  function moveEquippedCharm(meta, charmUid, angleDeg) {
+    syncEquippedCharms(meta);
+    const entry = meta.equippedCharms.find((e) => e.uid === charmUid);
+    if (!entry) return false;
+    entry.angleDeg = Math.round(((Number(angleDeg) % 360) + 360) % 360);
+    return true;
+  }
+
+  function dismantleCharm(meta, charmUid) {
+    syncEquippedCharms(meta);
+    const idx = meta.charmBox.findIndex((c) => c.uid === charmUid);
+    if (idx === -1) return { ok: false };
+    const charm = meta.charmBox[idx];
+    meta.equippedCharms = meta.equippedCharms.filter((e) => e.uid !== charmUid);
+    meta.charmBox.splice(idx, 1);
+    const pt = Data.CHARM_DISMANTLE_PT[charm.rarity] || 10;
+    meta.points = (meta.points || 0) + pt;
+    return { ok: true, charm, ptGained: pt };
+  }
+
+  function computeEquippedCharmBonuses(meta) {
+    const out = {
+      safeWindowSec: 0,
+      magnetSec: 0,
+      ptPct: 0,
+      slowPct: 0,
+      justBonusPt: 0,
+      shatekiBallChance: 0,
+      startRewind: 0,
+      startLife: 0,
+      charms: [],
+    };
+    if (!meta || !Array.isArray(meta.equippedCharms) || !Array.isArray(meta.charmBox)) return out;
+    const byUid = new Map(meta.charmBox.map((c) => [c.uid, c]));
+    for (const eq of meta.equippedCharms) {
+      const c = byUid.get(eq.uid);
+      if (!c) continue;
+      out.charms.push({ charm: c, angleDeg: eq.angleDeg });
+      for (const st of c.stats || []) {
+        if (st.type === 'safeWindowMs') out.safeWindowSec = round3(out.safeWindowSec + st.value / 1000);
+        else if (st.type === 'magnetMs') out.magnetSec = round3(out.magnetSec + st.value / 1000);
+        else if (st.type === 'ptPct') out.ptPct += st.value;
+        else if (st.type === 'slowPct') out.slowPct += st.value;
+        else if (st.type === 'justBonusPt') out.justBonusPt += st.value;
+        else if (st.type === 'shatekiBallChance') out.shatekiBallChance = Math.min(90, out.shatekiBallChance + st.value);
+        else if (st.type === 'startRewind') out.startRewind += st.value;
+        else if (st.type === 'startLife') out.startLife += st.value;
+      }
+    }
+    return out;
+  }
+
+  function getUnlockConditionForPart(partId) {
+    const m = Data.UNLOCK_MILESTONES.find((x) => x.unlockParts && x.unlockParts.includes(partId));
+    return m ? m.conditionText : '初期から解放済み';
+  }
+
+  function evaluateUnlocks(run, meta) {
+    const newlyUnlocked = [];
+    for (const m of Data.UNLOCK_MILESTONES) {
+      if (meta.unlockedMilestones.includes(m.id)) continue;
+      if (m.check(run, meta)) {
+        meta.unlockedMilestones.push(m.id);
+        if (m.unlockParts) {
+          for (const pid of m.unlockParts) {
+            if (!meta.unlockedParts.includes(pid)) {
+              meta.unlockedParts.push(pid);
+            }
+          }
+        }
+        if (m.bonusPt) {
+          meta.points = (meta.points || 0) + m.bonusPt;
+        }
+        newlyUnlocked.push(m);
+      }
+    }
+    syncStarterDeckWithStock(meta);
+    return newlyUnlocked;
+  }
+
+  // ==================== RUN START (INITIAL LIVES + SLEEVED DECK + CHARMS) ====================
+  function createNewRun(meta = null, { consumeDeck = true } = {}) {
+    const parts = {};
+    const goldParts = {}; // { [partId]: numberOfGoldCopies } -> each gold copy gives 5x effect!
+    let rewindCharges = 0;
+    const carriedIn = [];
+    let guardedCount = 0;
+    let goldCount = 0;
+    let goldToggleInstruments = 0;
+
+    if (meta) {
+      syncStarterDeckWithStock(meta);
+      syncEquippedCharms(meta);
+      for (const slot of meta.deckSlots) {
+        const pid = slot.partId;
+        if (!pid) continue;
+        const avail = getStockCount(meta, pid);
+        const part = Data.PART_MAP[pid];
+        if (!part || avail <= 0) continue;
+
+        const sleeveDef = slot.sleeve ? Data.SLEEVE_TYPES[slot.sleeve] : null;
+        const shouldConsume = consumeDeck && (!sleeveDef || sleeveDef.consumesStock);
+        const isGold = Boolean(sleeveDef && sleeveDef.effectMult >= 5);
+
+        if (shouldConsume) {
+          meta.stock[pid] = Math.max(0, avail - 1);
+          if (meta.stock[pid] === 0) delete meta.stock[pid];
+        }
+        if (sleeveDef && !sleeveDef.consumesStock) {
+          guardedCount += 1;
+        }
+
+        parts[pid] = Math.min(part.maxLv, (parts[pid] || 0) + 1);
+        if (isGold) {
+          goldParts[pid] = (goldParts[pid] || 0) + 1;
+          goldCount += 1;
+          if (part.maxLv === 1 && pid !== 'eco_golden_all') {
+            goldToggleInstruments += 1;
+          }
+        }
+        if (pid === 'ast_rewind') {
+          rewindCharges += isGold ? 5 : 1;
+        }
+        carriedIn.push({ partId: pid, sleeve: slot.sleeve || null });
+      }
+      if (consumeDeck) {
+        syncStarterDeckWithStock(meta);
+      }
+    }
+
+    const charmBonus = computeEquippedCharmBonuses(meta);
+    rewindCharges += charmBonus.startRewind;
+
+    const baseLives = getInitialLivesForMeta(meta);
+    const startLives = Math.min(Data.SHATEKI_CONFIG.maxLives, baseLives + charmBonus.startLife);
+
+    return {
+      round: 1,
+      lives: startLives,
+      initialLives: startLives,
+      lifeStreak: 0,
+      streak: 0,
+      maxStreak: 0,
+      stagesCleared: 0,
+      runPointsEarned: 0,
+      rewindCharges,
+      parts,
+      goldParts,
+      goldToggleInstruments,
+      charmBonus,
+      carriedIn,
+      guardedCount,
+      goldCount,
+      stagePicks: 0,
+      stats: {
+        attempts: 0,
+        totalAbsError: 0,
+        bestError: null,
+        justCount: 0,
+        rewindsTriggered: 0,
+        livesGained: 0,
+        bestSinglePt: 0,
+        blindStreak: 0,
+        maxBlindStreak: 0,
+      },
+    };
+  }
+
+  function applyLifeOnClear(run) {
+    run.streak += 1;
+    run.stagesCleared += 1;
+    if (run.streak > run.maxStreak) run.maxStreak = run.streak;
+
+    run.lifeStreak += 1;
+    let gainedLife = false;
+    const req = Data.SHATEKI_CONFIG.streakForExtraLife || 3;
+    if (run.lifeStreak >= req) {
+      run.lifeStreak = 0;
+      if (run.lives < Data.SHATEKI_CONFIG.maxLives) {
+        run.lives += 1;
+        run.stats.livesGained = (run.stats.livesGained || 0) + 1;
+        gainedLife = true;
+      }
+    }
+    return { gainedLife, lives: run.lives, lifeStreak: run.lifeStreak };
+  }
+
+  function applyLifeOnMiss(run) {
+    if (run.rewindCharges > 0) {
+      run.rewindCharges -= 1;
+      run.stats.rewindsTriggered = (run.stats.rewindsTriggered || 0) + 1;
+      return { usedRewind: true, gameOver: false, lives: run.lives };
+    }
+    run.lives = Math.max(0, run.lives - 1);
+    run.streak = 0;
+    run.lifeStreak = 0;
+    run.stats.blindStreak = 0;
+    return {
+      usedRewind: false,
+      gameOver: run.lives <= 0,
+      lives: run.lives,
+    };
+  }
+
+  function getPartLevel(run, partId) {
+    if (!run || !run.parts) return 0;
+    return run.parts[partId] || 0;
+  }
+
+  /**
+   * Effective power of a part in this run:
+   * Normal copy = +1 power. Each Gold / Gold Guard sleeved copy = +5 power (+4 extra on top of base 1)!
+   */
+  function getPartEffectivePower(run, partId) {
+    const lv = getPartLevel(run, partId);
+    if (lv <= 0) return 0;
+    const goldCopies = (run && run.goldParts && run.goldParts[partId]) || 0;
+    return lv + goldCopies * 4;
+  }
+
+  function hasPart(run, partId) {
+    return getPartLevel(run, partId) > 0;
+  }
+
+  function isGoldPart(run, partId) {
+    return Boolean(run && run.goldParts && run.goldParts[partId] > 0);
+  }
+
+  function getMagnetAssist(run) {
+    const partMag = getPartEffectivePower(run, 'ast_magnet') * 0.025;
+    const charmMag = (run && run.charmBonus && run.charmBonus.magnetSec) || 0;
+    return round3(partMag + charmMag);
+  }
+
+  function getPeekConfig(run) {
+    const pow = getPartEffectivePower(run, 'mod_peek_unit');
+    if (pow <= 0) return { unlocked: false, charges: 0, duration: 0 };
+    const gold = isGoldPart(run, 'mod_peek_unit');
+    return {
+      unlocked: true,
+      charges: gold ? Math.min(9, 4 + Math.floor(pow / 2)) : Math.min(3, 1 + Math.floor((pow - 1) / 2)),
+      duration: round2(0.32 + (pow - 1) * 0.16),
+    };
+  }
+
+  function getSlowmoConfig(run) {
+    const pow = getPartEffectivePower(run, 'mod_slowmo_unit');
+    if (pow <= 0) return { unlocked: false, charges: 0, duration: 0 };
+    const gold = isGoldPart(run, 'mod_slowmo_unit');
+    return {
+      unlocked: true,
+      charges: gold ? 5 : 1,
+      duration: round2(1.1 + (pow - 1) * 0.45),
+    };
+  }
+
+  function getBaseWindowForRound(round, run) {
+    const brakePow = getPartEffectivePower(run, 'ast_shrink_brake');
+    const brakeFactor = Math.min(0.92, brakePow * 0.2);
+    const effStep = Math.max(0, round - 1) * (1 - brakeFactor);
+    const raw = 0.5 * Math.pow(0.91, effStep);
+    return Math.max(0.01, round2(raw));
+  }
+
+  function getEffectiveWindows(round, run) {
+    const base = getBaseWindowForRound(round, run);
+    const nextBase = getBaseWindowForRound(round + 1, run);
+    const wideBonus = round3(getPartEffectivePower(run, 'ast_wide_bezel') * 0.035);
+    const earlyExtra = round3(getPartEffectivePower(run, 'ast_early_pad') * 0.05);
+    const lateExtra = round3(getPartEffectivePower(run, 'ast_late_pad') * 0.05);
+    const charmSafe = (run && run.charmBonus && run.charmBonus.safeWindowSec) || 0;
+    const goldInstSafe = ((run && run.goldToggleInstruments) || 0) * 0.05;
+
+    const early = round2(base + wideBonus + earlyExtra + charmSafe + goldInstSafe);
+    const late = round2(base + wideBonus + lateExtra + charmSafe + goldInstSafe);
+    const nextEarly = round2(nextBase + wideBonus + earlyExtra + charmSafe + goldInstSafe);
+    const nextLate = round2(nextBase + wideBonus + lateExtra + charmSafe + goldInstSafe);
+
+    return {
+      base,
+      nextBase,
+      early,
+      late,
+      nextEarly,
+      nextLate,
+      isSymmetric: Math.abs(early - late) < 0.005,
+    };
+  }
+
+  function generateRoundConfig(round, run, rng = Math.random) {
+    let target;
+    if (round === 1) {
+      target = 3.0;
+    } else if (round <= 4) {
+      const steps = [2.0, 2.5, 3.0, 3.5, 4.0];
+      target = steps[Math.floor(rng() * steps.length)];
+    } else if (rng() < 0.16) {
+      const special = [2.22, 2.77, 3.14, 3.33, 3.77, 4.44];
+      target = special[Math.floor(rng() * special.length)];
+    } else {
+      const raw = 1.8 + rng() * 3.0;
+      target = round2(Math.round(raw * 20) / 20);
+    }
+
+    const isTrial = round > 0 && round % 5 === 0;
+    let trial = null;
+    let baseSpeed = 1.0;
+    let speedMode = 'constant';
+    let speedStart = 1.0;
+    let speedEnd = 1.0;
+    let waveAmp = 0;
+    let jamAt = null;
+    let countdown = false;
+
+    if (isTrial) {
+      const tierIdx = Math.floor(round / 5) - 1;
+      trial = Data.TRIALS[tierIdx % Data.TRIALS.length];
+      const g = trial.gimmick;
+      if (g.type === 'speed') baseSpeed = g.value;
+      else if (g.type === 'countdown') countdown = true;
+      else if (g.type === 'ramp') {
+        speedMode = 'ramp';
+        speedStart = g.start;
+        speedEnd = g.end;
+      } else if (g.type === 'jam') {
+        jamAt = round2(target * g.ratio);
+      } else if (g.type === 'wave') {
+        speedMode = 'wave';
+        waveAmp = g.amp;
+      }
+    }
+
+    return {
+      round,
+      target,
+      splitTarget: round2(target / 2),
+      isTrial,
+      trial,
+      baseSpeed,
+      speedMode,
+      speedStart,
+      speedEnd,
+      waveAmp,
+      jamAt,
+      countdown,
+      timeoutAt: round2(target + 3.2),
+    };
+  }
+
+  function computeClockSpeed(roundConfig, elapsed, run, activeEffects) {
+    let speed = roundConfig.baseSpeed || 1.0;
+    if (roundConfig.speedMode === 'ramp') {
+      const progress = clamp(elapsed / roundConfig.target, 0, 1.3);
+      speed =
+        roundConfig.speedStart +
+        (roundConfig.speedEnd - roundConfig.speedStart) * Math.min(1, progress);
+    } else if (roundConfig.speedMode === 'wave') {
+      speed = 1.0 + Math.sin(elapsed * 3.8) * roundConfig.waveAmp;
+    }
+
+    const slowPow = getPartEffectivePower(run, 'ast_time_slow');
+    const charmSlowPct = (run && run.charmBonus && run.charmBonus.slowPct) || 0;
+    const totalSlowPct = Math.min(58, slowPow * 8 + charmSlowPct);
+    if (totalSlowPct > 0) {
+      speed *= 1 - totalSlowPct / 100;
+    }
+
+    if (activeEffects && activeEffects.slowmoRemaining > 0) {
+      speed *= 0.45;
+    }
+    return clamp(speed, 0.22, 2.5);
+  }
+
+  function formatDisplayValue(roundConfig, elapsed, precision) {
+    if (precision === 'hidden') return '--.--';
+    let value = elapsed;
+    let neg = false;
+    if (roundConfig.countdown) {
+      const rem = roundConfig.target - elapsed;
+      if (rem < 0) {
+        neg = true;
+        value = Math.abs(rem);
+      } else {
+        value = rem;
+      }
+    }
+    const base = formatTime(value);
+    const sign = neg ? '-' : '';
+    if (precision === 'full') return `${sign}${base}`;
+    if (precision === 'tenth') return `${sign}${base.slice(0, 4)}-`;
+    if (precision === 'whole') return `${sign}${base.slice(0, 2)}.--`;
+    return '--.--';
+  }
+
+  function getClockDisplayState(roundConfig, elapsed, run, activeEffects) {
+    const peeking = Boolean(activeEffects && activeEffects.peekRemaining > 0);
+    const jammed =
+      !peeking &&
+      roundConfig.jamAt !== null &&
+      roundConfig.jamAt !== undefined &&
+      elapsed >= roundConfig.jamAt;
+
+    const showHand = peeking || hasPart(run, 'mod_analog_hand');
+    const showSpeed = peeking || hasPart(run, 'mod_speedometer');
+
+    const alertPow = getPartEffectivePower(run, 'mod_countdown_ring');
+    const alertSpan = alertPow > 0 ? round2(0.5 + (alertPow - 1) * 0.2) : 0;
+    const remaining = roundConfig.target - elapsed;
+    const approachingAlert = alertPow > 0 && remaining <= alertSpan && remaining >= -0.08;
+
+    const firstPow = getPartEffectivePower(run, 'mod_first_second');
+    const firstWindow = firstPow > 0 ? round2(1.0 + (firstPow - 1) * 0.6) : 0;
+    const inInitialWindow = firstWindow > 0 && elapsed <= firstWindow;
+
+    let precision = 'hidden';
+    let visibility = 'hidden';
+
+    if (peeking) {
+      precision = 'full';
+      visibility = 'peek';
+    } else if (!jammed) {
+      if (hasPart(run, 'mod_full_display')) {
+        precision = 'full';
+        visibility = 'full';
+      } else if (inInitialWindow) {
+        precision = 'full';
+        visibility = 'initial';
+      } else if (hasPart(run, 'mod_tenth_digit')) {
+        precision = 'tenth';
+        visibility = 'tenth';
+      } else if (hasPart(run, 'mod_whole_sec')) {
+        precision = 'whole';
+        visibility = 'whole';
+      }
+    } else {
+      const ownsDigital =
+        hasPart(run, 'mod_full_display') ||
+        firstPow > 0 ||
+        hasPart(run, 'mod_tenth_digit') ||
+        hasPart(run, 'mod_whole_sec');
+      visibility = ownsDigital ? 'jammed' : 'hidden';
+    }
+
+    return {
+      digitsText: formatDisplayValue(roundConfig, elapsed, precision),
+      precision,
+      visibility,
+      isFullyVisible: precision === 'full',
+      showHand,
+      showSpeed,
+      approachingAlert,
+      jammed,
+      peeking,
+    };
+  }
+
+  function getModuleStatusSummary(run) {
+    let lcdLabel = '非表示';
+    let lcdActive = false;
+    if (hasPart(run, 'mod_full_display')) {
+      lcdLabel = '全部';
+      lcdActive = true;
+    } else if (hasPart(run, 'mod_tenth_digit')) {
+      lcdLabel = '0.1秒';
+      lcdActive = true;
+    } else if (hasPart(run, 'mod_whole_sec')) {
+      lcdLabel = '秒のみ';
+      lcdActive = true;
+    } else if (hasPart(run, 'mod_first_second')) {
+      const sec = round2(1.0 + (getPartEffectivePower(run, 'mod_first_second') - 1) * 0.6);
+      lcdLabel = `最初${sec.toFixed(1)}s`;
+      lcdActive = true;
+    }
+
+    let audioLabel = 'なし';
+    let audioActive = false;
+    if (hasPart(run, 'mod_metronome')) {
+      audioLabel = '0.5秒';
+      audioActive = true;
+    } else if (hasPart(run, 'mod_heartbeat_1s')) {
+      audioLabel = '1秒音';
+      audioActive = true;
+    }
+
+    const magnet = getMagnetAssist(run);
+
+    return [
+      { id: 'lcd', name: '数字', value: lcdLabel, active: lcdActive },
+      { id: 'hand', name: '針', value: hasPart(run, 'mod_analog_hand') ? 'あり' : 'なし', active: hasPart(run, 'mod_analog_hand') },
+      { id: 'audio', name: '音', value: audioLabel, active: audioActive },
+      { id: 'half', name: '半分光', value: hasPart(run, 'mod_half_flash') ? 'あり' : 'なし', active: hasPart(run, 'mod_half_flash') },
+      { id: 'alert', name: '合図', value: hasPart(run, 'mod_countdown_ring') ? 'あり' : 'なし', active: hasPart(run, 'mod_countdown_ring') },
+      { id: 'magnet', name: '補正', value: magnet > 0 ? `${magnet.toFixed(2)}s` : 'なし', active: magnet > 0 },
+    ];
+  }
+
+  function inspectDigits(timeValue) {
+    const formatted = formatTime(timeValue);
+    const [wholeStr, fracStr] = formatted.split('.');
+    const isRepdigit = fracStr[0] === fracStr[1];
+    const isZeroFrac = fracStr === '00';
+    const isEvenLast = Number(fracStr[1]) % 2 === 0;
+    let sevenCount = 0;
+    for (const ch of formatted) {
+      if (ch === '7') sevenCount++;
+    }
+    return { formatted, wholeStr, fracStr, isRepdigit, isZeroFrac, isEvenLast, sevenCount };
+  }
+
+  // ==================== GENEROUS PT SCORING + GOLD SLEEVE ×5 + CHARM BONUSES ====================
+  function evaluateAttempt({
+    rawElapsed,
+    roundConfig,
+    run,
+    wasBlinded = true,
+    timedOut = false,
+    rng = Math.random,
+  }) {
+    const target = roundConfig.target;
+    const windows = getEffectiveWindows(roundConfig.round, run);
+    const magnet = timedOut ? 0 : getMagnetAssist(run);
+
+    const rawDelta = rawElapsed - target;
+    let effectiveTime = rawElapsed;
+    let magnetApplied = 0;
+    if (!timedOut && magnet > 0 && Math.abs(rawDelta) > 0.0001) {
+      const pull = Math.min(Math.abs(rawDelta), magnet);
+      effectiveTime = rawElapsed - Math.sign(rawDelta) * pull;
+      magnetApplied = round2(pull);
+    }
+
+    effectiveTime = round2(Math.max(0, effectiveTime));
+    const delta = round2(effectiveTime - target);
+    const absDelta = round2(Math.abs(delta));
+    const digits = inspectDigits(effectiveTime);
+
+    const triggeredParts = [];
+    if (magnetApplied > 0 && hasPart(run, 'ast_magnet')) {
+      triggeredParts.push('ast_magnet');
+    }
+
+    let inWindow = !timedOut && delta >= -windows.early - 0.0001 && delta <= windows.late + 0.0001;
+    let zeroMiracle = false;
+    if (!timedOut && !inWindow && digits.isZeroFrac && hasPart(run, 'ast_zero_miracle')) {
+      inWindow = true;
+      zeroMiracle = true;
+      triggeredParts.push('ast_zero_miracle');
+    }
+
+    let grade = 'MISS';
+    if (inWindow) {
+      if (absDelta <= 0.005 || zeroMiracle) grade = 'JUST';
+      else if (absDelta <= 0.04) grade = 'PERFECT';
+      else if (absDelta <= 0.1) grade = 'GREAT';
+      else grade = 'SAFE';
+    }
+
+    let pointsEarned = 0;
+    let freeTicketsEarned = 0;
+    let bonusBallsEarned = 0;
+    const breakdown = [];
+    const nextStreak = inWindow ? run.streak + 1 : 0;
+
+    if (inWindow) {
+      const basePt = 28 + Math.min(40, roundConfig.round * 3);
+      const gradeBonusMap = { JUST: 65, PERFECT: 35, GREAT: 20, SAFE: 12 };
+      const gradeLabelMap = { JUST: 'ピタリ賞!', PERFECT: '超おしい!', GREAT: 'ナイス!', SAFE: 'セーフ' };
+      const gradePt = gradeBonusMap[grade];
+      breakdown.push({ label: 'クリア', value: `+${basePt}PT`, type: 'base' });
+      breakdown.push({ label: gradeLabelMap[grade], value: `+${gradePt}PT`, type: 'grade' });
+
+      let subtotal = basePt + gradePt;
+
+      // Charm JUST bonus
+      const charmJust = (run && run.charmBonus && run.charmBonus.justBonusPt) || 0;
+      if (grade === 'JUST' && charmJust > 0) {
+        subtotal += charmJust;
+        breakdown.push({ label: 'チャームピタリ', value: `+${charmJust}PT`, type: 'relic' });
+      }
+
+      const streakEcoPow = getPartEffectivePower(run, 'eco_streak_pt');
+      const streakPt = nextStreak * (4 + streakEcoPow * 5);
+      subtotal += streakPt;
+      breakdown.push({
+        label: `${nextStreak}連続`,
+        value: `+${streakPt}PT`,
+        type: streakEcoPow > 0 ? 'relic' : 'base',
+      });
+      if (streakEcoPow > 0) triggeredParts.push('eco_streak_pt');
+
+      const precPow = getPartEffectivePower(run, 'eco_precision_pt');
+      if (precPow > 0 && absDelta <= 0.08) {
+        const pt = precPow * 28;
+        subtotal += pt;
+        triggeredParts.push('eco_precision_pt');
+        breakdown.push({ label: 'ニアピン', value: `+${pt}PT`, type: 'relic' });
+      }
+
+      const evenPow = getPartEffectivePower(run, 'eco_even_pt');
+      if (evenPow > 0 && digits.isEvenLast) {
+        const pt = evenPow * 20;
+        subtotal += pt;
+        triggeredParts.push('eco_even_pt');
+        breakdown.push({ label: '偶数', value: `+${pt}PT`, type: 'relic' });
+      }
+
+      const repPow = getPartEffectivePower(run, 'eco_repdigit_pt');
+      if (repPow > 0 && digits.isRepdigit) {
+        const pt = repPow * 70;
+        subtotal += pt;
+        triggeredParts.push('eco_repdigit_pt');
+        breakdown.push({ label: `ゾロ目(.${digits.fracStr})`, value: `+${pt}PT`, type: 'relic' });
+      }
+
+      const l7Pow = getPartEffectivePower(run, 'eco_lucky7_pt');
+      if (l7Pow > 0 && digits.sevenCount > 0) {
+        const pt = digits.sevenCount * l7Pow * 36;
+        subtotal += pt;
+        triggeredParts.push('eco_lucky7_pt');
+        breakdown.push({ label: `7×${digits.sevenCount}`, value: `+${pt}PT`, type: 'relic' });
+      }
+
+      let mult = 1.0;
+
+      const ptBoostPow = getPartEffectivePower(run, 'eco_discount');
+      if (ptBoostPow > 0) {
+        const m = round2(1 + ptBoostPow * 0.35);
+        mult *= m;
+        triggeredParts.push('eco_discount');
+        breakdown.push({ label: 'PT大増量', value: `×${m.toFixed(2)}`, type: 'relic' });
+      }
+
+      const blindPow = getPartEffectivePower(run, 'eco_blind_master');
+      if (blindPow > 0 && wasBlinded) {
+        const bMult = round2(1.5 + (blindPow - 1) * 0.4);
+        mult *= bMult;
+        triggeredParts.push('eco_blind_master');
+        breakdown.push({ label: '見ずに成功', value: `×${bMult.toFixed(2)}`, type: 'relic' });
+      }
+
+      if (hasPart(run, 'eco_golden_all')) {
+        const isGold = isGoldPart(run, 'eco_golden_all');
+        const gMult = isGold ? 5.0 : 1.8;
+        mult *= gMult;
+        triggeredParts.push('eco_golden_all');
+        breakdown.push({ label: isGold ? '黄金×5' : '黄金クロック', value: `×${gMult.toFixed(1)}`, type: 'relic' });
+        if (isGold || nextStreak % 3 === 0) {
+          freeTicketsEarned += 1;
+          breakdown.push({ label: isGold ? '黄金特典' : '3連続特典', value: '無料玉券+1', type: 'split' });
+        }
+      }
+
+      // Gold Sleeve bonus on maxLv:1 instrument/toggle cards!
+      if ((run.goldToggleInstruments || 0) > 0) {
+        const gm = round2(1 + run.goldToggleInstruments * 0.5);
+        mult *= gm;
+        breakdown.push({ label: '金スリーブ', value: `×${gm.toFixed(2)}`, type: 'relic' });
+      }
+
+      // Equipped Charm PT% bonus
+      const charmPtPct = (run && run.charmBonus && run.charmBonus.ptPct) || 0;
+      if (charmPtPct > 0) {
+        const cm = round2(1 + charmPtPct / 100);
+        mult *= cm;
+        breakdown.push({ label: 'チャームPT', value: `+${charmPtPct}%`, type: 'relic' });
+      }
+
+      if (roundConfig.isTrial && roundConfig.trial) {
+        mult *= roundConfig.trial.ptMult;
+        freeTicketsEarned += 1;
+        breakdown.push({
+          label: '5回ボーナス',
+          value: `×${roundConfig.trial.ptMult.toFixed(1)} & 無料玉券`,
+          type: 'split',
+        });
+      }
+
+      // Equipped Charm random ball drop chance!
+      const ballChance = (run && run.charmBonus && run.charmBonus.shatekiBallChance) || 0;
+      if (ballChance > 0 && rng() * 100 < ballChance) {
+        bonusBallsEarned += 1;
+        breakdown.push({ label: 'チャーム幸運', value: '⚪玉+1', type: 'split' });
+      }
+
+      pointsEarned = Math.max(1, Math.round(subtotal * mult));
+    }
+
+    return {
+      success: inWindow,
+      grade,
+      timedOut,
+      zeroMiracle,
+      wasBlinded,
+      rawElapsed: round2(rawElapsed),
+      effectiveTime,
+      delta,
+      absDelta,
+      magnetApplied,
+      digits,
+      windows,
+      nextStreak,
+      pointsEarned,
+      freeTicketsEarned,
+      bonusBallsEarned,
+      triggeredParts: Array.from(new Set(triggeredParts)),
+      breakdown,
+    };
+  }
+
+  // ==================== VAMPIRE SURVIVORS 4-CHOICE STAGE REWARD ====================
+  function rollStageChoices(run, meta, count = Data.SHATEKI_CONFIG.stageChoiceCount || 4, rng = Math.random) {
+    const unlockedSet = new Set(meta && meta.unlockedParts ? meta.unlockedParts : getDefaultUnlockedPartIds());
+    const eligible = Data.PARTS.filter((p) => unlockedSet.has(p.id) && getPartLevel(run, p.id) < p.maxLv);
+
+    const luckBoost = Math.min(0.7, (run.round || 1) * 0.045);
+    const weightOf = (p) => {
+      const base = Data.RARITY[p.rarity].weight;
+      let w = p.rarity === 'R' ? Math.max(26, base * (1 - luckBoost * 0.5)) : base * (1 + luckBoost * 0.9);
+      if (getPartLevel(run, p.id) > 0) w *= 1.25;
+      return w;
+    };
+
+    const pool = [...eligible];
+    const picked = [];
+    while (picked.length < count && pool.length > 0) {
+      const totalW = pool.reduce((sum, p) => sum + weightOf(p), 0);
+      let roll = rng() * totalW;
+      let idx = 0;
+      for (let i = 0; i < pool.length; i++) {
+        roll -= weightOf(pool[i]);
+        if (roll <= 0) {
+          idx = i;
+          break;
+        }
+      }
+      const part = pool.splice(idx, 1)[0];
+      const prevLv = getPartLevel(run, part.id);
+      picked.push({
+        part,
+        prevLv,
+        nextLv: prevLv + 1,
+        isNew: prevLv === 0,
+      });
+    }
+    return picked;
+  }
+
+  function applyStageChoice(run, partId) {
+    const part = Data.PART_MAP[partId];
+    if (!part) return null;
+    const prevLv = getPartLevel(run, partId);
+    if (prevLv >= part.maxLv) return null;
+    const newLv = prevLv + 1;
+    run.parts[partId] = newLv;
+    run.stagePicks = (run.stagePicks || 0) + 1;
+    if (partId === 'ast_rewind') {
+      run.rewindCharges = (run.rewindCharges || 0) + 1;
+    }
+    return { part, prevLv, newLv, isNew: prevLv === 0 };
+  }
+
+  // ==================== POWERPRO-STYLE PACHINKO SHATEKI ENGINE (CARDS + CHARMS!) ====================
+  function buyShootingBalls(meta, pack = false) {
+    const cfg = Data.SHATEKI_CONFIG;
+    const cost = pack ? cfg.ballPackCost : cfg.ballSingleCost;
+    const count = pack ? cfg.ballPackCount : 1;
+    if ((meta.points || 0) < cost) {
+      return { ok: false, reason: 'insufficient_points', cost };
+    }
+    meta.points -= cost;
+    meta.balls = (meta.balls || 0) + count;
+    return { ok: true, added: count, costPaid: cost, balls: meta.balls };
+  }
+
+  function redeemFreeBallTicket(meta) {
+    if ((meta.freeTickets || 0) <= 0) {
+      return { ok: false, reason: 'no_ticket' };
+    }
+    meta.freeTickets -= 1;
+    const added = Data.SHATEKI_CONFIG.ticketBalls || 3;
+    meta.balls = (meta.balls || 0) + added;
+    return { ok: true, added, balls: meta.balls };
+  }
+
+  function consumeShootingBall(meta) {
+    if ((meta.balls || 0) <= 0) return false;
+    meta.balls -= 1;
+    meta.totalShotsFired = (meta.totalShotsFired || 0) + 1;
+    return true;
+  }
+
+  function awardShatekiPrize(meta, partId) {
+    const part = Data.PART_MAP[partId];
+    if (!part) return null;
+    const prevStock = getStockCount(meta, partId);
+    const newStock = prevStock + 1;
+    meta.stock[partId] = newStock;
+    meta.totalShatekiHits = (meta.totalShatekiHits || 0) + 1;
+    return { part, prevStock, newStock };
+  }
+
+  function pickFromRarityPreference(unlockedParts, preferredRarities, rng) {
+    for (const rList of preferredRarities) {
+      const candidates = unlockedParts.filter((p) => rList.includes(p.rarity));
+      if (candidates.length > 0) {
+        return candidates[Math.floor(rng() * candidates.length)];
+      }
+    }
+    return unlockedParts[Math.floor(rng() * unlockedParts.length)];
+  }
+
+  /**
+   * Generates 3 moving shooting shelves containing BOTH collectible cards AND dangling rare charms!
+   */
+  function generateShelfLineup(meta, rng = Math.random) {
+    const unlockedSet = new Set(meta && meta.unlockedParts ? meta.unlockedParts : getDefaultUnlockedPartIds());
+    const unlocked = Data.PARTS.filter((p) => unlockedSet.has(p.id));
+
+    const makeCharmEntry = (rowIdx, i) => {
+      const tpl = Data.CHARM_TEMPLATES[Math.floor(rng() * Data.CHARM_TEMPLATES.length)];
+      // Preview rarity tier on shelf (higher shelves feature SSR/UR rare charms!)
+      let rarity;
+      const r = rng();
+      if (rowIdx === 0) rarity = r < 0.35 ? 'UR' : 'SSR';
+      else if (rowIdx === 1) rarity = r < 0.12 ? 'UR' : r < 0.45 ? 'SSR' : 'SR';
+      else rarity = r < 0.25 ? 'SR' : 'R';
+      return {
+        uid: `ch_${rowIdx}_${i}_${Math.floor(rng() * 99999)}`,
+        row: rowIdx,
+        kind: 'charm',
+        charmTemplate: tpl,
+        rarity,
+        alive: true,
+      };
+    };
+
+    const makeRow = (rowIdx, count, preferredRarities, charmSlotIdx) => {
+      const items = [];
+      for (let i = 0; i < count; i++) {
+        if (i === charmSlotIdx) {
+          items.push(makeCharmEntry(rowIdx, i));
+        } else {
+          const part = pickFromRarityPreference(unlocked, preferredRarities, rng);
+          items.push({
+            uid: `cd_${rowIdx}_${i}_${Math.floor(rng() * 99999)}`,
+            row: rowIdx,
+            kind: 'card',
+            part,
+            rarity: part.rarity,
+            alive: true,
+          });
+        }
+      }
+      return items;
+    };
+
+    return [
+      makeRow(0, 4, [['UR', 'SSR'], ['SR'], ['R']], Math.floor(rng() * 4)), // Top: 3 SSR/UR cards + 1 Rare Charm!
+      makeRow(1, 5, [['SR', 'SSR'], ['R', 'UR']], Math.floor(rng() * 5)), // Mid: 4 SR/SSR cards + 1 Charm!
+      makeRow(2, 5, [['R', 'SR'], ['SSR', 'UR']], rng() < 0.5 ? Math.floor(rng() * 5) : -1), // Bottom: R/SR cards (+50% chance Charm)
+    ];
+  }
+
+  root.ChronoEngine = {
+    clamp,
+    round2,
+    round3,
+    formatTime,
+    formatDelta,
+    getDefaultUnlockedPartIds,
+    createDefaultMeta,
+    normalizeMeta,
+    getStarterSlotLimit,
+    getInitialLivesForMeta,
+    getUnlockedSleeveCounts,
+    getUsedSleeveCounts,
+    getStockCount,
+    getTotalStockCount,
+    getEquippedCountInDeck,
+    syncStarterDeckWithStock,
+    syncEquippedCharms,
+    equipStockCardToDeck,
+    removeDeckSlot,
+    setSlotSleeve,
+    cycleSlotSleeve,
+    autoFillStarterDeck,
+    rollRandomCharm,
+    formatCharmStat,
+    awardShatekiCharm,
+    equipCharm,
+    unequipCharm,
+    moveEquippedCharm,
+    dismantleCharm,
+    computeEquippedCharmBonuses,
+    getUnlockConditionForPart,
+    evaluateUnlocks,
+    createNewRun,
+    applyLifeOnClear,
+    applyLifeOnMiss,
+    getPartLevel,
+    getPartEffectivePower,
+    hasPart,
+    isGoldPart,
+    getMagnetAssist,
+    getPeekConfig,
+    getSlowmoConfig,
+    getBaseWindowForRound,
+    getEffectiveWindows,
+    generateRoundConfig,
+    computeClockSpeed,
+    getClockDisplayState,
+    getModuleStatusSummary,
+    inspectDigits,
+    evaluateAttempt,
+    rollStageChoices,
+    applyStageChoice,
+    buyShootingBalls,
+    redeemFreeBallTicket,
+    consumeShootingBall,
+    awardShatekiPrize,
+    generateShelfLineup,
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
