@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=8" />
+  <link rel="stylesheet" href="css/style.css?v=9" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -283,30 +283,28 @@
               </div>
             </div>
 
-            <!-- ZONE 2: EVOLVING PIXEL STOPWATCH + PIXEL ART ANALOG HAND + CHAINED CHARMS -->
+            <!-- ZONE 2: EVOLVING PIXEL STOPWATCH + PHYSICAL HARDWARE OPTIONS + PIXEL HAND + CHAINED CHARMS -->
             <div class="dial-arena">
               <div class="dial-frame" id="dial-frame">
-                <!-- Dynamic visual attachments & auras from equipped cards -->
-                <div class="watch-mods-layer" id="watch-mods-layer" aria-hidden="true">
-                  <div class="watch-mod-gold"></div>
-                  <div class="watch-mod-shield"></div>
-                  <div class="watch-mod-lcd"></div>
-                  <div class="watch-mod-omni"></div>
-                  <div class="watch-mod-magnet"></div>
-                  <div class="watch-mod-frost">
-                    <span class="frost-gem frost-gem--tl"></span>
-                    <span class="frost-gem frost-gem--tr"></span>
-                    <span class="frost-gem frost-gem--bl"></span>
-                    <span class="frost-gem frost-gem--br"></span>
-                  </div>
-                  <div class="watch-mod-sound" id="watch-mod-sound">
-                    <span class="eq-side eq-side--l"><i></i><i></i><i></i></span>
-                    <span class="eq-side eq-side--r"><i></i><i></i><i></i></span>
-                  </div>
-                  <div class="watch-mod-gems" id="watch-mod-gems"></div>
+                <!-- Physical 16-bit pixel-art watch hardware options mounted behind/on the stopwatch case -->
+                <div class="watch-opts-back" aria-hidden="true">
+                  <img src="assets/pixel/watch_opts/opt_gear.png" alt="" class="px-sprite watch-opt watch-opt-gear-lg" />
+                  <img src="assets/pixel/watch_opts/opt_gear.png" alt="" class="px-sprite watch-opt watch-opt-gear-sm" />
+                  <img src="assets/pixel/watch_opts/opt_magnet.png" alt="" class="px-sprite watch-opt watch-opt-magnet" />
                 </div>
 
                 <img src="assets/pixel/stopwatch.png" alt="" class="px-sprite dial-pixel-shell" aria-hidden="true" />
+
+                <!-- Physical 16-bit pixel-art watch hardware options bolted onto the front of the case & dial -->
+                <div class="watch-opts-front" id="watch-opts-front" aria-hidden="true">
+                  <img src="assets/pixel/watch_opts/opt_bell.png" alt="" class="px-sprite watch-opt watch-opt-bell-l" />
+                  <img src="assets/pixel/watch_opts/opt_bell.png" alt="" class="px-sprite watch-opt watch-opt-bell-r" />
+                  <img src="assets/pixel/watch_opts/opt_guard.png" alt="" class="px-sprite watch-opt watch-opt-guard-l" />
+                  <img src="assets/pixel/watch_opts/opt_guard.png" alt="" class="px-sprite watch-opt watch-opt-guard-r" />
+                  <img src="assets/pixel/watch_opts/opt_crown.png" alt="" class="px-sprite watch-opt watch-opt-crown" />
+                  <img src="assets/pixel/watch_opts/opt_lcd.png" alt="" class="px-sprite watch-opt watch-opt-lcd" />
+                </div>
+
                 <div class="dial-charms-layer" id="dial-charms-layer"></div>
                 <div class="dial-beat-ring" id="dial-beat-ring"></div>
                 <svg class="dial-svg" viewBox="0 0 260 260" id="dial-svg" aria-hidden="true">
@@ -475,11 +473,11 @@
     </div>
   </div>
 
-  <script defer src="js/data.js?v=8"></script>
-  <script defer src="js/engine.js?v=8"></script>
-  <script defer src="js/audio.js?v=8"></script>
-  <script defer src="js/effects.js?v=8"></script>
-  <script defer src="js/shateki.js?v=8"></script>
-  <script defer src="js/app.js?v=8"></script>
+  <script defer src="js/data.js?v=9"></script>
+  <script defer src="js/engine.js?v=9"></script>
+  <script defer src="js/audio.js?v=9"></script>
+  <script defer src="js/effects.js?v=9"></script>
+  <script defer src="js/shateki.js?v=9"></script>
+  <script defer src="js/app.js?v=9"></script>
 </body>
 </html>

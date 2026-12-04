@@ -257,11 +257,17 @@ test('all static DOM IDs referenced in app.js exist in index.html', () => {
   }
 });
 
-test('all generated pixel art sprites exist for slingshot, stopwatch, watch hand, 28 cards, and 8 charms', () => {
+test('all generated pixel art sprites exist for slingshot, stopwatch, watch hand, 6 watch hardware options, 28 cards, and 8 charms', () => {
   const required = [
     'assets/pixel/slingshot.png',
     'assets/pixel/stopwatch.png',
     'assets/pixel/hand_needle.png',
+    'assets/pixel/watch_opts/opt_gear.png',
+    'assets/pixel/watch_opts/opt_bell.png',
+    'assets/pixel/watch_opts/opt_magnet.png',
+    'assets/pixel/watch_opts/opt_guard.png',
+    'assets/pixel/watch_opts/opt_lcd.png',
+    'assets/pixel/watch_opts/opt_crown.png',
     ...Data.PARTS.map((p) => `assets/pixel/cards/${p.id}.png`),
     ...Data.CHARM_TEMPLATES.map((c) => `assets/pixel/charms/${c.id}.png`),
   ];

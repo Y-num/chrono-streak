@@ -1085,59 +1085,64 @@
     const run = state.run;
     if (!frame || !run) return;
 
-    const ownedEntries = Object.entries(run.parts).filter(([, lv]) => lv > 0);
-    const hasAnyCard = ownedEntries.length > 0;
+    const has = (id) => Engine.hasPart(run, id);
     const hasLcd =
-      Engine.hasPart(run, 'mod_first_second') ||
-      Engine.hasPart(run, 'mod_whole_sec') ||
-      Engine.hasPart(run, 'mod_tenth_digit');
-    const hasOmni = Engine.hasPart(run, 'mod_full_display');
-    const hasShield = (run.rewindCharges || 0) > 0;
-    const hasMagnet = Engine.hasPart(run, 'ast_magnet');
-    const hasFrost = Engine.hasPart(run, 'ast_time_slow') || Engine.hasPart(run, 'mod_slowmo_unit');
-    const hasSound = Engine.hasPart(run, 'mod_heartbeat_1s') || Engine.hasPart(run, 'mod_metronome');
-    const hasGold = (run.goldCount || 0) > 0 || Engine.hasPart(run, 'eco_golden_all');
-
-    frame.classList.toggle('is-mod-equipped', hasAnyCard);
-    frame.classList.toggle('is-mod-lcd', hasLcd);
-    frame.classList.toggle('is-mod-omni', hasOmni);
-    frame.classList.toggle('is-mod-shield', hasShield);
-    frame.classList.toggle('is-mod-magnet', hasMagnet);
-    frame.classList.toggle('is-mod-frost', hasFrost);
-    frame.classList.toggle('is-mod-sound', hasSound);
-    frame.classList.toggle('is-mod-gold', hasGold);
+      has('mod_first_second') ||
+      has('mod_whole_sec') ||
+      has('mod_tenth_digit') ||
+      has('mod_peek_lens');
+    const hasOmni = has('mod_full_display');
+    const hasGuard = (run.rewindCharges || 0) > 0;
+    const hasBell =
+      has('mod_heartbeat_1s') ||
+      has('mod_metronome') ||
+      has('mod_half_flash') ||
+      has('mod_target_alert');
+    const hasGear =
+      has('ast_time_slow') ||
+      has('mod_slowmo_unit') ||
+      has('mod_speedometer') ||
+      has('ast_shrink_brake') ||
+      has('ast_wide_bezel') ||
+      has('ast_early_pad') ||
+      has('ast_late_pad');
+    const hasMagnet =
+      has('ast_magnet') ||
+      has('ast_zero_miracle') ||
+      has('eco_precision_pt') ||
+      has('eco_blind_mult') ||
+      has('eco_trial_hunter');
 
     const syn = Engine.getActiveArchetypes(run);
-    if (syn.active.length > 0) {
-      const strongest = [...syn.active].sort((a, b) => b.count - a.count)[0];
-      frame.dataset.resonance = strongest.colorKey;
-    } else {
-      delete frame.dataset.resonance;
-    }
+    const hasCrown =
+      (run.goldCount || 0) > 0 ||
+      syn.active.length > 0 ||
+      has('eco_golden_all') ||
+      has('eco_streak_pt') ||
+      has('eco_even_pt') ||
+      has('eco_repdigit_pt') ||
+      has('eco_lucky7_pt') ||
+      has('eco_ticket_drop') ||
+      has('eco_discount');
 
-    // Mount glowing colored mana gem studs along the bottom bezel for equipped cards!
-    const gemsEl = $('watch-mod-gems');
-    if (gemsEl) {
-      const gemColors = [];
-      for (const [id] of ownedEntries) {
-        const part = Data.PART_MAP[id];
-        if (!part) continue;
-        const arch = Data.ARCHETYPES[part.archetype];
-        if (arch) gemColors.push(arch.accent);
-        if (gemColors.length >= 6) break;
-      }
-      gemsEl.innerHTML = gemColors
-        .map((c) => `<span class="watch-gem-dot" style="--gem-color:${c};"></span>`)
-        .join('');
-    }
+    frame.classList.toggle('is-opt-lcd', hasLcd);
+    frame.classList.toggle('is-opt-omni', hasOmni);
+    frame.classList.toggle('is-opt-guard', hasGuard);
+    frame.classList.toggle('is-opt-bell', hasBell);
+    frame.classList.toggle('is-opt-gear', hasGear);
+    frame.classList.toggle('is-opt-magnet', hasMagnet);
+    frame.classList.toggle('is-opt-crown', hasCrown);
+    frame.classList.toggle('is-running', state.phase === 'running');
   }
 
-  function triggerSoundEqBeat() {
-    const eqEl = $('watch-mod-sound');
-    if (!eqEl) return;
-    eqEl.classList.add('is-beat');
+  function triggerBellRattle() {
+    const frame = $('dial-frame');
+    if (!frame || !frame.classList.contains('is-opt-bell')) return;
+    frame.classList.remove('is-bell-ring');
+    void frame.offsetWidth;
+    frame.classList.add('is-bell-ring');
     clearTimeout(state.soundBeatTimer);
-    state.soundBeatTimer = setTimeout(() => eqEl.classList.remove('is-beat'), 140);
+    state.soundBeatTimer = setTimeout(() => frame.classList.remove('is-bell-ring'), 200);
   }
 
   function polarToCartesian(cx, cy, r, angleDeg) {
@@ -1766,6 +1771,7 @@
     $('breakdown-chips').innerHTML = '';
 
     Audio.playStart();
+    $('dial-frame').classList.add('is-running');
     impulseAllCharms(170);
     renderControls();
 
@@ -1815,6 +1821,7 @@
         state.hasTriggeredHalfFlash = true;
         Audio.playHalfwayFlash();
         triggerBeatRing('is-half-flash');
+        triggerBellRattle();
         $('dial-subreadout').textContent = `半分 ${state.roundConfig.splitTarget.toFixed(2)}s`;
         $('dial-subreadout').style.color = '#ffb800';
       }
@@ -1822,6 +1829,7 @@
       if (display.approachingAlert && !state.hasTriggeredApproachBeep) {
         state.hasTriggeredApproachBeep = true;
         Audio.playApproachingBeep();
+        triggerBellRattle();
       }
 
       const hasMetro = Engine.hasPart(state.run, 'mod_metronome');
@@ -1834,7 +1842,7 @@
         if (has1sChime) {
           Audio.playSecondChime(wholeSecIdx);
           triggerBeatRing('is-pulse');
-          triggerSoundEqBeat();
+          triggerBellRattle();
         }
       }
 
@@ -1846,7 +1854,7 @@
           if (!(isWhole && has1sChime)) {
             Audio.playMetronome(hasMetro ? isWhole : false);
             triggerBeatRing('is-pulse');
-            triggerSoundEqBeat();
+            triggerBellRattle();
           }
         }
       }
@@ -1881,6 +1889,7 @@
 
     cancelStopwatchLoop();
     state.phase = 'cooldown';
+    $('dial-frame').classList.remove('is-running');
 
     const displayAtStop = Engine.getClockDisplayState(
       state.roundConfig,
