@@ -276,6 +276,31 @@
       this._tone({ freq: 520, endFreq: 1240, duration: 0.08, type: 'sine', gain: 0.09, delay: 0.02 });
     }
 
+    playSpreadShoot(count = 3) {
+      // Multi-ball fan volley! Rapid staggered elastic snaps!
+      const bursts = Math.min(5, Math.max(2, Math.ceil(count / 2)));
+      for (let i = 0; i < bursts; i++) {
+        this._tone({
+          freq: 210 + i * 55,
+          endFreq: 760 + i * 95,
+          duration: 0.07,
+          type: 'triangle',
+          gain: 0.13,
+          delay: i * 0.022,
+        });
+      }
+      if (count >= 10) {
+        this._tone({ freq: 140, endFreq: 420, duration: 0.16, type: 'sawtooth', gain: 0.09 });
+      }
+    }
+
+    playCharmClink() {
+      // Delicate metallic golden pocket-watch charm jingle when tapped or swung!
+      this._tone({ freq: 2093, endFreq: 1975, duration: 0.12, type: 'sine', gain: 0.09 });
+      this._tone({ freq: 2637, duration: 0.15, type: 'triangle', gain: 0.07, delay: 0.03 });
+      this._tone({ freq: 3136, duration: 0.1, type: 'sine', gain: 0.045, delay: 0.065 });
+    }
+
     playWoodClank() {
       // Hollow wooden festival booth knock when missing a target
       this._tone({ freq: 260, endFreq: 120, duration: 0.065, type: 'triangle', gain: 0.14 });

@@ -38,7 +38,8 @@
       this.shakeMag = 0;
       this.recoil = 0;
 
-      // Pull-back slingshot aiming state!
+      // Pull-back slingshot aiming & spread mode state!
+      this.shotCount = 1; // 1 | 3 | 5 | 10
       this.pointerId = null;
       this.isPulling = false;
       this.pullOriginX = 200;
@@ -59,6 +60,10 @@
       this._boundKeyDown = this._onKeyDown.bind(this);
       this._boundKeyUp = this._onKeyUp.bind(this);
       this._boundLoop = this._loop.bind(this);
+    }
+
+    setShotCount(count) {
+      this.shotCount = Number(count) || 1;
     }
 
     init(canvas, callbacks = {}) {
@@ -291,7 +296,8 @@
       this.pullPower = 0;
 
       const meta = this.callbacks.getMeta ? this.callbacks.getMeta() : null;
-      if (meta && (meta.balls || 0) > 0) {
+      const costInfo = meta ? Engine.getShotAutoPayCost(meta, this.shotCount) : { canAfford: true };
+      if (costInfo.canAfford) {
         Audio.playSlingshotPull();
       }
 
@@ -374,8 +380,13 @@
 
     fireLinearShot(angle, power) {
       if (!this.active) return;
-      const consumed = this.callbacks.onConsumeBall ? this.callbacks.onConsumeBall() : true;
-      if (!consumed) {
+      const count = this.shotCount || 1;
+      const paid = this.callbacks.onFireShot
+        ? this.callbacks.onFireShot(count)
+        : this.callbacks.onConsumeBall
+        ? this.callbacks.onConsumeBall()
+        : true;
+      if (!paid) {
         this.shakeTime = 0.16;
         this.shakeMag = 3;
         return;
@@ -383,25 +394,36 @@
 
       const L = this._getLayout();
       const clampedPwr = clamp(power, 0.15, 1);
-      // High-power shot (>= 72% pull): arcs cleanly OVER 1st & 2nd shelves straight into the 3rd row!
       const lobToTop = clampedPwr >= 0.72;
-      const speed = 470 + clampedPwr * 470;
-      const vx = Math.cos(angle) * speed;
-      const vy = Math.sin(angle) * speed;
+      const baseSpeed = 470 + clampedPwr * 470;
+      const mode = Engine.getSpreadMode(count);
+      const spreadRad = ((mode.spreadDeg || 0) * Math.PI) / 180;
 
-      this.recoil = 1.0;
-      Audio.playSlingshotShoot();
+      this.recoil = count >= 5 ? 1.35 : 1.0;
+      if (count > 1) {
+        Audio.playSpreadShoot(count);
+        this.shakeTime = count >= 10 ? 0.22 : 0.12;
+        this.shakeMag = count >= 10 ? 5 : 3;
+      } else {
+        Audio.playSlingshotShoot();
+      }
 
-      this.balls.push({
-        x: L.slingX,
-        y: L.slingY - 12,
-        vx,
-        vy,
-        r: lobToTop ? 8 : 7,
-        lobToTop,
-        bounces: 0,
-        trail: [],
-      });
+      for (let i = 0; i < count; i++) {
+        const frac = count === 1 ? 0 : i / (count - 1) - 0.5;
+        const shotAng = clamp(angle + frac * spreadRad, (-166 * Math.PI) / 180, (-14 * Math.PI) / 180);
+        const spdJitter = count > 1 ? 0.94 + ((i % 3) * 0.05) : 1.0;
+        const speed = baseSpeed * spdJitter;
+        this.balls.push({
+          x: L.slingX + frac * 14,
+          y: L.slingY - 12,
+          vx: Math.cos(shotAng) * speed,
+          vy: Math.sin(shotAng) * speed,
+          r: lobToTop ? 8 : 7,
+          lobToTop,
+          bounces: 0,
+          trail: [],
+        });
+      }
     }
 
     _pickReplacementItem(rowIdx) {
@@ -929,6 +951,11 @@
       const forkRightX = slingX + Math.round(slingSize * 0.24);
       const forkY = slingTopY + Math.round(slingSize * 0.24);
 
+      const meta = this.callbacks.getMeta ? this.callbacks.getMeta() : null;
+      const costInfo = meta
+        ? Engine.getShotAutoPayCost(meta, this.shotCount)
+        : { count: 1, ptCost: 15, freeBallsUsed: 0, canAfford: true };
+
       if (aiming) {
         const isHighLob = pwr >= 0.72;
         const stretchLen = 14 + pwr * 42;
@@ -936,17 +963,26 @@
         const pouchX = slingX - Math.cos(this.launchAngle) * stretchLen + vib;
         const pouchY = L.slingY - 10 - Math.sin(this.launchAngle) * stretchLen;
 
-        // Short dotted straight-line launch guide (golden when >=72% = flies over lower shelves to 3rd row!)
-        const guideDots = isHighLob ? 8 : 6;
+        // Multi-ray fan guide when in 3/5/10 spread mode!
+        const mode = Engine.getSpreadMode(this.shotCount);
+        const spreadRad = ((mode.spreadDeg || 0) * Math.PI) / 180;
+        const guideRays = this.shotCount === 1 ? [0] : this.shotCount === 3 ? [-0.5, 0, 0.5] : [-0.5, -0.25, 0, 0.25, 0.5];
+        const guideDots = isHighLob ? 7 : 5;
         const guideStep = 14 + pwr * 11;
-        for (let d = 1; d <= guideDots; d++) {
-          const gx = slingX + Math.cos(this.launchAngle) * (d * guideStep);
-          const gy = L.slingY - 12 + Math.sin(this.launchAngle) * (d * guideStep);
-          const alpha = 1 - d / (guideDots + 1.6);
-          ctx.fillStyle = '#090b10';
-          ctx.fillRect(Math.round(gx - 4), Math.round(gy - 4), 8, 8);
-          ctx.fillStyle = isHighLob ? `rgba(255, 208, 70, ${alpha})` : `rgba(0, 229, 255, ${alpha})`;
-          ctx.fillRect(Math.round(gx - 3), Math.round(gy - 3), 6, 6);
+
+        for (const frac of guideRays) {
+          const rayAng = clamp(this.launchAngle + frac * spreadRad, (-166 * Math.PI) / 180, (-14 * Math.PI) / 180);
+          const isCenter = frac === 0;
+          for (let d = 1; d <= guideDots; d++) {
+            const gx = slingX + Math.cos(rayAng) * (d * guideStep);
+            const gy = L.slingY - 12 + Math.sin(rayAng) * (d * guideStep);
+            const alpha = (1 - d / (guideDots + 1.6)) * (isCenter ? 1 : 0.65);
+            const sz = isCenter ? 6 : 4;
+            ctx.fillStyle = '#090b10';
+            ctx.fillRect(Math.round(gx - sz * 0.5 - 1), Math.round(gy - sz * 0.5 - 1), sz + 2, sz + 2);
+            ctx.fillStyle = isHighLob ? `rgba(255, 208, 70, ${alpha})` : `rgba(0, 229, 255, ${alpha})`;
+            ctx.fillRect(Math.round(gx - sz * 0.5), Math.round(gy - sz * 0.5), sz, sz);
+          }
         }
 
         // Stretched rubber bands pulling backward!
@@ -966,21 +1002,25 @@
         ctx.lineTo(forkRightX, forkY);
         ctx.stroke();
 
-        // Steel pachinko ball (golden aura when 3rd-row high-lob is charged!)
-        ctx.fillStyle = '#090b10';
-        ctx.beginPath();
-        ctx.arc(pouchX, pouchY, isHighLob ? 10.5 : 9.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = isHighLob ? '#fde047' : '#cbd5e1';
-        ctx.beginPath();
-        ctx.arc(pouchX, pouchY, isHighLob ? 8.5 : 7.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(Math.round(pouchX - 3), Math.round(pouchY - 3), 3, 3);
+        // Steel pachinko ball cluster seated in pouch!
+        const visualBalls = this.shotCount >= 5 ? 3 : this.shotCount >= 3 ? 2 : 1;
+        for (let vb = 0; vb < visualBalls; vb++) {
+          const ox = (vb - (visualBalls - 1) / 2) * 7;
+          ctx.fillStyle = '#090b10';
+          ctx.beginPath();
+          ctx.arc(pouchX + ox, pouchY, isHighLob ? 9.5 : 8.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = isHighLob ? '#fde047' : '#cbd5e1';
+          ctx.beginPath();
+          ctx.arc(pouchX + ox, pouchY, isHighLob ? 7.5 : 6.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(Math.round(pouchX + ox - 3), Math.round(pouchY - 3), 3, 3);
+        }
 
-        // Compact power & mode badge next to slingshot
+        // Compact power, spread count & auto-pay cost readout next to slingshot
         const degFromUp = Math.round(((this.launchAngle + Math.PI / 2) * 180) / Math.PI);
-        const barW = 80;
+        const barW = 84;
         const barH = 8;
         const bx = slingX + slingSize * 0.5;
         const by = L.slingY + 8;
@@ -989,12 +1029,16 @@
           ctx.font = 'bold 9.5px DotGothic16, monospace';
           ctx.textAlign = 'left';
           ctx.textBaseline = 'bottom';
-          ctx.fillText(isHighLob ? `🔥3列貫通 ${degFromUp}°` : `${degFromUp}° 通常`, bx, by - 2);
+          const costTag = costInfo.ptCost === 0 ? '無料' : `${costInfo.ptCost}PT`;
+          ctx.fillText(
+            isHighLob ? `🔥3列×${this.shotCount} (${costTag})` : `×${this.shotCount} ${degFromUp}° (${costTag})`,
+            bx,
+            by - 2
+          );
           ctx.fillStyle = '#090b10';
           ctx.fillRect(bx, by, barW, barH);
           ctx.fillStyle = isHighLob ? '#ffb800' : '#00e5ff';
           ctx.fillRect(bx + 1, by + 1, Math.round((barW - 2) * pwr), barH - 2);
-          // 72% threshold notch on bar
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(bx + Math.round(barW * 0.72), by - 1, 2, barH + 2);
           ctx.strokeStyle = '#ffffff';
@@ -1002,25 +1046,30 @@
           ctx.strokeRect(bx, by, barW, barH);
         }
       } else {
-        // Minimal centered cue over counter when idle
-        const meta = this.callbacks.getMeta ? this.callbacks.getMeta() : null;
-        const ballCount = meta ? meta.balls || 0 : 0;
-        const pulse = 0.72 + 0.28 * Math.sin(this.time * 4.6);
+        // Minimal centered cue over counter showing automatic payment cost!
+        const pulse = 0.74 + 0.26 * Math.sin(this.time * 4.6);
         ctx.save();
         ctx.globalAlpha = pulse;
-        const bw = Math.min(L.W - 28, 224);
+        const bw = Math.min(L.W - 24, 248);
         const bx = Math.round((L.W - bw) * 0.5);
         const by = Math.round(counterTop - 24);
         ctx.fillStyle = 'rgba(15, 19, 34, 0.9)';
         ctx.fillRect(bx, by, bw, 20);
-        ctx.strokeStyle = ballCount > 0 ? '#00e5ff' : '#ffb800';
+        ctx.strokeStyle = costInfo.canAfford ? '#00e5ff' : '#ff3355';
         ctx.lineWidth = 2;
         ctx.strokeRect(bx, by, bw, 20);
-        ctx.fillStyle = ballCount > 0 ? '#a5f3fc' : '#fde68a';
+        ctx.fillStyle = costInfo.canAfford ? '#a5f3fc' : '#fecdd3';
         ctx.font = 'bold 10px DotGothic16, monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(ballCount > 0 ? '↓ 弱=1・2列 ／ 強引き=🔥3列貫通' : '⚪ 下で玉を購入', L.W * 0.5, by + 10);
+        const costStr = costInfo.ptCost === 0 ? '無料玉使用' : `自動${costInfo.ptCost}PT`;
+        ctx.fillText(
+          costInfo.canAfford
+            ? `↓ 引っ張って発射（×${this.shotCount}・${costStr}）`
+            : `PT不足（×${this.shotCount}には ${costInfo.ptCost}PT 必要）`,
+          L.W * 0.5,
+          by + 10
+        );
         ctx.restore();
       }
     }

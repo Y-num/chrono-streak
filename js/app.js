@@ -20,6 +20,12 @@
     msPage: 0,
     selectedCharmSlot: 0,
     isDraggingWatchCharm: false,
+    shatekiShotCount: 1,
+    charmPendulums: [],
+    charmRafId: null,
+    charmLastTs: 0,
+    charmTipTimer: null,
+    soundBeatTimer: null,
     ownedPage: 0,
     run: null,
     roundConfig: null,
@@ -148,10 +154,9 @@
     $('hud-pt').textContent = String(m.points || 0);
 
     const inPlay = state.screen === 'play' && state.run;
-    const inShateki = state.screen === 'shateki';
 
     // Show ONLY relevant pills per screen so HUD stays calm!
-    $('hud-balls-pill').style.display = !inPlay && (inShateki || (m.balls || 0) > 0) ? 'inline-flex' : 'none';
+    $('hud-balls-pill').style.display = !inPlay && (m.balls || 0) > 0 ? 'inline-flex' : 'none';
     $('hud-balls').textContent = String(m.balls || 0);
 
     $('hud-ticket-pill').style.display = !inPlay && m.freeTickets > 0 ? 'inline-flex' : 'none';
@@ -222,6 +227,9 @@
     if (state.screen === 'shateki' && name !== 'shateki') {
       Shateki.stop();
     }
+    if (state.screen === 'play' && name !== 'play') {
+      stopCharmPhysics();
+    }
 
     if (state.screen !== name && (name === 'shateki' || name === 'deck')) {
       if (state.screen === 'title' || state.screen === 'summary' || state.screen === 'play') {
@@ -247,33 +255,63 @@
       renderShatekiUi();
       requestAnimationFrame(() => {
         if (state.screen === 'shateki') {
+          Shateki.setShotCount(state.shatekiShotCount);
           Shateki.start(state.meta);
         }
       });
     }
     if (name === 'deck') renderBoxScreen();
+    if (name === 'play' && state.charmPendulums.length > 0) startCharmPhysics();
   }
 
-  // ==================== PULL-BACK PACHINKO SHATEKI SCREEN ====================
+  // ==================== PULL-BACK PACHINKO SHATEKI SCREEN (AUTO-PAY + SPREAD MODES) ====================
   function renderShatekiUi() {
     const m = state.meta;
     const cfg = Data.SHATEKI_CONFIG;
     renderTopHud();
 
-    $('shateki-balls-pill').textContent = `⚪ ${m.balls || 0}玉`;
+    if (!Engine.isSpreadModeUnlocked(m, state.shatekiShotCount)) {
+      state.shatekiShotCount = 1;
+    }
+    Shateki.setShotCount(state.shatekiShotCount);
 
-    const can1 = (m.points || 0) >= cfg.ballSingleCost;
-    const can5 = (m.points || 0) >= cfg.ballPackCost;
+    $('shateki-balls-pill').textContent = (m.balls || 0) > 0 ? `⚪ 無料×${m.balls}` : '🪙 自動払い';
+
+    const spreadIcons = { 1: '⚪ 1発', 3: '✨ 3発', 5: '🔥 5発', 10: '💥 10発' };
+    const spreadBtns = [
+      { count: 1, btn: $('btn-spread-1'), titleEl: null, costEl: $('spread-cost-1') },
+      { count: 3, btn: $('btn-spread-3'), titleEl: $('spread-title-3'), costEl: $('spread-cost-3') },
+      { count: 5, btn: $('btn-spread-5'), titleEl: $('spread-title-5'), costEl: $('spread-cost-5') },
+      { count: 10, btn: $('btn-spread-10'), titleEl: $('spread-title-10'), costEl: $('spread-cost-10') },
+    ];
+
+    for (const item of spreadBtns) {
+      const info = Engine.getShotAutoPayCost(m, item.count);
+      const isActive = info.unlocked && state.shatekiShotCount === item.count;
+      item.btn.classList.toggle('is-active', isActive);
+      item.btn.classList.toggle('is-locked', !info.unlocked);
+      item.btn.classList.toggle('is-cant-afford', info.unlocked && !info.canAfford);
+
+      if (!info.unlocked) {
+        if (item.titleEl) item.titleEl.textContent = `🔒 ${item.count}発`;
+        item.costEl.textContent = `${info.mode.unlockHits}回/${info.mode.unlockStreak}連`;
+        item.costEl.style.color = '#94a3b8';
+      } else {
+        if (item.titleEl) item.titleEl.textContent = spreadIcons[item.count];
+        if (info.ptCost === 0) {
+          item.costEl.textContent = '無料!';
+          item.costEl.style.color = '#86efac';
+        } else if (info.freeBallsUsed > 0) {
+          item.costEl.textContent = `${info.ptCost}PT`;
+          item.costEl.style.color = '#00e5ff';
+        } else {
+          item.costEl.textContent = `${info.ptCost}PT`;
+          item.costEl.style.color = info.canAfford ? '#ffb800' : '#fda4af';
+        }
+      }
+    }
+
     const canRefresh = (m.points || 0) >= cfg.refreshShelfCost;
-
-    const btn1 = $('btn-buy-ball-1');
-    btn1.disabled = !can1;
-    btn1.classList.toggle('is-affordable', can1);
-
-    const btn5 = $('btn-buy-ball-5');
-    btn5.disabled = !can5;
-    btn5.classList.toggle('is-affordable', can5);
-
     const ticketBtn = $('btn-redeem-ticket');
     if ((m.freeTickets || 0) > 0) {
       ticketBtn.style.display = 'flex';
@@ -320,16 +358,21 @@
     }
   }
 
-  function handleBuyBalls(pack = false) {
-    const res = Engine.buyShootingBalls(state.meta, pack);
-    if (!res.ok) {
-      showToast(`PT不足（必要 ${res.cost}PT）`);
+  function selectShatekiSpread(count) {
+    const mode = Engine.getSpreadMode(count);
+    if (!Engine.isSpreadModeUnlocked(state.meta, mode.count)) {
+      Audio.playUiClick();
+      showToast(`🔒 ${mode.label}は「${mode.unlockText}」で解放！`);
       return;
     }
+    state.shatekiShotCount = mode.count;
+    Shateki.setShotCount(mode.count);
     Audio.playCoin();
-    saveMeta();
     renderShatekiUi();
-    showToast(`⚪ +${res.added}玉 購入`);
+    if (mode.count > 1) {
+      const info = Engine.getShotAutoPayCost(state.meta, mode.count);
+      showToast(`💥 ${mode.label}（自動 ${info.ptCost === 0 ? '無料玉使用' : `${info.ptCost}PT`}）`);
+    }
   }
 
   function handleRedeemTicket() {
@@ -338,7 +381,7 @@
     Audio.playModuleUnlock();
     saveMeta();
     renderShatekiUi();
-    showToast(`🎁 無料玉 +${res.added}発`);
+    showToast(`🎁 無料玉 +${res.added}発（射的時に自動優先）`);
   }
 
   function handleRefreshShelves() {
@@ -354,10 +397,15 @@
     renderShatekiUi();
   }
 
-  function handleShatekiConsumeBall() {
-    if (!Engine.consumeShootingBall(state.meta)) {
+  function handleShatekiFireShot(count) {
+    const res = Engine.payAndConsumeShot(state.meta, count);
+    if (!res.ok) {
       Audio.playUiClick();
-      showToast('⚪ 下のボタンで玉を買おう！');
+      if (res.reason === 'locked') {
+        showToast(`🔒 ${res.mode.label}は「${res.mode.unlockText}」で解放！`);
+      } else {
+        showToast(`🪙 PT不足（必要 ${res.ptCost}PT）— ゲームで稼ごう！`);
+      }
       return false;
     }
     saveMeta();
@@ -365,39 +413,50 @@
     return true;
   }
 
-  function checkLiveShatekiUnlocks(fallbackToast) {
+  function checkLiveShatekiUnlocks(fallbackToast, prevHits = 0) {
     const dummyRun = state.run || {
       maxStreak: 0,
       streak: 0,
       stats: { bestError: null, justCount: 0, maxBlindStreak: 0 },
     };
     const newly = Engine.evaluateUnlocks(dummyRun, state.meta);
-    if (newly.length > 0) {
+    const curHits = state.meta.totalShatekiHits || 0;
+    const newSpreads = Data.SHATEKI_CONFIG.spreadModes.filter(
+      (sm) => sm.unlockHits > 0 && prevHits < sm.unlockHits && curHits >= sm.unlockHits
+    );
+
+    if (newly.length > 0 || newSpreads.length > 0) {
       Audio.playModuleUnlock();
-      showToast(`🎉 解放：${newly.map((x) => x.title).join(' / ')}`);
+      const labels = [
+        ...newly.map((x) => x.title),
+        ...newSpreads.map((s) => `射的「${s.label}」`),
+      ];
+      showToast(`🎉 解放：${labels.join(' / ')}`);
     } else if (fallbackToast) {
       showToast(fallbackToast);
     }
   }
 
   function handleShatekiHitCard(part) {
+    const prevHits = state.meta.totalShatekiHits || 0;
     const awarded = Engine.awardShatekiPrize(state.meta, part.id);
     if (!awarded) return;
     state.lastShatekiPrize = { kind: 'card', part };
-    checkLiveShatekiUnlocks(`🃏 ${part.name} GET（在庫×${awarded.newStock}）`);
+    checkLiveShatekiUnlocks(`🃏 ${part.name} GET（在庫×${awarded.newStock}）`, prevHits);
     saveMeta();
     renderShatekiUi();
     requestAnimationFrame(() => Shateki.resize());
   }
 
   function handleShatekiHitCharm(charmTemplate, rarity, rowIdx) {
+    const prevHits = state.meta.totalShatekiHits || 0;
     const charm = Engine.awardShatekiCharm(state.meta, {
       templateId: charmTemplate.id,
       rarity,
       shelfRow: rowIdx,
     });
     state.lastShatekiPrize = { kind: 'charm', charm };
-    checkLiveShatekiUnlocks(`💍 [${charm.rarity}] ${charm.name} GET！`);
+    checkLiveShatekiUnlocks(`💍 [${charm.rarity}] ${charm.name} GET！`, prevHits);
     saveMeta();
     renderShatekiUi();
     requestAnimationFrame(() => Shateki.resize());
@@ -674,12 +733,18 @@
       const rad = ((eq.angleDeg - 90) * Math.PI) / 180;
       const leftPct = 49.8 + Math.cos(rad) * 37.5;
       const topPct = 58.8 + Math.sin(rad) * 37.5;
-      const pin = document.createElement('div');
-      pin.className = `preview-charm-pin${idx === state.selectedCharmSlot ? ' is-selected' : ''}`;
-      pin.style.left = `${leftPct.toFixed(1)}%`;
-      pin.style.top = `${topPct.toFixed(1)}%`;
-      pin.innerHTML = charmSpriteHtml(ch, 'px-icon-sm');
-      pinsEl.appendChild(pin);
+      const anchor = document.createElement('div');
+      anchor.className = 'preview-charm-anchor';
+      anchor.style.left = `${leftPct.toFixed(1)}%`;
+      anchor.style.top = `${topPct.toFixed(1)}%`;
+      anchor.innerHTML = `
+        <span class="charm-eyelet"></span>
+        <div class="preview-charm-pendulum${idx === state.selectedCharmSlot ? ' is-selected' : ''}">
+          <div class="preview-chain"></div>
+          ${charmSpriteHtml(ch, 'px-icon-sm')}
+        </div>
+      `;
+      pinsEl.appendChild(anchor);
     });
 
     const activeEq = meta.equippedCharms[state.selectedCharmSlot];
@@ -870,23 +935,107 @@
     $('btn-ms-next').disabled = state.msPage >= totalPages - 1;
   }
 
-  // ==================== LIVE STOPWATCH CHARMS & SVG DIAL ====================
+  // ==================== CHAINED PENDULUM CHARMS, WATCH EVOLUTION & PIXEL HAND ====================
+  function impulseCharm(idx, deltaVel) {
+    const p = state.charmPendulums[idx];
+    if (!p) return;
+    p.vel = Engine.clamp(p.vel + deltaVel, -920, 920);
+    startCharmPhysics();
+  }
+
+  function impulseAllCharms(baseVel) {
+    state.charmPendulums.forEach((p, idx) => {
+      const dir = idx % 2 === 0 ? 1 : -0.85;
+      p.vel = Engine.clamp(p.vel + baseVel * dir, -820, 820);
+    });
+    if (state.charmPendulums.length > 0 && state.screen === 'play') {
+      startCharmPhysics();
+    }
+  }
+
+  function startCharmPhysics() {
+    if (state.charmRafId || state.screen !== 'play' || state.charmPendulums.length === 0) return;
+    state.charmLastTs = performance.now();
+
+    const step = (now) => {
+      if (state.screen !== 'play' || state.charmPendulums.length === 0) {
+        state.charmRafId = null;
+        return;
+      }
+      const dt = Math.min(0.05, Math.max(0.001, (now - state.charmLastTs) / 1000));
+      state.charmLastTs = now;
+      const t = now * 0.001;
+
+      for (const p of state.charmPendulums) {
+        // Real spring-damper pendulum hanging downward under gravity + gentle ambient micro-sway
+        const targetAng = Math.sin(t * 1.45 + p.restingPhase) * 2.2;
+        const accel = -30 * (p.angle - targetAng) - 2.65 * p.vel;
+        p.vel += accel * dt;
+        p.angle = Engine.clamp(p.angle + p.vel * dt, -68, 68);
+        if (p.el) {
+          p.el.style.transform = `translateX(-50%) rotate(${p.angle.toFixed(2)}deg)`;
+        }
+      }
+
+      state.charmRafId = requestAnimationFrame(step);
+    };
+
+    state.charmRafId = requestAnimationFrame(step);
+  }
+
+  function stopCharmPhysics() {
+    if (state.charmRafId) {
+      cancelAnimationFrame(state.charmRafId);
+      state.charmRafId = null;
+    }
+  }
+
   function renderPlayDialCharms() {
     const layer = $('dial-charms-layer');
     if (!layer || !state.run) return;
-    layer.innerHTML = '';
     const charms = (state.run.charmBonus && state.run.charmBonus.charms) || [];
+    const sig = charms.map((c) => `${c.charm.uid}:${c.angleDeg}`).join('|');
+
+    // Keep live pendulum motion intact across stage transitions if same charms are mounted
+    if (layer.dataset.charmSig === sig && state.charmPendulums.length === charms.length) {
+      if (charms.length > 0 && state.screen === 'play') startCharmPhysics();
+      return;
+    }
+    layer.dataset.charmSig = sig;
+    layer.innerHTML = '';
+    state.charmPendulums = [];
+
     charms.forEach(({ charm, angleDeg }, idx) => {
       const rar = Data.RARITY[charm.rarity];
       const rad = ((angleDeg - 90) * Math.PI) / 180;
       const leftPct = 49.8 + Math.cos(rad) * 37.5;
       const topPct = 58.8 + Math.sin(rad) * 37.5;
 
-      const pin = document.createElement('div');
-      pin.className = 'dial-charm-pin';
-      pin.style.left = `${leftPct.toFixed(1)}%`;
-      pin.style.top = `${topPct.toFixed(1)}%`;
-      pin.innerHTML = `<img class="px-sprite dial-charm-sprite" style="animation-delay:${idx * 0.7}s;filter:drop-shadow(0 0 6px ${rar.color}) drop-shadow(0 3px 0 #05070d);" src="assets/pixel/charms/${charm.templateId}.png" alt="${charm.name}" />`;
+      const anchor = document.createElement('div');
+      anchor.className = 'dial-charm-anchor';
+      anchor.style.left = `${leftPct.toFixed(1)}%`;
+      anchor.style.top = `${topPct.toFixed(1)}%`;
+      anchor.innerHTML = `
+        <span class="charm-eyelet"></span>
+        <div class="charm-pendulum" title="タップで揺れる！">
+          <div class="charm-chain-links">
+            <span class="chain-link"></span>
+            <span class="chain-link"></span>
+            <span class="chain-link"></span>
+          </div>
+          <img class="px-sprite dial-charm-sprite" style="filter:drop-shadow(0 0 6px ${rar.color}) drop-shadow(0 3px 0 #05070d);" src="assets/pixel/charms/${charm.templateId}.png" alt="${charm.name}" />
+        </div>
+      `;
+
+      const pendEl = anchor.querySelector('.charm-pendulum');
+      const pendState = {
+        el: pendEl,
+        angle: idx % 2 === 0 ? 6 : -6,
+        vel: idx % 2 === 0 ? 90 : -90,
+        restingPhase: idx * 2.1,
+        lastDir: idx % 2 === 0 ? 1 : -1,
+      };
+      state.charmPendulums.push(pendState);
 
       const showCharmTip = (e) => {
         const tt = $('floating-tooltip');
@@ -897,15 +1046,98 @@
         tt.classList.add('is-visible');
         moveTooltip(e);
       };
-      pin.addEventListener('mouseenter', showCharmTip);
-      pin.addEventListener('mousemove', moveTooltip);
-      pin.addEventListener('mouseleave', hideTooltip);
-      pin.addEventListener('click', (e) => {
+
+      pendEl.addEventListener('mouseenter', showCharmTip);
+      pendEl.addEventListener('mousemove', moveTooltip);
+      pendEl.addEventListener('mouseleave', hideTooltip);
+      pendEl.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        const rect = pendEl.getBoundingClientRect();
+        const relX = e.clientX - (rect.left + rect.width / 2);
+        let dir;
+        if (Math.abs(relX) > 4) {
+          dir = relX < 0 ? 1 : -1;
+        } else {
+          pendState.lastDir = -pendState.lastDir;
+          dir = pendState.lastDir;
+        }
+        impulseCharm(idx, dir * 520);
+        Audio.playCharmClink();
+        FX.burst(rect.left + rect.width / 2, rect.top + rect.height * 0.72, rar.color, 10, 125);
         showCharmTip(e);
-        setTimeout(hideTooltip, 2400);
+        clearTimeout(state.charmTipTimer);
+        state.charmTipTimer = setTimeout(hideTooltip, 1800);
       });
-      layer.appendChild(pin);
+
+      layer.appendChild(anchor);
     });
+
+    if (charms.length > 0 && state.screen === 'play') {
+      startCharmPhysics();
+    } else {
+      stopCharmPhysics();
+    }
+  }
+
+  function renderWatchAppearance() {
+    const frame = $('dial-frame');
+    const run = state.run;
+    if (!frame || !run) return;
+
+    const ownedEntries = Object.entries(run.parts).filter(([, lv]) => lv > 0);
+    const hasAnyCard = ownedEntries.length > 0;
+    const hasLcd =
+      Engine.hasPart(run, 'mod_first_second') ||
+      Engine.hasPart(run, 'mod_whole_sec') ||
+      Engine.hasPart(run, 'mod_tenth_digit');
+    const hasOmni = Engine.hasPart(run, 'mod_full_display');
+    const hasShield = (run.rewindCharges || 0) > 0;
+    const hasMagnet = Engine.hasPart(run, 'ast_magnet');
+    const hasFrost = Engine.hasPart(run, 'ast_time_slow') || Engine.hasPart(run, 'mod_slowmo_unit');
+    const hasSound = Engine.hasPart(run, 'mod_heartbeat_1s') || Engine.hasPart(run, 'mod_metronome');
+    const hasGold = (run.goldCount || 0) > 0 || Engine.hasPart(run, 'eco_golden_all');
+
+    frame.classList.toggle('is-mod-equipped', hasAnyCard);
+    frame.classList.toggle('is-mod-lcd', hasLcd);
+    frame.classList.toggle('is-mod-omni', hasOmni);
+    frame.classList.toggle('is-mod-shield', hasShield);
+    frame.classList.toggle('is-mod-magnet', hasMagnet);
+    frame.classList.toggle('is-mod-frost', hasFrost);
+    frame.classList.toggle('is-mod-sound', hasSound);
+    frame.classList.toggle('is-mod-gold', hasGold);
+
+    const syn = Engine.getActiveArchetypes(run);
+    if (syn.active.length > 0) {
+      const strongest = [...syn.active].sort((a, b) => b.count - a.count)[0];
+      frame.dataset.resonance = strongest.colorKey;
+    } else {
+      delete frame.dataset.resonance;
+    }
+
+    // Mount glowing colored mana gem studs along the bottom bezel for equipped cards!
+    const gemsEl = $('watch-mod-gems');
+    if (gemsEl) {
+      const gemColors = [];
+      for (const [id] of ownedEntries) {
+        const part = Data.PART_MAP[id];
+        if (!part) continue;
+        const arch = Data.ARCHETYPES[part.archetype];
+        if (arch) gemColors.push(arch.accent);
+        if (gemColors.length >= 6) break;
+      }
+      gemsEl.innerHTML = gemColors
+        .map((c) => `<span class="watch-gem-dot" style="--gem-color:${c};"></span>`)
+        .join('');
+    }
+  }
+
+  function triggerSoundEqBeat() {
+    const eqEl = $('watch-mod-sound');
+    if (!eqEl) return;
+    eqEl.classList.add('is-beat');
+    clearTimeout(state.soundBeatTimer);
+    state.soundBeatTimer = setTimeout(() => eqEl.classList.remove('is-beat'), 140);
   }
 
   function polarToCartesian(cx, cy, r, angleDeg) {
@@ -955,12 +1187,14 @@
     const perfDeg = Math.min(earlyDeg, lateDeg, (0.04 / target) * 270);
 
     const hasHand = Engine.hasPart(state.run, 'mod_analog_hand');
+    const hasBezelMod =
+      Engine.hasPart(state.run, 'ast_wide_bezel') || Engine.hasPart(state.run, 'ast_early_pad');
     const safeArc = $('dial-safe-arc');
     const perfArc = $('dial-perfect-arc');
     safeArc.setAttribute('d', describeArc(130, 130, 106, 270 - earlyDeg, 270 + lateDeg));
     perfArc.setAttribute('d', describeArc(130, 130, 106, 270 - perfDeg, 270 + perfDeg));
-    safeArc.style.opacity = hasHand ? '1' : '0.32';
-    perfArc.style.opacity = hasHand ? '1' : '0.32';
+    safeArc.style.opacity = hasHand ? '1' : hasBezelMod ? '0.78' : '0.32';
+    perfArc.style.opacity = hasHand ? '1' : hasBezelMod ? '0.68' : '0.32';
     $('dial-half-marker').style.opacity = Engine.hasPart(state.run, 'mod_half_flash') ? '1' : '0.18';
 
     const halfSpan = 0.65;
@@ -976,19 +1210,25 @@
     pPerf.style.width = `${(perfHalfPct * 2).toFixed(2)}%`;
   }
 
+  function setPixelHandTransform(handEl, angleDeg) {
+    if (!handEl) return;
+    handEl.style.transform = `translate(-50%, -50%) rotate(${angleDeg.toFixed(2)}deg)`;
+  }
+
   function updateDialVisual(elapsed, revealOverride = false) {
     const rc = state.roundConfig;
     const run = state.run;
     if (!rc || !run) return;
 
     const digitsEl = $('dial-digits');
-    const handEl = $('dial-hand');
+    const handEl = $('dial-pixel-hand');
     const sweepEl = $('dial-sweep-arc');
     const modeTag = $('dial-mode-tag');
     const frameEl = $('dial-frame');
 
     const ratio = elapsed / rc.target;
     const angle = Math.min(355, Math.max(0, ratio * 270));
+    const hasAnyCard = Object.values(run.parts).some((lv) => lv > 0);
 
     digitsEl.classList.remove('is-blinded', 'is-hidden', 'is-partial', 'is-slowmo', 'is-peek');
     frameEl.classList.remove('is-approaching');
@@ -997,7 +1237,7 @@
       digitsEl.textContent = Engine.formatTime(elapsed);
       handEl.style.opacity = '1';
       sweepEl.style.opacity = '1';
-      handEl.setAttribute('transform', `rotate(${angle.toFixed(2)} 130 130)`);
+      setPixelHandTransform(handEl, angle);
       sweepEl.setAttribute('d', describeArc(130, 130, 106, 0, angle));
       sweepEl.setAttribute('stroke', '#ffb800');
       modeTag.textContent = '';
@@ -1021,9 +1261,10 @@
         modeTag.textContent = rc.countdown ? '逆算' : '';
         modeTag.style.color = '#94a3b8';
       }
-      handEl.setAttribute('transform', 'rotate(0 130 130)');
+      setPixelHandTransform(handEl, 0);
       sweepEl.setAttribute('d', '');
-      handEl.style.opacity = Engine.hasPart(run, 'mod_analog_hand') ? '0.9' : '0.12';
+      // Mounting ANY card visibly installs the 16-bit pixel watch hand on standby!
+      handEl.style.opacity = Engine.hasPart(run, 'mod_analog_hand') ? '1' : hasAnyCard ? '0.88' : '0';
       sweepEl.style.opacity = '0';
       return;
     }
@@ -1036,10 +1277,21 @@
     if (display.showHand) {
       handEl.style.opacity = '1';
       sweepEl.style.opacity = '1';
-      handEl.setAttribute('transform', `rotate(${angle.toFixed(2)} 130 130)`);
+      setPixelHandTransform(handEl, angle);
       sweepEl.setAttribute('d', describeArc(130, 130, 106, 0, angle));
+    } else if (display.visibility === 'full' || display.visibility === 'tenth') {
+      handEl.style.opacity = '0.92';
+      sweepEl.style.opacity = '0.65';
+      setPixelHandTransform(handEl, angle);
+      sweepEl.setAttribute('d', describeArc(130, 130, 106, 0, angle));
+    } else if (display.visibility === 'whole') {
+      const steppedAngle = Math.min(355, Math.max(0, (Math.floor(elapsed) / rc.target) * 270));
+      handEl.style.opacity = '0.88';
+      sweepEl.style.opacity = '0.45';
+      setPixelHandTransform(handEl, steppedAngle);
+      sweepEl.setAttribute('d', describeArc(130, 130, 106, 0, steppedAngle));
     } else {
-      handEl.style.opacity = '0.06';
+      handEl.style.opacity = '0';
       sweepEl.style.opacity = '0';
       sweepEl.setAttribute('d', '');
     }
@@ -1188,6 +1440,7 @@
   function renderPlayUi(preserveLastReadout = false) {
     renderTopHud();
     renderRoundBanner();
+    renderWatchAppearance();
     renderPlayDialCharms();
     updateDialZones();
     if (!preserveLastReadout) updateDialVisual(0, false);
@@ -1469,6 +1722,7 @@
     state.peekChargesLeft -= 1;
     state.activeEffects.peekRemaining = Math.max(state.activeEffects.peekRemaining, cfg.duration);
     Audio.playSkill('peek');
+    impulseAllCharms(240);
     const rect = $('dial-frame').getBoundingClientRect();
     FX.ring(rect.left + rect.width / 2, rect.top + rect.height / 2, '#00e5ff', 140);
     renderControls();
@@ -1481,6 +1735,7 @@
     state.slowmoChargesLeft -= 1;
     state.activeEffects.slowmoRemaining = Math.max(state.activeEffects.slowmoRemaining, cfg.duration);
     Audio.playSkill('slowmo');
+    impulseAllCharms(-240);
     const rect = $('dial-frame').getBoundingClientRect();
     FX.ring(rect.left + rect.width / 2, rect.top + rect.height / 2, '#a78bfa', 140);
     renderControls();
@@ -1511,6 +1766,7 @@
     $('breakdown-chips').innerHTML = '';
 
     Audio.playStart();
+    impulseAllCharms(170);
     renderControls();
 
     const loop = (now) => {
@@ -1578,6 +1834,7 @@
         if (has1sChime) {
           Audio.playSecondChime(wholeSecIdx);
           triggerBeatRing('is-pulse');
+          triggerSoundEqBeat();
         }
       }
 
@@ -1589,6 +1846,7 @@
           if (!(isWhole && has1sChime)) {
             Audio.playMetronome(hasMetro ? isWhole : false);
             triggerBeatRing('is-pulse');
+            triggerSoundEqBeat();
           }
         }
       }
@@ -1643,6 +1901,7 @@
 
     state.elapsed = res.effectiveTime;
     updateDialVisual(res.effectiveTime, true);
+    impulseAllCharms(-210);
     applyAttemptResult(res);
   }
 
@@ -1725,12 +1984,15 @@
 
       if (lifeUpdate.gainedLife) {
         setTimeout(() => Audio.playOneUp(), 140);
+        impulseAllCharms(420);
         FX.burst(cx, cy, '#ff4d6d', 36, 320);
         FX.spawnFloatText($('chrono-panel'), '♥ 1UP!', '#ff4d6d', true);
       } else if (res.grade === 'JUST') {
+        impulseAllCharms(460);
         FX.burst(cx, cy, '#ffb800', 46, 350);
         FX.shake($('app-shell'), 'heavy');
       } else if (res.grade === 'PERFECT') {
+        impulseAllCharms(260);
         FX.burst(cx, cy, '#00e5ff', 28, 280);
       } else {
         FX.burst(cx, cy, '#00e68a', 18, 220);
@@ -1767,11 +2029,13 @@
 
       if (missRes.usedRewind) {
         Audio.playRewind();
+        impulseAllCharms(-340);
         FX.burst(cx, cy, '#00e5ff', 28, 250);
         FX.shake($('chrono-panel'), 'light');
         bEl.innerHTML = `<span class="b-chip b-chip--split">🛡️ お守り発動！やり直し</span>`;
 
         renderTopHud();
+        renderWatchAppearance();
         renderOwnedParts($('parts-grid'), ['ast_rewind']);
         renderControls();
 
@@ -1782,6 +2046,7 @@
         }, 700);
       } else if (!missRes.gameOver) {
         Audio.playLifeLost();
+        impulseAllCharms(-360);
         FX.burst(cx, cy, '#ff3355', 22, 220);
         FX.shake($('chrono-panel'), 'light');
         FX.spawnFloatText($('chrono-panel'), '-1 ♥', '#ff3355', false);
@@ -1798,6 +2063,7 @@
       } else {
         state.phase = 'over';
         Audio.playGrade('MISS');
+        impulseAllCharms(-460);
         FX.burst(cx, cy, '#ff3355', 34, 250);
         FX.shake($('app-shell'), 'heavy');
         bEl.innerHTML = `<span class="b-chip b-chip--skill">💔 残機0</span>`;
@@ -1934,8 +2200,10 @@
       if (back === 'play') renderPlayUi(true);
     });
 
-    $('btn-buy-ball-1').addEventListener('click', () => handleBuyBalls(false));
-    $('btn-buy-ball-5').addEventListener('click', () => handleBuyBalls(true));
+    $('btn-spread-1').addEventListener('click', () => selectShatekiSpread(1));
+    $('btn-spread-3').addEventListener('click', () => selectShatekiSpread(3));
+    $('btn-spread-5').addEventListener('click', () => selectShatekiSpread(5));
+    $('btn-spread-10').addEventListener('click', () => selectShatekiSpread(10));
     $('btn-redeem-ticket').addEventListener('click', handleRedeemTicket);
     $('btn-refresh-shelves').addEventListener('click', handleRefreshShelves);
     $('btn-shateki-quick-equip').addEventListener('click', handleShatekiQuickEquip);
@@ -2165,7 +2433,7 @@
     FX.init($('fx-canvas'));
     Shateki.init($('shateki-canvas'), {
       getMeta: () => state.meta,
-      onConsumeBall: handleShatekiConsumeBall,
+      onFireShot: handleShatekiFireShot,
       onHitCard: handleShatekiHitCard,
       onHitCharm: handleShatekiHitCharm,
       onMiss: () => {},

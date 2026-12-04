@@ -191,6 +191,62 @@ test('shateki shelves keep wide gaps on lower rows (3 items each) so 3rd row is 
   assert.ok(shelves[0].some((it) => it.kind === 'charm'));
 });
 
+test('shateki auto-pay uses free balls first, deducts PT automatically, and unlocks 3/5/10 spread modes', () => {
+  const meta = Engine.createDefaultMeta();
+  meta.points = 100;
+  meta.balls = 1;
+  meta.totalShatekiHits = 0;
+  meta.bestStreak = 0;
+
+  assert.equal(Engine.isSpreadModeUnlocked(meta, 1), true);
+  assert.equal(Engine.isSpreadModeUnlocked(meta, 3), false);
+  assert.equal(Engine.isSpreadModeUnlocked(meta, 5), false);
+  assert.equal(Engine.isSpreadModeUnlocked(meta, 10), false);
+
+  // Locked spread shot rejected without deducting PT
+  const locked = Engine.payAndConsumeShot(meta, 3);
+  assert.equal(locked.ok, false);
+  assert.equal(locked.reason, 'locked');
+  assert.equal(meta.points, 100);
+
+  // 1-ball shot uses free ball first (0 PT deducted)
+  const freeShot = Engine.payAndConsumeShot(meta, 1);
+  assert.equal(freeShot.ok, true);
+  assert.equal(freeShot.freeBallsUsed, 1);
+  assert.equal(freeShot.ptPaid, 0);
+  assert.equal(meta.balls, 0);
+  assert.equal(meta.points, 100);
+
+  // Next 1-ball shot auto-pays 15 PT
+  const paidShot = Engine.payAndConsumeShot(meta, 1);
+  assert.equal(paidShot.ok, true);
+  assert.equal(paidShot.ptPaid, 15);
+  assert.equal(meta.points, 85);
+
+  // Unlock 3-ball (3 hits or 3 streak), 5-ball (8 hits or 5 streak), 10-ball (18 hits or 8 streak)
+  meta.bestStreak = 5;
+  assert.equal(Engine.isSpreadModeUnlocked(meta, 3), true);
+  assert.equal(Engine.isSpreadModeUnlocked(meta, 5), true);
+  assert.equal(Engine.isSpreadModeUnlocked(meta, 10), false);
+
+  meta.balls = 2; // 2 free balls discount 30PT off 40PT -> 10PT auto-pay
+  const spread3 = Engine.payAndConsumeShot(meta, 3);
+  assert.equal(spread3.ok, true);
+  assert.equal(spread3.count, 3);
+  assert.equal(spread3.freeBallsUsed, 2);
+  assert.equal(spread3.ptPaid, 10);
+  assert.equal(meta.balls, 0);
+  assert.equal(meta.points, 75);
+
+  // Unlock 10-ball via shateki hits
+  meta.totalShatekiHits = 18;
+  assert.equal(Engine.isSpreadModeUnlocked(meta, 10), true);
+  const cantAfford10 = Engine.payAndConsumeShot(meta, 10);
+  assert.equal(cantAfford10.ok, false);
+  assert.equal(cantAfford10.reason, 'insufficient_points');
+  assert.equal(cantAfford10.ptCost, 110);
+});
+
 test('all static DOM IDs referenced in app.js exist in index.html', () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
@@ -201,10 +257,11 @@ test('all static DOM IDs referenced in app.js exist in index.html', () => {
   }
 });
 
-test('all generated pixel art sprites exist for slingshot, stopwatch, 28 cards, and 8 charms', () => {
+test('all generated pixel art sprites exist for slingshot, stopwatch, watch hand, 28 cards, and 8 charms', () => {
   const required = [
     'assets/pixel/slingshot.png',
     'assets/pixel/stopwatch.png',
+    'assets/pixel/hand_needle.png',
     ...Data.PARTS.map((p) => `assets/pixel/cards/${p.id}.png`),
     ...Data.CHARM_TEMPLATES.map((c) => `assets/pixel/charms/${c.id}.png`),
   ];

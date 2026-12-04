@@ -102,6 +102,12 @@
     maxEquippedCharms: 2,
     stageChoiceCount: 4,
     stageSkipPt: 25,
+    spreadModes: [
+      { id: 's1', count: 1, cost: 15, spreadDeg: 0, label: '1発', unlockHits: 0, unlockStreak: 0, unlockText: '初期解放' },
+      { id: 's3', count: 3, cost: 40, spreadDeg: 22, label: '3発ばら撒き', unlockHits: 3, unlockStreak: 3, unlockText: '射的3回 or 3連続' },
+      { id: 's5', count: 5, cost: 60, spreadDeg: 38, label: '5発ばら撒き', unlockHits: 8, unlockStreak: 5, unlockText: '射的8回 or 5連続' },
+      { id: 's10', count: 10, cost: 110, spreadDeg: 62, label: '10発ばら撒き', unlockHits: 18, unlockStreak: 8, unlockText: '射的18回 or 8連続' },
+    ],
   };
 
   // ==================== DECK SLEEVES ====================

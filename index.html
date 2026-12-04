@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=6" />
+  <link rel="stylesheet" href="css/style.css?v=7" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -98,13 +98,13 @@
         </div>
       </section>
 
-      <!-- ==================== PACHINKO SHATEKI SCREEN (CLEAN BOOTH) ==================== -->
+      <!-- ==================== PACHINKO SHATEKI SCREEN (AUTO-PAY + 3/5/10 SPREAD MODES) ==================== -->
       <section class="screen shateki-screen" id="screen-shateki">
         <div class="subpage-bar">
           <button class="secondary-btn subpage-btn" id="btn-shateki-back" type="button">← 戻る</button>
           <div class="subpage-center">
             <span class="subpage-title">🎯 射的場</span>
-            <span class="deck-m-pill shateki-ball-pill" id="shateki-balls-pill">⚪ 0玉</span>
+            <span class="deck-m-pill shateki-ball-pill" id="shateki-balls-pill">自動払い</span>
           </div>
           <button class="deck-open-btn subpage-btn" id="btn-shateki-to-deck" type="button">🎒 BOX</button>
         </div>
@@ -120,16 +120,24 @@
           </div>
 
           <div class="shateki-shop-row">
-            <button class="pull-btn pull-btn--single" id="btn-buy-ball-1" type="button">
-              <span class="pull-btn-title">⚪ +1玉</span>
-              <span class="pull-btn-price">15PT</span>
+            <button class="spread-mode-btn is-active" id="btn-spread-1" data-shots="1" type="button">
+              <span class="spread-title">⚪ 1発</span>
+              <span class="spread-cost" id="spread-cost-1">15PT</span>
             </button>
-            <button class="pull-btn pull-btn--multi" id="btn-buy-ball-5" type="button">
-              <span class="pull-btn-title">⚪ +5玉</span>
-              <span class="pull-btn-price">60PT</span>
+            <button class="spread-mode-btn" id="btn-spread-3" data-shots="3" type="button">
+              <span class="spread-title" id="spread-title-3">✨ 3発</span>
+              <span class="spread-cost" id="spread-cost-3">40PT</span>
+            </button>
+            <button class="spread-mode-btn" id="btn-spread-5" data-shots="5" type="button">
+              <span class="spread-title" id="spread-title-5">🔥 5発</span>
+              <span class="spread-cost" id="spread-cost-5">60PT</span>
+            </button>
+            <button class="spread-mode-btn" id="btn-spread-10" data-shots="10" type="button">
+              <span class="spread-title" id="spread-title-10">💥 10発</span>
+              <span class="spread-cost" id="spread-cost-10">110PT</span>
             </button>
             <button class="free-ticket-btn shateki-ticket-btn" id="btn-redeem-ticket" type="button" style="display:none;">
-              <span>🎁 +3玉</span>
+              <span>🎁+3玉</span>
               <span class="ticket-count-pill">×<span id="shateki-ticket-count">0</span></span>
             </button>
             <button class="secondary-btn shateki-refresh-btn" id="btn-refresh-shelves" type="button">
@@ -275,9 +283,29 @@
               </div>
             </div>
 
-            <!-- ZONE 2: SPACIOUS PIXEL STOPWATCH + CLEAN PRECISION BAR -->
+            <!-- ZONE 2: EVOLVING PIXEL STOPWATCH + PIXEL ART ANALOG HAND + CHAINED CHARMS -->
             <div class="dial-arena">
               <div class="dial-frame" id="dial-frame">
+                <!-- Dynamic visual attachments & auras from equipped cards -->
+                <div class="watch-mods-layer" id="watch-mods-layer" aria-hidden="true">
+                  <div class="watch-mod-gold"></div>
+                  <div class="watch-mod-shield"></div>
+                  <div class="watch-mod-lcd"></div>
+                  <div class="watch-mod-omni"></div>
+                  <div class="watch-mod-magnet"></div>
+                  <div class="watch-mod-frost">
+                    <span class="frost-gem frost-gem--tl"></span>
+                    <span class="frost-gem frost-gem--tr"></span>
+                    <span class="frost-gem frost-gem--bl"></span>
+                    <span class="frost-gem frost-gem--br"></span>
+                  </div>
+                  <div class="watch-mod-sound" id="watch-mod-sound">
+                    <span class="eq-side eq-side--l"><i></i><i></i><i></i></span>
+                    <span class="eq-side eq-side--r"><i></i><i></i><i></i></span>
+                  </div>
+                  <div class="watch-mod-gems" id="watch-mod-gems"></div>
+                </div>
+
                 <img src="assets/pixel/stopwatch.png" alt="" class="px-sprite dial-pixel-shell" aria-hidden="true" />
                 <div class="dial-charms-layer" id="dial-charms-layer"></div>
                 <div class="dial-beat-ring" id="dial-beat-ring"></div>
@@ -290,12 +318,10 @@
                   <path id="dial-sweep-arc" fill="none" stroke="#ffb800" stroke-width="6" stroke-linecap="butt" />
                   <line x1="18" y1="130" x2="38" y2="130" stroke="#ffb800" stroke-width="4" />
                   <rect x="20" y="126" width="8" height="8" fill="#ffb800" />
-                  <g id="dial-hand" transform="rotate(0 130 130)">
-                    <line x1="130" y1="130" x2="130" y2="62" stroke="rgba(255, 51, 85, 0.35)" stroke-width="3" />
-                    <line x1="130" y1="62" x2="130" y2="24" stroke="#ff3355" stroke-width="5" stroke-linecap="square" />
-                    <rect x="125" y="19" width="10" height="10" fill="#ffb800" stroke="#090b10" stroke-width="2" />
-                  </g>
                 </svg>
+
+                <!-- Real 16-bit Pixel Art Rotating Watch Hand! -->
+                <img src="assets/pixel/hand_needle.png" alt="" class="px-sprite dial-pixel-hand" id="dial-pixel-hand" aria-hidden="true" />
 
                 <div class="dial-center-readout">
                   <div class="dial-mode-tag" id="dial-mode-tag">非表示</div>
@@ -443,17 +469,17 @@
         <p><strong>🟢初動</strong>(S1〜4安定)・<strong>🔵中盤</strong>(ギミック制御)・<strong>🟣終盤</strong>(後半覚醒)・<strong>🟡技巧</strong>(精密/ゾロ目)・<strong>🔴心眼</strong>(制約ハイリターン)の5色！同色2枚以上で共鳴ボーナス発動！</p>
       </div>
       <div class="guide-section">
-        <h3>③ 引っ張りパチンコ射的＆装備</h3>
-        <p>後ろ（下）に引っ張って直線発射！<strong>弱〜中引き＝1・2列目</strong>、<strong>強引き（金色オーラ）＝手前を飛び越えて3列目貫通！</strong>チャームは時計の好きな位置に2個まで装備OK！</p>
+        <h3>③ 引っ張りパチンコ射的＆チェーンチャーム</h3>
+        <p>後ろに引っ張って自動支払いで直線発射！実績で<strong>3発/5発/10発ばら撒きモード</strong>が解放されます。<strong>強引き（金色オーラ）＝3列目貫通！</strong>チェーンチャームは時計の好きな位置に装着でき、タップで揺れます！</p>
       </div>
     </div>
   </div>
 
-  <script defer src="js/data.js?v=6"></script>
-  <script defer src="js/engine.js?v=6"></script>
-  <script defer src="js/audio.js?v=6"></script>
-  <script defer src="js/effects.js?v=6"></script>
-  <script defer src="js/shateki.js?v=6"></script>
-  <script defer src="js/app.js?v=6"></script>
+  <script defer src="js/data.js?v=7"></script>
+  <script defer src="js/engine.js?v=7"></script>
+  <script defer src="js/audio.js?v=7"></script>
+  <script defer src="js/effects.js?v=7"></script>
+  <script defer src="js/shateki.js?v=7"></script>
+  <script defer src="js/app.js?v=7"></script>
 </body>
 </html>

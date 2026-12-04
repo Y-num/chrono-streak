@@ -1339,7 +1339,63 @@
     return { part, prevLv, newLv, isNew: prevLv === 0 };
   }
 
-  // ==================== PACHINKO SHATEKI ENGINE (WIDE LANES FOR 3RD ROW!) ====================
+  // ==================== PACHINKO SHATEKI ENGINE (AUTO-PAY + 3/5/10 SPREAD MODES!) ====================
+  function getSpreadMode(countOrId = 1) {
+    return (
+      Data.SHATEKI_CONFIG.spreadModes.find((m) => m.count === countOrId || m.id === countOrId) ||
+      Data.SHATEKI_CONFIG.spreadModes[0]
+    );
+  }
+
+  function isSpreadModeUnlocked(meta, countOrId = 1) {
+    const mode = getSpreadMode(countOrId);
+    if (!mode || (mode.unlockHits <= 0 && mode.unlockStreak <= 0)) return true;
+    const hits = (meta && meta.totalShatekiHits) || 0;
+    const best = (meta && meta.bestStreak) || 0;
+    return hits >= mode.unlockHits || best >= mode.unlockStreak;
+  }
+
+  function getShotAutoPayCost(meta, count = 1) {
+    const mode = getSpreadMode(count);
+    const unlocked = isSpreadModeUnlocked(meta, mode.count);
+    const availBalls = Math.max(0, (meta && meta.balls) || 0);
+    const freeBallsUsed = Math.min(availBalls, mode.count);
+    const ptCost =
+      freeBallsUsed >= mode.count
+        ? 0
+        : Math.max(0, mode.cost - freeBallsUsed * Data.SHATEKI_CONFIG.ballSingleCost);
+    const canAfford = ((meta && meta.points) || 0) >= ptCost;
+    return {
+      mode,
+      count: mode.count,
+      baseCost: mode.cost,
+      freeBallsUsed,
+      ptCost,
+      unlocked,
+      canAfford,
+    };
+  }
+
+  function payAndConsumeShot(meta, count = 1) {
+    const info = getShotAutoPayCost(meta, count);
+    if (!info.unlocked) {
+      return { ok: false, reason: 'locked', mode: info.mode };
+    }
+    if (!info.canAfford) {
+      return { ok: false, reason: 'insufficient_points', ptCost: info.ptCost, mode: info.mode };
+    }
+    meta.balls = Math.max(0, (meta.balls || 0) - info.freeBallsUsed);
+    meta.points = Math.max(0, (meta.points || 0) - info.ptCost);
+    meta.totalShotsFired = (meta.totalShotsFired || 0) + info.count;
+    return {
+      ok: true,
+      count: info.count,
+      freeBallsUsed: info.freeBallsUsed,
+      ptPaid: info.ptCost,
+      mode: info.mode,
+    };
+  }
+
   function buyShootingBalls(meta, pack = false) {
     const cfg = Data.SHATEKI_CONFIG;
     const cost = pack ? cfg.ballPackCost : cfg.ballSingleCost;
@@ -1490,6 +1546,10 @@
     evaluateAttempt,
     rollStageChoices,
     applyStageChoice,
+    getSpreadMode,
+    isSpreadModeUnlocked,
+    getShotAutoPayCost,
+    payAndConsumeShot,
     buyShootingBalls,
     redeemFreeBallTicket,
     consumeShootingBall,
