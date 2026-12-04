@@ -108,14 +108,14 @@
     _getLayout() {
       const W = this.width;
       const H = this.height;
-      const awningH = clamp(Math.round(H * 0.075), 20, 32);
-      const bannerH = 22;
-      const slingZoneH = clamp(Math.round(H * 0.25), 76, 118);
-      const top = awningH + bannerH + 6;
+      const awningH = clamp(Math.round(H * 0.068), 18, 28);
+      const bannerH = 0;
+      const slingZoneH = clamp(Math.round(H * 0.23), 72, 110);
+      const top = awningH + 8;
       const bottom = H - slingZoneH - 4;
-      const bandH = Math.max(48, (bottom - top) / 3);
+      const bandH = Math.max(52, (bottom - top) / 3);
       const slingX = Math.round(W * 0.5);
-      const slingY = Math.round(H - slingZoneH * 0.54);
+      const slingY = Math.round(H - slingZoneH * 0.52);
       const maxPullDist = clamp(Math.round(H * 0.22), 56, 108);
       return { W, H, awningH, bannerH, slingZoneH, top, bottom, bandH, slingX, slingY, maxPullDist };
     }
@@ -124,9 +124,9 @@
       if (!this.rows.length) return;
       const L = this._getLayout();
       const specs = [
-        { dir: -1, scaleH: 0.82, speedRatio: 0.23, minSpd: 72, maxSpd: 185, label: '上段 SSR/UR!' },
-        { dir: 1, scaleH: 0.88, speedRatio: 0.15, minSpd: 50, maxSpd: 132, label: '中段 SR/SSR' },
-        { dir: -1, scaleH: 0.94, speedRatio: 0.095, minSpd: 34, maxSpd: 88, label: '下段 R/SR' },
+        { dir: -1, scaleH: 0.84, speedRatio: 0.23, minSpd: 72, maxSpd: 185, label: '上 SSR+' },
+        { dir: 1, scaleH: 0.9, speedRatio: 0.15, minSpd: 50, maxSpd: 132, label: '中 SR+' },
+        { dir: -1, scaleH: 0.96, speedRatio: 0.095, minSpd: 34, maxSpd: 88, label: '下 R+' },
       ];
 
       this.rows.forEach((row, idx) => {
@@ -718,37 +718,6 @@
       }
       ctx.fillStyle = '#090b10';
       ctx.fillRect(0, L.awningH, L.W, 2);
-
-      const by = L.awningH + 2;
-      ctx.fillStyle = 'rgba(11, 14, 24, 0.88)';
-      ctx.fillRect(10, by, L.W - 20, L.bannerH);
-      ctx.strokeStyle = this.pullValid ? '#ffb800' : 'rgba(255,255,255,0.22)';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(11, by + 1, L.W - 22, L.bannerH - 2);
-
-      ctx.font = `bold ${L.W < 420 ? 10 : 11.5}px DotGothic16, monospace`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-
-      if (this.pullValid || this.keyAimMode) {
-        const degFromUp = Math.round(((this.launchAngle + Math.PI / 2) * 180) / Math.PI);
-        const pwrPct = Math.round((this.isPulling ? this.pullPower : this.keyPower) * 100);
-        ctx.fillStyle = '#fde68a';
-        ctx.fillText(
-          `🎯 角度 ${degFromUp >= 0 ? `+${degFromUp}` : degFromUp}° ／ パワー ${pwrPct}%（壁バウンドOK! 離して発射!）`,
-          L.W * 0.5,
-          by + L.bannerH * 0.5 + 1,
-          L.W - 30
-        );
-      } else {
-        ctx.fillStyle = '#a5f3fc';
-        ctx.fillText(
-          '👇 後ろ（下）に引っ張って角度を決め、離すと直線ショット！（💍チャームも出現！）',
-          L.W * 0.5,
-          by + L.bannerH * 0.5 + 1,
-          L.W - 30
-        );
-      }
     }
 
     _drawTargetItem(ctx, x, y, w, h, item, scale = 1) {
@@ -999,12 +968,18 @@
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(Math.round(pouchX - 3), Math.round(pouchY - 3), 3, 3);
 
-        // Compact power gauge next to slingshot
+        // Compact power & angle readout next to slingshot
+        const degFromUp = Math.round(((this.launchAngle + Math.PI / 2) * 180) / Math.PI);
         const barW = 72;
         const barH = 8;
         const bx = slingX + slingSize * 0.52;
         const by = L.slingY + 8;
         if (bx + barW < L.W - 8) {
+          ctx.fillStyle = '#fde68a';
+          ctx.font = 'bold 9.5px Silkscreen, monospace';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(`${degFromUp >= 0 ? `+${degFromUp}` : degFromUp}°`, bx, by - 2);
           ctx.fillStyle = '#090b10';
           ctx.fillRect(bx, by, barW, barH);
           ctx.fillStyle = pwr > 0.78 ? '#ffb800' : '#00e5ff';
@@ -1014,29 +989,25 @@
           ctx.strokeRect(bx, by, barW, barH);
         }
       } else {
-        // Gentle pulsing downward-pull indicator right over slingshot when idle
+        // Minimal centered cue over counter when idle
         const meta = this.callbacks.getMeta ? this.callbacks.getMeta() : null;
         const ballCount = meta ? meta.balls || 0 : 0;
-        const pulse = 0.72 + 0.28 * Math.sin(this.time * 5.2);
+        const pulse = 0.72 + 0.28 * Math.sin(this.time * 4.6);
         ctx.save();
         ctx.globalAlpha = pulse;
-        const bw = Math.min(L.W - 28, 286);
+        const bw = Math.min(L.W - 40, 178);
         const bx = Math.round((L.W - bw) * 0.5);
-        const by = Math.round(counterTop - 28);
-        ctx.fillStyle = 'rgba(15, 19, 34, 0.92)';
-        ctx.fillRect(bx, by, bw, 22);
+        const by = Math.round(counterTop - 24);
+        ctx.fillStyle = 'rgba(15, 19, 34, 0.9)';
+        ctx.fillRect(bx, by, bw, 20);
         ctx.strokeStyle = ballCount > 0 ? '#00e5ff' : '#ffb800';
         ctx.lineWidth = 2;
-        ctx.strokeRect(bx, by, bw, 22);
+        ctx.strokeRect(bx, by, bw, 20);
         ctx.fillStyle = ballCount > 0 ? '#a5f3fc' : '#fde68a';
         ctx.font = 'bold 10.5px DotGothic16, monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(
-          ballCount > 0 ? '👇 下に引っ張って角度をつけ、離すと発射！' : '⚪ 下のボタンで玉を買って引っ張ろう！',
-          L.W * 0.5,
-          by + 11
-        );
+        ctx.fillText(ballCount > 0 ? '↓ 引っ張って発射' : '⚪ 下で玉を購入', L.W * 0.5, by + 10);
         ctx.restore();
       }
     }

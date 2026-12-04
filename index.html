@@ -11,33 +11,29 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
-  <title>CHRONO STREAK — ドット絵ストップウォッチ × 4択ローグライク × パチンコ射的</title>
+  <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
 
   <div class="app-shell" id="app-shell">
-    <!-- COMPACT TOP HUD -->
+    <!-- MINIMAL UNIFIED TOP HUD -->
     <header class="hud-bar">
       <div class="brand">
-        <div class="brand-mark"><img src="assets/pixel/stopwatch.png" alt="" class="px-sprite" style="width:22px;height:22px;" /></div>
-        <div class="brand-text">
-          <div class="brand-title">CHRONO STREAK</div>
-          <div class="brand-sub">PIXEL STOPWATCH ROGUELIKE</div>
-        </div>
+        <div class="brand-mark"><img src="assets/pixel/stopwatch.png" alt="" class="px-sprite" style="width:20px;height:20px;" /></div>
+        <div class="brand-title">CHRONO STREAK</div>
       </div>
 
       <div class="hud-stats" id="hud-stats">
-        <div class="stat-pill stat-pill--life" id="hud-life-pill" style="display:none;" title="残機（3連続クリアで♥+1UP！）">
-          ♥<span id="hud-lives">3</span>
-          <span class="life-pips" id="hud-life-pips">○○○</span>
+        <div class="stat-pill stat-pill--life" id="hud-life-pill" style="display:none;" title="残機（3連続クリアで♥+1）">
+          ♥<span id="hud-lives">3</span><span class="life-pips" id="hud-life-pips">○○○</span>
         </div>
         <div class="stat-pill stat-pill--streak" id="hud-streak-pill" style="display:none;" title="連続成功数">🔥<span id="hud-streak">0</span></div>
-        <div class="stat-pill stat-pill--gold" title="射的の玉を買える保有ポイント">🪙<span id="hud-pt">0</span>PT</div>
-        <div class="stat-pill stat-pill--balls" id="hud-balls-pill" style="display:none;" title="パチンコ射的の玉">⚪<span id="hud-balls">0</span></div>
-        <div class="stat-pill stat-pill--shield" id="hud-rewind-pill" title="ミス1回やり直しお守り" style="display:none;">🛡<span id="hud-rewind">0</span></div>
-        <div class="stat-pill stat-pill--ticket" id="hud-ticket-pill" title="射的の無料玉券（1枚で+3玉）" style="display:none;">🎟<span id="hud-ticket">0</span></div>
+        <div class="stat-pill stat-pill--shield" id="hud-rewind-pill" style="display:none;" title="ミスやり直しお守り">🛡<span id="hud-rewind">0</span></div>
+        <div class="stat-pill stat-pill--gold" title="保有ポイント">🪙<span id="hud-pt">0</span></div>
+        <div class="stat-pill stat-pill--balls" id="hud-balls-pill" style="display:none;" title="パチンコ玉">⚪<span id="hud-balls">0</span></div>
+        <div class="stat-pill stat-pill--ticket" id="hud-ticket-pill" style="display:none;" title="無料玉券（+3玉）">🎟<span id="hud-ticket">0</span></div>
       </div>
 
       <div class="hud-actions">
@@ -48,78 +44,69 @@
     </header>
 
     <main class="stage">
-      <!-- ==================== TITLE SCREEN (ZERO SCROLL) ==================== -->
+      <!-- ==================== TITLE SCREEN (CALM & UNIFIED) ==================== -->
       <section class="screen title-screen is-active" id="screen-title">
         <div class="title-hero">
-          <div class="title-kicker">PIXEL STOPWATCH × 4択強化 × パチンコ射的 × チャーム装備</div>
           <div class="title-sprite-showcase">
-            <img src="assets/pixel/stopwatch.png" alt="ドット絵ストップウォッチ" class="px-sprite title-hero-sprite" />
-            <img src="assets/pixel/slingshot.png" alt="ドット絵パチンコ" class="px-sprite title-hero-sprite" />
-            <img src="assets/pixel/charms/charm_crown.png" alt="ドット絵チャーム" class="px-sprite title-hero-sprite title-hero-sprite--sm" />
+            <img src="assets/pixel/stopwatch.png" alt="ストップウォッチ" class="px-sprite title-hero-sprite" />
+            <img src="assets/pixel/slingshot.png" alt="パチンコ" class="px-sprite title-hero-sprite" />
+            <img src="assets/pixel/charms/charm_crown.png" alt="チャーム" class="px-sprite title-hero-sprite title-hero-sprite--sm" />
           </div>
           <h1 class="title-main">CHRONO STREAK</h1>
           <div class="title-demo-clock" id="title-demo-clock">--.--</div>
+          <p class="title-tagline">見えない時計を感覚で止めるローグライク</p>
         </div>
 
-        <div class="rules-preview-grid">
-          <div class="rule-card">
-            <span class="rule-num">01</span>
-            <div class="rule-body">
-              <div class="rule-title">初期♥3・連続でスリーブ解放</div>
-              <div class="rule-text">3連続ごとに1UP！3/6/9連ガード・4/8連×5金・5連♥+1・10連金ガード解放！</div>
-            </div>
+        <!-- SINGLE UNIFIED STATUS CARD -->
+        <div class="panel title-status-card">
+          <div class="title-stat-cell">
+            <span class="ts-label">最高記録</span>
+            <strong class="ts-val" id="rec-streak">0連続</strong>
           </div>
-          <div class="rule-card">
-            <span class="rule-num">02</span>
-            <div class="rule-body">
-              <div class="rule-title">クリア毎に4択パワーアップ</div>
-              <div class="rule-text">時計は最初非表示！クリアごとに4枚から1つ選んで時計をどんどん強化！</div>
-            </div>
+          <div class="title-stat-cell">
+            <span class="ts-label">初期ライフ</span>
+            <strong class="ts-val" style="color:#fda4af;" id="rec-init-lives">♥3</strong>
           </div>
-          <div class="rule-card">
-            <span class="rule-num">03</span>
-            <div class="rule-body">
-              <div class="rule-title">引っ張り射的でカード＆チャーム</div>
-              <div class="rule-text">後ろに引っ張って角度をつけ直線発射！レアチャームは時計の好きな位置に装備！</div>
-            </div>
+          <div class="title-stat-cell">
+            <span class="ts-label">持ち込み</span>
+            <strong class="ts-val" style="color:var(--cyan);" id="rec-deck-status">0/2枠</strong>
+          </div>
+          <div class="title-stat-cell">
+            <span class="ts-label">チャーム</span>
+            <strong class="ts-val" style="color:var(--amber);" id="rec-charm-status">0/2個</strong>
+          </div>
+          <div class="title-stat-cell">
+            <span class="ts-label">図鑑解放</span>
+            <strong class="ts-val" style="color:var(--mint);" id="rec-parts">10/28</strong>
           </div>
         </div>
 
-        <div class="title-cta-row">
-          <button class="primary-cta" id="btn-start-run" type="button">
+        <div class="title-cta-stack">
+          <button class="primary-cta title-start-cta" id="btn-start-run" type="button">
             <span id="title-start-label">▶ スタート</span>
           </button>
-          <button class="gacha-open-btn" id="btn-open-shateki" type="button">
-            <span>🎯 射的場</span>
-            <span class="deck-pill-meta" id="title-shateki-meta">0PT</span>
-          </button>
-          <button class="deck-open-btn" id="btn-open-deck" type="button">
-            <span>🎒 ボックス</span>
-            <span class="deck-pill-meta" id="title-deck-meta">カード0/装備0</span>
-          </button>
-        </div>
-
-        <div class="record-strip">
-          <span>最高:<strong id="rec-streak">0連続</strong></span>
-          <span>初期♥:<strong id="rec-init-lives">3</strong></span>
-          <span>持ち込み:<strong id="rec-deck-status">0/2枠</strong></span>
-          <span>チャーム:<strong id="rec-charm-status">0/2個</strong></span>
-          <span>解放:<strong id="rec-parts">10/28</strong></span>
+          <div class="title-sub-cta-row">
+            <button class="gacha-open-btn" id="btn-open-shateki" type="button">
+              <span>🎯 射的場</span>
+              <span class="deck-pill-meta" id="title-shateki-meta">0PT</span>
+            </button>
+            <button class="deck-open-btn" id="btn-open-deck" type="button">
+              <span>🎒 ボックス</span>
+              <span class="deck-pill-meta" id="title-deck-meta">0</span>
+            </button>
+          </div>
         </div>
       </section>
 
-      <!-- ==================== PULL-BACK ANGLE PACHINKO SHATEKI SCREEN (ZERO SCROLL) ==================== -->
+      <!-- ==================== PACHINKO SHATEKI SCREEN (CLEAN BOOTH) ==================== -->
       <section class="screen shateki-screen" id="screen-shateki">
-        <div class="deck-header-bar">
-          <div class="deck-title-group">
-            <h2 class="deck-title">🎯 パチンコ射的場</h2>
-            <span class="deck-m-pill shateki-ball-pill" id="shateki-balls-pill">⚪ 残玉: 0</span>
-            <span class="deck-m-pill" id="shateki-stock-total">🃏0 / 💍0</span>
+        <div class="subpage-bar">
+          <button class="secondary-btn subpage-btn" id="btn-shateki-back" type="button">← 戻る</button>
+          <div class="subpage-center">
+            <span class="subpage-title">🎯 射的場</span>
+            <span class="deck-m-pill shateki-ball-pill" id="shateki-balls-pill">⚪ 0玉</span>
           </div>
-          <div class="deck-header-actions">
-            <button class="deck-open-btn deck-sm-btn" id="btn-shateki-to-deck" type="button">🎒 ボックス</button>
-            <button class="secondary-btn deck-sm-btn" id="btn-shateki-back" type="button">← 戻る</button>
-          </div>
+          <button class="deck-open-btn subpage-btn" id="btn-shateki-to-deck" type="button">🎒 BOX</button>
         </div>
 
         <div class="shateki-booth-wrap" id="shateki-booth-wrap">
@@ -127,51 +114,44 @@
         </div>
 
         <div class="panel shateki-controls-bar">
+          <div class="shateki-prize-bar" id="shateki-prize-bar" style="display:none;">
+            <div class="shateki-prize-info" id="shateki-last-prize"></div>
+            <button class="oc-equip-btn shateki-quick-equip" id="btn-shateki-quick-equip" type="button">セット</button>
+          </div>
+
           <div class="shateki-shop-row">
             <button class="pull-btn pull-btn--single" id="btn-buy-ball-1" type="button">
               <span class="pull-btn-title">⚪ +1玉</span>
-              <span class="pull-btn-price">15 PT</span>
+              <span class="pull-btn-price">15PT</span>
             </button>
             <button class="pull-btn pull-btn--multi" id="btn-buy-ball-5" type="button">
-              <span class="pull-btn-title">⚪ +5玉（お得!）</span>
-              <span class="pull-btn-price">60 PT</span>
+              <span class="pull-btn-title">⚪ +5玉</span>
+              <span class="pull-btn-price">60PT</span>
             </button>
             <button class="free-ticket-btn shateki-ticket-btn" id="btn-redeem-ticket" type="button" style="display:none;">
-              <span>🎁 無料+3玉</span>
-              <span class="ticket-count-pill">残<span id="shateki-ticket-count">0</span></span>
+              <span>🎁 +3玉</span>
+              <span class="ticket-count-pill">×<span id="shateki-ticket-count">0</span></span>
             </button>
             <button class="secondary-btn shateki-refresh-btn" id="btn-refresh-shelves" type="button">
-              <span>🔄 棚入替</span>
+              <span>🔄 入替</span>
               <span class="shateki-sub-price">10PT</span>
-            </button>
-          </div>
-
-          <div class="shateki-prize-bar">
-            <div class="shateki-prize-info" id="shateki-last-prize">
-              👇 下へ引っ張って角度を決め、離すと直線ショット！カード＆レアチャームを狙おう！
-            </div>
-            <button class="oc-equip-btn shateki-quick-equip" id="btn-shateki-quick-equip" type="button" style="display:none;">
-              🎒 デッキへ
             </button>
           </div>
         </div>
       </section>
 
-      <!-- ==================== CARD BOX & EQUIPMENT BOX SCREEN (ZERO SCROLL) ==================== -->
+      <!-- ==================== CARD BOX & EQUIPMENT BOX SCREEN (CLEAN TABBED) ==================== -->
       <section class="screen deck-screen" id="screen-deck">
-        <div class="deck-header-bar">
-          <div class="deck-title-group">
-            <h2 class="deck-title">🎒 ボックス＆編成</h2>
-            <div class="box-mode-switch" id="box-mode-switch">
-              <button class="box-mode-btn is-active" id="btn-box-cards" data-box="cards" type="button">🃏 カードBOX(<span id="box-cards-count">0</span>)</button>
-              <button class="box-mode-btn" id="btn-box-equip" data-box="equip" type="button">💍 装備BOX(<span id="box-equip-count">0</span>)</button>
-              <button class="box-mode-btn" id="btn-box-milestones" data-box="milestones" type="button">🏆 実績</button>
-            </div>
+        <div class="subpage-bar">
+          <button class="secondary-btn subpage-btn" id="btn-deck-back" type="button">← 戻る</button>
+          <div class="box-mode-switch" id="box-mode-switch">
+            <button class="box-mode-btn is-active" id="btn-box-cards" data-box="cards" type="button">🃏 カード(<span id="box-cards-count">0</span>)</button>
+            <button class="box-mode-btn" id="btn-box-equip" data-box="equip" type="button">💍 装備(<span id="box-equip-count">0</span>)</button>
+            <button class="box-mode-btn" id="btn-box-milestones" data-box="milestones" type="button">🏆 実績</button>
           </div>
-          <div class="deck-header-actions">
-            <button class="gacha-open-btn deck-sm-btn" id="btn-deck-to-shateki" type="button">🎯 射的</button>
-            <button class="secondary-btn deck-sm-btn" id="btn-deck-back" type="button">← 戻る</button>
-            <button class="primary-cta deck-sm-btn" id="btn-deck-start" type="button">▶ 出撃</button>
+          <div class="subpage-right-pair">
+            <button class="gacha-open-btn subpage-btn" id="btn-deck-to-shateki" type="button">🎯</button>
+            <button class="primary-cta subpage-btn" id="btn-deck-start" type="button">▶ 出撃</button>
           </div>
         </div>
 
@@ -179,9 +159,12 @@
         <div class="box-view is-active" id="box-view-cards">
           <div class="panel deck-slots-panel">
             <div class="deck-slot-bar-head">
-              <span class="deck-sec-label">🎒 持ち込み枠（スリーブ装着で消費なし / 効果×5！）</span>
+              <span class="deck-sec-label">🎒 持ち込み枠 <strong id="slot-count-badge" style="color:var(--cyan);">0/2</strong></span>
               <div class="sleeve-inventory-pills" id="sleeve-inventory-pills"></div>
-              <span class="slot-count-badge" id="slot-count-badge">0/2枠</span>
+              <div class="deck-preset-row">
+                <button class="preset-btn" id="btn-deck-auto" type="button">自動</button>
+                <button class="preset-btn" id="btn-deck-clear" type="button">解除</button>
+              </div>
             </div>
             <div class="starter-slots-grid" id="starter-slots-grid"></div>
           </div>
@@ -189,66 +172,58 @@
           <div class="panel deck-cards-panel">
             <div class="deck-controls-top">
               <div class="deck-tabs" id="deck-tabs">
-                <button class="deck-tab is-active" data-tab="stock" type="button">📦在庫あり</button>
-                <button class="deck-tab" data-tab="all" type="button">全28種</button>
-                <button class="deck-tab" data-tab="instrument" type="button">⚙️時計</button>
-                <button class="deck-tab" data-tab="assist" type="button">🧲お助け</button>
-                <button class="deck-tab" data-tab="economy" type="button">💎PT</button>
+                <button class="deck-tab is-active" data-tab="stock" type="button">在庫</button>
+                <button class="deck-tab" data-tab="all" type="button">すべて</button>
+                <button class="deck-tab" data-tab="instrument" type="button">⚙️</button>
+                <button class="deck-tab" data-tab="assist" type="button">🧲</button>
+                <button class="deck-tab" data-tab="economy" type="button">💎</button>
               </div>
-              <div class="deck-preset-row">
-                <button class="preset-btn" id="btn-deck-auto" type="button">おまかせ</button>
-                <button class="preset-btn" id="btn-deck-clear" type="button">すべて外す</button>
+              <div class="deck-pager-inline">
+                <button class="icon-btn icon-btn--xs" id="btn-deck-prev" type="button">◀</button>
+                <span class="deck-page-info" id="deck-page-info">1/1</span>
+                <button class="icon-btn icon-btn--xs" id="btn-deck-next" type="button">▶</button>
               </div>
             </div>
 
             <div class="deck-body-area">
               <div class="deck-cards-grid" id="deck-cards-grid"></div>
             </div>
-
-            <div class="deck-pager">
-              <button class="icon-btn" id="btn-deck-prev" type="button">◀ 前へ</button>
-              <span class="deck-page-info" id="deck-page-info">1 / 1</span>
-              <button class="icon-btn" id="btn-deck-next" type="button">次へ ▶</button>
-            </div>
           </div>
         </div>
 
-        <!-- ========== MODE 2: EQUIPMENT BOX (CHARM STORAGE & FREE WATCH PLACEMENT!) ========== -->
+        <!-- ========== MODE 2: EQUIPMENT BOX (CHARMS & FREE WATCH MOUNT) ========== -->
         <div class="box-view" id="box-view-equip">
           <div class="panel charm-mount-panel">
             <div class="charm-mount-left">
-              <div class="charm-watch-preview" id="charm-watch-preview" title="時計の縁をタップ・ドラッグしてチャーム位置を移動！">
-                <img src="assets/pixel/stopwatch.png" alt="時計プレビュー" class="px-sprite charm-watch-img" />
+              <div class="charm-watch-preview" id="charm-watch-preview" title="縁をタップ・ドラッグして位置移動">
+                <img src="assets/pixel/stopwatch.png" alt="時計" class="px-sprite charm-watch-img" />
                 <div class="charm-watch-ring"></div>
                 <div class="charm-watch-pins" id="charm-watch-pins"></div>
               </div>
-              <div class="charm-mount-hint" id="charm-mount-hint">縁をタップで位置変更！</div>
+              <div class="charm-mount-hint" id="charm-mount-hint">縁タップで配置</div>
             </div>
 
             <div class="charm-mount-right">
-              <div class="deck-slot-bar-head" style="margin-bottom:4px;">
-                <span class="deck-sec-label">💍 時計に装着中（最大2個・好きな位置へ配置OK）</span>
-                <span class="slot-count-badge" id="charm-count-badge">0/2個</span>
+              <div class="deck-slot-bar-head" style="margin-bottom:2px;">
+                <span class="deck-sec-label">💍 装備中 <strong id="charm-count-badge" style="color:var(--cyan);">0/2</strong></span>
               </div>
               <div class="equipped-charms-row" id="equipped-charms-row"></div>
-              <div class="charm-bonus-summary" id="charm-bonus-summary">チャーム未装備（射的場でレアチャームを撃ち落とそう！）</div>
+              <div class="charm-bonus-summary" id="charm-bonus-summary">未装備</div>
             </div>
           </div>
 
           <div class="panel deck-cards-panel">
             <div class="deck-controls-top">
-              <span class="deck-sec-label">📦 装備ボックス（射的で入手したランダム性能チャーム一覧）</span>
-              <span class="deck-mini-help" id="equip-box-help">不要なチャームはPTに分解可能</span>
+              <span class="deck-sec-label">📦 装備ボックス</span>
+              <div class="deck-pager-inline">
+                <button class="icon-btn icon-btn--xs" id="btn-charm-prev" type="button">◀</button>
+                <span class="deck-page-info" id="charm-page-info">1/1</span>
+                <button class="icon-btn icon-btn--xs" id="btn-charm-next" type="button">▶</button>
+              </div>
             </div>
 
             <div class="deck-body-area">
               <div class="charm-box-grid" id="charm-box-grid"></div>
-            </div>
-
-            <div class="deck-pager">
-              <button class="icon-btn" id="btn-charm-prev" type="button">◀ 前へ</button>
-              <span class="deck-page-info" id="charm-page-info">1 / 1</span>
-              <button class="icon-btn" id="btn-charm-next" type="button">次へ ▶</button>
             </div>
           </div>
         </div>
@@ -257,33 +232,32 @@
         <div class="box-view" id="box-view-milestones">
           <div class="panel deck-cards-panel">
             <div class="deck-controls-top">
-              <span class="deck-sec-label">🏆 連続クリア実績 ＆ スリーブ・初期残機解放</span>
-              <span class="deck-mini-help">3/6/9連:ガード ・ 4/8連:金×5 ・ 5連:初期♥+1 ・ 10連:金ガード</span>
+              <span class="deck-sec-label">🏆 連続実績・スリーブ解放</span>
+              <div class="deck-pager-inline">
+                <button class="icon-btn icon-btn--xs" id="btn-ms-prev" type="button">◀</button>
+                <span class="deck-page-info" id="ms-page-info">1/1</span>
+                <button class="icon-btn icon-btn--xs" id="btn-ms-next" type="button">▶</button>
+              </div>
             </div>
 
             <div class="deck-body-area">
               <div class="milestones-list" id="milestones-list"></div>
             </div>
-
-            <div class="deck-pager">
-              <button class="icon-btn" id="btn-ms-prev" type="button">◀ 前へ</button>
-              <span class="deck-page-info" id="ms-page-info">1 / 1</span>
-              <button class="icon-btn" id="btn-ms-next" type="button">次へ ▶</button>
-            </div>
           </div>
         </div>
       </section>
 
-      <!-- ==================== PLAY SCREEN (CLEAN ROOMY ZERO SCROLL!) ==================== -->
+      <!-- ==================== PLAY SCREEN (3 CLEAN ZONES, ZERO CLUTTER!) ==================== -->
       <section class="screen" id="screen-play">
         <div class="play-grid">
-          <!-- MAIN COLUMN: BIG PIXEL STOPWATCH + LIVE EQUIPPED CHARMS -->
           <section class="panel chrono-panel" id="chrono-panel">
+            <!-- ZONE 1: SINGLE UNIFIED TARGET HEADER -->
             <div class="round-banner" id="round-banner">
               <div class="round-left">
                 <div class="round-badge-row">
                   <span class="round-chip" id="round-chip">STAGE 1</span>
-                  <span class="trial-chip" id="trial-chip" style="display:none;">⚡ ボーナス</span>
+                  <span class="trial-chip" id="trial-chip" style="display:none;">⚡</span>
+                  <span class="speed-chip" id="clock-speed-pill" style="display:none;">⚡<span id="clock-speed-text">1.00倍</span></span>
                 </div>
                 <div class="target-main">
                   <span class="target-label">目標</span>
@@ -292,14 +266,13 @@
               </div>
 
               <div class="window-box">
-                <span class="window-label">OKセーフ範囲</span>
-                <span class="window-value" id="window-value">2.50〜3.50秒</span>
-                <span class="window-next" id="window-next">±0.50秒（次±0.46）</span>
+                <span class="window-label">OK範囲</span>
+                <span class="window-value" id="window-value">2.50〜3.50</span>
+                <span class="window-next" id="window-next">±0.50秒</span>
               </div>
             </div>
 
-            <div class="module-led-strip" id="module-led-strip" aria-label="今の時計についている機能"></div>
-
+            <!-- ZONE 2: SPACIOUS PIXEL STOPWATCH + CLEAN PRECISION BAR -->
             <div class="dial-arena">
               <div class="dial-frame" id="dial-frame">
                 <img src="assets/pixel/stopwatch.png" alt="" class="px-sprite dial-pixel-shell" aria-hidden="true" />
@@ -321,7 +294,7 @@
                 </svg>
 
                 <div class="dial-center-readout">
-                  <div class="dial-mode-tag" id="dial-mode-tag">時計は非表示</div>
+                  <div class="dial-mode-tag" id="dial-mode-tag">非表示</div>
                   <div class="dial-digits" id="dial-digits">--.--</div>
                   <div class="dial-subreadout" id="dial-subreadout"></div>
                 </div>
@@ -330,11 +303,6 @@
               </div>
 
               <div class="precision-bar-wrap">
-                <div class="precision-bar-labels">
-                  <span>← 早(-0.65)</span>
-                  <span id="pbar-status">速さ:<strong id="clock-speed-text">ひみつ</strong></span>
-                  <span>遅(+0.65) →</span>
-                </div>
                 <div class="precision-bar">
                   <div class="pbar-zone pbar-zone--safe" id="pbar-safe"></div>
                   <div class="pbar-zone pbar-zone--perfect" id="pbar-perfect"></div>
@@ -342,80 +310,65 @@
                   <div class="pbar-needle" id="pbar-needle"></div>
                 </div>
               </div>
+
+              <div class="result-line" id="breakdown-chips"></div>
             </div>
 
-            <div class="breakdown-strip" id="breakdown-chips">
-              <span class="b-chip" style="color:var(--text-dim);">3連続クリアで♥+1UP！クリア毎に4択強化！</span>
-            </div>
-
+            <!-- ZONE 3: TRIGGER + UNLOCKED SKILLS ONLY -->
             <div class="controls-deck">
               <button class="trigger-btn trigger-btn--start" id="btn-trigger" type="button">
-                <span id="btn-trigger-label">STAGE 1 スタート</span>
-                <span class="keycap">SPACE</span>
+                <span id="btn-trigger-label">▶ スタート</span>
               </button>
 
-              <div class="active-tools-row">
-                <button class="tool-btn is-locked" id="btn-peek" type="button" disabled>
-                  <span class="tool-top" id="btn-peek-top">🔒 チラ見</span>
-                  <span class="tool-sub" id="btn-peek-sub">4択/持ち込みで解放</span>
+              <div class="active-tools-row" id="active-tools-row" style="display:none;">
+                <button class="tool-btn" id="btn-peek" type="button" style="display:none;">
+                  <span class="tool-top" id="btn-peek-top">🔭 チラ見</span>
                 </button>
-                <button class="tool-btn is-locked" id="btn-slowmo" type="button" disabled>
-                  <span class="tool-top" id="btn-slowmo-top">🔒 スロー</span>
-                  <span class="tool-sub" id="btn-slowmo-sub">4択/持ち込みで解放</span>
+                <button class="tool-btn is-violet" id="btn-slowmo" type="button" style="display:none;">
+                  <span class="tool-top" id="btn-slowmo-top">❄️ スロー</span>
                 </button>
               </div>
             </div>
           </section>
 
-          <!-- SIDE / BOTTOM: ACTIVE BUILD & SHATEKI SHORTCUT -->
+          <!-- COMPACT ACTIVE BUILD DOCK -->
           <aside class="panel build-panel" id="build-panel">
             <div class="inventory-head">
-              <span>⚡ 発動中のカード (<span id="owned-count">0</span>)</span>
+              <span>⚡ 装備中 (<span id="owned-count">0</span>)</span>
               <div style="display:flex;gap:5px;align-items:center;">
-                <button class="rates-btn" id="btn-open-owned" type="button" style="display:none;">すべて</button>
+                <button class="rates-btn" id="btn-open-owned" type="button" style="display:none;">一覧</button>
+                <button class="rates-btn" id="btn-play-shateki-peek" type="button">🎯 射的</button>
               </div>
             </div>
 
             <div class="parts-grid" id="parts-grid">
-              <div class="parts-empty">ステージクリアで4択カードを獲得しよう！</div>
-            </div>
-
-            <div class="run-meta-footer">
-              <div class="run-meta-hint">
-                <span><strong>3連続で♥1UP</strong>！連続実績で<strong>ガード/金×5スリーブ</strong>解放！</span>
-              </div>
-              <button class="rates-btn" id="btn-play-shateki-peek" type="button">🎯 射的場へ</button>
+              <div class="parts-empty">クリアで4択カード追加</div>
             </div>
           </aside>
         </div>
       </section>
 
-      <!-- ==================== SUMMARY SCREEN (ZERO SCROLL) ==================== -->
+      <!-- ==================== SUMMARY SCREEN (CLEAN & UNIFIED) ==================== -->
       <section class="screen center-card-screen" id="screen-summary">
         <div class="summary-box">
           <div class="screen-header">
-            <div class="screen-kicker" id="summary-kicker">今回の結果</div>
-            <h2 class="screen-title" id="summary-title">最大 0 連続クリア！</h2>
+            <div class="screen-kicker" id="summary-kicker">結果</div>
+            <h2 class="screen-title" id="summary-title">最大 0 連続</h2>
             <p class="screen-sub" id="summary-sub"></p>
           </div>
 
           <div class="unlock-banner" id="summary-unlocks" style="display:none;">
-            <div class="unlock-banner-title">🎉 アンロック獲得！</div>
+            <div class="unlock-banner-title">🎉 アンロック！</div>
             <div class="unlock-banner-list" id="summary-unlock-list"></div>
           </div>
 
           <div class="summary-stats-grid" id="summary-stats"></div>
           <div class="next-goals-box" id="summary-next-goals"></div>
 
-          <div class="summary-parts-wrap">
-            <div class="inventory-head"><span>このランで育てたビルド</span></div>
-            <div class="parts-grid parts-grid--compact" id="summary-parts"></div>
-          </div>
-
           <div class="summary-actions">
-            <button class="gacha-open-btn" id="btn-summary-shateki" type="button">🎯 射的へ行く</button>
-            <button class="deck-open-btn" id="btn-summary-deck" type="button">🎒 ボックス</button>
             <button class="primary-cta" id="btn-new-run" type="button">▶ もう1回</button>
+            <button class="gacha-open-btn" id="btn-summary-shateki" type="button">🎯 射的</button>
+            <button class="deck-open-btn" id="btn-summary-deck" type="button">🎒 BOX</button>
             <button class="secondary-btn" id="btn-summary-title" type="button">タイトル</button>
           </div>
         </div>
@@ -423,18 +376,18 @@
     </main>
   </div>
 
-  <!-- ==================== VAMPIRE SURVIVORS 4-CHOICE STAGE REWARD MODAL ==================== -->
+  <!-- ==================== VAMPIRE SURVIVORS 4-CHOICE MODAL ==================== -->
   <div class="modal-backdrop" id="stage-choice-modal" role="dialog" aria-modal="true">
     <div class="vs-choice-card">
       <div class="vs-choice-head">
-        <div class="vs-clear-badge" id="vs-clear-badge">STAGE 1 CLEAR! +48PT</div>
-        <h2 class="vs-choice-title">⚡ レベルアップ！効果を1つ選ぼう</h2>
+        <div class="vs-clear-badge" id="vs-clear-badge">CLEAR! +48PT</div>
+        <h2 class="vs-choice-title">⚡ 1枚選んで強化</h2>
       </div>
 
       <div class="vs-grid" id="vs-choice-grid"></div>
 
       <div class="vs-footer">
-        <button class="secondary-btn" id="btn-vs-skip" type="button">⏭ 選ばずに +25PT もらう</button>
+        <button class="secondary-btn" id="btn-vs-skip" type="button">⏭ スキップ (+25PT)</button>
       </div>
     </div>
   </div>
@@ -443,14 +396,14 @@
   <div class="modal-backdrop" id="owned-modal" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-head">
-        <h2 class="modal-title">⚡ このランで発動中のカード</h2>
+        <h2 class="modal-title">⚡ 発動中のカード</h2>
         <button class="icon-btn" id="btn-close-owned" type="button">✕</button>
       </div>
       <div class="rates-list" id="owned-modal-list"></div>
       <div class="deck-pager">
-        <button class="icon-btn" id="btn-owned-prev" type="button">◀ 前</button>
-        <span class="deck-page-info" id="owned-page-info">1 / 1</span>
-        <button class="icon-btn" id="btn-owned-next" type="button">次 ▶</button>
+        <button class="icon-btn" id="btn-owned-prev" type="button">◀</button>
+        <span class="deck-page-info" id="owned-page-info">1/1</span>
+        <button class="icon-btn" id="btn-owned-next" type="button">▶</button>
       </div>
     </div>
   </div>
@@ -467,24 +420,24 @@
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
 
-  <!-- GUIDE MODAL -->
+  <!-- GUIDE MODAL (ALL DETAILED RULES CONSOLIDATED HERE!) -->
   <div class="modal-backdrop" id="guide-modal" role="dialog" aria-modal="true" aria-labelledby="guide-title">
     <div class="modal-card">
       <div class="modal-head">
-        <h2 class="modal-title" id="guide-title">⏱ 30秒でわかる遊び方</h2>
+        <h2 class="modal-title" id="guide-title">⏱ 遊び方 ＆ 解放条件</h2>
         <button class="icon-btn" id="btn-close-guide" type="button">✕</button>
       </div>
       <div class="guide-section">
-        <h3>① 初期ライフ3！連続クリアで1UP ＆ 最強スリーブ解放！</h3>
-        <p>3連続ごとに♥+1UP！さらに初達成で <strong>3/6/9連：🛡ガードスリーブ（消費なし）</strong>、<strong>4/8連：✨ゴールドスリーブ（効果5倍）</strong>、<strong>5連：初期残機+1</strong>、<strong>10連：👑ゴールドガード（消費なし×5倍）</strong> が解放されます！</p>
+        <h3>① 基本ルール＆残機</h3>
+        <p>時計は最初非表示！OK範囲で止めるとクリア＆4択で強化。初期ライフ♥3（5連続実績で♥4）、3連続ごとに♥+1UP！</p>
       </div>
       <div class="guide-section">
-        <h3>② 引っ張り角度パチンコ射的！</h3>
-        <p>PTで玉を買い、後ろ（下）へ引っ張って角度をつけ、離すと直線的に球を発射！壁バウンドも使って上段のSSR/URカードやランダム性能チャームを撃ち落とそう！</p>
+        <h3>② 引っ張りパチンコ射的</h3>
+        <p>PTで玉を買い、後ろ（下）に引っ張って角度をつけ離すと直線発射！壁バウンドも使ってカードやランダム性能チャームを撃ち落とそう。</p>
       </div>
       <div class="guide-section">
-        <h3>③ カードBOX ＆ 装備BOX（チャーム自由配置）</h3>
-        <p>集めたカードはカードBOX、チャームは装備BOXに保管！チャームは最大2個まで、ストップウォッチの好きな角度に自由に取り付けられます！</p>
+        <h3>③ スリーブ＆チャーム装備</h3>
+        <p><strong>3/6/9連：</strong>🛡ガード(無消費) ／ <strong>4/8連：</strong>✨ゴールド(効果×5) ／ <strong>10連：</strong>👑金ガード(無消費×5)。チャームは装備BOXで時計の好きな位置に2個まで配置OK！</p>
       </div>
     </div>
   </div>
