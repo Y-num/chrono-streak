@@ -1710,6 +1710,14 @@
       }
 
       if (run.maxStreak > (meta.bestStreak || 0)) meta.bestStreak = run.maxStreak;
+
+      // Unlock streak/precision/blind milestones IMMEDIATELY on clear (not only on Game Over)!
+      const midUnlocked = Engine.evaluateUnlocks(run, meta);
+      if (midUnlocked.length > 0) {
+        if (!Array.isArray(run.runUnlockedMilestones)) run.runUnlockedMilestones = [];
+        for (const ms of midUnlocked) run.runUnlockedMilestones.push(ms);
+        showToast(`🎉 解放：${midUnlocked.map((x) => x.title).join(' / ')}`);
+      }
       saveMeta();
 
       Audio.playGrade(res.grade === 'SAFE' ? 'GOOD' : res.grade);
@@ -1811,7 +1819,8 @@
     const meta = state.meta;
     meta.totalRuns = (meta.totalRuns || 0) + 1;
 
-    const newlyUnlocked = Engine.evaluateUnlocks(run, meta);
+    const endUnlocked = Engine.evaluateUnlocks(run, meta);
+    const newlyUnlocked = [...(run.runUnlockedMilestones || []), ...endUnlocked];
     Engine.syncStarterDeckWithStock(meta);
     saveMeta();
 
@@ -2152,6 +2161,7 @@
 
   function init() {
     state.meta = loadMeta();
+    saveMeta(); // Persist any retroactive milestone unlocks immediately!
     FX.init($('fx-canvas'));
     Shateki.init($('shateki-canvas'), {
       getMeta: () => state.meta,

@@ -125,6 +125,13 @@ test('streak milestones unlock Guard Sleeves (3/6/9), Gold Sleeves (4/8), +1 Ini
   assert.equal(Engine.getUnlockedSleeveCounts(meta).guard, 3);
   Engine.evaluateUnlocks(makeRun(10), meta);
   assert.equal(Engine.getUnlockedSleeveCounts(meta).gold_guard, 1);
+
+  // Retroactive unlock check: loading an existing save with bestStreak: 6 automatically unlocks guard:2, gold:1, lives:4, slots:3!
+  const migrated = Engine.normalizeMeta({ bestStreak: 6, unlockedMilestones: [] });
+  assert.equal(Engine.getUnlockedSleeveCounts(migrated).guard, 2, 'Retroactive 6-streak unlocks 2 Guard Sleeves');
+  assert.equal(Engine.getUnlockedSleeveCounts(migrated).gold, 1, 'Retroactive 6-streak unlocks 1 Gold Sleeve');
+  assert.equal(Engine.getInitialLivesForMeta(migrated), 4, 'Retroactive 6-streak unlocks initial lives = 4');
+  assert.equal(Engine.getStarterSlotLimit(migrated), 3, 'Retroactive 6-streak unlocks 3 carry-in slots');
 });
 
 test('Guard, Gold (5x), and Gold Guard (no-consume + 5x) sleeves work accurately on run start', () => {

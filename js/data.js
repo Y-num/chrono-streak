@@ -815,7 +815,13 @@
     },
   ];
 
-  // ==================== CLEAR-RESULT UNLOCK MILESTONES ====================
+  // ==================== CLEAR-RESULT & PERSISTENT BEST UNLOCK MILESTONES ====================
+  const bestStreakOf = (run, meta) =>
+    Math.max(
+      (run && (run.maxStreak || run.streak)) || 0,
+      (meta && meta.bestStreak) || 0
+    );
+
   const UNLOCK_MILESTONES = [
     {
       id: 'u_streak_1',
@@ -824,7 +830,7 @@
       rewardText: '🎁 +60PT ＋ 新カード3種解放',
       bonusPt: 60,
       unlockParts: ['mod_half_flash', 'ast_early_pad', 'ast_late_pad'],
-      check: (run) => (run.maxStreak || run.streak || 0) >= 1,
+      check: (run, meta) => bestStreakOf(run, meta) >= 1,
     },
     {
       id: 'u_streak_2',
@@ -832,7 +838,7 @@
       conditionText: '2連続クリア',
       rewardText: '🔵中盤カード2種（調律メトロノーム・警告の蒼輪）解放',
       unlockParts: ['mod_metronome', 'mod_countdown_ring'],
-      check: (run) => (run.maxStreak || run.streak || 0) >= 2,
+      check: (run, meta) => bestStreakOf(run, meta) >= 2,
     },
     {
       id: 'u_streak_3',
@@ -842,7 +848,7 @@
       guardSleeves: 1,
       starterSlots: 3,
       unlockParts: ['mod_speedometer', 'ast_time_slow', 'eco_discount'],
-      check: (run) => (run.maxStreak || run.streak || 0) >= 3,
+      check: (run, meta) => bestStreakOf(run, meta) >= 3,
     },
     {
       id: 'u_streak_4',
@@ -850,7 +856,7 @@
       conditionText: '4連続クリア',
       rewardText: '✨ ゴールドスリーブ1枠目（持込効果×5倍！）',
       goldSleeves: 1,
-      check: (run) => (run.maxStreak || run.streak || 0) >= 4,
+      check: (run, meta) => bestStreakOf(run, meta) >= 4,
     },
     {
       id: 'u_streak_5',
@@ -859,7 +865,7 @@
       rewardText: '💖 初期残機 +1（永続♥4！）＋ 🟣終盤カード2種解放',
       bonusInitialLives: 1,
       unlockParts: ['mod_slowmo_unit', 'ast_shrink_brake'],
-      check: (run) => (run.maxStreak || run.streak || 0) >= 5,
+      check: (run, meta) => bestStreakOf(run, meta) >= 5,
     },
     {
       id: 'u_streak_6',
@@ -867,7 +873,7 @@
       conditionText: '6連続クリア',
       rewardText: '🛡 ガードスリーブ2枠目 解放（計2枠）',
       guardSleeves: 2,
-      check: (run) => (run.maxStreak || run.streak || 0) >= 6,
+      check: (run, meta) => bestStreakOf(run, meta) >= 6,
     },
     {
       id: 'u_streak_7',
@@ -876,7 +882,7 @@
       rewardText: '🎒 持込4枠目 ＋ 🔴SSR「残像のコンマ計」解放',
       starterSlots: 4,
       unlockParts: ['mod_tenth_digit'],
-      check: (run) => (run.maxStreak || run.streak || 0) >= 7,
+      check: (run, meta) => bestStreakOf(run, meta) >= 7,
     },
     {
       id: 'u_streak_8',
@@ -884,7 +890,7 @@
       conditionText: '8連続クリア',
       rewardText: '✨ ゴールドスリーブ2枠目 解放（計2枠・効果×5倍）',
       goldSleeves: 2,
-      check: (run) => (run.maxStreak || run.streak || 0) >= 8,
+      check: (run, meta) => bestStreakOf(run, meta) >= 8,
     },
     {
       id: 'u_streak_9',
@@ -892,7 +898,7 @@
       conditionText: '9連続クリア',
       rewardText: '🛡 ガードスリーブ3枠目 解放（MAX 3枠！）',
       guardSleeves: 3,
-      check: (run) => (run.maxStreak || run.streak || 0) >= 9,
+      check: (run, meta) => bestStreakOf(run, meta) >= 9,
     },
     {
       id: 'u_streak_10',
@@ -901,7 +907,7 @@
       rewardText: '👑 ゴールドガードスリーブ（無消費×5倍！）＋ UR「禁断の全知眼」',
       goldGuardSleeves: 1,
       unlockParts: ['mod_full_display'],
-      check: (run) => (run.maxStreak || run.streak || 0) >= 10,
+      check: (run, meta) => bestStreakOf(run, meta) >= 10,
     },
     {
       id: 'u_blind_3',
@@ -909,7 +915,7 @@
       conditionText: '非表示で3連続',
       rewardText: '🔴SR「心眼の極意」解放',
       unlockParts: ['eco_blind_master'],
-      check: (run) => (run.stats.maxBlindStreak || 0) >= 3,
+      check: (run) => ((run && run.stats && run.stats.maxBlindStreak) || 0) >= 3,
     },
     {
       id: 'u_precision_05',
@@ -917,7 +923,9 @@
       conditionText: 'ズレ±0.05秒以内',
       rewardText: '🔴SSR「紅の秒針」＋ 🟡SR「双子のダイス」解放',
       unlockParts: ['mod_analog_hand', 'eco_repdigit_pt'],
-      check: (run) => run.stats.bestError !== null && run.stats.bestError <= 0.05,
+      check: (run, meta) =>
+        (run && run.stats && run.stats.bestError !== null && run.stats.bestError <= 0.05) ||
+        (meta && meta.bestErrorMs !== null && meta.bestErrorMs !== undefined && meta.bestErrorMs <= 50),
     },
     {
       id: 'u_shateki_3',
@@ -925,7 +933,7 @@
       conditionText: '射的累計3回命中',
       rewardText: '🟡SR「幸運のセブン」解放',
       unlockParts: ['eco_lucky7_pt'],
-      check: (_run, meta) => (meta.totalShatekiHits || 0) >= 3,
+      check: (_run, meta) => ((meta && meta.totalShatekiHits) || 0) >= 3,
     },
     {
       id: 'u_just_zero',
@@ -933,7 +941,9 @@
       conditionText: 'ピタリ賞(±0.00)',
       rewardText: '🟡UR「零秒の奇跡」解放',
       unlockParts: ['ast_zero_miracle'],
-      check: (run) => (run.stats.justCount || 0) >= 1,
+      check: (run, meta) =>
+        ((run && run.stats && run.stats.justCount) || 0) >= 1 ||
+        ((meta && meta.totalJust) || 0) >= 1,
     },
     {
       id: 'u_streak_12',
@@ -942,7 +952,7 @@
       rewardText: '🎒 持込5枠目 ＋ 🟣UR「終焉の黄金王冠」解放',
       starterSlots: 5,
       unlockParts: ['eco_golden_all'],
-      check: (run) => (run.maxStreak || run.streak || 0) >= 12,
+      check: (run, meta) => bestStreakOf(run, meta) >= 12,
     },
   ];
 

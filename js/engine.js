@@ -318,6 +318,8 @@
       totalRuns: Number(raw.totalRuns) || 0,
     };
 
+    // Retroactively grant any milestones already earned by bestStreak / totalJust / bestErrorMs!
+    evaluateUnlocks(null, meta);
     syncStarterDeckWithStock(meta);
     syncEquippedCharms(meta);
     return meta;
@@ -683,6 +685,7 @@
       guardedCount,
       goldCount,
       stagePicks: 0,
+      runUnlockedMilestones: [],
       stats: {
         attempts: 0,
         totalAbsError: 0,
