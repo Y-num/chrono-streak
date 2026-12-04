@@ -62,7 +62,7 @@
     );
   }
 
-  function renderResonanceBadges(targetEl, activeList) {
+  function renderResonanceBadges(targetEl, activeList, showInlineDesc = true) {
     if (!targetEl) return;
     if (!activeList || activeList.length === 0) {
       targetEl.style.display = 'none';
@@ -75,10 +75,12 @@
       const b = document.createElement('span');
       b.className = 'res-badge';
       b.style.setProperty('--res-color', arch.accent);
-      b.textContent = `${arch.mana}${arch.resonanceName}(${arch.count})`;
+      b.innerHTML = showInlineDesc
+        ? `${arch.mana}${arch.resonanceName}(${arch.count}) <span class="res-badge-detail">${arch.resonanceShort}</span>`
+        : `${arch.mana}${arch.resonanceName}(${arch.count})`;
       const tip = (e) => {
         const tt = $('floating-tooltip');
-        $('tt-name').textContent = `${arch.mana} ${arch.resonanceName}（${arch.name}ビルド）`;
+        $('tt-name').textContent = `${arch.mana} ${arch.resonanceName}（${arch.name}）`;
         $('tt-rarity').textContent = `${arch.count}枚発動`;
         $('tt-rarity').style.color = arch.accent;
         $('tt-desc').textContent = arch.resonanceDesc;
@@ -621,7 +623,8 @@
           </div>
           <div class="mtg-type-line"><span>${p.typeLine}</span></div>
           <div class="mtg-rules-box">
-            <div class="mtg-rules-text">${formatMtgRules(isMobile ? p.shortDesc : p.desc(1))}</div>
+            <div class="mtg-main-fx">${p.mainEffect(1)}</div>
+            <div class="mtg-sub-fx${p.hasConstraint ? ' is-warn' : ''}">${p.subEffect(1)}</div>
           </div>
           <div class="mtg-footer">
             <button class="dc-btn${equippedCnt > 0 ? ' is-equipped' : canEquip ? ' is-on' : ''}" data-act="equip" type="button" ${
@@ -669,8 +672,8 @@
       const ch = byUid.get(eq.uid);
       if (!ch) return;
       const rad = ((eq.angleDeg - 90) * Math.PI) / 180;
-      const leftPct = 50 + Math.cos(rad) * 44;
-      const topPct = 50 + Math.sin(rad) * 44;
+      const leftPct = 49.8 + Math.cos(rad) * 37.5;
+      const topPct = 58.8 + Math.sin(rad) * 37.5;
       const pin = document.createElement('div');
       pin.className = `preview-charm-pin${idx === state.selectedCharmSlot ? ' is-selected' : ''}`;
       pin.style.left = `${leftPct.toFixed(1)}%`;
@@ -830,8 +833,8 @@
     const eq = meta.equippedCharms[state.selectedCharmSlot];
     if (!eq) return;
     const rect = $('charm-watch-preview').getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
+    const cx = rect.left + rect.width * 0.498;
+    const cy = rect.top + rect.height * 0.588;
     const deg = (Math.atan2(e.clientY - cy, e.clientX - cx) * 180) / Math.PI + 90;
     Engine.moveEquippedCharm(meta, eq.uid, deg);
     saveMeta();
@@ -876,8 +879,8 @@
     charms.forEach(({ charm, angleDeg }, idx) => {
       const rar = Data.RARITY[charm.rarity];
       const rad = ((angleDeg - 90) * Math.PI) / 180;
-      const leftPct = 50 + Math.cos(rad) * 48;
-      const topPct = 50 + Math.sin(rad) * 48;
+      const leftPct = 49.8 + Math.cos(rad) * 37.5;
+      const topPct = 58.8 + Math.sin(rad) * 37.5;
 
       const pin = document.createElement('div');
       pin.className = 'dial-charm-pin';
@@ -1351,7 +1354,8 @@
               <strong>${p.name} <span style="color:${rar.color};font-family:var(--mono);font-size:10px;">[${p.rarity}]</span> ${
                 isGold ? '<span class="gold-x5-tag">×5</span>' : ''
               }</strong>
-              <span class="rate-item-sub">${p.desc(effPow)}</span>
+              <span class="rate-item-sub" style="color:#ffffff;">${p.mainEffect(effPow)}</span>
+              <span class="rate-item-sub" style="color:${p.hasConstraint ? '#fda4af' : '#a5f3fc'};">${p.subEffect(effPow)}</span>
             </div>
           </div>
           <span style="font-family:var(--mono);font-size:11px;color:var(--cyan);white-space:nowrap;">Lv.${lv}</span>
@@ -1379,6 +1383,16 @@
       : `CLEAR! +${lastResult.pointsEarned}PT`;
     $('btn-vs-skip').textContent = `⏭ スキップ (+${cfg.stageSkipPt}PT)`;
 
+    // Live 5-color build progress strip so player knows which color completes Resonance!
+    const archInfo = Engine.getActiveArchetypes(state.run);
+    $('vs-build-progress').innerHTML = Data.ARCHETYPE_LIST.map((a) => {
+      const cnt = archInfo.counts[a.id] || 0;
+      const on = cnt >= a.resonanceThreshold;
+      return `<span class="vbp-pill${on ? ' is-active' : ''}" style="--vbp-color:${a.accent};">${a.mana}${a.shortName}${
+        on ? `${cnt}★` : `${cnt}/${a.resonanceThreshold}`
+      }</span>`;
+    }).join('');
+
     const grid = $('vs-choice-grid');
     grid.innerHTML = '';
 
@@ -1387,6 +1401,9 @@
       const rar = Data.RARITY[p.rarity];
       const arch = Data.ARCHETYPES[p.archetype] || Data.ARCHETYPES.early;
       const lvLabel = c.isNew ? 'NEW' : `Lv.${c.nextLv}`;
+      const curArchCnt = archInfo.counts[p.archetype] || 0;
+      const triggersResonance = c.isNew && curArchCnt === arch.resonanceThreshold - 1;
+
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `mtg-card vs-mtg-btn mtg-card--${arch.colorKey} mtg-rar--${p.rarity}`;
@@ -1395,13 +1412,17 @@
           <span class="mtg-name">${p.name}</span>
           <span class="mtg-mana">${arch.mana}<span style="color:${rar.color};">${rar.label}</span></span>
         </div>
-        <div class="mtg-art mtg-art--lg">${cardSpriteHtml(p, 'px-icon-lg')}</div>
+        <div class="mtg-art mtg-art--lg">
+          ${triggersResonance ? '<span class="mtg-syn-ribbon">✨共鳴発動!</span>' : ''}
+          ${cardSpriteHtml(p, 'px-icon-lg')}
+        </div>
         <div class="mtg-type-line">
           <span>${p.typeLine}</span>
           <span style="color:var(--amber);font-family:var(--mono);">${lvLabel}</span>
         </div>
         <div class="mtg-rules-box">
-          <div class="mtg-rules-text">${formatMtgRules(p.desc(c.nextLv))}</div>
+          <div class="mtg-main-fx">${p.mainEffect(c.nextLv)}</div>
+          <div class="mtg-sub-fx${p.hasConstraint ? ' is-warn' : ''}">${p.subEffect(c.nextLv)}</div>
           <div class="mtg-flavor">${p.flavor}</div>
         </div>
         <div class="mtg-footer">
@@ -1712,6 +1733,12 @@
       }
 
       const chips = [`<span class="b-chip" style="border-color:#ffb800;color:#ffb800;">+${res.pointsEarned}PT</span>`];
+      if (res.magnetApplied > 0) chips.push(`<span class="b-chip b-chip--relic">🧲補正 ${res.magnetApplied.toFixed(2)}s</span>`);
+      const synNow = Engine.getActiveArchetypes(run);
+      if (synNow.active.length > 0) {
+        const a0 = synNow.active[0];
+        chips.push(`<span class="b-chip b-chip--grade">${a0.mana}${a0.resonanceName}</span>`);
+      }
       if (lifeUpdate.gainedLife) chips.push(`<span class="b-chip b-chip--skill">♥ 1UP!</span>`);
       if (res.bonusBallsEarned > 0) chips.push(`<span class="b-chip b-chip--split">⚪玉+1</span>`);
       if (res.freeTicketsEarned > 0) chips.push(`<span class="b-chip b-chip--split">🎟無料券+1</span>`);

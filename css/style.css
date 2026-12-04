@@ -3615,3 +3615,189 @@ button {
   .mtg-flavor { display: none; }
   .mtg-pt-box { font-size: 8px; padding: 0 4px; }
 }
+
+/* ==========================================================================
+   PIXEL-PERFECT STOPWATCH DIAL ALIGNMENT (CENTER 49.8%, 58.8%) & CLARITY UX
+   ========================================================================== */
+/* Fix top HUD brand text overlap on smartphones */
+@media (max-width: 880px) {
+  .brand-title {
+    display: none !important;
+  }
+}
+
+/* Exact 1:1 Stopwatch Shell & Concentric Inner Dial Alignment */
+.dial-frame {
+  width: clamp(220px, 38dvh, 296px);
+  height: clamp(220px, 38dvh, 296px);
+}
+
+.dial-pixel-shell {
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  transform: none !important;
+}
+
+.dial-svg {
+  position: absolute !important;
+  left: 49.8%;
+  top: 58.8%;
+  width: 56% !important;
+  height: 56% !important;
+  transform: translate(-50%, -50%);
+}
+
+.dial-center-readout {
+  position: absolute !important;
+  inset: auto !important;
+  left: 49.8%;
+  top: 58.8%;
+  width: 44%;
+  height: 44%;
+  transform: translate(-50%, -50%);
+}
+
+.dial-digits {
+  font-size: clamp(20px, 3.6dvh, 32px) !important;
+}
+
+.dial-mode-tag {
+  font-size: 9px;
+  height: 12px;
+}
+
+.dial-subreadout {
+  font-size: 10px;
+  min-height: 13px;
+}
+
+.dial-beat-ring {
+  inset: auto !important;
+  left: 49.8%;
+  top: 58.8%;
+  width: 52%;
+  height: 52%;
+  transform: translate(-50%, -50%);
+}
+
+@keyframes beatRing {
+  0% { border-color: rgba(0, 229, 255, 0.9); transform: translate(-50%, -50%) scale(0.92); opacity: 1; }
+  100% { border-color: transparent; transform: translate(-50%, -50%) scale(1.12); opacity: 0; }
+}
+
+@keyframes halfFlashRing {
+  0% { border-color: #ffb800; transform: translate(-50%, -50%) scale(0.9); opacity: 1; }
+  100% { border-color: transparent; transform: translate(-50%, -50%) scale(1.14); opacity: 0; }
+}
+
+.dial-grade-badge {
+  left: 49.8%;
+  top: 79%;
+  bottom: auto !important;
+  transform: translate(-50%, -50%) scale(0.8);
+  font-size: 10px;
+  padding: 1px 8px;
+}
+
+.dial-grade-badge.is-shown {
+  transform: translate(-50%, -50%) scale(1) !important;
+}
+
+/* Match Equipment Box Watch Preview 1:1 with Play Stopwatch */
+.charm-watch-img {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.charm-watch-ring {
+  inset: auto !important;
+  left: 49.8%;
+  top: 58.8%;
+  width: 75%;
+  height: 75%;
+  transform: translate(-50%, -50%);
+}
+
+/* Super-Clear Main Effect + Build/Constraint Line inside MTG Cards */
+.mtg-main-fx {
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.3;
+}
+
+.mtg-sub-fx {
+  font-size: 9.5px;
+  line-height: 1.28;
+  padding: 2px 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  border-left: 2px solid var(--mtg-pinline, #38bdf8);
+  color: #e2e8f0;
+}
+
+.mtg-sub-fx.is-warn {
+  background: rgba(255, 51, 85, 0.22);
+  border-left-color: #ff3355;
+  color: #fecdd3;
+  font-weight: 700;
+}
+
+.mtg-syn-ribbon {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  font-size: 8.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  background: linear-gradient(90deg, #ffb800, #fde047);
+  color: #100d07;
+  border: 1px solid #090b10;
+  z-index: 5;
+}
+
+.vs-build-progress {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.vbp-pill {
+  font-size: 10px;
+  padding: 1px 6px;
+  background: #0d1120;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+}
+
+.vbp-pill.is-active {
+  border-color: var(--vbp-color, #ffb800);
+  color: var(--vbp-color, #fde68a);
+  background: rgba(255, 255, 255, 0.08);
+  font-weight: 700;
+}
+
+.res-badge-detail {
+  font-weight: 400;
+  color: #e2e8f0;
+  font-size: 9.5px;
+}
+
+@media (max-width: 880px) {
+  .dial-frame {
+    width: clamp(206px, 37dvh, 272px) !important;
+    height: clamp(206px, 37dvh, 272px) !important;
+  }
+  .dial-digits {
+    font-size: clamp(20px, 3.6dvh, 28px) !important;
+  }
+  .mtg-main-fx {
+    font-size: 10.5px;
+  }
+  .mtg-sub-fx {
+    font-size: 8.8px;
+  }
+}
