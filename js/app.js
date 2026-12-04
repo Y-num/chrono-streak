@@ -684,8 +684,11 @@
           </div>
           <div class="mtg-art is-locked-art">${cardSpriteHtml(p, 'px-icon-md')}</div>
           <div class="mtg-type-line"><span>${p.typeLine}</span></div>
-          <div class="mtg-rules-box">
-            <div class="mtg-rules-text" style="color:#fde68a;">解放：${cond}</div>
+          <div class="mtg-rules-wrap">
+            <div class="mtg-rules-box">
+              <div class="mtg-rules-text" style="color:#fde68a;">解放：${cond}</div>
+            </div>
+            <span class="mtg-scroll-hint" aria-hidden="true">↕ スライド</span>
           </div>
         `;
       } else {
@@ -700,9 +703,12 @@
             <span class="mtg-stock-corner${stockCnt === 0 ? ' is-zero' : ''}">×${stockCnt}</span>
           </div>
           <div class="mtg-type-line"><span>${p.typeLine}</span></div>
-          <div class="mtg-rules-box">
-            <div class="mtg-main-fx">${p.mainEffect(1)}</div>
-            <div class="mtg-sub-fx${p.hasConstraint ? ' is-warn' : ''}">${p.subEffect(1)}</div>
+          <div class="mtg-rules-wrap">
+            <div class="mtg-rules-box">
+              <div class="mtg-main-fx">${p.mainEffect(1)}</div>
+              <div class="mtg-sub-fx${p.hasConstraint ? ' is-warn' : ''}">${p.subEffect(1)}</div>
+            </div>
+            <span class="mtg-scroll-hint" aria-hidden="true">↕ スライド</span>
           </div>
           <div class="mtg-footer">
             <button class="dc-btn${equippedCnt > 0 ? ' is-equipped' : canEquip ? ' is-on' : ''}" data-act="equip" type="button" ${
@@ -731,6 +737,8 @@
 
       cardsGrid.appendChild(card);
     }
+
+    initScrollableRulesBoxes(cardsGrid);
   }
 
   function renderEquipBoxView() {
@@ -1791,6 +1799,94 @@
       .join('');
   }
 
+  // ==================== SLIDABLE CARD EFFECT BOXES (TOUCH + MOUSE DRAG + SCROLL GUARD) ====================
+  function updateRulesBoxScrollState(wrap, box) {
+    const canScroll = box.scrollHeight > box.clientHeight + 2;
+    wrap.classList.toggle('is-scrollable', canScroll);
+    const atEnd = !canScroll || box.scrollTop + box.clientHeight >= box.scrollHeight - 4;
+    wrap.classList.toggle('is-scrolled-end', atEnd);
+  }
+
+  function initScrollableRulesBoxes(container) {
+    if (!container) return;
+    const wraps = container.querySelectorAll('.mtg-rules-wrap');
+    wraps.forEach((wrap) => {
+      const box = wrap.querySelector('.mtg-rules-box');
+      if (!box || box.dataset.scrollBound === '1') return;
+      box.dataset.scrollBound = '1';
+      const card = wrap.closest('.vs-mtg-btn, .mtg-card');
+
+      const markDrag = () => {
+        if (!card) return;
+        card.dataset.wasDragging = '1';
+        clearTimeout(card._dragResetTimer);
+        card._dragResetTimer = setTimeout(() => {
+          card.dataset.wasDragging = '';
+        }, 260);
+      };
+
+      box.addEventListener(
+        'scroll',
+        () => {
+          updateRulesBoxScrollState(wrap, box);
+          markDrag();
+        },
+        { passive: true }
+      );
+
+      // Mobile touch slide detection so sliding effect text NEVER accidentally picks the card!
+      let touchStartY = 0;
+      box.addEventListener(
+        'touchstart',
+        (e) => {
+          if (e.touches && e.touches.length > 0) touchStartY = e.touches[0].clientY;
+        },
+        { passive: true }
+      );
+      box.addEventListener(
+        'touchmove',
+        (e) => {
+          if (e.touches && e.touches.length > 0 && Math.abs(e.touches[0].clientY - touchStartY) > 6) {
+            markDrag();
+          }
+        },
+        { passive: true }
+      );
+
+      // Desktop mouse drag-to-slide inside clipped rules box (in addition to mouse wheel!)
+      box.addEventListener('mousedown', (e) => {
+        if (!wrap.classList.contains('is-scrollable') || e.button !== 0) return;
+        const startY = e.clientY;
+        const startScrollTop = box.scrollTop;
+        let moved = false;
+
+        const onMove = (me) => {
+          const dy = me.clientY - startY;
+          if (Math.abs(dy) > 5) moved = true;
+          if (moved) {
+            box.scrollTop = startScrollTop - dy;
+            updateRulesBoxScrollState(wrap, box);
+            markDrag();
+          }
+        };
+        const onUp = () => {
+          window.removeEventListener('mousemove', onMove);
+          window.removeEventListener('mouseup', onUp);
+          if (moved) markDrag();
+        };
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+      });
+    });
+
+    requestAnimationFrame(() => {
+      container.querySelectorAll('.mtg-rules-wrap').forEach((wrap) => {
+        const box = wrap.querySelector('.mtg-rules-box');
+        if (box) updateRulesBoxScrollState(wrap, box);
+      });
+    });
+  }
+
   // ==================== VAMPIRE SURVIVORS 4-CHOICE (CLEAN COLLECTIBLE CARDS) ====================
   function openStageChoiceModal(lastResult, gainedLife = false) {
     const cfg = Data.SHATEKI_CONFIG;
@@ -1831,10 +1927,11 @@
       const curArchCnt = archInfo.counts[p.archetype] || 0;
       const triggersResonance = c.isNew && curArchCnt === arch.resonanceThreshold - 1;
 
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `mtg-card vs-mtg-btn mtg-card--${arch.colorKey} mtg-rar--${p.rarity}`;
-      btn.innerHTML = `
+      const card = document.createElement('div');
+      card.setAttribute('role', 'button');
+      card.tabIndex = 0;
+      card.className = `mtg-card vs-mtg-btn mtg-card--${arch.colorKey} mtg-rar--${p.rarity}`;
+      card.innerHTML = `
         <div class="mtg-head">
           <span class="mtg-name">${p.name}</span>
           <span class="mtg-mana">${arch.mana}<span style="color:${rar.color};">${rar.label}</span></span>
@@ -1847,22 +1944,38 @@
           <span>${p.typeLine}</span>
           <span style="color:var(--amber);font-family:var(--mono);">${lvLabel}</span>
         </div>
-        <div class="mtg-rules-box">
-          <div class="mtg-main-fx">${p.mainEffect(c.nextLv)}</div>
-          <div class="mtg-sub-fx${p.hasConstraint ? ' is-warn' : ''}">${p.subEffect(c.nextLv)}</div>
-          <div class="mtg-flavor">${p.flavor}</div>
+        <div class="mtg-rules-wrap">
+          <div class="mtg-rules-box">
+            <div class="mtg-main-fx">${p.mainEffect(c.nextLv)}</div>
+            <div class="mtg-sub-fx${p.hasConstraint ? ' is-warn' : ''}">${p.subEffect(c.nextLv)}</div>
+            <div class="mtg-flavor">${p.flavor}</div>
+          </div>
+          <span class="mtg-scroll-hint" aria-hidden="true">↕ スライド</span>
         </div>
         <div class="mtg-footer">
           <span class="mtg-no">${p.cardNo}</span>
           <span class="mtg-pt-box">${p.statBadge(c.nextLv)}</span>
         </div>
       `;
-      btn.addEventListener('click', () => pickStageChoice(p.id));
-      grid.appendChild(btn);
+      card.addEventListener('click', () => {
+        if (card.dataset.wasDragging === '1') {
+          card.dataset.wasDragging = '';
+          return;
+        }
+        pickStageChoice(p.id);
+      });
+      card.addEventListener('keydown', (e) => {
+        if (e.code === 'Enter' || e.code === 'Space') {
+          e.preventDefault();
+          pickStageChoice(p.id);
+        }
+      });
+      grid.appendChild(card);
     });
 
     Audio.playModuleUnlock();
     $('stage-choice-modal').classList.add('is-open');
+    initScrollableRulesBoxes(grid);
   }
 
   function pickStageChoice(partId) {
@@ -2563,7 +2676,12 @@
     });
 
     window.addEventListener('resize', () => {
-      if (state.screen === 'play') renderOwnedParts($('parts-grid'), []);
+      if (state.screen === 'play') {
+        renderOwnedParts($('parts-grid'), []);
+        if ($('stage-choice-modal').classList.contains('is-open')) {
+          initScrollableRulesBoxes($('vs-choice-grid'));
+        }
+      }
       if (state.screen === 'deck') renderBoxScreen();
       if (state.screen === 'shateki') Shateki.resize();
     });

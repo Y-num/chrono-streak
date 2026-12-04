@@ -3077,11 +3077,17 @@ button {
 }
 
 .charm-stat-list {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
   position: relative;
   z-index: 3;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
 }
 
 .charm-stat-chip {
@@ -3536,20 +3542,94 @@ button {
   z-index: 2;
 }
 
-/* ④ MTG Rules Text Parchment/Slate Box */
+/* ④ MTG Rules Text Parchment/Slate Box (Slidable when clipped!) */
+.mtg-rules-wrap {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  z-index: 2;
+  background: linear-gradient(180deg, rgba(245, 238, 220, 0.1), rgba(10, 12, 20, 0.86));
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
 .mtg-rules-box {
   flex: 1;
   min-height: 0;
   padding: 4px 5px;
-  background: linear-gradient(180deg, rgba(245, 238, 220, 0.1), rgba(10, 12, 20, 0.86));
-  border: 1px solid rgba(255, 255, 255, 0.16);
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 3px;
-  overflow: hidden;
-  position: relative;
-  z-index: 2;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
+}
+
+.mtg-rules-box::-webkit-scrollbar {
+  width: 3px;
+}
+
+.mtg-rules-box::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.3);
+  border-radius: 2px;
+}
+
+.mtg-rules-wrap.is-scrollable .mtg-rules-box {
+  padding-bottom: 16px;
+  cursor: grab;
+}
+
+.mtg-rules-wrap.is-scrollable .mtg-rules-box:active {
+  cursor: grabbing;
+}
+
+.mtg-scroll-hint {
+  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 6px 4px 1px;
+  text-align: center;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #fde047;
+  background: linear-gradient(180deg, rgba(10, 12, 20, 0) 0%, rgba(10, 12, 20, 0.92) 65%);
+  text-shadow: 0 1px 0 #05070d;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.mtg-rules-wrap.is-scrollable:not(.is-scrolled-end) .mtg-scroll-hint {
+  display: block;
+}
+
+.vs-grid {
+  flex: 1;
+  min-height: 0;
+}
+
+.vs-mtg-btn {
+  min-height: 0;
+  height: 100%;
+  user-select: none;
+}
+
+@media (max-width: 880px) {
+  .vs-grid {
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+  .vs-choice-card {
+    height: min(92dvh, 660px);
+  }
 }
 
 .mtg-rules-text {
@@ -3633,10 +3713,6 @@ button {
   .mtg-rules-text {
     font-size: 8.5px;
     line-height: 1.28;
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
   }
   .mtg-flavor { display: none; }
   .mtg-pt-box { font-size: 8px; padding: 0 4px; }
