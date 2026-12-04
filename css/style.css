@@ -3619,9 +3619,143 @@ button {
 /* ==========================================================================
    PIXEL-PERFECT STOPWATCH DIAL ALIGNMENT (CENTER 49.8%, 58.8%) & CLARITY UX
    ========================================================================== */
-/* Fix top HUD brand text overlap on smartphones */
+/* Prevent header overlaps across all screen widths */
+.hud-bar {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.brand {
+  flex-shrink: 1;
+  overflow: hidden;
+}
+
+.brand-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hud-stats {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.hud-actions {
+  flex-shrink: 0;
+}
+
 @media (max-width: 880px) {
   .brand-title {
+    display: none !important;
+  }
+  .hud-bar {
+    padding: 4px 6px !important;
+    gap: 5px !important;
+  }
+  .hud-stats {
+    justify-content: flex-start;
+    gap: 4px !important;
+  }
+  .stat-pill {
+    padding: 2px 5px !important;
+    font-size: 10.5px !important;
+    gap: 2px !important;
+  }
+  .life-pips {
+    font-size: 8.5px;
+    margin-left: 1px;
+  }
+  .hud-actions {
+    gap: 4px !important;
+  }
+  .icon-btn {
+    height: 26px !important;
+    min-width: 26px;
+    padding: 0 6px !important;
+    font-size: 11px !important;
+  }
+  /* Clean 2-row Box subpage header so tabs never collide with Back / Start buttons */
+  #screen-deck .subpage-bar {
+    flex-wrap: wrap;
+    row-gap: 5px;
+  }
+  #screen-deck .box-mode-switch {
+    order: 3;
+    flex: 1 0 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+  #screen-deck .box-mode-btn {
+    width: 100%;
+    text-align: center;
+    padding: 4px 2px !important;
+    font-size: 10px !important;
+  }
+  #screen-shateki .subpage-center {
+    flex: 1;
+    justify-content: center;
+    overflow: hidden;
+    gap: 5px;
+  }
+  #screen-shateki .subpage-title {
+    font-size: 12.5px;
+  }
+  .round-banner {
+    gap: 6px;
+  }
+  .round-left {
+    min-width: 0;
+    flex: 1;
+  }
+  .round-badge-row {
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  .target-time {
+    font-size: 18px !important;
+    white-space: nowrap;
+  }
+  .window-box {
+    flex-shrink: 0;
+  }
+  /* Fix Play bottom build header stacking vertically */
+  .build-panel .inventory-head {
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100%;
+  }
+  /* Keep Card Box filter tabs + pager clean on 1 horizontal line */
+  .deck-controls-top {
+    flex-wrap: nowrap !important;
+    gap: 4px;
+  }
+  .deck-tabs {
+    flex: 1;
+    min-width: 0;
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 3px;
+  }
+  .deck-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .deck-tab {
+    flex-shrink: 0;
+    padding: 3px 6px;
+    font-size: 10px;
+  }
+  .deck-pager-inline {
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .brand {
     display: none !important;
   }
 }
@@ -3641,43 +3775,57 @@ button {
 
 .dial-svg {
   position: absolute !important;
-  left: 49.8%;
-  top: 58.8%;
+  right: auto !important;
+  bottom: auto !important;
+  left: 49.8% !important;
+  top: 58.8% !important;
   width: 56% !important;
   height: 56% !important;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) !important;
 }
 
 .dial-center-readout {
   position: absolute !important;
-  inset: auto !important;
-  left: 49.8%;
-  top: 58.8%;
-  width: 44%;
-  height: 44%;
-  transform: translate(-50%, -50%);
+  right: auto !important;
+  bottom: auto !important;
+  left: 49.8% !important;
+  top: 56.8% !important;
+  width: 44% !important;
+  height: 36% !important;
+  gap: 1px !important;
+  transform: translate(-50%, -50%) !important;
 }
 
 .dial-digits {
-  font-size: clamp(20px, 3.6dvh, 32px) !important;
+  font-size: clamp(18px, 3.1dvh, 27px) !important;
+  line-height: 1.08;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(9, 11, 18, 0.62);
+  text-shadow: 2px 0 0 #05070d, -2px 0 0 #05070d, 0 2px 0 #05070d, 0 -2px 0 #05070d, 0 0 8px rgba(5, 7, 13, 0.9);
 }
 
 .dial-mode-tag {
-  font-size: 9px;
-  height: 12px;
+  font-size: 8.5px;
+  height: 11px;
+  line-height: 11px;
+  text-shadow: 0 1px 0 #05070d;
 }
 
 .dial-subreadout {
-  font-size: 10px;
-  min-height: 13px;
+  font-size: 9.5px;
+  min-height: 12px;
+  line-height: 1.1;
+  text-shadow: 1px 0 0 #05070d, -1px 0 0 #05070d, 0 2px 0 #05070d;
 }
 
 .dial-beat-ring {
-  inset: auto !important;
-  left: 49.8%;
-  top: 58.8%;
-  width: 52%;
-  height: 52%;
+  right: auto !important;
+  bottom: auto !important;
+  left: 49.8% !important;
+  top: 58.8% !important;
+  width: 52% !important;
+  height: 52% !important;
   transform: translate(-50%, -50%);
 }
 
@@ -3692,12 +3840,15 @@ button {
 }
 
 .dial-grade-badge {
-  left: 49.8%;
-  top: 79%;
+  right: auto !important;
   bottom: auto !important;
+  left: 49.8% !important;
+  top: 80.5% !important;
+  z-index: 5;
   transform: translate(-50%, -50%) scale(0.8);
   font-size: 10px;
   padding: 1px 8px;
+  white-space: nowrap;
 }
 
 .dial-grade-badge.is-shown {
@@ -3711,12 +3862,13 @@ button {
 }
 
 .charm-watch-ring {
-  inset: auto !important;
-  left: 49.8%;
-  top: 58.8%;
-  width: 75%;
-  height: 75%;
-  transform: translate(-50%, -50%);
+  right: auto !important;
+  bottom: auto !important;
+  left: 49.8% !important;
+  top: 58.8% !important;
+  width: 75% !important;
+  height: 75% !important;
+  transform: translate(-50%, -50%) !important;
 }
 
 /* Super-Clear Main Effect + Build/Constraint Line inside MTG Cards */
@@ -3792,7 +3944,7 @@ button {
     height: clamp(206px, 37dvh, 272px) !important;
   }
   .dial-digits {
-    font-size: clamp(20px, 3.6dvh, 28px) !important;
+    font-size: clamp(18px, 3.0dvh, 24px) !important;
   }
   .mtg-main-fx {
     font-size: 10.5px;
