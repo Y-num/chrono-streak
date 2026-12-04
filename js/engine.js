@@ -656,6 +656,7 @@
           if (part.maxLv === 1 && pid !== 'eco_golden_all') goldToggleInstruments += 1;
         }
         if (pid === 'ast_rewind') rewindCharges += isGold ? 5 : 1;
+        if (pid === 'eco_golden_all') rewindCharges += isGold ? 3 : 1;
         carriedIn.push({ partId: pid, sleeve: slot.sleeve || null });
       }
       if (consumeDeck) syncStarterDeckWithStock(meta);
@@ -756,12 +757,23 @@
     return Boolean(run && run.goldParts && run.goldParts[partId] > 0);
   }
 
-  function getMagnetAssist(run, rawAbsDelta = null) {
+  function getMagnetAssist(run, rawAbsDelta = null, wasApproachingAlert = false) {
     const pow = getPartEffectivePower(run, 'ast_magnet');
     let partMag = pow * 0.025;
     if (pow > 0 && rawAbsDelta !== null && rawAbsDelta <= 0.105) {
       partMag += 0.015; // 【技巧】Near-pin extra pull!
     }
+    if (hasPart(run, 'ast_time_slow')) partMag += 0.02;
+    if (hasPart(run, 'mod_analog_hand')) partMag += 0.03;
+    if (hasPart(run, 'mod_tenth_digit')) partMag += 0.035;
+    if (hasPart(run, 'ast_zero_miracle')) partMag += 0.05;
+    if (hasPart(run, 'eco_blind_master') && !hasPart(run, 'mod_full_display')) partMag += 0.025;
+
+    const alertPow = getPartEffectivePower(run, 'mod_countdown_ring');
+    if (alertPow > 0 && wasApproachingAlert) {
+      partMag += 0.04 + (alertPow - 1) * 0.025;
+    }
+
     const syn = getActiveArchetypes(run);
     const synMag = syn.has('precision') ? 0.015 : 0;
     const charmMag = (run && run.charmBonus && run.charmBonus.magnetSec) || 0;
@@ -787,20 +799,20 @@
     const lateBoost = (run && run.round >= 7) ? 1 : 0; // 【覚醒】STAGE 7+ bonus!
     return {
       unlocked: true,
-      charges: (gold ? 5 : 1) + lateBoost,
-      duration: round2(1.1 + (pow - 1) * 0.45 + lateBoost * 0.5),
+      charges: (gold ? 6 : 2) + lateBoost,
+      duration: round2(1.6 + (pow - 1) * 0.5 + lateBoost * 0.6),
     };
   }
 
   function getBaseWindowForRound(round, run) {
     const brakePow = getPartEffectivePower(run, 'ast_shrink_brake');
-    const brakeFactor = Math.min(0.88, brakePow * 0.22);
+    const brakeFactor = Math.min(0.95, brakePow * 0.35);
     const effStep = Math.max(0, round - 1) * (1 - brakeFactor);
     const raw = 0.5 * Math.pow(0.91, effStep);
     return Math.max(0.01, round2(raw));
   }
 
-  function getEffectiveWindows(round, run) {
+  function getEffectiveWindows(round, run, wasSlowmo = false) {
     const base = getBaseWindowForRound(round, run);
     const nextBase = getBaseWindowForRound(round + 1, run);
 
@@ -810,18 +822,23 @@
       let flat = widePow * 0.035;
       if (widePow > 0 && r <= 5) flat += 0.05; // 🟢【初動】STAGE 1〜5 bonus
 
-      const earlyExtra = getPartEffectivePower(run, 'ast_early_pad') * 0.055;
+      const earlyExtra = getPartEffectivePower(run, 'ast_early_pad') * 0.1;
       const latePow = getPartEffectivePower(run, 'ast_late_pad');
-      const lateExtra = latePow * 0.055;
-      if (latePow > 0 && run && run.lives === 1) flat += 0.08; // 🟣【背水】残機♥1 bonus
+      const lateExtra = latePow * 0.1;
+      if (latePow > 0 && run && run.lives <= 2) flat += 0.12; // 🟣【背水】赤♥2以下 bonus
 
-      if (hasPart(run, 'mod_half_flash') && r >= 5 && r <= 10) flat += 0.04; // 🔵【中盤】S5〜10
-      if (hasPart(run, 'ast_shrink_brake') && r >= 7) flat += 0.05; // 🟣【覚醒】S7+
-      if (hasPart(run, 'eco_blind_master') && !hasPart(run, 'mod_full_display')) flat += 0.025; // 🔴【心眼】
+      if (hasPart(run, 'mod_half_flash')) flat += r >= 5 && r <= 10 ? 0.09 : 0.05; // 🔵【中盤】折り返しの閃光
+      if (hasPart(run, 'mod_metronome')) flat += 0.05; // 🔵【中盤】調律メトロノーム
+      if (hasPart(run, 'ast_shrink_brake') && r >= 5) flat += 0.08; // 🟣【覚醒】停滞の楔
+      if (hasPart(run, 'eco_golden_all')) flat += 0.08; // 🟣UR 終焉の黄金王冠
+      if (hasPart(run, 'mod_analog_hand')) flat += 0.06; // 🔴SSR 紅の秒針
+      if (hasPart(run, 'mod_full_display')) flat += 0.06; // 🔴UR 禁断の全知眼
+      if (hasPart(run, 'eco_blind_master') && !hasPart(run, 'mod_full_display')) flat += 0.06; // 🔴【心眼】
+      if (wasSlowmo && hasPart(run, 'mod_slowmo_unit')) flat += 0.1; // 🟣 氷結スロー中OK拡大
 
       // 🔴【制約】強欲の契約書 (eco_discount) narrows safe window for massive PT!
       const greedPow = getPartEffectivePower(run, 'eco_discount');
-      if (greedPow > 0) flat -= Math.min(0.14, greedPow * 0.025);
+      if (greedPow > 0) flat -= Math.min(0.12, greedPow * 0.02);
 
       // 5-Color Archetype Resonance Bonuses!
       if (syn.has('early') && r <= 4) flat += 0.08;
@@ -923,9 +940,18 @@
       speed = 1.0 + Math.sin(elapsed * 3.8) * roundConfig.waveAmp;
     }
 
-    // 🔵 調律のメトロノーム dampens mid-game trial speed gimmicks by 35%!
-    if (hasPart(run, 'mod_metronome') && roundConfig.round >= 5 && roundConfig.round <= 10) {
-      speed = 1.0 + (speed - 1.0) * 0.65;
+    // 🔵 調律のメトロノーム completely neutralizes Stage 5..10 trial speed gimmicks (and dampens 60% elsewhere)!
+    if (hasPart(run, 'mod_metronome')) {
+      if (roundConfig.round >= 5 && roundConfig.round <= 10) {
+        speed = 1.0;
+      } else {
+        speed = 1.0 + (speed - 1.0) * 0.4;
+      }
+    }
+
+    // 🔵 時速の羅針盤: steady -10% clock speed control
+    if (hasPart(run, 'mod_speedometer')) {
+      speed *= 0.9;
     }
 
     // 🔴【制約】禁断の全知眼 (mod_full_display) drawback: +25% clock speed!
@@ -933,19 +959,19 @@
       speed *= 1.25;
     }
 
-    // 🟣 重力の魔導 (ast_time_slow) scales with consecutive streak!
+    // 🟣 重力の魔導 (ast_time_slow) scales powerfully with consecutive streak!
     const slowPow = getPartEffectivePower(run, 'ast_time_slow');
-    const streakSlow = slowPow > 0 && run ? (run.streak || 0) * 1.5 : 0;
+    const streakSlow = slowPow > 0 && run ? (run.streak || 0) * 2.5 : 0;
     const charmSlowPct = (run && run.charmBonus && run.charmBonus.slowPct) || 0;
-    const totalSlowPct = Math.min(55, slowPow * 8 + streakSlow + charmSlowPct);
+    const totalSlowPct = Math.min(65, slowPow * 12 + streakSlow + charmSlowPct);
     if (totalSlowPct > 0) {
       speed *= 1 - totalSlowPct / 100;
     }
 
     if (activeEffects && activeEffects.slowmoRemaining > 0) {
-      speed *= 0.45;
+      speed *= 0.3;
     }
-    return clamp(speed, 0.24, 2.5);
+    return clamp(speed, 0.2, 2.5);
   }
 
   function formatDisplayValue(roundConfig, elapsed, precision) {
@@ -989,7 +1015,7 @@
 
     const alertPow = getPartEffectivePower(run, 'mod_countdown_ring');
     const trialAlertBonus = roundConfig.isTrial ? 0.25 : 0;
-    const alertSpan = alertPow > 0 ? round2(0.5 + (alertPow - 1) * 0.2 + trialAlertBonus) : 0;
+    const alertSpan = alertPow > 0 ? round2(0.55 + (alertPow - 1) * 0.2 + trialAlertBonus) : 0;
     const remaining = roundConfig.target - elapsed;
     const approachingAlert = alertPow > 0 && remaining <= alertSpan && remaining >= -0.08;
 
@@ -1003,7 +1029,7 @@
     const wholeBlackedOut = wholePow > 0 && remaining <= wholeBlackoutSec;
 
     const hasTenth = hasPart(run, 'mod_tenth_digit');
-    const tenthBlackedOut = hasTenth && remaining <= 0.55;
+    const tenthBlackedOut = hasTenth && remaining <= 0.45;
 
     let precision = 'hidden';
     let visibility = 'hidden';
@@ -1059,12 +1085,13 @@
     const [wholeStr, fracStr] = formatted.split('.');
     const isRepdigit = fracStr[0] === fracStr[1];
     const isZeroFrac = fracStr === '00';
+    const isHalfFrac = fracStr === '50';
     const isEvenLast = Number(fracStr[1]) % 2 === 0;
     let sevenCount = 0;
     for (const ch of formatted) {
       if (ch === '7') sevenCount++;
     }
-    return { formatted, wholeStr, fracStr, isRepdigit, isZeroFrac, isEvenLast, sevenCount };
+    return { formatted, wholeStr, fracStr, isRepdigit, isZeroFrac, isHalfFrac, isEvenLast, sevenCount };
   }
 
   // ==================== SCORING WITH 5-COLOR BUILD SYNERGIES & MTG EFFECTS ====================
@@ -1074,14 +1101,16 @@
     run,
     wasBlinded = true,
     wasBlackout = false,
+    wasApproachingAlert = false,
+    wasSlowmo = false,
     speedAtStop = 1.0,
     timedOut = false,
     rng = Math.random,
   }) {
     const target = roundConfig.target;
-    const windows = getEffectiveWindows(roundConfig.round, run);
+    const windows = getEffectiveWindows(roundConfig.round, run, wasSlowmo);
     const rawDelta = rawElapsed - target;
-    const magnet = timedOut ? 0 : getMagnetAssist(run, Math.abs(rawDelta));
+    const magnet = timedOut ? 0 : getMagnetAssist(run, Math.abs(rawDelta), wasApproachingAlert);
 
     let effectiveTime = rawElapsed;
     let magnetApplied = 0;
@@ -1094,6 +1123,7 @@
     effectiveTime = round2(Math.max(0, effectiveTime));
     const delta = round2(effectiveTime - target);
     const absDelta = round2(Math.abs(delta));
+    const rawDigits = inspectDigits(round2(Math.max(0, rawElapsed)));
     const digits = inspectDigits(effectiveTime);
 
     const triggeredParts = [];
@@ -1101,7 +1131,11 @@
 
     let inWindow = !timedOut && delta >= -windows.early - 0.0001 && delta <= windows.late + 0.0001;
     let zeroMiracle = false;
-    if (!timedOut && !inWindow && digits.isZeroFrac && hasPart(run, 'ast_zero_miracle')) {
+    if (
+      !timedOut &&
+      (digits.isZeroFrac || digits.isHalfFrac || rawDigits.isZeroFrac || rawDigits.isHalfFrac) &&
+      hasPart(run, 'ast_zero_miracle')
+    ) {
       inWindow = true;
       zeroMiracle = true;
       triggeredParts.push('ast_zero_miracle');
@@ -1128,10 +1162,11 @@
       const gradePt = gradeBonusMap[grade];
       let subtotal = basePt + gradePt;
 
-      // 🟡 零秒の奇跡 bonus
+      // 🟡UR 零秒の奇跡 (.00/.50 miracle +250PT & +2 balls!)
       if (zeroMiracle) {
-        subtotal += 120;
-        breakdown.push({ label: '零秒奇跡', value: '+120PT', type: 'relic' });
+        subtotal += 250;
+        bonusBallsEarned += 2;
+        breakdown.push({ label: '零秒奇跡', value: '+250PT', type: 'relic' });
       }
 
       // Charm JUST bonus
@@ -1139,8 +1174,8 @@
       if (grade === 'JUST' && charmJust > 0) subtotal += charmJust;
 
       // 🟢 初動 cards
-      if (hasPart(run, 'ast_early_pad') && roundConfig.round <= 3) {
-        subtotal += 25;
+      if (hasPart(run, 'ast_early_pad') && rawDelta <= 0) {
+        subtotal += roundConfig.round <= 4 ? 90 : 45;
         triggeredParts.push('ast_early_pad');
       }
       if (hasPart(run, 'ast_rewind') && run.lives >= 3) {
@@ -1149,15 +1184,14 @@
       }
 
       // 🔵 中盤 cards
-      if (hasPart(run, 'mod_speedometer') && Math.abs(speedAtStop - 1.0) > 0.03) {
-        subtotal += 45;
-        triggeredParts.push('mod_speedometer');
-      }
-
-      // 🔴 残像のコンマ計 blackout bonus
-      if (hasPart(run, 'mod_tenth_digit') && wasBlackout) {
+      if (hasPart(run, 'mod_half_flash')) {
         subtotal += 35;
-        triggeredParts.push('mod_tenth_digit');
+        triggeredParts.push('mod_half_flash');
+      }
+      if (hasPart(run, 'mod_speedometer') && (Math.abs(speedAtStop - 1.0) > 0.03 || roundConfig.isTrial)) {
+        subtotal += 100;
+        bonusBallsEarned += 1;
+        triggeredParts.push('mod_speedometer');
       }
 
       // 🟣 連撃の契約 (2x at 5+ streak!)
@@ -1185,18 +1219,30 @@
         triggeredParts.push('eco_even_pt');
       }
 
-      // 🟡 双子のダイス
+      // 🟡 双子のダイス (buffed: +160PT/Lv + free ball on repdigit + ±0.05s +60PT!)
       const repPow = getPartEffectivePower(run, 'eco_repdigit_pt');
-      if (repPow > 0 && digits.isRepdigit) {
-        subtotal += repPow * 75 + (nextStreak >= 3 ? 45 : 0);
-        triggeredParts.push('eco_repdigit_pt');
+      if (repPow > 0) {
+        if (digits.isRepdigit) {
+          subtotal += repPow * 160;
+          bonusBallsEarned += 1;
+          triggeredParts.push('eco_repdigit_pt');
+        }
+        if (absDelta <= 0.05) {
+          subtotal += 60;
+          triggeredParts.push('eco_repdigit_pt');
+        }
       }
 
-      // 🟡 幸運のセブン (2+ sevens -> free ball!)
+      // 🟡 幸運のセブン (buffed: +120PT/Lv + ball per 7, 2+ sevens -> ticket, 25% passive ball!)
       const l7Pow = getPartEffectivePower(run, 'eco_lucky7_pt');
-      if (l7Pow > 0 && digits.sevenCount > 0) {
-        subtotal += digits.sevenCount * l7Pow * 40;
-        if (digits.sevenCount >= 2) bonusBallsEarned += 1;
+      if (l7Pow > 0) {
+        if (digits.sevenCount > 0) {
+          subtotal += digits.sevenCount * l7Pow * 120;
+          bonusBallsEarned += digits.sevenCount;
+          if (digits.sevenCount >= 2) freeTicketsEarned += 1;
+        } else if (rng() < 0.25) {
+          bonusBallsEarned += 1;
+        }
         triggeredParts.push('eco_lucky7_pt');
       }
 
@@ -1205,36 +1251,71 @@
       // 🟢 序盤の収穫 STAGE 1..4 PT+30%
       if (evenPow > 0 && roundConfig.round <= 4) mult *= 1.3;
 
-      // 🔴 強欲の契約書 (+45% per power!)
+      // 🔵 警告の蒼輪: +40% PT on stopping while lit!
+      if (hasPart(run, 'mod_countdown_ring') && wasApproachingAlert) {
+        mult *= 1.4;
+        triggeredParts.push('mod_countdown_ring');
+      }
+
+      // 🟣 粘り腰の呪印 (赤♥2以下で+40% PT) & 停滞の楔 (S5+で+30% PT)
+      if (hasPart(run, 'ast_late_pad') && run.lives <= 2) {
+        mult *= 1.4;
+        triggeredParts.push('ast_late_pad');
+      }
+      if (hasPart(run, 'ast_shrink_brake') && roundConfig.round >= 5) {
+        mult *= 1.3;
+        triggeredParts.push('ast_shrink_brake');
+      }
+
+      // 🟡 双子のダイス & 幸運のセブン always-on PT multipliers + 零秒の奇跡 JUST 2.5x!
+      if (repPow > 0) mult *= round2(1 + repPow * 0.25);
+      if (l7Pow > 0) mult *= 1.2;
+      if (hasPart(run, 'ast_zero_miracle') && grade === 'JUST') {
+        mult *= 2.5;
+        triggeredParts.push('ast_zero_miracle');
+      }
+
+      // 🔴 強欲の契約書 (+85% per power + 20% free ball!)
       const greedPow = getPartEffectivePower(run, 'eco_discount');
       if (greedPow > 0) {
-        mult *= round2(1 + greedPow * 0.45);
+        mult *= round2(1 + greedPow * 0.85);
+        if (rng() < 0.2) bonusBallsEarned += 1;
         triggeredParts.push('eco_discount');
       }
 
-      // 🔴 心眼の極意 & 紅の秒針
+      // 🔴 心眼の極意 (2.0 / 2.6 / 3.2x!) & 紅の秒針 (1.7x!) & 残像のコンマ計 (1.6x on blackout!)
       const blindPow = getPartEffectivePower(run, 'eco_blind_master');
       if (blindPow > 0 && wasBlinded) {
-        mult *= round2(1.6 + (blindPow - 1) * 0.4);
+        mult *= round2(2.0 + (blindPow - 1) * 0.6);
         triggeredParts.push('eco_blind_master');
       }
       if (hasPart(run, 'mod_analog_hand') && wasBlinded) {
-        mult *= 1.3;
+        mult *= 1.7;
         triggeredParts.push('mod_analog_hand');
       }
-
-      // 🔴【制約】禁断の全知眼 drawback: -25% PT!
-      if (hasPart(run, 'mod_full_display')) {
-        mult *= 0.75;
+      if (hasPart(run, 'mod_tenth_digit') && wasBlackout) {
+        mult *= 1.6;
+        triggeredParts.push('mod_tenth_digit');
       }
 
-      // 🟣 終焉の黄金王冠 (evolves x1.8 -> x2.5 at STAGE 8+!)
+      // 🔴UR 禁断の全知眼: 1.25x speed constraint -> ±0.04s PERFECT/JUST earns 2.0x PT + free ball, sloppy stops -15% PT!
+      if (hasPart(run, 'mod_full_display')) {
+        if (absDelta <= 0.04) {
+          mult *= 2.0;
+          bonusBallsEarned += 1;
+          triggeredParts.push('mod_full_display');
+        } else {
+          mult *= 0.85;
+        }
+      }
+
+      // 🟣UR 終焉の黄金王冠 (2.5x -> 3.5x at S6+ -> 6.0x with Gold Sleeve + ticket every 2 streaks!)
       if (hasPart(run, 'eco_golden_all')) {
         const isGold = isGoldPart(run, 'eco_golden_all');
-        const gMult = isGold ? 5.0 : roundConfig.round >= 8 ? 2.5 : 1.8;
+        const gMult = isGold ? 6.0 : roundConfig.round >= 6 ? 3.5 : 2.5;
         mult *= gMult;
         triggeredParts.push('eco_golden_all');
-        if (isGold || nextStreak % 3 === 0) freeTicketsEarned += 1;
+        if (isGold || nextStreak % 2 === 0) freeTicketsEarned += 1;
       }
 
       // 5-Color Archetype Resonance PT multipliers!
@@ -1335,7 +1416,7 @@
     const newLv = prevLv + 1;
     run.parts[partId] = newLv;
     run.stagePicks = (run.stagePicks || 0) + 1;
-    if (partId === 'ast_rewind') run.rewindCharges = (run.rewindCharges || 0) + 1;
+    if (partId === 'ast_rewind' || partId === 'eco_golden_all') run.rewindCharges = (run.rewindCharges || 0) + 1;
     return { part, prevLv, newLv, isNew: prevLv === 0 };
   }
 

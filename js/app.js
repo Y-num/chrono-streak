@@ -2101,6 +2101,7 @@
         Engine.hasPart(state.run, 'mod_half_flash')
       ) {
         state.hasTriggeredHalfFlash = true;
+        state.activeEffects.peekRemaining = Math.max(state.activeEffects.peekRemaining, 0.45);
         Audio.playHalfwayFlash();
         triggerBeatRing('is-half-flash');
         triggerBellRattle();
@@ -2186,6 +2187,8 @@
       run: state.run,
       wasBlinded: !displayAtStop.isFullyVisible,
       wasBlackout: displayAtStop.isBlackout,
+      wasApproachingAlert: displayAtStop.approachingAlert,
+      wasSlowmo: state.activeEffects.slowmoRemaining > 0,
       speedAtStop: speed,
       timedOut,
     });

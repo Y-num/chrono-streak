@@ -37,7 +37,7 @@ test('all 28 MTG cards have valid 5-color archetypes, typeLine, flavor, statBadg
   assert.equal(reachable.size, 28);
 });
 
-test('display constraints: mod_whole_sec blacks out in final 1.00s, mod_tenth_digit at 0.55s, mod_full_display speeds clock 1.25x & cuts PT', () => {
+test('display constraints: mod_whole_sec blacks out at 1.00s, mod_tenth_digit at 0.45s, mod_full_display runs 1.25x & rewards precision', () => {
   const runWhole = Engine.createNewRun();
   Engine.applyStageChoice(runWhole, 'mod_whole_sec');
   const rc = { round: 2, target: 3.0, baseSpeed: 1.0, speedMode: 'constant', countdown: false };
@@ -53,21 +53,60 @@ test('display constraints: mod_whole_sec blacks out in final 1.00s, mod_tenth_di
   assert.equal(late.isBlackout, true);
   assert.equal(late.digitsText, '??.--');
 
-  // mod_tenth_digit blacks out at remaining <= 0.55s
+  // mod_tenth_digit blacks out at remaining <= 0.45s
   const runTenth = Engine.createNewRun();
   Engine.applyStageChoice(runTenth, 'mod_tenth_digit');
   assert.equal(Engine.getClockDisplayState(rc, 2.2, runTenth, {}).visibility, 'tenth');
-  assert.equal(Engine.getClockDisplayState(rc, 2.55, runTenth, {}).visibility, 'blackout');
+  assert.equal(Engine.getClockDisplayState(rc, 2.6, runTenth, {}).visibility, 'blackout');
 
-  // mod_full_display drawback: 1.25x speed and -25% PT
+  // mod_full_display: 1.25x speed; sloppy stop (-15% PT) vs precision ±0.04s (2.0x PT + free ball!)
   const runFull = Engine.createNewRun();
   Engine.applyStageChoice(runFull, 'mod_full_display');
   assert.equal(Engine.computeClockSpeed(rc, 1.0, runFull, {}), 1.25);
 
   const runPlain = Engine.createNewRun();
-  const ptPlain = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc, run: runPlain }).pointsEarned;
-  const ptFull = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc, run: runFull, wasBlinded: false }).pointsEarned;
-  assert.ok(ptFull < ptPlain, 'mod_full_display drawback reduces earned PT compared to plain clear');
+  const ptPlainSloppy = Engine.evaluateAttempt({ rawElapsed: 3.25, roundConfig: rc, run: runPlain }).pointsEarned;
+  const ptFullSloppy = Engine.evaluateAttempt({ rawElapsed: 3.25, roundConfig: rc, run: runFull, wasBlinded: false }).pointsEarned;
+  assert.ok(ptFullSloppy < ptPlainSloppy, 'mod_full_display penalizes sloppy stops (-15%)');
+
+  const resFullExact = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc, run: runFull, wasBlinded: false });
+  const ptPlainExact = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc, run: runPlain }).pointsEarned;
+  assert.ok(resFullExact.pointsEarned > ptPlainExact * 1.8, 'mod_full_display rewards ±0.04s precision with 2.0x PT');
+  assert.equal(resFullExact.bonusBallsEarned, 1, 'mod_full_display grants +1 free ball on precision stop');
+});
+
+test('milestone-unlocked cards deliver strong build-defining power', () => {
+  // 🔵 mod_metronome neutralizes Stage 5..10 trial speed gimmicks to 1.00x
+  const runMetro = Engine.createNewRun();
+  Engine.applyStageChoice(runMetro, 'mod_metronome');
+  const rc5 = Engine.generateRoundConfig(5, runMetro);
+  assert.equal(Engine.computeClockSpeed(rc5, 1.0, runMetro, {}), 1.0);
+
+  // 🟣 mod_slowmo_unit grants 2 charges, 0.30x super slow, and +0.10s window while active
+  const runSlow = Engine.createNewRun();
+  Engine.applyStageChoice(runSlow, 'mod_slowmo_unit');
+  assert.equal(Engine.getSlowmoConfig(runSlow).charges, 2);
+  const rc3 = { round: 3, target: 3.0, baseSpeed: 1.0, speedMode: 'constant' };
+  assert.equal(Engine.computeClockSpeed(rc3, 1.0, runSlow, { slowmoRemaining: 1.0 }), 0.3);
+  assert.ok(Engine.getEffectiveWindows(3, runSlow, true).early > Engine.getEffectiveWindows(3, runSlow, false).early);
+
+  // 🟡UR ast_zero_miracle triggers on .50 too, adds +0.05s magnet & +2 balls!
+  const runZero = Engine.createNewRun();
+  Engine.applyStageChoice(runZero, 'ast_zero_miracle');
+  assert.equal(Engine.getMagnetAssist(runZero), 0.05);
+  const mir = Engine.evaluateAttempt({ rawElapsed: 1.5, roundConfig: rc3, run: runZero });
+  assert.equal(mir.success, true);
+  assert.equal(mir.grade, 'JUST');
+  assert.equal(mir.bonusBallsEarned, 2);
+
+  // 🟣UR eco_golden_all grants +1 cyan heart (rewind) and huge PT multiplier!
+  const runCrown = Engine.createNewRun();
+  Engine.applyStageChoice(runCrown, 'eco_golden_all');
+  assert.equal(runCrown.rewindCharges, 1);
+  const rc6 = { round: 6, target: 3.0, baseSpeed: 1.0, speedMode: 'constant' };
+  const plain6 = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc6, run: Engine.createNewRun() }).pointsEarned;
+  const crown6 = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc6, run: runCrown }).pointsEarned;
+  assert.ok(crown6 >= plain6 * 3.4);
 });
 
 test('5-color build archetypes trigger resonance synergies across early, mid, late, precision, and risk builds', () => {
