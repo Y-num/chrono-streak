@@ -621,6 +621,10 @@ test('all generated pixel art sprites exist for slingshot, stopwatch, watch hand
   const required = [
     'assets/pixel/slingshot.png',
     'assets/pixel/stopwatch.png',
+    'assets/pixel/stopwatch_body.png',
+    'assets/pixel/stopwatch_crown_center.png',
+    'assets/pixel/stopwatch_crown_left.png',
+    'assets/pixel/stopwatch_crown_right.png',
     'assets/pixel/hand_needle.png',
     'assets/pixel/watch_opts/opt_gear.png',
     'assets/pixel/watch_opts/opt_bell.png',

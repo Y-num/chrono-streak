@@ -149,8 +149,9 @@
       node.className = `float-text${large ? ' float-text--lg' : ''}`;
       node.textContent = text;
       node.style.color = color;
-      node.style.left = `${46 + (Math.random() - 0.5) * 18}%`;
-      node.style.top = `${36 + (Math.random() - 0.5) * 12}%`;
+      // Spawn strictly above the stopwatch dial (in the quota/header band) so it NEVER covers the clock!
+      node.style.left = `${50 + (Math.random() - 0.5) * 14}%`;
+      node.style.top = `${11 + (Math.random() - 0.5) * 3}%`;
       container.appendChild(node);
       setTimeout(() => node.remove(), 1100);
     }

@@ -57,6 +57,9 @@
     },
     titleRafId: null,
     toastTimer: null,
+    crownTimers: { center: null, left: null, right: null },
+    tempoTuneTimer: null,
+    zoneScanTimer: null,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -1650,6 +1653,7 @@
     modeTag.classList.remove('is-live-rec');
     frameEl.classList.remove('is-approaching');
     frameEl.classList.toggle('is-slowmo-active', state.phase === 'running' && state.activeEffects.slowmoRemaining > 0);
+    syncSkillCrownLocks();
 
     if (revealOverride) {
       subEl.classList.remove('is-running-dots');
@@ -2057,6 +2061,9 @@
     }
 
     renderPlayUi(preserveLastReadout);
+    if (state.screen === 'play') {
+      pulseCrown('left', 150);
+    }
   }
 
   function renderQuotaStrip() {
@@ -2981,6 +2988,140 @@
     prepareRound(state.run.round + 1, false, { resetStage: true });
   }
 
+  // ==================== 3-CROWN MECHANICAL ANIMATIONS & INTERACTIVE PUSHERS ====================
+  function pulseCrown(which, durationMs = 200, glowClass = null) {
+    const el = $(`dial-crown-${which}`);
+    if (!el) return;
+    clearTimeout(state.crownTimers[which]);
+    el.classList.remove('is-pop', 'is-glow-cyan', 'is-glow-violet', 'is-glow-amber');
+    el.classList.add('is-pressed');
+    if (glowClass) el.classList.add(glowClass);
+    state.crownTimers[which] = setTimeout(() => {
+      el.classList.remove('is-pressed', 'is-glow-cyan', 'is-glow-violet', 'is-glow-amber');
+      void el.offsetWidth;
+      el.classList.add('is-pop');
+      setTimeout(() => el.classList.remove('is-pop'), 240);
+    }, durationMs);
+  }
+
+  function popCrown(which) {
+    const el = $(`dial-crown-${which}`);
+    if (!el) return;
+    el.classList.remove('is-pressed', 'is-pop', 'is-glow-cyan', 'is-glow-violet', 'is-glow-amber');
+    void el.offsetWidth;
+    el.classList.add('is-pop');
+    setTimeout(() => el.classList.remove('is-pop'), 260);
+  }
+
+  function syncSkillCrownLocks() {
+    const leftEl = $('dial-crown-left');
+    const rightEl = $('dial-crown-right');
+    const peeking = state.phase === 'running' && state.activeEffects.peekRemaining > 0;
+    const slowing = state.phase === 'running' && state.activeEffects.slowmoRemaining > 0;
+
+    if (leftEl) {
+      const wasPeeking = leftEl.dataset.skillLock === '1';
+      if (peeking) {
+        leftEl.dataset.skillLock = '1';
+        leftEl.classList.add('is-pressed', 'is-glow-cyan');
+      } else if (wasPeeking) {
+        leftEl.dataset.skillLock = '';
+        popCrown('left');
+      }
+    }
+    if (rightEl) {
+      const wasSlowing = rightEl.dataset.skillLock === '1';
+      if (slowing) {
+        rightEl.dataset.skillLock = '1';
+        rightEl.classList.add('is-pressed', 'is-glow-violet');
+      } else if (wasSlowing) {
+        rightEl.dataset.skillLock = '';
+        popCrown('right');
+      }
+    }
+  }
+
+  function cancelTempoTune() {
+    if (state.tempoTuneTimer) {
+      clearTimeout(state.tempoTuneTimer);
+      state.tempoTuneTimer = null;
+    }
+  }
+
+  function handleCenterCrownPress() {
+    if (state.screen !== 'play') return;
+    if (state.phase === 'ready') startStopwatch();
+    else if (state.phase === 'running') stopStopwatch(false);
+  }
+
+  function handleLeftCrownPress() {
+    if (state.screen !== 'play' || !state.run) return;
+    if (state.phase === 'running') {
+      const peekCfg = Engine.getPeekConfig(state.run);
+      if (peekCfg.unlocked && state.peekChargesLeft > 0) {
+        activatePeek();
+        return;
+      }
+      Audio.playUiClick();
+      pulseCrown('left', 170, 'is-glow-cyan');
+      impulseAllCharms(140);
+      return;
+    }
+    if (state.phase === 'ready') {
+      // Pre-start 1.00s two-beat tempo tuner (strictly auto-cancels the instant Start is pressed!)
+      cancelTempoTune();
+      pulseCrown('left', 190, 'is-glow-cyan');
+      Audio.playMetronome(true);
+      triggerBeatRing('is-pulse');
+      impulseAllCharms(160);
+      showToast('🎵 1秒テンポ調律：カチッ…（1.00秒）…カチッ');
+      state.tempoTuneTimer = setTimeout(() => {
+        state.tempoTuneTimer = null;
+        if (state.screen === 'play' && state.phase === 'ready') {
+          pulseCrown('left', 190, 'is-glow-cyan');
+          Audio.playMetronome(true);
+          triggerBeatRing('is-pulse');
+          impulseAllCharms(-160);
+        }
+      }, 1000);
+    }
+  }
+
+  function handleRightCrownPress() {
+    if (state.screen !== 'play' || !state.run) return;
+    if (state.phase === 'running') {
+      const slowCfg = Engine.getSlowmoConfig(state.run);
+      if (slowCfg.unlocked && state.slowmoChargesLeft > 0) {
+        activateSlowmo();
+        return;
+      }
+      stopStopwatch(false);
+      return;
+    }
+    if (state.phase === 'ready') {
+      // Pre-start OK-zone optical scan flash & tactile charm kick!
+      pulseCrown('right', 260, 'is-glow-amber');
+      Audio.playCharmClink();
+      triggerBeatRing('is-half-flash');
+      impulseAllCharms(-260);
+      const frameEl = $('dial-frame');
+      if (frameEl) {
+        frameEl.classList.add('is-zone-scan');
+        clearTimeout(state.zoneScanTimer);
+        state.zoneScanTimer = setTimeout(() => frameEl.classList.remove('is-zone-scan'), 420);
+      }
+      if (state.roundConfig) {
+        const win = Engine.getEffectiveWindows(state.roundConfig.round, state.run);
+        const low = Math.max(0, state.roundConfig.target - win.early).toFixed(2);
+        const high = (state.roundConfig.target + win.late).toFixed(2);
+        const spanText = win.isSymmetric
+          ? `±${win.early.toFixed(2)}秒`
+          : `-${win.early.toFixed(2)}/+${win.late.toFixed(2)}秒`;
+        showToast(`✨ OK範囲チェック：${low}〜${high}秒（幅 ${spanText}）`);
+      }
+    }
+  }
+
   // ==================== ACTIVE TOOLS & STOPWATCH LOOP ====================
   function activatePeek() {
     if (state.phase !== 'running' || state.peekChargesLeft <= 0) return;
@@ -2989,6 +3130,7 @@
     state.peekChargesLeft -= 1;
     state.activeEffects.peekRemaining = Math.max(state.activeEffects.peekRemaining, cfg.duration);
     Audio.playSkill('peek');
+    syncSkillCrownLocks();
     impulseAllCharms(240);
     const rect = $('dial-frame').getBoundingClientRect();
     FX.ring(rect.left + rect.width / 2, rect.top + rect.height / 2, '#00e5ff', 140);
@@ -3002,6 +3144,7 @@
     state.slowmoChargesLeft -= 1;
     state.activeEffects.slowmoRemaining = Math.max(state.activeEffects.slowmoRemaining, cfg.duration);
     Audio.playSkill('slowmo');
+    syncSkillCrownLocks();
     impulseAllCharms(-240);
     const rect = $('dial-frame').getBoundingClientRect();
     FX.ring(rect.left + rect.width / 2, rect.top + rect.height / 2, '#a78bfa', 140);
@@ -3017,6 +3160,7 @@
 
   function startStopwatch() {
     if (state.phase !== 'ready') return;
+    cancelTempoTune();
     state.phase = 'running';
     state.elapsed = 0;
     state.lastFrameTs = performance.now();
@@ -3152,12 +3296,20 @@
   }
 
   function cancelStopwatchLoop() {
+    cancelTempoTune();
     if (state.rafId) {
       cancelAnimationFrame(state.rafId);
       state.rafId = null;
     }
     const frameEl = $('dial-frame');
-    if (frameEl) frameEl.classList.remove('is-running', 'is-slowmo-active', 'is-start-kick');
+    if (frameEl) frameEl.classList.remove('is-running', 'is-slowmo-active', 'is-start-kick', 'is-zone-scan');
+    for (const k of ['center', 'left', 'right']) {
+      const c = $(`dial-crown-${k}`);
+      if (c) {
+        c.dataset.skillLock = '';
+        c.classList.remove('is-pressed', 'is-glow-cyan', 'is-glow-violet', 'is-glow-amber');
+      }
+    }
   }
 
   function stopStopwatch(timedOut = false) {
@@ -3175,6 +3327,9 @@
     void frameEl.offsetWidth;
     frameEl.classList.add('is-stop-snap');
     setTimeout(() => frameEl.classList.remove('is-stop-snap'), 200);
+    // Chronograph mechanical feel: center crown springs back up while right pusher clicks down to lock the time!
+    popCrown('center');
+    pulseCrown('right', 240, 'is-glow-amber');
     $('dial-subreadout').classList.remove('is-running-dots');
 
     const displayAtStop = Engine.getClockDisplayState(
@@ -3385,6 +3540,7 @@
 
       if (stageRes.outcome === 'rewind') {
         Audio.playRewind();
+        pulseCrown('left', 340, 'is-glow-cyan');
         impulseAllCharms(-340);
         FX.burst(cx, cy, '#00e5ff', 28, 250);
         FX.shake($('chrono-panel'), 'light');
@@ -3860,6 +4016,18 @@
       e.preventDefault();
       if (state.phase === 'ready') startStopwatch();
       else if (state.phase === 'running') stopStopwatch(false);
+    });
+    $('btn-crown-center').addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      handleCenterCrownPress();
+    });
+    $('btn-crown-left').addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      handleLeftCrownPress();
+    });
+    $('btn-crown-right').addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      handleRightCrownPress();
     });
     $('btn-peek').addEventListener('pointerdown', (e) => {
       e.preventDefault();

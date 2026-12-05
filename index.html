@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=22" />
+  <link rel="stylesheet" href="css/style.css?v=23" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -296,7 +296,20 @@
                   <img src="assets/pixel/watch_opts/opt_magnet.png" alt="" class="px-sprite watch-opt watch-opt-magnet" />
                 </div>
 
-                <img src="assets/pixel/stopwatch.png" alt="" class="px-sprite dial-pixel-shell" aria-hidden="true" />
+                <!-- Mechanical Watch Shell + 3 Independently Sinking Crowns / Pushers -->
+                <div class="dial-watch-shell-wrap" id="dial-watch-shell-wrap" aria-hidden="true">
+                  <div class="dial-crowns-layer" id="dial-crowns-layer">
+                    <img src="assets/pixel/stopwatch_crown_center.png" alt="" class="px-sprite dial-crown dial-crown--center" id="dial-crown-center" />
+                    <img src="assets/pixel/stopwatch_crown_left.png" alt="" class="px-sprite dial-crown dial-crown--left" id="dial-crown-left" />
+                    <img src="assets/pixel/stopwatch_crown_right.png" alt="" class="px-sprite dial-crown dial-crown--right" id="dial-crown-right" />
+                  </div>
+                  <img src="assets/pixel/stopwatch_body.png" alt="" class="px-sprite dial-pixel-shell" />
+                </div>
+
+                <!-- Interactive Hitboxes over the 3 Physical Crowns -->
+                <button class="dial-crown-hit dial-crown-hit--center" id="btn-crown-center" type="button" title="中央リューズ：スタート / ストップ" aria-label="中央リューズ（スタート・ストップ）"></button>
+                <button class="dial-crown-hit dial-crown-hit--left" id="btn-crown-left" type="button" title="左リューズ：準備中は1秒テンポ調律 / 計測中はチラ見" aria-label="左リューズ（テンポ調律・チラ見）"></button>
+                <button class="dial-crown-hit dial-crown-hit--right" id="btn-crown-right" type="button" title="右リューズ：準備中はOK範囲確認 / 計測中はスロー・ストップ" aria-label="右リューズ（OK範囲確認・スロー）"></button>
 
                 <!-- Physical 16-bit pixel-art watch hardware options bolted onto the front of the case & dial -->
                 <div class="watch-opts-front" id="watch-opts-front" aria-hidden="true">
@@ -337,8 +350,6 @@
                   <div class="dial-digits" id="dial-digits">--.--</div>
                   <div class="dial-subreadout" id="dial-subreadout"></div>
                 </div>
-
-                <div class="dial-grade-badge" id="dial-grade-badge">ピタリ賞</div>
               </div>
 
               <div class="precision-bar-wrap">
@@ -350,7 +361,10 @@
                 </div>
               </div>
 
-              <div class="result-line" id="breakdown-chips"></div>
+              <div class="result-line-wrap">
+                <div class="dial-grade-badge" id="dial-grade-badge">ピタリ賞</div>
+                <div class="result-line" id="breakdown-chips"></div>
+              </div>
             </div>
 
             <!-- ZONE 3: TARGET READOUT + STAGE CLEAR BAR + TRIGGER + SKILLS -->
@@ -585,11 +599,11 @@
     </div>
   </div>
 
-  <script defer src="js/data.js?v=22"></script>
-  <script defer src="js/engine.js?v=22"></script>
-  <script defer src="js/audio.js?v=22"></script>
-  <script defer src="js/effects.js?v=22"></script>
-  <script defer src="js/shateki.js?v=22"></script>
-  <script defer src="js/app.js?v=22"></script>
+  <script defer src="js/data.js?v=23"></script>
+  <script defer src="js/engine.js?v=23"></script>
+  <script defer src="js/audio.js?v=23"></script>
+  <script defer src="js/effects.js?v=23"></script>
+  <script defer src="js/shateki.js?v=23"></script>
+  <script defer src="js/app.js?v=23"></script>
 </body>
 </html>
