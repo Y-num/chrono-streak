@@ -37,7 +37,7 @@ test('all 28 MTG cards have valid 5-color archetypes, typeLine, flavor, statBadg
   assert.equal(reachable.size, 28);
 });
 
-test('display & needle constraints: mod_whole_sec at 1.00s, mod_tenth_digit at 0.55s, mod_analog_hand blacks out at 70% & -0.03s, mod_full_display 1.40x & -0.08s', () => {
+test('display & needle rules: mod_whole_sec at 1.00s, mod_tenth_digit at 0.55s, mod_analog_hand full needle (3-slot SSR cost), mod_full_display 1.40x & -0.08s', () => {
   const runWhole = Engine.createNewRun();
   Engine.applyStageChoice(runWhole, 'mod_whole_sec');
   const rc = { round: 2, target: 3.0, baseSpeed: 1.0, speedMode: 'constant', countdown: false };
@@ -59,16 +59,18 @@ test('display & needle constraints: mod_whole_sec at 1.00s, mod_tenth_digit at 0
   assert.equal(Engine.getClockDisplayState(rc, 2.2, runTenth, {}).visibility, 'tenth');
   assert.equal(Engine.getClockDisplayState(rc, 2.5, runTenth, {}).visibility, 'blackout');
 
-  // mod_analog_hand shows needle until 70% (2.10s of 3.0s), then blacks out & narrows window by -0.03s!
+  // mod_analog_hand keeps full needle visible all the way to target (slot cost = 3 is its trade-off, no blackout/window nerf!)
   const runHand = Engine.createNewRun();
   Engine.applyStageChoice(runHand, 'mod_analog_hand');
+  assert.equal(Engine.getCardSlotCost('mod_analog_hand'), 3);
   assert.equal(Engine.getClockDisplayState(rc, 2.0, runHand, {}).showHand, true);
-  const handLate = Engine.getClockDisplayState(rc, 2.15, runHand, {});
-  assert.equal(handLate.showHand, false);
-  assert.equal(handLate.handBlackedOut, true);
-  assert.ok(
-    Engine.getEffectiveWindows(1, runHand).early < Engine.getEffectiveWindows(1, Engine.createNewRun()).early,
-    'mod_analog_hand narrows OK window as drawback'
+  const handLate = Engine.getClockDisplayState(rc, 2.85, runHand, {});
+  assert.equal(handLate.showHand, true);
+  assert.equal(handLate.handBlackedOut, false);
+  assert.equal(
+    Engine.getEffectiveWindows(1, runHand).early,
+    Engine.getEffectiveWindows(1, Engine.createNewRun()).early,
+    'mod_analog_hand has no extra OK-window penalty now that SSR costs 3 slots'
   );
 
   // mod_full_display: 1.40x speed & -0.08s narrower window; sloppy stop (-20% PT) vs precision ±0.04s (2.0x PT + free ball!)

@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=17" />
+  <link rel="stylesheet" href="css/style.css?v=18" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -46,41 +46,22 @@
     </header>
 
     <main class="stage">
-      <!-- ==================== TITLE SCREEN (CALM & UNIFIED) ==================== -->
+      <!-- ==================== TITLE SCREEN (MINIMAL & ICONIC) ==================== -->
       <section class="screen title-screen is-active" id="screen-title">
         <div class="title-hero">
-          <div class="title-sprite-showcase">
+          <div class="title-emblem">
             <img src="assets/pixel/stopwatch.png" alt="ストップウォッチ" class="px-sprite title-hero-sprite" />
-            <img src="assets/pixel/slingshot.png" alt="パチンコ" class="px-sprite title-hero-sprite" />
-            <img src="assets/pixel/charms/charm_crown.png" alt="チャーム" class="px-sprite title-hero-sprite title-hero-sprite--sm" />
           </div>
           <h1 class="title-main">CHRONO STREAK</h1>
           <div class="title-demo-clock" id="title-demo-clock">--.--</div>
-          <p class="title-tagline">見えない時計を感覚で止めるローグライク</p>
         </div>
 
-        <!-- SINGLE UNIFIED STATUS CARD -->
-        <div class="panel title-status-card">
-          <div class="title-stat-cell">
-            <span class="ts-label">最高記録</span>
-            <strong class="ts-val" id="rec-streak">0連続</strong>
-          </div>
-          <div class="title-stat-cell">
-            <span class="ts-label">初期ライフ</span>
-            <strong class="ts-val" style="color:#fda4af;" id="rec-init-lives">♥3</strong>
-          </div>
-          <div class="title-stat-cell">
-            <span class="ts-label">持ち込み</span>
-            <strong class="ts-val" style="color:var(--cyan);" id="rec-deck-status">0/2枠</strong>
-          </div>
-          <div class="title-stat-cell">
-            <span class="ts-label">チャーム</span>
-            <strong class="ts-val" style="color:var(--amber);" id="rec-charm-status">0/2個</strong>
-          </div>
-          <div class="title-stat-cell">
-            <span class="ts-label">図鑑解放</span>
-            <strong class="ts-val" style="color:var(--mint);" id="rec-parts">10/28</strong>
-          </div>
+        <div class="title-mini-strip">
+          <span>🔥 <strong id="rec-streak">0連続</strong></span>
+          <span class="title-dot">·</span>
+          <span style="color:#fda4af;"><strong id="rec-init-lives">♥3</strong></span>
+          <span class="title-dot">·</span>
+          <span style="color:var(--cyan);">🎒 <strong id="rec-deck-status">0/3枠</strong></span>
         </div>
 
         <div class="title-cta-stack">
@@ -581,11 +562,11 @@
     </div>
   </div>
 
-  <script defer src="js/data.js?v=17"></script>
-  <script defer src="js/engine.js?v=17"></script>
-  <script defer src="js/audio.js?v=17"></script>
-  <script defer src="js/effects.js?v=17"></script>
-  <script defer src="js/shateki.js?v=17"></script>
-  <script defer src="js/app.js?v=17"></script>
+  <script defer src="js/data.js?v=18"></script>
+  <script defer src="js/engine.js?v=18"></script>
+  <script defer src="js/audio.js?v=18"></script>
+  <script defer src="js/effects.js?v=18"></script>
+  <script defer src="js/shateki.js?v=18"></script>
+  <script defer src="js/app.js?v=18"></script>
 </body>
 </html>

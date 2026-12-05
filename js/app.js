@@ -204,7 +204,6 @@
     Engine.syncEquippedCharms(m);
     const usedSlots = Engine.getUsedStarterSlotCost(m);
     const slotLimit = Engine.getStarterSlotLimit(m);
-    const maxCharms = Engine.getMaxEquippedCharms(m);
     const totalStock = Engine.getTotalStockCount(m);
     const carried = m.starterDeck.length;
     const charmBonus = Engine.computeEquippedCharmBonuses(m);
@@ -216,8 +215,6 @@
     $('rec-streak').textContent = `${m.bestStreak || 0}連続`;
     $('rec-init-lives').textContent = `♥${initLives}`;
     $('rec-deck-status').textContent = `${usedSlots}/${slotLimit}枠`;
-    $('rec-charm-status').textContent = `${m.equippedCharms.length}/${maxCharms}個`;
-    $('rec-parts').textContent = `${m.unlockedParts.length}/${Data.PARTS.length}`;
 
     $('title-start-label').textContent = carried > 0 ? `▶ スタート (${usedSlots}枠持込)` : '▶ スタート';
 

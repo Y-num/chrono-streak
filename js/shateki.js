@@ -148,21 +148,21 @@
       if (!this.rows.length) return;
       const L = this._getLayout();
       const specs = [
-        // Row 0 (3rd shelf - Top): calmer speed & clear targets, directly reachable with high-power lob OR gaps!
-        { dir: -1, scaleH: 0.86, speedRatio: 0.155, minSpd: 46, maxSpd: 122, gapMult: 1.9, label: '3列目 SSR+' },
-        // Row 1 (2nd shelf - Mid): 3 wide-spaced targets -> 60%+ open sky!
-        { dir: 1, scaleH: 0.9, speedRatio: 0.125, minSpd: 40, maxSpd: 105, gapMult: 2.55, label: '2列目 SR+' },
-        // Row 2 (1st shelf - Bottom): 3 wide-spaced targets -> 62%+ open sky!
-        { dir: -1, scaleH: 0.94, speedRatio: 0.088, minSpd: 30, maxSpd: 78, gapMult: 2.65, label: '1列目 R+' },
+        // Row 0 (3rd shelf - Top): calm speed & crisp targets, reachable via open lanes OR golden piercing shot!
+        { dir: -1, scaleH: 0.9, speedRatio: 0.095, minSpd: 26, maxSpd: 68, gapMult: 1.82, label: '3列目 SSR+' },
+        // Row 1 (2nd shelf - Mid): calm wide-spaced targets
+        { dir: 1, scaleH: 0.92, speedRatio: 0.075, minSpd: 22, maxSpd: 56, gapMult: 2.3, label: '2列目 SR+' },
+        // Row 2 (1st shelf - Bottom): gentle wide-spaced targets
+        { dir: -1, scaleH: 0.95, speedRatio: 0.055, minSpd: 16, maxSpd: 42, gapMult: 2.35, label: '1列目 R+' },
       ];
 
       this.rows.forEach((row, idx) => {
         const s = specs[idx];
-        const cardH = clamp(Math.round((L.bandH - 9) * s.scaleH), 42, 78);
-        const cardW = clamp(Math.round(cardH * 0.86), 38, 72);
+        const cardH = clamp(Math.round((L.bandH - 6) * s.scaleH), 46, 84);
+        const cardW = clamp(Math.round(cardH * 0.92), 44, 78);
         const shelfY = Math.round(L.top + (idx + 1) * L.bandH - 5);
         const count = row.items.length || 3;
-        const spacing = Math.max(Math.round(cardW * s.gapMult), (L.W + cardW + 48) / count);
+        const spacing = Math.max(Math.round(cardW * s.gapMult), (L.W + cardW + 32) / count);
         const trackLen = spacing * count;
 
         row.dir = s.dir;
@@ -412,8 +412,8 @@
 
       const L = this._getLayout();
       const clampedPwr = clamp(power, 0.15, 1);
-      const lobToTop = clampedPwr >= 0.72;
-      const baseSpeed = 470 + clampedPwr * 470;
+      const isPierce = clampedPwr >= 0.8;
+      const baseSpeed = 760 + clampedPwr * 560;
       const mode = Engine.getSpreadMode(count);
       const spreadRad = ((mode.spreadDeg || 0) * Math.PI) / 180;
 
@@ -429,15 +429,17 @@
       for (let i = 0; i < count; i++) {
         const frac = count === 1 ? 0 : i / (count - 1) - 0.5;
         const shotAng = clamp(angle + frac * spreadRad, (-166 * Math.PI) / 180, (-14 * Math.PI) / 180);
-        const spdJitter = count > 1 ? 0.94 + ((i % 3) * 0.05) : 1.0;
+        const spdJitter = count > 1 ? 0.95 + ((i % 3) * 0.04) : 1.0;
         const speed = baseSpeed * spdJitter;
         this.balls.push({
           x: L.slingX + frac * 14,
           y: L.slingY - 12,
           vx: Math.cos(shotAng) * speed,
           vy: Math.sin(shotAng) * speed,
-          r: lobToTop ? 8 : 7,
-          lobToTop,
+          r: isPierce ? 9 : 8,
+          lobToTop: isPierce,
+          pierceLeft: isPierce ? 2 : 1,
+          hitRows: new Set(),
           bounces: 0,
           trail: [],
         });
@@ -460,11 +462,11 @@
       return { x, y, w: row.cardW, h: row.cardH + 5, cx, cy: y + row.cardH * 0.5 };
     }
 
-    _findTargetCollision(bx, by, br, lobToTop = false) {
-      // High-power golden shot flies cleanly over 1st & 2nd shelves and hits the 3rd row (index 0) directly!
-      const startRow = lobToTop ? 0 : this.rows.length - 1;
-      const endRow = 0;
-      for (let rIdx = startRow; rIdx >= endRow; rIdx--) {
+    _findTargetCollision(bx, by, br, hitRows = null) {
+      // ALWAYS check all rows front-to-back (never ghost through lower rows!) with generous +6px hitbox forgiveness
+      const padR = br + 6;
+      for (let rIdx = this.rows.length - 1; rIdx >= 0; rIdx--) {
+        if (hitRows && hitRows.has(rIdx)) continue;
         const row = this.rows[rIdx];
         if (!row) continue;
         for (const item of row.items) {
@@ -473,12 +475,45 @@
           const closestX = clamp(bx, rect.x, rect.x + rect.w);
           const closestY = clamp(by, rect.y, rect.y + rect.h);
           const distSq = (bx - closestX) ** 2 + (by - closestY) ** 2;
-          if (distSq <= (br + 1) ** 2) {
+          if (distSq <= padR * padR) {
             return { row, item, rect };
           }
         }
       }
       return null;
+    }
+
+    _traceAimTrajectory(startX, startY, angle, L, maxDist = 560) {
+      const step = 11;
+      let x = startX;
+      let y = startY;
+      let dx = Math.cos(angle) * step;
+      let dy = Math.sin(angle) * step;
+      let bounces = 0;
+      const dots = [];
+      let lockedHit = null;
+
+      for (let dist = step; dist <= maxDist; dist += step) {
+        x += dx;
+        y += dy;
+        if (x <= 14 || x >= L.W - 14) {
+          x = clamp(x, 14, L.W - 14);
+          dx = -dx;
+          bounces += 1;
+          if (bounces > 1) break;
+        }
+        if (y < L.awningH + 6) break;
+        if (Math.round(dist / step) % 2 === 1) {
+          dots.push({ x, y, dist });
+        }
+        const hit = this._findTargetCollision(x, y, 7, null);
+        if (hit) {
+          lockedHit = hit;
+          dots.push({ x, y, dist });
+          break;
+        }
+      }
+      return { dots, lockedHit };
     }
 
     _spawnSparks(x, y, color, count = 20) {
@@ -607,8 +642,8 @@
         }
       }
 
-      // Sub-stepped linear ball flight + 1 wall bounce + live shelf collision!
-      const subSteps = 4;
+      // Sub-stepped fast linear ball flight + bank bounce + zero-tunneling target collision!
+      const subSteps = 8;
       const subDt = dt / subSteps;
       for (let i = this.balls.length - 1; i >= 0; i--) {
         const b = this.balls[i];
@@ -631,36 +666,42 @@
             }
           }
 
-          // Check straight-line target hit! (Golden high-power shots fly cleanly over lower rows to hit Row 0!)
-          const hit = this._findTargetCollision(b.x, b.y, b.r, b.lobToTop);
+          // Check straight-line target hit across ALL rows! Golden full-power shot pierces into 1 extra row!
+          const hit = this._findTargetCollision(b.x, b.y, b.r, b.hitRows);
           if (hit) {
             this._handleTargetHit(hit, b);
-            done = true;
-            break;
+            if (b.hitRows) b.hitRows.add(hit.row.rowIdx);
+            b.pierceLeft = (b.pierceLeft || 1) - 1;
+            if (b.pierceLeft <= 0 || hit.row.rowIdx === 0) {
+              done = true;
+              break;
+            }
           }
 
           // Missed off top wooden awning
           if (b.y < L.awningH + 4 || b.y > L.H + 30) {
-            this._spawnSparks(clamp(b.x, 16, L.W - 16), L.awningH + 8, '#c49a6c', 9);
-            this.ricochets.push({
-              x: clamp(b.x, 16, L.W - 16),
-              y: L.awningH + 10,
-              vx: -b.vx * 0.18,
-              vy: 90,
-              r: 5,
-              life: 0.45,
-            });
-            this.popups.push({
-              x: clamp(b.x, 52, L.W - 52),
-              y: L.awningH + 28,
-              text: 'コンッ…',
-              sub: '',
-              color: '#cbd5e1',
-              life: 0.55,
-              maxLife: 0.55,
-            });
-            Audio.playWoodClank();
-            if (this.callbacks.onMiss) this.callbacks.onMiss();
+            if (!b.hitRows || b.hitRows.size === 0) {
+              this._spawnSparks(clamp(b.x, 16, L.W - 16), L.awningH + 8, '#c49a6c', 9);
+              this.ricochets.push({
+                x: clamp(b.x, 16, L.W - 16),
+                y: L.awningH + 10,
+                vx: -b.vx * 0.18,
+                vy: 90,
+                r: 5,
+                life: 0.45,
+              });
+              this.popups.push({
+                x: clamp(b.x, 52, L.W - 52),
+                y: L.awningH + 28,
+                text: 'コンッ…',
+                sub: '',
+                color: '#cbd5e1',
+                life: 0.55,
+                maxLife: 0.55,
+              });
+              Audio.playWoodClank();
+              if (this.callbacks.onMiss) this.callbacks.onMiss();
+            }
             done = true;
             break;
           }
@@ -973,31 +1014,46 @@
       const isRunMode = this.mode === 'run';
 
       if (aiming) {
-        const isHighLob = pwr >= 0.72;
+        const isHighLob = pwr >= 0.8;
         const stretchLen = 14 + pwr * 42;
         const vib = isHighLob ? Math.sin(this.time * 55) * 1.3 : 0;
         const pouchX = slingX - Math.cos(this.launchAngle) * stretchLen + vib;
         const pouchY = L.slingY - 10 - Math.sin(this.launchAngle) * stretchLen;
 
-        // Multi-ray fan guide when in 3/5/10 spread mode!
+        // Full-length trajectory sight line with wall-bounce preview & live target lock-on!
         const mode = Engine.getSpreadMode(this.shotCount);
         const spreadRad = ((mode.spreadDeg || 0) * Math.PI) / 180;
         const guideRays = this.shotCount === 1 ? [0] : this.shotCount === 3 ? [-0.5, 0, 0.5] : [-0.5, -0.25, 0, 0.25, 0.5];
-        const guideDots = isHighLob ? 7 : 5;
-        const guideStep = 14 + pwr * 11;
+        const maxSightDist = Math.hypot(L.W, L.H) * 0.95;
 
         for (const frac of guideRays) {
           const rayAng = clamp(this.launchAngle + frac * spreadRad, (-166 * Math.PI) / 180, (-14 * Math.PI) / 180);
           const isCenter = frac === 0;
-          for (let d = 1; d <= guideDots; d++) {
-            const gx = slingX + Math.cos(rayAng) * (d * guideStep);
-            const gy = L.slingY - 12 + Math.sin(rayAng) * (d * guideStep);
-            const alpha = (1 - d / (guideDots + 1.6)) * (isCenter ? 1 : 0.65);
-            const sz = isCenter ? 6 : 4;
+          const traced = this._traceAimTrajectory(
+            slingX + frac * 14,
+            L.slingY - 12,
+            rayAng,
+            L,
+            isCenter ? maxSightDist : maxSightDist * 0.65
+          );
+          for (let dIdx = 0; dIdx < traced.dots.length; dIdx++) {
+            const pt = traced.dots[dIdx];
+            const alpha = Math.max(0.28, (1 - dIdx / (traced.dots.length + 5)) * (isCenter ? 0.95 : 0.55));
+            const sz = isCenter ? 5 : 3.5;
             ctx.fillStyle = '#090b10';
-            ctx.fillRect(Math.round(gx - sz * 0.5 - 1), Math.round(gy - sz * 0.5 - 1), sz + 2, sz + 2);
+            ctx.fillRect(Math.round(pt.x - sz * 0.5 - 1), Math.round(pt.y - sz * 0.5 - 1), sz + 2, sz + 2);
             ctx.fillStyle = isHighLob ? `rgba(255, 208, 70, ${alpha})` : `rgba(0, 229, 255, ${alpha})`;
-            ctx.fillRect(Math.round(gx - sz * 0.5), Math.round(gy - sz * 0.5), sz, sz);
+            ctx.fillRect(Math.round(pt.x - sz * 0.5), Math.round(pt.y - sz * 0.5), sz, sz);
+          }
+
+          // Highlight locked-on target with crisp neon reticle so player knows a shot will hit!
+          if (isCenter && traced.lockedHit) {
+            const r = traced.lockedHit.rect;
+            ctx.save();
+            ctx.strokeStyle = isHighLob ? '#fde047' : '#00e68a';
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(Math.round(r.x - 3), Math.round(r.y - 3), Math.round(r.w + 6), Math.round(r.h + 6));
+            ctx.restore();
           }
         }
 
@@ -1051,7 +1107,7 @@
             ? '無料'
             : `${costInfo.ptCost}PT`;
           ctx.fillText(
-            isHighLob ? `🔥3列×${this.shotCount} (${costTag})` : `×${this.shotCount} ${degFromUp}° (${costTag})`,
+            isHighLob ? `🔥貫通×${this.shotCount} (${costTag})` : `×${this.shotCount} ${degFromUp}° (${costTag})`,
             bx,
             by - 2
           );
@@ -1060,7 +1116,7 @@
           ctx.fillStyle = isHighLob ? '#ffb800' : '#00e5ff';
           ctx.fillRect(bx + 1, by + 1, Math.round((barW - 2) * pwr), barH - 2);
           ctx.fillStyle = '#ffffff';
-          ctx.fillRect(bx + Math.round(barW * 0.72), by - 1, 2, barH + 2);
+          ctx.fillRect(bx + Math.round(barW * 0.8), by - 1, 2, barH + 2);
           ctx.strokeStyle = '#ffffff';
           ctx.lineWidth = 1;
           ctx.strokeRect(bx, by, barW, barH);

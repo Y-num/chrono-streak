@@ -1682,8 +1682,6 @@
       if (hasPart(run, 'eco_blind_master') && !hasPart(run, 'mod_full_display')) flat += 0.06; // 🔴【心眼】
       if (wasSlowmo && hasPart(run, 'mod_slowmo_unit')) flat += 0.06; // 🟣 氷結スロー中OK拡大
 
-      // 🔴【制約】紅の秒針 (mod_analog_hand): 70% needle blackout + -0.03s narrower OK window!
-      if (hasPart(run, 'mod_analog_hand')) flat -= 0.03;
       // 🔴【制約】禁断の全知眼 (mod_full_display): 1.40x speed + -0.08s narrower OK window!
       if (hasPart(run, 'mod_full_display')) flat -= 0.08;
 
@@ -1862,8 +1860,8 @@
       elapsed >= roundConfig.jamAt;
 
     const hasAnalogHand = hasPart(run, 'mod_analog_hand');
-    const handBlackedOut = !peeking && hasAnalogHand && elapsed >= roundConfig.target * 0.7;
-    const showHand = peeking || (hasAnalogHand && !handBlackedOut);
+    const handBlackedOut = false;
+    const showHand = peeking || hasAnalogHand;
     const showSpeed = peeking || hasPart(run, 'mod_speedometer');
 
     const alertPow = getPartEffectivePower(run, 'mod_countdown_ring');
