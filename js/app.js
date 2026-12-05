@@ -607,11 +607,26 @@
 
         const remBtn = box.querySelector('.slot-remove-btn');
         if (remBtn) {
-          remBtn.addEventListener('click', () => {
+          remBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
             Audio.playUiClick();
             Engine.removeDeckSlot(meta, i);
             saveMeta();
             renderBoxScreen();
+          });
+        }
+
+        if (part) {
+          box.addEventListener('click', (e) => {
+            if (e.target.closest('button')) return;
+            const isGold = Boolean(sleeveDef && sleeveDef.effectMult >= 5);
+            openCardCloseup(part, {
+              lv: isGold ? 5 : 1,
+              displayLv: 1,
+              isGold,
+              sleeveDef,
+              showDeckAction: false,
+            });
           });
         }
       }
@@ -692,6 +707,14 @@
             <span class="mtg-scroll-hint" aria-hidden="true">↕ スライド</span>
           </div>
         `;
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('button')) return;
+          if (card.dataset.wasDragging === '1') {
+            card.dataset.wasDragging = '';
+            return;
+          }
+          openCardCloseup(p, { lv: 1, displayLv: 1, locked: true });
+        });
       } else {
         const canEquip = availToAdd > 0 && meta.starterDeck.length < slotLimit && equippedCnt < p.maxLv;
         card.innerHTML = `
@@ -722,6 +745,14 @@
         card.addEventListener('mouseenter', (e) => showTooltip(p, 1, e));
         card.addEventListener('mousemove', moveTooltip);
         card.addEventListener('mouseleave', hideTooltip);
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('button')) return;
+          if (card.dataset.wasDragging === '1') {
+            card.dataset.wasDragging = '';
+            return;
+          }
+          openCardCloseup(p, { lv: 1, displayLv: 1, showDeckAction: true });
+        });
 
         card.querySelector('[data-act="equip"]').addEventListener('click', (e) => {
           e.stopPropagation();
@@ -792,7 +823,10 @@
         slot.innerHTML = `
           <div class="slot-top-row">
             <span class="slot-label" style="color:${rar.color};">枠${i + 1}・${eq.angleDeg}°</span>
-            <button class="slot-remove-btn" type="button">✕</button>
+            <div style="display:flex;gap:3px;align-items:center;">
+              <button class="eq-zoom-btn" type="button" title="拡大表示">🔍</button>
+              <button class="slot-remove-btn" type="button">✕</button>
+            </div>
           </div>
           <div class="slot-card-row">
             ${charmSpriteHtml(ch, 'px-icon-sm')}
@@ -802,12 +836,17 @@
           </div>
         `;
         slot.addEventListener('click', (e) => {
-          if (e.target.closest('.slot-remove-btn')) return;
+          if (e.target.closest('button')) return;
           Audio.playUiClick();
           state.selectedCharmSlot = i;
           renderEquipBoxView();
         });
-        slot.querySelector('.slot-remove-btn').addEventListener('click', () => {
+        slot.querySelector('.eq-zoom-btn').addEventListener('click', (e) => {
+          e.stopPropagation();
+          openCharmCloseup(ch, { showBoxActions: true });
+        });
+        slot.querySelector('.slot-remove-btn').addEventListener('click', (e) => {
+          e.stopPropagation();
           Audio.playUiClick();
           Engine.unequipCharm(meta, ch.uid);
           saveMeta();
@@ -888,7 +927,13 @@
         </div>
       `;
 
-      card.querySelector('[data-act="toggle"]').addEventListener('click', () => {
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        openCharmCloseup(ch, { showBoxActions: true });
+      });
+
+      card.querySelector('[data-act="toggle"]').addEventListener('click', (e) => {
+        e.stopPropagation();
         if (isEquipped) {
           Audio.playUiClick();
           Engine.unequipCharm(meta, ch.uid);
@@ -907,7 +952,8 @@
         }
       });
 
-      card.querySelector('[data-act="dismantle"]').addEventListener('click', () => {
+      card.querySelector('[data-act="dismantle"]').addEventListener('click', (e) => {
+        e.stopPropagation();
         const res = Engine.dismantleCharm(meta, ch.uid);
         if (res.ok) {
           Audio.playCoin();
@@ -1745,8 +1791,8 @@
       chip.addEventListener('mousemove', (e) => moveTooltip(e));
       chip.addEventListener('mouseleave', hideTooltip);
       chip.addEventListener('click', (e) => {
-        showTooltip(part, effPow, e, extra);
-        setTimeout(hideTooltip, 2400);
+        e.stopPropagation();
+        openCardCloseup(part, { lv: effPow, displayLv: lv, isGold });
       });
       targetEl.appendChild(chip);
     }
@@ -1776,14 +1822,15 @@
     $('btn-owned-next').disabled = state.ownedPage >= totalPages - 1;
 
     const slice = entries.slice(state.ownedPage * pageSize, (state.ownedPage + 1) * pageSize);
-    $('owned-modal-list').innerHTML = slice
+    const listEl = $('owned-modal-list');
+    listEl.innerHTML = slice
       .map(([id, lv]) => {
         const p = Data.PART_MAP[id];
         if (!p) return '';
         const rar = Data.RARITY[p.rarity];
         const isGold = Engine.isGoldPart(state.run, id);
         const effPow = Engine.getPartEffectivePower(state.run, id);
-        return `<div class="rate-item">
+        return `<div class="rate-item is-interactive" data-part-id="${id}" data-lv="${lv}">
           <div class="rate-item-row">
             ${cardSpriteHtml(p, 'px-icon-sm')}
             <div class="rate-item-left">
@@ -1794,10 +1841,234 @@
               <span class="rate-item-sub" style="color:${p.hasConstraint ? '#fda4af' : '#a5f3fc'};">${p.subEffect(effPow)}</span>
             </div>
           </div>
-          <span style="font-family:var(--mono);font-size:11px;color:var(--cyan);white-space:nowrap;">Lv.${lv}</span>
+          <span style="font-family:var(--mono);font-size:11px;color:var(--cyan);white-space:nowrap;">Lv.${lv} 🔍</span>
         </div>`;
       })
       .join('');
+
+    listEl.querySelectorAll('[data-part-id]').forEach((row) => {
+      row.addEventListener('click', () => {
+        const pid = row.dataset.partId;
+        const lv = Number(row.dataset.lv) || 1;
+        const part = Data.PART_MAP[pid];
+        if (!part || !state.run) return;
+        const isGold = Engine.isGoldPart(state.run, pid);
+        const effPow = Engine.getPartEffectivePower(state.run, pid);
+        openCardCloseup(part, { lv: effPow, displayLv: lv, isGold });
+      });
+    });
+  }
+
+  // ==================== CLOSE-UP CARD & CHARM INSPECTOR MODAL ====================
+  function closeCloseupModal() {
+    $('closeup-modal').classList.remove('is-open');
+  }
+
+  function openCardCloseup(part, opts = {}) {
+    if (!part) return;
+    hideTooltip();
+    Audio.playUiClick();
+
+    const meta = state.meta;
+    const rar = Data.RARITY[part.rarity];
+    const arch = Data.ARCHETYPES[part.archetype] || Data.ARCHETYPES.early;
+    const effLv = opts.lv || 1;
+    const dispLv = opts.displayLv || effLv;
+    const locked = Boolean(opts.locked);
+    const isGold = Boolean(opts.isGold);
+    const stockCnt = Engine.getStockCount(meta, part.id);
+    const equippedCnt = Engine.getEquippedCountInDeck(meta, part.id);
+    const slotLimit = Engine.getStarterSlotLimit(meta);
+
+    let cornerBadge = `在庫 ×${stockCnt}`;
+    if (locked) cornerBadge = '🔒 未解放';
+    else if (opts.sleeveDef) cornerBadge = `${opts.sleeveDef.icon} ${opts.sleeveDef.name}`;
+    else if (isGold) cornerBadge = '✨ ゴールド効果×5';
+    else if (opts.isNew) cornerBadge = '✨ NEW';
+    else if (opts.onPick || state.screen === 'play') cornerBadge = `Lv.${dispLv} / MAX ${part.maxLv}`;
+
+    const host = $('closeup-card-host');
+    host.innerHTML = `
+      <div class="mtg-card closeup-card mtg-card--${arch.colorKey} mtg-rar--${part.rarity}">
+        <div class="mtg-head">
+          <span class="mtg-name">${locked ? `🔒 ${part.name}` : part.name}</span>
+          <span class="mtg-mana">${arch.mana}<span style="color:${rar.color};">${rar.label} ${rar.stars}</span></span>
+        </div>
+        <div class="closeup-art${locked ? ' is-locked-art' : ''}">
+          <span class="closeup-corner-badge">${cornerBadge}</span>
+          ${cardSpriteHtml(part, 'px-icon-lg')}
+        </div>
+        <div class="mtg-type-line">
+          <span>${part.typeLine}</span>
+          <span style="color:var(--amber);font-family:var(--mono);">${part.cardNo}</span>
+        </div>
+        <div class="closeup-rules">
+          ${
+            locked
+              ? `<div class="closeup-main-fx" style="color:#fde68a;">解放条件：${Engine.getUnlockConditionForPart(part.id)}</div>
+                 <div class="closeup-desc-note">条件を達成すると4択カード＆射的場に出現するようになります！</div>`
+              : `<div class="closeup-main-fx">${part.mainEffect(effLv)}</div>
+                 <div class="closeup-sub-fx${part.hasConstraint ? ' is-warn' : ''}">${part.subEffect(effLv)}</div>
+                 <div class="closeup-desc-note">${part.desc(effLv)}</div>
+                 <div class="closeup-desc-note" style="color:${arch.accent};">${arch.mana} 共鳴(${arch.resonanceThreshold}枚〜)：${arch.resonanceDesc}</div>
+                 ${part.flavor ? `<div class="closeup-flavor">${part.flavor}</div>` : ''}`
+          }
+        </div>
+        <div class="mtg-footer">
+          <span class="mtg-no">MAX Lv.${part.maxLv}</span>
+          <span class="mtg-pt-box">${part.statBadge(effLv)}</span>
+        </div>
+      </div>
+    `;
+
+    const actions = $('closeup-actions');
+    actions.innerHTML = '';
+
+    if (opts.onPick) {
+      const pickBtn = document.createElement('button');
+      pickBtn.type = 'button';
+      pickBtn.className = 'primary-cta';
+      pickBtn.textContent = '⚡ このカードを選ぶ';
+      pickBtn.addEventListener('click', () => {
+        closeCloseupModal();
+        opts.onPick();
+      });
+      actions.appendChild(pickBtn);
+    } else if (opts.showDeckAction && !locked) {
+      const canEquip = stockCnt > equippedCnt && meta.starterDeck.length < slotLimit && equippedCnt < part.maxLv;
+      const eqBtn = document.createElement('button');
+      eqBtn.type = 'button';
+      eqBtn.className = canEquip ? 'primary-cta' : 'secondary-btn';
+      eqBtn.disabled = !canEquip;
+      eqBtn.textContent = stockCnt === 0 ? '🎯 射的場で入手' : equippedCnt > 0 && !canEquip ? `✓ セット済(${equippedCnt})` : '🎒 デッキにセット';
+      eqBtn.addEventListener('click', () => {
+        const res = Engine.equipStockCardToDeck(meta, part.id);
+        if (!res.ok) {
+          showToast(res.message || 'セットできません');
+          return;
+        }
+        Audio.playCoin();
+        saveMeta();
+        renderBoxScreen();
+        closeCloseupModal();
+        showToast(`🎒 ${part.name} をセット！`);
+      });
+      actions.appendChild(eqBtn);
+    }
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'secondary-btn';
+    closeBtn.textContent = '閉じる';
+    closeBtn.addEventListener('click', closeCloseupModal);
+    actions.appendChild(closeBtn);
+
+    $('closeup-modal').classList.add('is-open');
+  }
+
+  function openCharmCloseup(charm, opts = {}) {
+    if (!charm) return;
+    hideTooltip();
+    Audio.playUiClick();
+
+    const meta = state.meta;
+    const rar = Data.RARITY[charm.rarity];
+    const tpl = Data.CHARM_TEMPLATE_MAP[charm.templateId];
+    const eqIdx = meta.equippedCharms.findIndex((e) => e.uid === charm.uid);
+    const isEquipped = eqIdx !== -1;
+    const angleText = isEquipped ? `枠${eqIdx + 1}・${meta.equippedCharms[eqIdx].angleDeg}° に装着中` : '未装備（装備BOX保管）';
+    const disPt = Data.CHARM_DISMANTLE_PT[charm.rarity] || 10;
+
+    const host = $('closeup-card-host');
+    host.innerHTML = `
+      <div class="collect-card collect-card--${charm.rarity} closeup-card" style="--mtg-pinline:${rar.color};">
+        <div class="mtg-head">
+          <span class="mtg-name">💍 ${charm.name}</span>
+          <span class="mtg-mana" style="color:${rar.color};">${rar.label} ${rar.stars}</span>
+        </div>
+        <div class="closeup-art" style="border-color:${rar.color};">
+          <span class="closeup-corner-badge" style="border-color:${rar.color};color:${rar.color};">${isEquipped ? `⌚ 装備中(枠${eqIdx + 1})` : '📦 所持品'}</span>
+          ${charmSpriteHtml(charm, 'px-icon-lg')}
+        </div>
+        <div class="mtg-type-line">
+          <span>チェーン式ウォッチチャーム</span>
+          <span style="color:#a5f3fc;">${angleText}</span>
+        </div>
+        <div class="closeup-rules">
+          <div class="closeup-charm-stats">
+            ${charm.stats
+              .map((st) => {
+                const rare = st.type === 'startLife' || st.type === 'startRewind';
+                return `<div class="closeup-charm-stat${rare ? ' closeup-charm-stat--rare' : ''}">✦ ${Engine.formatCharmStat(st)}</div>`;
+              })
+              .join('')}
+          </div>
+          ${tpl && tpl.flavor ? `<div class="closeup-flavor">「${tpl.flavor}」</div>` : ''}
+          <div class="closeup-desc-note">装備中は時計の縁にチェーンでぶら下がり、ステージ中にタップすると揺れます！</div>
+        </div>
+      </div>
+    `;
+
+    const actions = $('closeup-actions');
+    actions.innerHTML = '';
+
+    if (opts.showBoxActions) {
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = isEquipped ? 'secondary-btn' : 'primary-cta';
+      toggleBtn.textContent = isEquipped ? '✕ 装備を外す' : '⌚ 時計に装備';
+      toggleBtn.addEventListener('click', () => {
+        if (isEquipped) {
+          Audio.playUiClick();
+          Engine.unequipCharm(meta, charm.uid);
+          saveMeta();
+          renderBoxScreen();
+          closeCloseupModal();
+        } else {
+          const res = Engine.equipCharm(meta, charm.uid);
+          if (!res.ok) {
+            showToast(res.message || '装備できません');
+            return;
+          }
+          Audio.playCoin();
+          state.selectedCharmSlot = meta.equippedCharms.length - 1;
+          saveMeta();
+          renderBoxScreen();
+          closeCloseupModal();
+          showToast(`⌚ ${charm.name} を装備！`);
+        }
+      });
+      actions.appendChild(toggleBtn);
+
+      if (!isEquipped) {
+        const disBtn = document.createElement('button');
+        disBtn.type = 'button';
+        disBtn.className = 'secondary-btn';
+        disBtn.style.borderColor = '#fb7185';
+        disBtn.style.color = '#fda4af';
+        disBtn.textContent = `♻ 分解 +${disPt}PT`;
+        disBtn.addEventListener('click', () => {
+          const res = Engine.dismantleCharm(meta, charm.uid);
+          if (res.ok) {
+            Audio.playCoin();
+            saveMeta();
+            renderBoxScreen();
+            closeCloseupModal();
+            showToast(`♻ +${res.ptGained}PT`);
+          }
+        });
+        actions.appendChild(disBtn);
+      }
+    }
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'secondary-btn';
+    closeBtn.textContent = '閉じる';
+    closeBtn.addEventListener('click', closeCloseupModal);
+    actions.appendChild(closeBtn);
+
+    $('closeup-modal').classList.add('is-open');
   }
 
   // ==================== SLIDABLE CARD EFFECT BOXES (TOUCH + MOUSE DRAG + SCROLL GUARD) ====================
@@ -1939,6 +2210,7 @@
         </div>
         <div class="mtg-art mtg-art--lg">
           ${triggersResonance ? '<span class="mtg-syn-ribbon">✨共鳴発動!</span>' : ''}
+          <button class="card-zoom-btn" type="button" title="拡大して詳細を見る">🔍</button>
           ${cardSpriteHtml(p, 'px-icon-lg')}
         </div>
         <div class="mtg-type-line">
@@ -1958,7 +2230,17 @@
           <span class="mtg-pt-box">${p.statBadge(c.nextLv)}</span>
         </div>
       `;
-      card.addEventListener('click', () => {
+      card.querySelector('.card-zoom-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        openCardCloseup(p, {
+          lv: c.nextLv,
+          displayLv: c.nextLv,
+          isNew: c.isNew,
+          onPick: () => pickStageChoice(p.id),
+        });
+      });
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('.card-zoom-btn')) return;
         if (card.dataset.wasDragging === '1') {
           card.dataset.wasDragging = '';
           return;
@@ -2606,6 +2888,15 @@
     $('btn-redeem-ticket').addEventListener('click', handleRedeemTicket);
     $('btn-refresh-shelves').addEventListener('click', handleRefreshShelves);
     $('btn-shateki-quick-equip').addEventListener('click', handleShatekiQuickEquip);
+    $('shateki-last-prize').addEventListener('click', () => {
+      const last = state.lastShatekiPrize;
+      if (!last) return;
+      if (last.kind === 'charm') openCharmCloseup(last.charm, { showBoxActions: false });
+      else openCardCloseup(last.part, { lv: 1, displayLv: 1, showDeckAction: false });
+    });
+    $('closeup-modal').addEventListener('click', (e) => {
+      if (e.target === $('closeup-modal')) closeCloseupModal();
+    });
 
     document.querySelectorAll('.box-mode-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -2815,6 +3106,10 @@
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
 
+      if ($('closeup-modal').classList.contains('is-open')) {
+        if (e.code === 'Escape') closeCloseupModal();
+        return;
+      }
       if ($('stats-modal').classList.contains('is-open')) {
         if (e.code === 'Escape') $('stats-modal').classList.remove('is-open');
         return;

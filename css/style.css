@@ -4654,3 +4654,217 @@ button {
     font-size: 10.5px;
   }
 }
+
+/* ==================== CLOSE-UP CARD & CHARM COLLECTOR VIEWER ==================== */
+.closeup-backdrop {
+  z-index: 165 !important;
+  background: rgba(5, 7, 14, 0.84) !important;
+  backdrop-filter: blur(4px);
+}
+
+.closeup-shell {
+  width: 100%;
+  max-width: 340px;
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: closeupZoom 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+
+@keyframes closeupZoom {
+  0% { opacity: 0; transform: scale(0.84) translateY(10px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.closeup-card-host {
+  width: 100%;
+}
+
+.closeup-card {
+  width: 100%;
+  padding: 10px !important;
+  gap: 7px !important;
+  border-radius: 10px !important;
+  border-width: 3px !important;
+  box-shadow: 0 12px 0 #040509, 0 0 36px rgba(0, 0, 0, 0.85), inset 0 0 0 2px var(--mtg-pinline, var(--amber)) !important;
+}
+
+.closeup-card .mtg-head {
+  padding: 5px 8px;
+}
+
+.closeup-card .mtg-name {
+  font-size: 15px;
+  white-space: normal;
+}
+
+.closeup-card .mtg-mana {
+  font-size: 12px;
+  gap: 4px;
+}
+
+.closeup-art {
+  position: relative;
+  height: 144px;
+  border: 2px solid var(--mtg-pinline, var(--amber));
+  background:
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.03) 0 6px, transparent 6px 12px),
+    radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.18) 0%, #090c17 76%);
+  box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.8);
+  display: grid;
+  place-items: center;
+  z-index: 2;
+}
+
+.closeup-art.is-locked-art img {
+  filter: brightness(0.25) grayscale(0.9);
+}
+
+.closeup-art img {
+  width: 112px;
+  height: 112px;
+  filter: drop-shadow(0 6px 0 rgba(0, 0, 0, 0.78));
+}
+
+.closeup-corner-badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 2px 6px;
+  background: rgba(6, 8, 15, 0.9);
+  border: 1.5px solid var(--amber);
+  color: #fde68a;
+}
+
+.closeup-card .mtg-type-line {
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+.closeup-rules {
+  padding: 9px 10px;
+  background: linear-gradient(180deg, rgba(245, 238, 220, 0.12), rgba(10, 12, 20, 0.9));
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 30dvh;
+  overflow-y: auto;
+  position: relative;
+  z-index: 2;
+}
+
+.closeup-main-fx {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.4;
+}
+
+.closeup-sub-fx {
+  font-size: 11.5px;
+  line-height: 1.4;
+  padding: 5px 7px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  border-left: 3px solid var(--mtg-pinline, var(--cyan));
+  color: #e2e8f0;
+}
+
+.closeup-sub-fx.is-warn {
+  background: rgba(255, 51, 85, 0.22);
+  border-left-color: #ff3355;
+  color: #fecdd3;
+  font-weight: 700;
+}
+
+.closeup-desc-note {
+  font-size: 11px;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
+
+.closeup-flavor {
+  font-size: 10.5px;
+  font-style: italic;
+  color: #94a3b8;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  padding-top: 5px;
+  line-height: 1.38;
+}
+
+.closeup-charm-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.closeup-charm-stat {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #e0f2fe;
+  padding: 5px 8px;
+  background: rgba(9, 11, 18, 0.8);
+  border-left: 3px solid var(--cyan);
+}
+
+.closeup-charm-stat--rare {
+  border-left-color: var(--amber);
+  color: #fde68a;
+  background: rgba(255, 184, 0, 0.12);
+}
+
+.closeup-actions {
+  display: flex;
+  gap: 7px;
+  justify-content: center;
+}
+
+.closeup-actions > button {
+  flex: 1;
+  padding: 9px 10px !important;
+  font-size: 12.5px !important;
+  justify-content: center;
+}
+
+.card-zoom-btn {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  z-index: 6;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 3px;
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  background: rgba(9, 11, 18, 0.86);
+  color: #fde68a;
+  font-size: 11px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.card-zoom-btn:hover {
+  border-color: #fde047;
+  background: rgba(255, 184, 0, 0.25);
+}
+
+.deck-card.mtg-card,
+.deck-card.collect-card,
+.starter-slot.is-filled,
+.shateki-prize-info {
+  cursor: pointer;
+}
+
+.eq-zoom-btn {
+  padding: 1px 4px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(9, 11, 18, 0.78);
+  color: #fde68a;
+  font-size: 9.5px;
+  cursor: pointer;
+}
