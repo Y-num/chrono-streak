@@ -32,6 +32,8 @@
     roundConfig: null,
     phase: 'ready', // 'ready' | 'running' | 'cooldown' | 'choosing' | 'over'
     stageChoices: [],
+    pendingSwapPartId: null,
+    pendingSwapDiscards: new Set(),
     lastShatekiPrize: null,
     elapsed: 0,
     lastFrameTs: 0,
@@ -198,7 +200,9 @@
     const m = state.meta;
     Engine.syncStarterDeckWithStock(m);
     Engine.syncEquippedCharms(m);
+    const usedSlots = Engine.getUsedStarterSlotCost(m);
     const slotLimit = Engine.getStarterSlotLimit(m);
+    const maxCharms = Engine.getMaxEquippedCharms(m);
     const totalStock = Engine.getTotalStockCount(m);
     const carried = m.starterDeck.length;
     const charmBonus = Engine.computeEquippedCharmBonuses(m);
@@ -209,11 +213,11 @@
 
     $('rec-streak').textContent = `${m.bestStreak || 0}連続`;
     $('rec-init-lives').textContent = `♥${initLives}`;
-    $('rec-deck-status').textContent = `${carried}/${slotLimit}枠`;
-    $('rec-charm-status').textContent = `${m.equippedCharms.length}/${Data.SHATEKI_CONFIG.maxEquippedCharms}個`;
+    $('rec-deck-status').textContent = `${usedSlots}/${slotLimit}枠`;
+    $('rec-charm-status').textContent = `${m.equippedCharms.length}/${maxCharms}個`;
     $('rec-parts').textContent = `${m.unlockedParts.length}/${Data.PARTS.length}`;
 
-    $('title-start-label').textContent = carried > 0 ? `▶ スタート (${carried}枚持込)` : '▶ スタート';
+    $('title-start-label').textContent = carried > 0 ? `▶ スタート (${usedSlots}枠持込)` : '▶ スタート';
 
     const shatekiBtn = $('btn-open-shateki');
     const canShootOrBuy =
@@ -340,7 +344,7 @@
       const rar = Data.RARITY[ch.rarity];
       const statsText = ch.stats.map(Engine.formatCharmStat).join('・');
       const isEquipped = m.equippedCharms.some((e) => e.uid === ch.uid);
-      const canEquip = !isEquipped && m.equippedCharms.length < cfg.maxEquippedCharms;
+      const canEquip = !isEquipped && m.equippedCharms.length < Engine.getMaxEquippedCharms(m);
 
       prizeEl.innerHTML = `${charmSpriteHtml(ch, 'px-icon-xs')} <strong style="color:${rar.color};">[${rar.label}] ${ch.name}</strong> <span style="color:#a5f3fc;font-size:10px;">${statsText}</span>`;
       equipBtn.disabled = isEquipped;
@@ -351,22 +355,28 @@
       const p = last.part;
       const rar = Data.RARITY[p.rarity];
       const stockCnt = Engine.getStockCount(m, p.id);
-      const canCarry = Engine.canCarryInStarterDeck(p);
       const eqCnt = Engine.getEquippedCountInDeck(m, p.id);
-      const slotLimit = Engine.getStarterSlotLimit(m);
-      const canEquip = canCarry && stockCnt > eqCnt && m.starterDeck.length < slotLimit && eqCnt < p.maxLv;
-      const boostPct = Engine.getStockDraftBoostPct(m, p);
+      const cost = Engine.getCardSlotCost(p);
+      const usedCost = Engine.getUsedStarterSlotCost(m);
+      const baseCap = cfg.baseStarterSlots || 3;
+      const hasUr = Engine.isStarterUsingUrCharmSlot(m);
+      const maxCharms = cfg.maxEquippedCharms || 2;
+      const fitsStarter =
+        p.rarity === 'UR'
+          ? usedCost === 0 && (m.equippedCharms || []).length < maxCharms
+          : !hasUr && usedCost + cost <= baseCap;
+      const canEquip = stockCnt > eqCnt && eqCnt < p.maxLv && fitsStarter;
 
-      prizeEl.innerHTML = `${cardSpriteHtml(p, 'px-icon-xs')} <strong style="color:${rar.color};">[${rar.label}] ${p.name}</strong> <span class="stock-badge">×${stockCnt}</span>`;
-      if (!canCarry) {
-        equipBtn.disabled = false;
-        equipBtn.classList.add('is-done');
-        equipBtn.textContent = `✨4択+${boostPct}%`;
-      } else {
-        equipBtn.disabled = !canEquip;
-        equipBtn.classList.toggle('is-done', eqCnt > 0 && !canEquip);
-        equipBtn.textContent = canEquip ? '🎒 セット' : eqCnt > 0 ? '✓ セット済' : '満枠';
-      }
+      prizeEl.innerHTML = `${cardSpriteHtml(p, 'px-icon-xs')} <strong style="color:${rar.color};">[${rar.label}·${cost}枠] ${p.name}</strong> <span class="stock-badge">×${stockCnt}</span>`;
+      equipBtn.disabled = eqCnt > 0 && !canEquip;
+      equipBtn.classList.toggle('is-done', eqCnt > 0 && !canEquip);
+      equipBtn.textContent = canEquip
+        ? `🎒 セット(${cost}枠)`
+        : eqCnt > 0
+        ? '✓ セット済'
+        : p.rarity === 'UR' && (m.equippedCharms || []).length >= maxCharms
+        ? '💍1枠空け'
+        : '枠不足';
     }
   }
 
@@ -491,12 +501,6 @@
       }
       return;
     }
-    if (!Engine.canCarryInStarterDeck(last.part)) {
-      const boostPct = Engine.getStockDraftBoostPct(state.meta, last.part);
-      Audio.playUiClick();
-      showToast(`✨ SSR・URはラン中4択限定！所持ボーナスで出現率 +${boostPct}%`);
-      return;
-    }
     const eq = Engine.equipStockCardToDeck(state.meta, last.part.id);
     if (!eq.ok) {
       showToast(eq.message || 'セットできません');
@@ -505,7 +509,7 @@
     Audio.playCoin();
     saveMeta();
     renderShatekiUi();
-    showToast(`🎒 ${last.part.name} をセット！`);
+    showToast(eq.usedUrCharmSlot ? `🎒 ${last.part.name} をセット！（💍チャーム1枠使用）` : `🎒 ${last.part.name} をセット！`);
   }
 
   // ==================== CARD BOX, SLEEVES, EQUIPMENT BOX & MILESTONES ====================
@@ -532,12 +536,15 @@
 
   function renderCardBoxView() {
     const meta = state.meta;
+    const baseCap = Data.SHATEKI_CONFIG.baseStarterSlots || 3;
     const slotLimit = Engine.getStarterSlotLimit(meta);
+    const usedCost = Engine.getUsedStarterSlotCost(meta);
+    const usingUrCharm = Engine.isStarterUsingUrCharmSlot(meta);
     const unlockedSleeves = Engine.getUnlockedSleeveCounts(meta);
     const usedSleeves = Engine.getUsedSleeveCounts(meta);
     const hasAnySleeve = unlockedSleeves.guard + unlockedSleeves.gold + unlockedSleeves.gold_guard > 0;
 
-    $('slot-count-badge').textContent = `${meta.starterDeck.length}/${slotLimit}`;
+    $('slot-count-badge').textContent = `${usedCost}/${slotLimit}枠${usingUrCharm ? '(💍-1)' : ''}`;
 
     const sleeveInvEl = $('sleeve-inventory-pills');
     sleeveInvEl.innerHTML = `
@@ -567,83 +574,81 @@
 
     const slotsEl = $('starter-slots-grid');
     slotsEl.innerHTML = '';
-    const slotHints = ['', '', '3連解放', '7連解放', '12連解放'];
-    const displaySlotCount = Math.min(5, Math.max(slotLimit + 1, 3));
+    const displaySlotCount = meta.deckSlots.length || baseCap;
 
     for (let i = 0; i < displaySlotCount; i++) {
       const box = document.createElement('div');
-      const isUnlocked = i < slotLimit;
-      const slot = isUnlocked ? meta.deckSlots[i] : null;
+      const slot = meta.deckSlots[i] || { partId: null, sleeve: null };
       const part = slot && slot.partId ? Data.PART_MAP[slot.partId] : null;
       const sleeveKey = slot ? slot.sleeve : null;
       const sleeveDef = sleeveKey ? Data.SLEEVE_TYPES[sleeveKey] : null;
+      const isOccupiedByCost = !part && (usingUrCharm || usedCost >= baseCap);
 
-      box.className = `starter-slot${!isUnlocked ? ' is-locked' : part ? ' is-filled' : ''}${
+      box.className = `starter-slot${part ? ' is-filled' : isOccupiedByCost ? ' is-locked' : ''}${
         sleeveKey ? ` is-sleeve-${sleeveKey}` : ''
       }`;
 
-      if (!isUnlocked) {
-        box.innerHTML = `
-          <div class="slot-label">🔒 枠${i + 1}</div>
-          <div class="slot-card-name">${slotHints[i] || '実績'}</div>
-        `;
-      } else {
-        const sleeveLabel = sleeveDef ? sleeveDef.shortName : hasAnySleeve ? '+スリーブ' : 'スリーブ';
-        box.innerHTML = `
-          <div class="slot-top-row">
-            <button class="slot-sleeve-btn${sleeveKey ? ` slot-sleeve-btn--${sleeveKey}` : ''}" type="button">${sleeveLabel}</button>
-            ${part ? '<button class="slot-remove-btn" type="button">✕</button>' : `<span class="slot-label">枠${i + 1}</span>`}
-          </div>
-          ${
-            part
-              ? `<div class="slot-card-row">
-                  ${cardSpriteHtml(part, 'px-icon-sm')}
-                  <div style="min-width:0;">
-                    <div class="slot-card-name">${part.name}</div>
-                    <div class="slot-card-sub">${sleeveDef ? sleeveDef.badge : `×${Engine.getStockCount(meta, part.id)}`}</div>
-                  </div>
-                </div>`
-              : `<div class="slot-card-name" style="color:var(--text-muted);">空き</div>`
-          }
-        `;
+      const sleeveLabel = sleeveDef ? sleeveDef.shortName : hasAnySleeve ? '+スリーブ' : 'スリーブ';
+      const cost = part ? Engine.getCardSlotCost(part) : 0;
+      const emptyLabel = usingUrCharm
+        ? 'URで満枠(💍-1)'
+        : usedCost >= baseCap
+        ? `満枠 (${usedCost}/${baseCap}枠)`
+        : `空き (残${baseCap - usedCost}枠)`;
+      box.innerHTML = `
+        <div class="slot-top-row">
+          <button class="slot-sleeve-btn${sleeveKey ? ` slot-sleeve-btn--${sleeveKey}` : ''}" type="button">${sleeveLabel}</button>
+          ${part ? '<button class="slot-remove-btn" type="button">✕</button>' : `<span class="slot-label">初期${i + 1}</span>`}
+        </div>
+        ${
+          part
+            ? `<div class="slot-card-row">
+                ${cardSpriteHtml(part, 'px-icon-sm')}
+                <div style="min-width:0;">
+                  <div class="slot-card-name">${part.name}</div>
+                  <div class="slot-card-sub">${cost}枠${part.rarity === 'UR' ? '·💍-1' : ''} ${sleeveDef ? sleeveDef.badge : `×${Engine.getStockCount(meta, part.id)}`}</div>
+                </div>
+              </div>`
+            : `<div class="slot-card-name" style="color:var(--text-muted);">${emptyLabel}</div>`
+        }
+      `;
 
-        box.querySelector('.slot-sleeve-btn').addEventListener('click', () => {
-          const res = Engine.cycleSlotSleeve(meta, i);
-          if (!res.ok) {
-            showToast(res.message || '3連〜10連クリアでスリーブ解放！');
-            return;
-          }
-          Audio.playCoin();
+      box.querySelector('.slot-sleeve-btn').addEventListener('click', () => {
+        const res = Engine.cycleSlotSleeve(meta, i);
+        if (!res.ok) {
+          showToast(res.message || '3連〜10連クリアでスリーブ解放！');
+          return;
+        }
+        Audio.playCoin();
+        saveMeta();
+        const sd = res.sleeve ? Data.SLEEVE_TYPES[res.sleeve] : null;
+        showToast(sd ? `枠${i + 1}：${sd.name}（${sd.badge}）` : `枠${i + 1}：スリーブ解除`);
+        renderBoxScreen();
+      });
+
+      const remBtn = box.querySelector('.slot-remove-btn');
+      if (remBtn) {
+        remBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          Audio.playUiClick();
+          Engine.removeDeckSlot(meta, i);
           saveMeta();
-          const sd = res.sleeve ? Data.SLEEVE_TYPES[res.sleeve] : null;
-          showToast(sd ? `枠${i + 1}：${sd.name}（${sd.badge}）` : `枠${i + 1}：スリーブ解除`);
           renderBoxScreen();
         });
+      }
 
-        const remBtn = box.querySelector('.slot-remove-btn');
-        if (remBtn) {
-          remBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            Audio.playUiClick();
-            Engine.removeDeckSlot(meta, i);
-            saveMeta();
-            renderBoxScreen();
+      if (part) {
+        box.addEventListener('click', (e) => {
+          if (e.target.closest('button')) return;
+          const isGold = Boolean(sleeveDef && sleeveDef.effectMult >= 5);
+          openCardCloseup(part, {
+            lv: isGold ? 5 : 1,
+            displayLv: 1,
+            isGold,
+            sleeveDef,
+            showDeckAction: false,
           });
-        }
-
-        if (part) {
-          box.addEventListener('click', (e) => {
-            if (e.target.closest('button')) return;
-            const isGold = Boolean(sleeveDef && sleeveDef.effectMult >= 5);
-            openCardCloseup(part, {
-              lv: isGold ? 5 : 1,
-              displayLv: 1,
-              isGold,
-              sleeveDef,
-              showDeckAction: false,
-            });
-          });
-        }
+        });
       }
       slotsEl.appendChild(box);
     }
@@ -706,12 +711,13 @@
         !unlocked ? ' is-locked' : stockCnt > 0 ? ' is-in-deck' : ' is-excluded'
       }`;
 
+      const cost = Engine.getCardSlotCost(p);
       if (!unlocked) {
         const cond = Engine.getUnlockConditionForPart(p.id);
         card.innerHTML = `
           <div class="mtg-head">
             <span class="mtg-name">🔒 ${p.name}</span>
-            <span class="mtg-mana">${arch.mana}<span style="color:${rar.color};">${rar.label}</span></span>
+            <span class="mtg-mana">${arch.mana}<span style="color:${rar.color};">${rar.label}</span><span class="slot-cost-pip">${cost}枠</span></span>
           </div>
           <div class="mtg-art is-locked-art">${cardSpriteHtml(p, 'px-icon-md')}</div>
           <div class="mtg-type-line"><span>${p.typeLine}</span></div>
@@ -731,22 +737,28 @@
           openCardCloseup(p, { lv: 1, displayLv: 1, locked: true });
         });
       } else {
-        const canCarry = Engine.canCarryInStarterDeck(p);
-        const canEquip = canCarry && availToAdd > 0 && meta.starterDeck.length < slotLimit && equippedCnt < p.maxLv;
-        const boostPct = Engine.getStockDraftBoostPct(meta, p);
-        const disPt = Engine.CARD_DISMANTLE_PT[p.rarity] || 45;
-        const footerLeft = canCarry
-          ? `<button class="dc-btn${equippedCnt > 0 ? ' is-equipped' : canEquip ? ' is-on' : ''}" data-act="equip" type="button" ${
-              !canEquip ? 'disabled' : ''
-            }>${stockCnt === 0 ? '射的で入手' : equippedCnt > 0 ? `✓ セット(${equippedCnt})` : '＋ セット'}</button>`
-          : stockCnt > 0
-          ? `<button class="dc-btn dc-btn--dismantle" data-act="dismantle" type="button" title="4択限定カード（所持で出現率+${boostPct}%）">4択+${boostPct}% ♻+${disPt}</button>`
-          : `<span class="dc-btn" style="opacity:0.75;cursor:default;">🔒 4択限定</span>`;
+        const maxCharms = Data.SHATEKI_CONFIG.maxEquippedCharms || 2;
+        const fitsStarter =
+          p.rarity === 'UR'
+            ? usedCost === 0 && (meta.equippedCharms || []).length < maxCharms
+            : !usingUrCharm && usedCost + cost <= baseCap;
+        const canEquip = availToAdd > 0 && equippedCnt < p.maxLv && fitsStarter;
+        const btnDisabled = stockCnt === 0 || (availToAdd <= 0 && equippedCnt > 0) || equippedCnt >= p.maxLv;
+        const btnText =
+          stockCnt === 0
+            ? '射的で入手'
+            : equippedCnt > 0 && availToAdd <= 0
+            ? `✓ セット(${equippedCnt})`
+            : canEquip
+            ? `＋ セット(${cost}枠)`
+            : p.rarity === 'UR' && (meta.equippedCharms || []).length >= maxCharms
+            ? '💍1枠空け'
+            : `枠不足(${cost}枠)`;
 
         card.innerHTML = `
           <div class="mtg-head">
             <span class="mtg-name">${p.name}</span>
-            <span class="mtg-mana">${arch.mana}<span style="color:${rar.color};">${rar.label}</span></span>
+            <span class="mtg-mana">${arch.mana}<span style="color:${rar.color};">${rar.label}</span><span class="slot-cost-pip">${cost}枠</span></span>
           </div>
           <div class="mtg-art">
             ${cardSpriteHtml(p, 'px-icon-md')}
@@ -761,7 +773,9 @@
             <span class="mtg-scroll-hint" aria-hidden="true">↕ スライド</span>
           </div>
           <div class="mtg-footer">
-            ${footerLeft}
+            <button class="dc-btn${equippedCnt > 0 ? ' is-equipped' : canEquip ? ' is-on' : ''}" data-act="equip" type="button" ${
+              btnDisabled ? 'disabled' : ''
+            }>${btnText}</button>
             <span class="mtg-pt-box">${p.statBadge(1)}</span>
           </div>
         `;
@@ -789,20 +803,10 @@
             }
             Audio.playCoin();
             saveMeta();
-            renderBoxScreen();
-          });
-        }
-        const disBtn = card.querySelector('[data-act="dismantle"]');
-        if (disBtn) {
-          disBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const res = Engine.dismantleStockCard(meta, p.id);
-            if (res.ok) {
-              Audio.playCoin();
-              saveMeta();
-              showToast(`♻ ${p.name} 分解 +${res.ptGained}PT`);
-              renderBoxScreen();
+            if (res.usedUrCharmSlot) {
+              showToast(`🎒 ${p.name} セット！（💍チャーム枠を1枠使用）`);
             }
+            renderBoxScreen();
           });
         }
       }
@@ -815,14 +819,16 @@
 
   function renderEquipBoxView() {
     const meta = state.meta;
-    const maxEq = Data.SHATEKI_CONFIG.maxEquippedCharms;
+    const baseMaxEq = Data.SHATEKI_CONFIG.maxEquippedCharms || 2;
+    const curMaxEq = Engine.getMaxEquippedCharms(meta);
+    const usingUrCharm = Engine.isStarterUsingUrCharmSlot(meta);
     const byUid = new Map(meta.charmBox.map((c) => [c.uid, c]));
 
     if (state.selectedCharmSlot >= meta.equippedCharms.length && meta.equippedCharms.length > 0) {
       state.selectedCharmSlot = 0;
     }
 
-    $('charm-count-badge').textContent = `${meta.equippedCharms.length}/${maxEq}`;
+    $('charm-count-badge').textContent = `${meta.equippedCharms.length}/${curMaxEq}${usingUrCharm ? ' (UR使用)' : ''}`;
 
     const pinsEl = $('charm-watch-pins');
     pinsEl.innerHTML = '';
@@ -851,13 +857,21 @@
 
     const eqRow = $('equipped-charms-row');
     eqRow.innerHTML = '';
-    for (let i = 0; i < maxEq; i++) {
+    for (let i = 0; i < baseMaxEq; i++) {
       const eq = meta.equippedCharms[i];
       const ch = eq ? byUid.get(eq.uid) : null;
+      const isUrLocked = i >= curMaxEq && !ch;
       const slot = document.createElement('div');
-      slot.className = `eq-charm-slot${ch ? ' is-filled' : ''}${i === state.selectedCharmSlot && ch ? ' is-selected' : ''}`;
+      slot.className = `eq-charm-slot${ch ? ' is-filled' : isUrLocked ? ' is-locked' : ''}${
+        i === state.selectedCharmSlot && ch ? ' is-selected' : ''
+      }`;
 
-      if (ch) {
+      if (isUrLocked) {
+        slot.innerHTML = `
+          <div class="slot-label" style="color:#fb7185;">🔒 枠${i + 1}</div>
+          <div class="slot-card-name" style="color:#fda4af;">UR初期持込に使用中</div>
+        `;
+      } else if (ch) {
         const rar = Data.RARITY[ch.rarity];
         slot.style.borderColor = i === state.selectedCharmSlot ? '#ffb800' : rar.color;
         slot.innerHTML = `
@@ -1582,12 +1596,12 @@
       const filled = run ? Math.min(req, run.lifeStreak || 0) : 0;
       const remain = Math.max(1, req - filled);
       return {
-        name: rew > 0 ? '♥ 残機 ＆ 🩵 水色ハート' : '♥ 残機（ライフ）',
-        tag: rew > 0 ? `赤${lives} ＋ 水色${rew}` : `あと${remain}連続で+1`,
+        name: rew > 0 ? '♥ 残機(ストップ回数) ＆ 🩵 水色ハート' : '♥ 残機（ストップ可能回数）',
+        tag: rew > 0 ? `赤${lives}回 ＋ 水色${rew}` : `あと${remain}連続で+1`,
         tagColor: rew > 0 ? '#38bdf8' : '#fda4af',
         desc:
-          `赤♥（現在 ${lives}）：ミスで-1され🔥連続記録が0に戻ります（3連続クリアごとに+1回復／あと${remain}回）。\n` +
-          `水色♥（現在 ${rew}）：ミスを自動でやり直し！赤♥も🔥連続記録も途切れません。`,
+          `赤♥（現在 ${lives}）：各ステージでストップできる回数！ただしポイントが反映されるのは上位5回まで（3連続成功で+1♥／あと${remain}回）。\n` +
+          `水色♥（現在 ${rew}）：ミスを自動でやり直し！ストップ回数も倍々倍率も途切れません。`,
       };
     });
 
@@ -1596,12 +1610,29 @@
       const m = state.meta || {};
       const st = run ? run.streak : 0;
       return {
-        name: '🔥 連続クリア数',
+        name: '🔥 連続ステージクリア',
         tag: `最高 ${m.bestStreak || 0}連続`,
         tagColor: '#00e68a',
         desc:
-          `現在 ${st}連続クリア中！連続するほど獲得PTアップ＆3連続ごとに赤♥+1UP。\n` +
-          `3・4・5・6・8・9・10連続達成でスリーブ・初期♥+1・射的ばら撒きが解放されます！`,
+          `現在 ${st}ステージ連続クリア中（全10ステージ）！ステージ内では連続成功ごとにポイントが倍々（×1→×2→×4→×8→×16）に増加！\n` +
+          `3・4・5・6・8・9・10ステージ達成でスリーブ・初期♥+1・射的ばら撒きが解放されます！`,
+      };
+    });
+
+    bindTooltipTrigger($('quota-strip'), () => {
+      const run = state.run;
+      const maxScored = Data.SHATEKI_CONFIG.maxScoredStopsPerStage || 5;
+      const cur = run ? run.stageScore || 0 : 0;
+      const tgt = run ? run.stageQuota || 100 : 100;
+      const nextMult = run ? Engine.getNextComboMult(run) : 1;
+      const left = run ? Math.max(0, (run.stageTriesTotal || 3) - (run.stageTriesUsed || 0)) : 3;
+      return {
+        name: '🎯 ステージノルマ（ポイントクリア制）',
+        tag: `${cur} / ${tgt}点`,
+        tagColor: cur >= tgt ? '#00e68a' : '#00e5ff',
+        desc:
+          `残りストップ ${left}回・次の成功は ×${nextMult}倍！\n` +
+          `連続成功で ×1→×2→×4→×8→×16倍（ミスで×1にリセット）。上位${maxScored}回分の合計がノルマ以上でステージクリア！`,
       };
     });
 
@@ -1671,6 +1702,7 @@
   function startNewRun() {
     cancelStopwatchLoop();
     $('stage-choice-modal').classList.remove('is-open');
+    $('swap-modal').classList.remove('is-open');
 
     state.run = Engine.createNewRun(state.meta, { consumeDeck: true });
     saveMeta();
@@ -1682,12 +1714,16 @@
 
     Audio.playStart();
     switchScreen('play');
-    prepareRound(1, false);
+    prepareRound(1, false, { resetStage: true });
   }
 
-  function prepareRound(roundNum, preserveLastReadout = false) {
+  function prepareRound(roundNum, preserveLastReadout = false, { resetStage = true } = {}) {
     const run = state.run;
-    run.round = roundNum;
+    if (resetStage) {
+      Engine.initStageState(run, roundNum);
+    } else {
+      run.round = roundNum;
+    }
     state.phase = 'ready';
     state.elapsed = 0;
     state.hasTriggeredJamSfx = false;
@@ -1705,11 +1741,35 @@
     state.slowmoChargesLeft = slowCfg.charges;
 
     state.roundConfig = Engine.generateRoundConfig(roundNum, run);
-    if (state.roundConfig.isTrial && state.roundConfig.trial) {
-      showToast(`⚡ ${state.roundConfig.trial.label}（PT ${state.roundConfig.trial.ptMult}倍＆無料券）`);
+    if (resetStage && state.roundConfig.isTrial && state.roundConfig.trial) {
+      showToast(`⚡ ${state.roundConfig.trial.label}（スコア ${state.roundConfig.trial.ptMult}倍＆無料券）`);
     }
 
     renderPlayUi(preserveLastReadout);
+  }
+
+  function renderQuotaStrip() {
+    const run = state.run;
+    if (!run) return;
+    const score = run.stageScore || 0;
+    const quota = Math.max(1, run.stageQuota || 100);
+    const pct = Math.min(100, Math.round((score / quota) * 100));
+    const nextMult = Engine.getNextComboMult(run);
+    const triesTotal = run.stageTriesTotal || run.lives || 3;
+    const triesLeft = Math.max(0, triesTotal - (run.stageTriesUsed || 0));
+    const maxScored = Data.SHATEKI_CONFIG.maxScoredStopsPerStage || 5;
+    const scoredCnt = Math.min(maxScored, (run.stageHitScores || []).length);
+
+    $('quota-current').textContent = String(score);
+    $('quota-target').textContent = String(quota);
+    $('quota-bar-fill').style.width = `${pct}%`;
+    $('quota-strip').classList.toggle('is-cleared', score >= quota);
+
+    const comboEl = $('quota-combo-badge');
+    comboEl.textContent = `次×${nextMult}倍`;
+    comboEl.classList.toggle('is-hot', nextMult >= 4);
+
+    $('quota-tries-text').textContent = `残${triesLeft}/${triesTotal}回 (反映${scoredCnt}/${maxScored})`;
   }
 
   function renderPlayUi(preserveLastReadout = false) {
@@ -1735,7 +1795,7 @@
     const banner = $('round-banner');
     banner.classList.toggle('is-trial', rc.isTrial);
 
-    $('round-chip').textContent = `STAGE ${rc.round}`;
+    $('round-chip').textContent = `STAGE ${rc.round}/${run.maxStages || 10}`;
     if (rc.isTrial && rc.trial) {
       $('trial-chip').style.display = 'inline-flex';
       $('trial-chip').textContent = `⚡ ${rc.trial.label}`;
@@ -1758,6 +1818,8 @@
     $('window-next').textContent = win.isSymmetric
       ? `±${win.early.toFixed(2)}秒`
       : `-${win.early.toFixed(2)}/+${win.late.toFixed(2)}`;
+
+    renderQuotaStrip();
   }
 
   function renderControls() {
@@ -1807,13 +1869,13 @@
     if (!targetEl || !run) return;
     const entries = Object.entries(run.parts).filter(([, lv]) => lv > 0);
     if (targetEl.id === 'parts-grid') {
-      $('owned-count').textContent = String(entries.length);
+      $('owned-count').textContent = `${Engine.getRunUsedSlots(run)}/${Engine.getRunSlotCapacity(run)}枠`;
       $('btn-open-owned').style.display = entries.length > 0 ? 'inline-block' : 'none';
       const syn = Engine.getActiveArchetypes(run);
       renderResonanceBadges($('play-resonance-bar'), syn.active);
     }
     if (entries.length === 0) {
-      targetEl.innerHTML = '<div class="parts-empty">クリアで4択カード追加</div>';
+      targetEl.innerHTML = '<div class="parts-empty">クリアで4択カード追加（計6枠）</div>';
       return;
     }
 
@@ -1824,15 +1886,16 @@
       const part = Data.PART_MAP[id];
       if (!part) continue;
       const rar = Data.RARITY[part.rarity];
+      const cost = Engine.getCardSlotCost(part);
       const isGold = Engine.isGoldPart(run, id);
       const effPow = Engine.getPartEffectivePower(run, id);
       const chip = document.createElement('div');
       chip.className = `part-chip${isGold ? ' part-chip--gold' : ''}${procIds.includes(id) ? ' part-chip--proc' : ''}`;
       chip.style.borderColor = rar.color;
-      chip.innerHTML = `${cardSpriteHtml(part, 'px-icon-xs')}<span>${part.name}</span><span class="part-lv">${lv}</span>${
+      chip.innerHTML = `${cardSpriteHtml(part, 'px-icon-xs')}<span>${part.name}</span><span class="slot-cost-pip">${cost}枠</span><span class="part-lv">${lv}</span>${
         isGold ? '<span class="gold-x5-tag">×5</span>' : ''
       }`;
-      const extra = isGold ? '✨ ゴールド効果×5' : '';
+      const extra = `${cost}枠${isGold ? ' ／ ✨ ゴールド効果×5' : ''}`;
       chip.addEventListener('mouseenter', (e) => showTooltip(part, effPow, e, extra));
       chip.addEventListener('mousemove', (e) => moveTooltip(e));
       chip.addEventListener('mouseleave', hideTooltip);
@@ -1867,6 +1930,7 @@
     $('btn-owned-prev').disabled = state.ownedPage <= 0;
     $('btn-owned-next').disabled = state.ownedPage >= totalPages - 1;
 
+    const initIds = Array.isArray(state.run.initialPartIds) ? state.run.initialPartIds : [];
     const slice = entries.slice(state.ownedPage * pageSize, (state.ownedPage + 1) * pageSize);
     const listEl = $('owned-modal-list');
     listEl.innerHTML = slice
@@ -1874,13 +1938,15 @@
         const p = Data.PART_MAP[id];
         if (!p) return '';
         const rar = Data.RARITY[p.rarity];
+        const cost = Engine.getCardSlotCost(p);
+        const isInit = initIds.includes(id);
         const isGold = Engine.isGoldPart(state.run, id);
         const effPow = Engine.getPartEffectivePower(state.run, id);
         return `<div class="rate-item is-interactive" data-part-id="${id}" data-lv="${lv}">
           <div class="rate-item-row">
             ${cardSpriteHtml(p, 'px-icon-sm')}
             <div class="rate-item-left">
-              <strong>${p.name} <span style="color:${rar.color};font-family:var(--mono);font-size:10px;">[${p.rarity}]</span> ${
+              <strong>${p.name} <span style="color:${rar.color};font-family:var(--mono);font-size:10px;">[${p.rarity}·${cost}枠]</span> <span class="swap-origin-tag${isInit ? ' is-init' : ''}">${isInit ? '初期' : '道中'}</span> ${
                 isGold ? '<span class="gold-x5-tag">×5</span>' : ''
               }</strong>
               <span class="rate-item-sub" style="color:#ffffff;">${p.mainEffect(effPow)}</span>
@@ -1923,25 +1989,30 @@
     const locked = Boolean(opts.locked);
     const isGold = Boolean(opts.isGold);
     const stockCnt = Engine.getStockCount(meta, part.id);
-    const canCarry = Engine.canCarryInStarterDeck(part);
-    const boostPct = Engine.getStockDraftBoostPct(meta, part);
+    const cost = Engine.getCardSlotCost(part);
     const equippedCnt = Engine.getEquippedCountInDeck(meta, part.id);
-    const slotLimit = Engine.getStarterSlotLimit(meta);
+    const usedCost = Engine.getUsedStarterSlotCost(meta);
+    const baseCap = Data.SHATEKI_CONFIG.baseStarterSlots || 3;
+    const usingUrCharm = Engine.isStarterUsingUrCharmSlot(meta);
+    const maxCharms = Data.SHATEKI_CONFIG.maxEquippedCharms || 2;
+    const fitsStarter =
+      part.rarity === 'UR'
+        ? usedCost === 0 && (meta.equippedCharms || []).length < maxCharms
+        : !usingUrCharm && usedCost + cost <= baseCap;
 
-    let cornerBadge = `在庫 ×${stockCnt}`;
-    if (locked) cornerBadge = '🔒 未解放';
+    let cornerBadge = `在庫 ×${stockCnt}・${cost}枠`;
+    if (locked) cornerBadge = `🔒 未解放・${cost}枠`;
     else if (opts.sleeveDef) cornerBadge = `${opts.sleeveDef.icon} ${opts.sleeveDef.name}`;
     else if (isGold) cornerBadge = '✨ ゴールド効果×5';
-    else if (opts.isNew) cornerBadge = '✨ NEW';
-    else if (opts.onPick || state.screen === 'play') cornerBadge = `Lv.${dispLv} / MAX ${part.maxLv}`;
-    else if (!canCarry) cornerBadge = stockCnt > 0 ? `✨ 4択限定 (出現+${boostPct}%)` : '🔒 ラン中4択限定';
+    else if (opts.isNew) cornerBadge = `✨ NEW・${cost}枠`;
+    else if (opts.onPick || state.screen === 'play') cornerBadge = `Lv.${dispLv} / MAX ${part.maxLv}・${cost}枠`;
 
     const host = $('closeup-card-host');
     host.innerHTML = `
       <div class="mtg-card closeup-card mtg-card--${arch.colorKey} mtg-rar--${part.rarity}">
         <div class="mtg-head">
           <span class="mtg-name">${locked ? `🔒 ${part.name}` : part.name}</span>
-          <span class="mtg-mana">${arch.mana}<span style="color:${rar.color};">${rar.label} ${rar.stars}</span></span>
+          <span class="mtg-mana">${arch.mana}<span style="color:${rar.color};">${rar.label}</span><span class="slot-cost-pip">${cost}枠</span></span>
         </div>
         <div class="closeup-art${locked ? ' is-locked-art' : ''}">
           <span class="closeup-corner-badge">${cornerBadge}</span>
@@ -1955,17 +2026,13 @@
           ${
             locked
               ? `<div class="closeup-main-fx" style="color:#fde68a;">解放条件：${Engine.getUnlockConditionForPart(part.id)}</div>
-                 <div class="closeup-desc-note">条件を達成すると4択カード＆射的場に出現するようになります！</div>`
+                 <div class="closeup-desc-note">条件を達成すると4択カード＆射的場に出現するようになります（消費スロット：${cost}枠）！</div>`
               : `<div class="closeup-main-fx">${part.mainEffect(effLv)}</div>
                  <div class="closeup-sub-fx${part.hasConstraint ? ' is-warn' : ''}">${part.subEffect(effLv)}</div>
                  <div class="closeup-desc-note">${part.desc(effLv)}</div>
-                 ${
-                   !canCarry
-                     ? `<div class="closeup-desc-note" style="color:#fde68a;">🎲 SSR・URは初期デッキ持込不可（ラン中4択限定）${
-                         stockCnt > 0 ? `／所持×${stockCnt}で4択出現率 +${boostPct}%！` : ''
-                       }</div>`
-                     : ''
-                 }
+                 <div class="closeup-desc-note" style="color:#a5f3fc;">📦 必要スロット：${cost}枠（初期3枠[道中入替可]＋道中3枠＝計6枠／LvUPは0枠）${
+                   part.rarity === 'UR' ? ' ※URはチャーム枠を1枠消費で初期持込OK！' : ''
+                 }</div>
                  <div class="closeup-desc-note" style="color:${arch.accent};">${arch.mana} 共鳴(${arch.resonanceThreshold}枚〜)：${arch.resonanceDesc}</div>
                  ${part.flavor ? `<div class="closeup-flavor">${part.flavor}</div>` : ''}`
           }
@@ -1984,54 +2051,62 @@
       const pickBtn = document.createElement('button');
       pickBtn.type = 'button';
       pickBtn.className = 'primary-cta';
-      pickBtn.textContent = '⚡ このカードを選ぶ';
+      const needsSwap = state.run && !Engine.canFitCardInRun(state.run, part.id);
+      pickBtn.textContent = needsSwap ? `🔄 スロット入替で獲得 (${cost}枠)` : '⚡ このカードを選ぶ';
       pickBtn.addEventListener('click', () => {
         closeCloseupModal();
         opts.onPick();
       });
       actions.appendChild(pickBtn);
     } else if (opts.showDeckAction && !locked) {
-      if (!canCarry) {
-        if (stockCnt > 0) {
-          const disPt = Engine.CARD_DISMANTLE_PT[part.rarity] || 45;
-          const disBtn = document.createElement('button');
-          disBtn.type = 'button';
-          disBtn.className = 'secondary-btn';
-          disBtn.style.borderColor = '#fb7185';
-          disBtn.style.color = '#fda4af';
-          disBtn.textContent = `♻ 1枚分解 (+${disPt}PT)`;
-          disBtn.addEventListener('click', () => {
-            const res = Engine.dismantleStockCard(meta, part.id);
-            if (res.ok) {
-              Audio.playCoin();
-              saveMeta();
-              renderBoxScreen();
-              closeCloseupModal();
-              showToast(`♻ ${part.name} 分解 +${res.ptGained}PT`);
-            }
-          });
-          actions.appendChild(disBtn);
+      const canEquip = stockCnt > equippedCnt && equippedCnt < part.maxLv && fitsStarter;
+      const eqBtn = document.createElement('button');
+      eqBtn.type = 'button';
+      eqBtn.className = canEquip ? 'primary-cta' : 'secondary-btn';
+      eqBtn.disabled = stockCnt === 0 || (stockCnt <= equippedCnt && equippedCnt > 0) || equippedCnt >= part.maxLv;
+      eqBtn.textContent =
+        stockCnt === 0
+          ? '🎯 射的場で入手'
+          : equippedCnt > 0 && stockCnt <= equippedCnt
+          ? `✓ セット済(${equippedCnt})`
+          : canEquip
+          ? `🎒 初期枠にセット (${cost}枠)`
+          : part.rarity === 'UR' && (meta.equippedCharms || []).length >= maxCharms
+          ? '💍 チャーム1枠空けてセット'
+          : `枠不足 (${cost}枠必要)`;
+      eqBtn.addEventListener('click', () => {
+        const res = Engine.equipStockCardToDeck(meta, part.id);
+        if (!res.ok) {
+          showToast(res.message || 'セットできません');
+          return;
         }
-      } else {
-        const canEquip = stockCnt > equippedCnt && meta.starterDeck.length < slotLimit && equippedCnt < part.maxLv;
-        const eqBtn = document.createElement('button');
-        eqBtn.type = 'button';
-        eqBtn.className = canEquip ? 'primary-cta' : 'secondary-btn';
-        eqBtn.disabled = !canEquip;
-        eqBtn.textContent = stockCnt === 0 ? '🎯 射的場で入手' : equippedCnt > 0 && !canEquip ? `✓ セット済(${equippedCnt})` : '🎒 デッキにセット';
-        eqBtn.addEventListener('click', () => {
-          const res = Engine.equipStockCardToDeck(meta, part.id);
-          if (!res.ok) {
-            showToast(res.message || 'セットできません');
-            return;
+        Audio.playCoin();
+        saveMeta();
+        renderBoxScreen();
+        closeCloseupModal();
+        showToast(res.usedUrCharmSlot ? `🎒 ${part.name} セット！（💍チャーム1枠使用）` : `🎒 ${part.name} をセット！`);
+      });
+      actions.appendChild(eqBtn);
+
+      if (stockCnt > equippedCnt) {
+        const disPt = Engine.CARD_DISMANTLE_PT[part.rarity] || 15;
+        const disBtn = document.createElement('button');
+        disBtn.type = 'button';
+        disBtn.className = 'secondary-btn';
+        disBtn.style.borderColor = '#fb7185';
+        disBtn.style.color = '#fda4af';
+        disBtn.textContent = `♻ 1枚分解 (+${disPt}PT)`;
+        disBtn.addEventListener('click', () => {
+          const res = Engine.dismantleStockCard(meta, part.id);
+          if (res.ok) {
+            Audio.playCoin();
+            saveMeta();
+            renderBoxScreen();
+            closeCloseupModal();
+            showToast(`♻ ${part.name} 分解 +${res.ptGained}PT`);
           }
-          Audio.playCoin();
-          saveMeta();
-          renderBoxScreen();
-          closeCloseupModal();
-          showToast(`🎒 ${part.name} をセット！`);
         });
-        actions.appendChild(eqBtn);
+        actions.appendChild(disBtn);
       }
     }
 
@@ -2238,7 +2313,7 @@
     });
   }
 
-  // ==================== VAMPIRE SURVIVORS 4-CHOICE (CLEAN COLLECTIBLE CARDS) ====================
+  // ==================== VAMPIRE SURVIVORS 4-CHOICE & SLOT SWAP MODAL ====================
   function openStageChoiceModal(lastResult, gainedLife = false) {
     const cfg = Data.SHATEKI_CONFIG;
     const choices = Engine.rollStageChoices(state.run, state.meta, cfg.stageChoiceCount);
@@ -2246,16 +2321,21 @@
       state.meta.points += cfg.stageSkipPt;
       saveMeta();
       showToast(`全最大Lv！+${cfg.stageSkipPt}PT`);
-      prepareRound(state.run.round + 1, true);
+      prepareRound(state.run.round + 1, false, { resetStage: true });
       return;
     }
 
     state.phase = 'choosing';
     state.stageChoices = choices;
+    const rewardPt = lastResult.shatekiPtEarned || lastResult.pointsEarned || 0;
     $('vs-clear-badge').textContent = gainedLife
-      ? `CLEAR! +${lastResult.pointsEarned}PT ＆ ♥1UP!`
-      : `CLEAR! +${lastResult.pointsEarned}PT`;
+      ? `STAGE ${state.run.round} CLEAR! +${rewardPt}PT ＆ ♥1UP!`
+      : `STAGE ${state.run.round} CLEAR! +${rewardPt}PT`;
     $('btn-vs-skip').textContent = `⏭ スキップ (+${cfg.stageSkipPt}PT)`;
+
+    const usedSlots = Engine.getRunUsedSlots(state.run);
+    const capSlots = Engine.getRunSlotCapacity(state.run);
+    $('vs-slot-pill').textContent = `スロット ${usedSlots}/${capSlots}枠（R:1 / SR:2 / SSR:3 / UR:4・超過時は入替可）`;
 
     // Live 5-color build progress strip so player knows which color completes Resonance!
     const archInfo = Engine.getActiveArchetypes(state.run);
@@ -2274,7 +2354,9 @@
       const p = c.part;
       const rar = Data.RARITY[p.rarity];
       const arch = Data.ARCHETYPES[p.archetype] || Data.ARCHETYPES.early;
-      const lvLabel = c.isNew ? 'NEW' : `Lv.${c.nextLv}`;
+      const cost = Engine.getCardSlotCost(p);
+      const needsSwap = !Engine.canFitCardInRun(state.run, p.id);
+      const lvLabel = c.isNew ? `NEW·${cost}枠` : `Lv.${c.nextLv}(0枠)`;
       const curArchCnt = archInfo.counts[p.archetype] || 0;
       const triggersResonance = c.isNew && curArchCnt === arch.resonanceThreshold - 1;
 
@@ -2285,10 +2367,10 @@
       card.innerHTML = `
         <div class="mtg-head">
           <span class="mtg-name">${p.name}</span>
-          <span class="mtg-mana">${arch.mana}<span style="color:${rar.color};">${rar.label}</span></span>
+          <span class="mtg-mana">${arch.mana}<span style="color:${rar.color};">${rar.label}</span><span class="slot-cost-pip">${cost}枠</span></span>
         </div>
         <div class="mtg-art mtg-art--lg">
-          ${triggersResonance ? '<span class="mtg-syn-ribbon">✨共鳴発動!</span>' : ''}
+          ${triggersResonance ? '<span class="mtg-syn-ribbon">✨共鳴発動!</span>' : needsSwap ? '<span class="mtg-syn-ribbon" style="background:rgba(251,113,133,0.92);color:#fff;">🔄入替必要</span>' : ''}
           <button class="card-zoom-btn" type="button" title="拡大して詳細を見る">🔍</button>
           ${cardSpriteHtml(p, 'px-icon-lg')}
         </div>
@@ -2305,7 +2387,7 @@
           <span class="mtg-scroll-hint" aria-hidden="true">↕ スライド</span>
         </div>
         <div class="mtg-footer">
-          <span class="mtg-no">${p.cardNo}</span>
+          <span class="mtg-no">${needsSwap ? '🔄 枠入替' : p.cardNo}</span>
           <span class="mtg-pt-box">${p.statBadge(c.nextLv)}</span>
         </div>
       `;
@@ -2342,25 +2424,139 @@
 
   function pickStageChoice(partId) {
     if (state.phase !== 'choosing') return;
-    const applied = Engine.applyStageChoice(state.run, partId);
-    $('stage-choice-modal').classList.remove('is-open');
-    if (applied) {
-      Audio.playCoin();
-      const rar = Data.RARITY[applied.part.rarity];
-      FX.burst(window.innerWidth / 2, window.innerHeight / 2, rar.color, 26, 260);
+    if (!Engine.canFitCardInRun(state.run, partId)) {
+      openSwapModal(partId);
+      return;
     }
-    prepareRound(state.run.round + 1, false);
+    const applied = Engine.applyStageChoice(state.run, partId);
+    if (!applied || !applied.ok) {
+      openSwapModal(partId);
+      return;
+    }
+    $('stage-choice-modal').classList.remove('is-open');
+    Audio.playCoin();
+    const rar = Data.RARITY[applied.part.rarity];
+    FX.burst(window.innerWidth / 2, window.innerHeight / 2, rar.color, 26, 260);
+    prepareRound(state.run.round + 1, false, { resetStage: true });
+  }
+
+  function openSwapModal(partId) {
+    const part = Data.PART_MAP[partId];
+    if (!part || !state.run) return;
+    state.pendingSwapPartId = partId;
+    state.pendingSwapDiscards = new Set();
+    Audio.playUiClick();
+    renderSwapModal();
+    $('swap-modal').classList.add('is-open');
+  }
+
+  function closeSwapModal() {
+    state.pendingSwapPartId = null;
+    state.pendingSwapDiscards = new Set();
+    $('swap-modal').classList.remove('is-open');
+  }
+
+  function renderSwapModal() {
+    const run = state.run;
+    const incoming = Data.PART_MAP[state.pendingSwapPartId];
+    if (!run || !incoming) return;
+
+    const rar = Data.RARITY[incoming.rarity];
+    const inCost = Engine.getCardSlotCost(incoming);
+    const used = Engine.getRunUsedSlots(run);
+    const cap = Engine.getRunSlotCapacity(run);
+    const freed = Array.from(state.pendingSwapDiscards).reduce((sum, id) => sum + Engine.getCardSlotCost(id), 0);
+    const afterUsed = used - freed + inCost;
+    const shortfall = Math.max(0, afterUsed - cap);
+
+    $('swap-incoming-info').innerHTML = `
+      ${cardSpriteHtml(incoming, 'px-icon-sm')}
+      <div style="min-width:0;flex:1;">
+        <div style="font-size:12px;font-weight:700;color:#fff;">
+          獲得：${incoming.name}
+          <span style="color:${rar.color};font-family:var(--mono);font-size:10px;">[${incoming.rarity}·${inCost}枠]</span>
+        </div>
+        <div style="font-size:10px;color:#cbd5e1;">${incoming.mainEffect(1)}</div>
+      </div>
+    `;
+
+    const statusEl = $('swap-status-text');
+    statusEl.classList.toggle('is-ready', shortfall === 0);
+    statusEl.textContent =
+      shortfall === 0
+        ? `✓ 入れ替えOK！（入替後 ${afterUsed}/${cap}枠）`
+        : `あと ${shortfall}枠 空けてください（現在 ${used}/${cap}枠 ＋ 獲得 ${inCost}枠 ／ 解除済 -${freed}枠）`;
+
+    $('btn-confirm-swap').disabled = shortfall > 0;
+
+    const initIds = Array.isArray(run.initialPartIds) ? run.initialPartIds : [];
+    const listEl = $('swap-current-list');
+    listEl.innerHTML = '';
+
+    const entries = Object.entries(run.parts).filter(([, lv]) => lv > 0);
+    for (const [id, lv] of entries) {
+      const p = Data.PART_MAP[id];
+      if (!p) continue;
+      const pRar = Data.RARITY[p.rarity];
+      const pCost = Engine.getCardSlotCost(p);
+      const isInit = initIds.includes(id);
+      const selected = state.pendingSwapDiscards.has(id);
+
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = `swap-item${selected ? ' is-selected' : ''}`;
+      item.innerHTML = `
+        ${cardSpriteHtml(p, 'px-icon-sm')}
+        <div class="swap-item-info">
+          <div class="swap-item-title">
+            <span class="swap-origin-tag${isInit ? ' is-init' : ''}">${isInit ? '初期' : '道中'}</span>
+            <span>${p.name}</span>
+            <span style="color:${pRar.color};font-family:var(--mono);font-size:10px;">[${p.rarity}·Lv.${lv}]</span>
+          </div>
+          <div class="swap-item-sub">${p.mainEffect(Engine.getPartEffectivePower(run, id))}</div>
+        </div>
+        <span class="swap-item-cost">${selected ? `✕ -${pCost}枠` : `${pCost}枠`}</span>
+      `;
+      item.addEventListener('click', () => {
+        Audio.playUiClick();
+        if (state.pendingSwapDiscards.has(id)) state.pendingSwapDiscards.delete(id);
+        else state.pendingSwapDiscards.add(id);
+        renderSwapModal();
+      });
+      listEl.appendChild(item);
+    }
+  }
+
+  function confirmSwapModal() {
+    if (state.phase !== 'choosing' || !state.pendingSwapPartId) return;
+    const res = Engine.replaceRunCardsAndApply(
+      state.run,
+      Array.from(state.pendingSwapDiscards),
+      state.pendingSwapPartId
+    );
+    if (!res || !res.ok) {
+      showToast('空き枠が足りません！さらにカードを選んで外してください');
+      return;
+    }
+    const rar = Data.RARITY[res.part.rarity];
+    closeSwapModal();
+    $('stage-choice-modal').classList.remove('is-open');
+    Audio.playCoin();
+    FX.burst(window.innerWidth / 2, window.innerHeight / 2, rar.color, 28, 260);
+    showToast(`🔄 ${res.part.name} と入れ替え完了！`);
+    prepareRound(state.run.round + 1, false, { resetStage: true });
   }
 
   function skipStageChoice() {
     if (state.phase !== 'choosing') return;
+    closeSwapModal();
     $('stage-choice-modal').classList.remove('is-open');
     const bonus = Data.SHATEKI_CONFIG.stageSkipPt;
     state.meta.points += bonus;
     state.run.runPointsEarned += bonus;
     saveMeta();
     Audio.playCoin();
-    prepareRound(state.run.round + 1, false);
+    prepareRound(state.run.round + 1, false, { resetStage: true });
   }
 
   // ==================== ACTIVE TOOLS & STOPWATCH LOOP ====================
@@ -2614,14 +2810,12 @@
     const bEl = $('breakdown-chips');
     bEl.innerHTML = '';
 
-    if (res.success) {
-      const lifeUpdate = Engine.applyLifeOnClear(run);
+    const stageRes = Engine.applyStageAttempt(run, res);
 
-      run.runPointsEarned += res.pointsEarned;
-      meta.points += res.pointsEarned;
+    if (res.success) {
       meta.freeTickets += res.freeTicketsEarned;
       if (res.bonusBallsEarned > 0) meta.balls = (meta.balls || 0) + res.bonusBallsEarned;
-      if (res.pointsEarned > run.stats.bestSinglePt) run.stats.bestSinglePt = res.pointsEarned;
+      if (res.stagePointsEarned > run.stats.bestSinglePt) run.stats.bestSinglePt = res.stagePointsEarned;
 
       if (res.wasBlinded) {
         run.stats.blindStreak = (run.stats.blindStreak || 0) + 1;
@@ -2630,9 +2824,12 @@
         run.stats.blindStreak = 0;
       }
 
+      if (stageRes.shatekiPtEarned > 0) {
+        run.runPointsEarned += stageRes.shatekiPtEarned;
+        meta.points += stageRes.shatekiPtEarned;
+      }
       if (run.maxStreak > (meta.bestStreak || 0)) meta.bestStreak = run.maxStreak;
 
-      // Unlock streak/precision/blind milestones IMMEDIATELY on clear (not only on Game Over)!
       const midUnlocked = Engine.evaluateUnlocks(run, meta);
       if (midUnlocked.length > 0) {
         if (!Array.isArray(run.runUnlockedMilestones)) run.runUnlockedMilestones = [];
@@ -2644,105 +2841,147 @@
       Audio.playGrade(res.grade === 'SAFE' ? 'GOOD' : res.grade);
       Audio.playCoin();
 
-      if (lifeUpdate.gainedLife) {
+      if (stageRes.gainedLife) {
         setTimeout(() => Audio.playOneUp(), 140);
         impulseAllCharms(420);
         FX.burst(cx, cy, '#ff4d6d', 36, 320);
         FX.spawnFloatText($('chrono-panel'), '♥ 1UP!', '#ff4d6d', true);
+      } else if (stageRes.outcome === 'victory') {
+        setTimeout(() => Audio.playOneUp(), 140);
+        impulseAllCharms(520);
+        FX.burst(cx, cy, '#ffb800', 60, 380);
+        FX.shake($('app-shell'), 'heavy');
+        FX.spawnFloatText($('chrono-panel'), '🏆 全10ステージ制覇!', '#ffb800', true);
       } else if (res.grade === 'JUST') {
         impulseAllCharms(460);
         FX.burst(cx, cy, '#ffb800', 46, 350);
         FX.shake($('app-shell'), 'heavy');
+        FX.spawnFloatText($('chrono-panel'), `+${res.stagePointsEarned}点 (×${res.comboDoublingMult})`, '#ffb800', true);
       } else if (res.grade === 'PERFECT') {
         impulseAllCharms(260);
         FX.burst(cx, cy, '#00e5ff', 28, 280);
+        FX.spawnFloatText($('chrono-panel'), `+${res.stagePointsEarned}点 (×${res.comboDoublingMult})`, '#00e5ff', false);
       } else {
         FX.burst(cx, cy, '#00e68a', 18, 220);
+        FX.spawnFloatText($('chrono-panel'), `+${res.stagePointsEarned}点 (×${res.comboDoublingMult})`, '#00e68a', false);
       }
 
-      if (!lifeUpdate.gainedLife) {
-        FX.spawnFloatText($('chrono-panel'), `+${res.pointsEarned} PT`, '#ffb800', res.grade === 'JUST');
+      const chips = [
+        `<span class="b-chip" style="border-color:#ffb800;color:#ffb800;">+${res.stagePointsEarned}点${
+          res.comboDoublingMult > 1 ? ` (×${res.comboDoublingMult}倍)` : ''
+        }</span>`,
+      ];
+      if (stageRes.outcome === 'victory') {
+        chips.push(`<span class="b-chip b-chip--grade">🏆 制覇 +${stageRes.shatekiPtEarned}PT</span>`);
+      } else if (stageRes.outcome === 'stage_clear') {
+        chips.push(`<span class="b-chip b-chip--grade">CLEAR! +${stageRes.shatekiPtEarned}PT</span>`);
+      } else if (stageRes.outcome === 'game_over') {
+        chips.push(`<span class="b-chip b-chip--skill">💔 ノルマ未達 (${stageRes.stageScore}/${stageRes.stageQuota})</span>`);
       }
-
-      const chips = [`<span class="b-chip" style="border-color:#ffb800;color:#ffb800;">+${res.pointsEarned}PT</span>`];
       if (res.magnetApplied > 0) chips.push(`<span class="b-chip b-chip--relic">🧲補正 ${res.magnetApplied.toFixed(2)}s</span>`);
       const synNow = Engine.getActiveArchetypes(run);
       if (synNow.active.length > 0) {
         const a0 = synNow.active[0];
         chips.push(`<span class="b-chip b-chip--grade">${a0.mana}${a0.resonanceName}</span>`);
       }
-      if (lifeUpdate.gainedLife) chips.push(`<span class="b-chip b-chip--skill">♥ 1UP!</span>`);
-      if (res.bonusBallsEarned > 0) chips.push(`<span class="b-chip b-chip--split">⚪玉+1</span>`);
-      if (res.freeTicketsEarned > 0) chips.push(`<span class="b-chip b-chip--split">🎟無料券+1</span>`);
+      if (stageRes.gainedLife) chips.push(`<span class="b-chip b-chip--skill">♥ 1UP!</span>`);
+      if (res.bonusBallsEarned > 0) chips.push(`<span class="b-chip b-chip--split">⚪玉+${res.bonusBallsEarned}</span>`);
+      if (res.freeTicketsEarned > 0) chips.push(`<span class="b-chip b-chip--split">🎟無料券+${res.freeTicketsEarned}</span>`);
       bEl.innerHTML = chips.join('');
 
       renderTopHud();
+      renderQuotaStrip();
       renderOwnedParts($('parts-grid'), res.triggeredParts);
       renderControls();
 
-      setTimeout(() => {
-        if (state.screen === 'play' && state.phase === 'cooldown') {
-          openStageChoiceModal(res, lifeUpdate.gainedLife);
-        }
-      }, 650);
+      if (stageRes.outcome === 'victory') {
+        state.phase = 'over';
+        setTimeout(() => {
+          showSummary(res, { victory: true });
+        }, 950);
+      } else if (stageRes.outcome === 'stage_clear') {
+        setTimeout(() => {
+          if (state.screen === 'play' && state.phase === 'cooldown') {
+            openStageChoiceModal(
+              { ...res, shatekiPtEarned: stageRes.shatekiPtEarned, stageScore: stageRes.stageScore, stageQuota: stageRes.stageQuota },
+              stageRes.gainedLife
+            );
+          }
+        }, 680);
+      } else if (stageRes.outcome === 'next_try') {
+        setTimeout(() => {
+          if (state.screen === 'play' && state.phase === 'cooldown') {
+            prepareRound(run.round, true, { resetStage: false });
+          }
+        }, 640);
+      } else {
+        state.phase = 'over';
+        Audio.playGrade('MISS');
+        setTimeout(() => {
+          showSummary(res, { victory: false });
+        }, 880);
+      }
     } else {
-      const missRes = Engine.applyLifeOnMiss(run);
       saveMeta();
 
-      if (missRes.usedRewind) {
+      if (stageRes.outcome === 'rewind') {
         Audio.playRewind();
         impulseAllCharms(-340);
         FX.burst(cx, cy, '#00e5ff', 28, 250);
         FX.shake($('chrono-panel'), 'light');
         FX.spawnFloatText($('chrono-panel'), '🩵 やり直し!', '#00e5ff', false);
-        bEl.innerHTML = `<span class="b-chip b-chip--split">🩵 水色♥発動！連続維持でやり直し</span>`;
+        bEl.innerHTML = `<span class="b-chip b-chip--split">🩵 水色♥発動！回数＆倍々キープでやり直し</span>`;
 
         renderTopHud();
+        renderQuotaStrip();
         renderWatchAppearance();
         renderOwnedParts($('parts-grid'), ['ast_rewind']);
         renderControls();
 
         setTimeout(() => {
           if (state.screen === 'play' && state.phase === 'cooldown') {
-            prepareRound(run.round, true);
+            prepareRound(run.round, true, { resetStage: false });
           }
         }, 700);
-      } else if (!missRes.gameOver) {
+      } else if (stageRes.outcome === 'miss_continue') {
         Audio.playLifeLost();
         impulseAllCharms(-360);
         FX.burst(cx, cy, '#ff3355', 22, 220);
         FX.shake($('chrono-panel'), 'light');
-        FX.spawnFloatText($('chrono-panel'), '-1 ♥', '#ff3355', false);
-        bEl.innerHTML = `<span class="b-chip b-chip--skill">💔 残機あと ♥${missRes.lives}</span>`;
+        FX.spawnFloatText($('chrono-panel'), '0点・倍々リセット', '#ff3355', false);
+        bEl.innerHTML = `<span class="b-chip b-chip--skill">💔 0点・倍々リセット ／ 残${stageRes.stageTriesLeft}回</span>`;
 
         renderTopHud();
+        renderQuotaStrip();
         renderControls();
 
         setTimeout(() => {
           if (state.screen === 'play' && state.phase === 'cooldown') {
-            prepareRound(run.round, true);
+            prepareRound(run.round, true, { resetStage: false });
           }
-        }, 780);
+        }, 760);
       } else {
         state.phase = 'over';
         Audio.playGrade('MISS');
         impulseAllCharms(-460);
         FX.burst(cx, cy, '#ff3355', 34, 250);
         FX.shake($('app-shell'), 'heavy');
-        bEl.innerHTML = `<span class="b-chip b-chip--skill">💔 残機0</span>`;
+        bEl.innerHTML = `<span class="b-chip b-chip--skill">💔 ノルマ未達 (${stageRes.stageScore}/${stageRes.stageQuota}点)</span>`;
         renderTopHud();
+        renderQuotaStrip();
         renderControls();
 
         setTimeout(() => {
-          showSummary(res);
+          showSummary(res, { victory: false });
         }, 880);
       }
     }
   }
 
   // ==================== SUMMARY & RESULT UNLOCKS ====================
-  function showSummary(lastMiss) {
+  function showSummary(lastAttempt, { victory = false } = {}) {
     cancelStopwatchLoop();
+    closeSwapModal();
     $('stage-choice-modal').classList.remove('is-open');
     const run = state.run;
     const meta = state.meta;
@@ -2758,12 +2997,20 @@
     const avgErrMs =
       run.stats.attempts > 0 ? Math.round((run.stats.totalAbsError / run.stats.attempts) * 1000) : 0;
 
-    $('summary-kicker').textContent = isNewRecord ? '🏆 自己ベスト更新！' : 'GAME OVER';
-    $('summary-kicker').style.color = isNewRecord ? '#ffb800' : '#ff3355';
-    $('summary-title').textContent = `最大 ${bestInRun} 連続`;
-    $('summary-sub').textContent = `STAGE ${run.round} ／ 目標 ${state.roundConfig.target.toFixed(2)}秒 → ${Engine.formatTime(
-      lastMiss.effectiveTime
-    )}秒`;
+    if (victory || run.victory) {
+      Audio.playOneUp();
+      $('summary-kicker').textContent = '🏆 CONGRATULATIONS!';
+      $('summary-kicker').style.color = '#ffb800';
+      $('summary-title').textContent = '全10ステージ完全制覇！';
+      $('summary-sub').textContent = `STAGE 10 CLEAR (${run.stageScore}/${run.stageQuota}点) ／ 累計 ${run.totalScoreEarned || 0}点`;
+    } else {
+      $('summary-kicker').textContent = isNewRecord ? '🏆 自己ベスト更新！' : 'GAME OVER';
+      $('summary-kicker').style.color = isNewRecord ? '#ffb800' : '#ff3355';
+      $('summary-title').textContent = `STAGE ${run.round}/${run.maxStages || 10} で終了`;
+      $('summary-sub').textContent = `スコア ${run.stageScore || 0}/${run.stageQuota || 100}点（目標 ${state.roundConfig.target.toFixed(
+        2
+      )}秒 → ${Engine.formatTime(lastAttempt.effectiveTime)}秒）`;
+    }
 
     const unlockBox = $('summary-unlocks');
     const unlockList = $('summary-unlock-list');
@@ -2792,9 +3039,9 @@
     }
 
     $('summary-stats').innerHTML = `
-      <div class="sum-stat"><span class="sum-stat-label">クリア数</span><span class="sum-stat-val">${run.stagesCleared}</span></div>
+      <div class="sum-stat"><span class="sum-stat-label">クリア数</span><span class="sum-stat-val">${run.stagesCleared}/${run.maxStages || 10}</span></div>
       <div class="sum-stat"><span class="sum-stat-label">獲得PT</span><span class="sum-stat-val" style="color:var(--amber)">+${run.runPointsEarned}</span></div>
-      <div class="sum-stat"><span class="sum-stat-label">保有PT</span><span class="sum-stat-val" style="color:var(--cyan)">${meta.points}</span></div>
+      <div class="sum-stat"><span class="sum-stat-label">累計スコア</span><span class="sum-stat-val" style="color:var(--cyan)">${run.totalScoreEarned || 0}</span></div>
       <div class="sum-stat"><span class="sum-stat-label">平均ズレ</span><span class="sum-stat-val" style="color:var(--mint)">${avgErrMs}ms</span></div>
     `;
 
@@ -3110,6 +3357,12 @@
       activateSlowmo();
     });
     $('btn-vs-skip').addEventListener('click', skipStageChoice);
+    $('btn-confirm-swap').addEventListener('click', confirmSwapModal);
+    $('btn-cancel-swap').addEventListener('click', closeSwapModal);
+    $('btn-back-swap').addEventListener('click', closeSwapModal);
+    $('swap-modal').addEventListener('click', (e) => {
+      if (e.target === $('swap-modal')) closeSwapModal();
+    });
 
     $('btn-open-owned').addEventListener('click', () => {
       Audio.playUiClick();
@@ -3139,6 +3392,7 @@
     });
     $('btn-home').addEventListener('click', () => {
       cancelStopwatchLoop();
+      closeSwapModal();
       $('stage-choice-modal').classList.remove('is-open');
       switchScreen('title');
     });
@@ -3192,6 +3446,10 @@
 
       if ($('closeup-modal').classList.contains('is-open')) {
         if (e.code === 'Escape') closeCloseupModal();
+        return;
+      }
+      if ($('swap-modal').classList.contains('is-open')) {
+        if (e.code === 'Escape') closeSwapModal();
         return;
       }
       if ($('stats-modal').classList.contains('is-open')) {

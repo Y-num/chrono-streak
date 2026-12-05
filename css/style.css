@@ -4868,3 +4868,191 @@ button {
   font-size: 9.5px;
   cursor: pointer;
 }
+
+/* ==================== 10-STAGE POINT QUOTA BAR & SLOT COST SYSTEM ==================== */
+.quota-strip {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 5px 9px;
+  background: #0b0e18;
+  border: 2px solid var(--border-strong);
+  border-radius: 3px;
+}
+
+.quota-strip.is-cleared {
+  border-color: var(--mint);
+  box-shadow: 0 0 12px rgba(0, 230, 138, 0.35);
+}
+
+.quota-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.quota-score-text {
+  font-family: var(--mono);
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+
+.quota-score-text strong {
+  color: var(--amber);
+  font-size: 13px;
+}
+
+.quota-combo-badge {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  background: rgba(255, 184, 0, 0.16);
+  border: 1px solid var(--amber);
+  color: #fde047;
+  white-space: nowrap;
+}
+
+.quota-combo-badge.is-hot {
+  background: rgba(255, 51, 85, 0.28);
+  border-color: #fb7185;
+  color: #fecdd3;
+  box-shadow: 0 0 8px rgba(255, 51, 85, 0.45);
+}
+
+.quota-tries-text {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: #a5f3fc;
+  white-space: nowrap;
+}
+
+.quota-bar-track {
+  height: 8px;
+  background: #14192b;
+  border: 1px solid var(--border-strong);
+  overflow: hidden;
+}
+
+.quota-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #f59e0b 0%, #fde047 65%, #00e68a 100%);
+  transition: width 0.25s ease;
+}
+
+.vs-slot-pill {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  padding: 2px 8px;
+  background: rgba(0, 229, 255, 0.14);
+  border: 1px solid rgba(0, 229, 255, 0.55);
+  color: #a5f3fc;
+}
+
+.slot-cost-pip {
+  font-family: var(--mono);
+  font-size: 8.5px;
+  padding: 0 4px;
+  background: rgba(9, 11, 18, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  color: #fde68a;
+  white-space: nowrap;
+}
+
+/* Slot Swap Modal */
+.swap-backdrop {
+  z-index: 162 !important;
+}
+
+.swap-modal-card {
+  max-width: 440px;
+  gap: 8px;
+}
+
+.swap-incoming-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  background: rgba(255, 184, 0, 0.14);
+  border: 2px solid var(--amber);
+  font-size: 11.5px;
+}
+
+.swap-status-bar {
+  font-size: 11px;
+  color: #a5f3fc;
+  text-align: center;
+  padding: 4px 8px;
+  background: #0b0e18;
+  border: 1px solid var(--border);
+}
+
+.swap-status-bar.is-ready {
+  border-color: var(--mint);
+  color: #86efac;
+  background: rgba(0, 230, 138, 0.12);
+}
+
+.swap-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 44dvh;
+  overflow-y: auto;
+}
+
+.swap-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--bg-panel-2);
+  border: 2px solid var(--border);
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  color: #f8fafc;
+}
+
+.swap-item.is-selected {
+  border-color: #fb7185;
+  background: rgba(255, 51, 85, 0.2);
+}
+
+.swap-origin-tag {
+  font-size: 9px;
+  padding: 1px 4px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: #cbd5e1;
+}
+
+@media (max-width: 880px) {
+  .quota-strip {
+    padding: 4px 7px;
+    gap: 2px;
+  }
+  .quota-top-row {
+    font-size: 9.5px;
+    gap: 4px;
+  }
+  .quota-score-text strong {
+    font-size: 11.5px;
+  }
+  .quota-combo-badge,
+  .quota-tries-text {
+    font-size: 9px;
+  }
+  .quota-bar-track {
+    height: 6px;
+  }
+  /* Keep stopwatch comfortably sized with the slim quota strip inside 100dvh */
+  .dial-frame {
+    width: clamp(188px, 33dvh, 252px) !important;
+    height: clamp(188px, 33dvh, 252px) !important;
+  }
+}

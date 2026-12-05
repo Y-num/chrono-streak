@@ -197,7 +197,7 @@
     }
 
     const r = roundConfig.round || 1;
-    const phaseKey = r <= 4 ? 'early' : r <= 10 ? 'mid' : 'late';
+    const phaseKey = r <= 3 ? 'early' : r <= 7 ? 'mid' : 'late';
     an.byPhase[phaseKey].attempts += 1;
     if (isMiss) an.byPhase[phaseKey].misses += 1;
     if (roundConfig.isTrial) {
@@ -251,9 +251,9 @@
     }
 
     const phaseMeta = [
-      { id: 'early', label: '🟢 序盤(S1〜4)' },
-      { id: 'mid', label: '🔵 中盤(S5〜10)' },
-      { id: 'late', label: '🟣 終盤(S11〜)' },
+      { id: 'early', label: '🟢 序盤(S1〜3)' },
+      { id: 'mid', label: '🔵 中盤(S4〜7)' },
+      { id: 'late', label: '🟣 終盤(S8〜10)' },
       { id: 'trial', label: '⚡ ギミック戦' },
     ];
     const phaseRows = phaseMeta.map((pm) => {
@@ -342,6 +342,7 @@
       deckSlots: [
         { partId: null, sleeve: null },
         { partId: null, sleeve: null },
+        { partId: null, sleeve: null },
       ],
       starterDeck: [],
       charmBox: [],
@@ -354,15 +355,79 @@
     };
   }
 
+  function getCardSlotCost(partOrId) {
+    const part = typeof partOrId === 'string' ? Data.PART_MAP[partOrId] : partOrId;
+    if (!part) return 1;
+    return (Data.CARD_SLOT_COST && Data.CARD_SLOT_COST[part.rarity]) || 1;
+  }
+
+  function isStarterUsingUrCharmSlot(meta) {
+    if (!meta || !Array.isArray(meta.deckSlots)) return false;
+    return meta.deckSlots.some((s) => s && s.partId && Data.PART_MAP[s.partId] && Data.PART_MAP[s.partId].rarity === 'UR');
+  }
+
+  function getMaxEquippedCharms(meta) {
+    const base = Data.SHATEKI_CONFIG.maxEquippedCharms || 2;
+    return Math.max(0, base - (isStarterUsingUrCharmSlot(meta) ? 1 : 0));
+  }
+
   function getStarterSlotLimit(meta) {
-    let slots = Data.SHATEKI_CONFIG.baseStarterSlots || 2;
-    if (!meta || !Array.isArray(meta.unlockedMilestones)) return slots;
-    for (const m of Data.UNLOCK_MILESTONES) {
-      if (m.starterSlots && meta.unlockedMilestones.includes(m.id)) {
-        slots = Math.max(slots, m.starterSlots);
+    const base = Data.SHATEKI_CONFIG.baseStarterSlots || 3;
+    return isStarterUsingUrCharmSlot(meta) ? base + 1 : base;
+  }
+
+  function getUsedStarterSlotCost(meta) {
+    if (!meta || !Array.isArray(meta.deckSlots)) return 0;
+    let sum = 0;
+    for (const s of meta.deckSlots) {
+      if (s && s.partId && Data.PART_MAP[s.partId]) {
+        sum += getCardSlotCost(s.partId);
       }
     }
-    return slots;
+    return sum;
+  }
+
+  function getStageQuota(stageNum) {
+    const list = Data.STAGE_QUOTAS || [100, 220, 380, 600, 900, 1250, 1650, 2100, 2600, 3100];
+    const idx = clamp((Number(stageNum) || 1) - 1, 0, list.length - 1);
+    return list[idx];
+  }
+
+  function computeTopScoredSum(scores, cap = Data.SHATEKI_CONFIG.maxScoredStopsPerStage || 5) {
+    if (!Array.isArray(scores) || scores.length === 0) return 0;
+    return [...scores]
+      .sort((a, b) => b - a)
+      .slice(0, cap)
+      .reduce((sum, v) => sum + (Number(v) || 0), 0);
+  }
+
+  function getNextComboMult(run) {
+    const combo = (run && run.stageCombo) || 0;
+    return Math.pow(2, Math.min(4, Math.max(0, combo)));
+  }
+
+  function getRunSlotCapacity(run) {
+    if (!run) return (Data.SHATEKI_CONFIG.baseStarterSlots || 3) + (Data.SHATEKI_CONFIG.runBonusSlots || 3);
+    if (run.slotCapacity) return run.slotCapacity;
+    const startBase = Data.SHATEKI_CONFIG.baseStarterSlots || 3;
+    const bonus = Data.SHATEKI_CONFIG.runBonusSlots || 3;
+    return (run.urCharmPledged ? startBase + 1 : startBase) + bonus;
+  }
+
+  function getRunUsedSlots(run) {
+    if (!run || !run.parts) return 0;
+    let sum = 0;
+    for (const [id, lv] of Object.entries(run.parts)) {
+      if (lv > 0 && Data.PART_MAP[id]) sum += getCardSlotCost(id);
+    }
+    return sum;
+  }
+
+  function canFitCardInRun(run, partId) {
+    if (!run || !Data.PART_MAP[partId]) return false;
+    // Leveling up an already-equipped card costs 0 extra slots!
+    if (getPartLevel(run, partId) > 0) return true;
+    return getRunUsedSlots(run) + getCardSlotCost(partId) <= getRunSlotCapacity(run);
   }
 
   function getInitialLivesForMeta(meta) {
@@ -426,13 +491,12 @@
 
   function canCarryInStarterDeck(partOrId) {
     const part = typeof partOrId === 'string' ? Data.PART_MAP[partOrId] : partOrId;
-    if (!part) return false;
-    return part.rarity !== 'SSR' && part.rarity !== 'UR';
+    return Boolean(part);
   }
 
   function getStockDraftBoostPct(meta, partOrId) {
     const part = typeof partOrId === 'string' ? Data.PART_MAP[partOrId] : partOrId;
-    if (!part || canCarryInStarterDeck(part)) return 0;
+    if (!part || (part.rarity !== 'SSR' && part.rarity !== 'UR')) return 0;
     const cnt = getStockCount(meta, part.id);
     return cnt > 0 ? Math.min(180, cnt * 60) : 0;
   }
@@ -454,10 +518,14 @@
   }
 
   function syncStarterDeckWithStock(meta) {
-    const slotLimit = getStarterSlotLimit(meta);
+    const baseCap = Data.SHATEKI_CONFIG.baseStarterSlots || 3; // 3 starter slots (up to 3 card holders)
+    const holderCount = baseCap;
     const unlockedSleeves = getUnlockedSleeveCounts(meta);
     const sleeveUsed = { guard: 0, gold: 0, gold_guard: 0 };
     const cardUsed = {};
+    const equippedCharmsCount = Array.isArray(meta.equippedCharms) ? meta.equippedCharms.length : 0;
+    const maxCharms = Data.SHATEKI_CONFIG.maxEquippedCharms || 2;
+    const canPledgeCharmForUr = equippedCharmsCount < maxCharms;
 
     if (!Array.isArray(meta.deckSlots)) {
       meta.deckSlots = [];
@@ -468,8 +536,11 @@
       }
     }
 
+    let usedCost = 0;
+    let hasUr = false;
     const nextSlots = [];
-    for (let i = 0; i < slotLimit; i++) {
+
+    for (let i = 0; i < holderCount; i++) {
       const raw = meta.deckSlots[i] || { partId: null, sleeve: null };
       let sleeve = raw.sleeve && Data.SLEEVE_TYPES[raw.sleeve] ? raw.sleeve : null;
       if (sleeve) {
@@ -483,10 +554,21 @@
       let partId = raw.partId && Data.PART_MAP[raw.partId] ? raw.partId : null;
       if (partId) {
         const part = Data.PART_MAP[partId];
+        const cost = getCardSlotCost(part);
         const stockAvail = getStockCount(meta, partId);
         const cur = cardUsed[partId] || 0;
-        if (canCarryInStarterDeck(part) && cur < stockAvail && cur < part.maxLv) {
+        let fits = false;
+        if (cur < stockAvail && cur < part.maxLv) {
+          if (part.rarity === 'UR') {
+            fits = !hasUr && usedCost === 0 && canPledgeCharmForUr;
+          } else {
+            fits = !hasUr && usedCost + cost <= baseCap;
+          }
+        }
+        if (fits) {
           cardUsed[partId] = cur + 1;
+          usedCost += cost;
+          if (part.rarity === 'UR') hasUr = true;
         } else {
           partId = null;
         }
@@ -504,11 +586,12 @@
     if (!Array.isArray(meta.charmBox)) meta.charmBox = [];
     if (!Array.isArray(meta.equippedCharms)) meta.equippedCharms = [];
     const byUid = new Map(meta.charmBox.map((c) => [c.uid, c]));
+    const maxCharms = getMaxEquippedCharms(meta);
     const seen = new Set();
     const clean = [];
     for (const eq of meta.equippedCharms) {
       if (!eq || !byUid.has(eq.uid) || seen.has(eq.uid)) continue;
-      if (clean.length >= Data.SHATEKI_CONFIG.maxEquippedCharms) break;
+      if (clean.length >= maxCharms) break;
       seen.add(eq.uid);
       const deg = ((Number(eq.angleDeg) || 0) % 360 + 360) % 360;
       clean.push({ uid: eq.uid, angleDeg: Math.round(deg) });
@@ -601,15 +684,9 @@
 
   function equipStockCardToDeck(meta, partId, preferredSlotIdx = null) {
     syncStarterDeckWithStock(meta);
+    syncEquippedCharms(meta);
     const part = Data.PART_MAP[partId];
     if (!part) return { ok: false, reason: 'invalid' };
-    if (!canCarryInStarterDeck(part)) {
-      return {
-        ok: false,
-        reason: 'rarity_restricted',
-        message: 'SSR・URは持ち込み不可（ラン中4択限定・所持で出現率UP！）',
-      };
-    }
 
     const inStock = getStockCount(meta, partId);
     const equipped = getEquippedCountInDeck(meta, partId);
@@ -618,6 +695,37 @@
     }
     if (equipped >= part.maxLv) {
       return { ok: false, reason: 'max_lv', message: `このカードは最大 Lv.${part.maxLv} まで持ち込めます` };
+    }
+
+    const baseCap = Data.SHATEKI_CONFIG.baseStarterSlots || 3;
+    const cost = getCardSlotCost(part);
+    const usedCost = getUsedStarterSlotCost(meta);
+    const hasUr = isStarterUsingUrCharmSlot(meta);
+
+    if (part.rarity === 'UR') {
+      const maxCharms = Data.SHATEKI_CONFIG.maxEquippedCharms || 2;
+      if ((meta.equippedCharms || []).length >= maxCharms) {
+        return {
+          ok: false,
+          reason: 'need_charm_slot',
+          message: 'UR(4枠)を初期持ち込みするにはチャーム枠を1枠空けてください！',
+        };
+      }
+      if (usedCost > 0) {
+        return {
+          ok: false,
+          reason: 'slots_full',
+          message: 'UR(4枠)をセットするには他の初期カードを解除してください（計4枠必要）',
+        };
+      }
+    } else if (hasUr || usedCost + cost > baseCap) {
+      return {
+        ok: false,
+        reason: 'slots_full',
+        message: hasUr
+          ? 'UR(4枠)で初期枠がいっぱいです'
+          : `初期スロット不足（必要 ${cost}枠 / 残り ${Math.max(0, baseCap - usedCost)}枠）`,
+      };
     }
 
     let targetIdx = -1;
@@ -633,12 +741,12 @@
     }
 
     if (targetIdx === -1) {
-      return { ok: false, reason: 'slots_full', message: `持ち込み枠がいっぱいです（最大${meta.deckSlots.length}枠）` };
+      return { ok: false, reason: 'slots_full', message: '初期スロットがいっぱいです' };
     }
 
     meta.deckSlots[targetIdx].partId = partId;
     syncStarterDeckWithStock(meta);
-    return { ok: true, slotIndex: targetIdx };
+    return { ok: true, slotIndex: targetIdx, usedUrCharmSlot: part.rarity === 'UR' };
   }
 
   function removeDeckSlot(meta, slotIndex) {
@@ -702,10 +810,14 @@
 
   function autoFillStarterDeck(meta, preferredArchetype = null) {
     syncStarterDeckWithStock(meta);
+    syncEquippedCharms(meta);
+    const baseCap = Data.SHATEKI_CONFIG.baseStarterSlots || 3;
+    const canUseUr = (meta.equippedCharms || []).length < (Data.SHATEKI_CONFIG.maxEquippedCharms || 2);
     const order = { UR: 4, SSR: 3, SR: 2, R: 1 };
     const entries = Object.entries(meta.stock || {})
-      .filter(([id, cnt]) => Data.PART_MAP[id] && cnt > 0 && canCarryInStarterDeck(Data.PART_MAP[id]))
-      .map(([id, cnt]) => ({ part: Data.PART_MAP[id], cnt }))
+      .filter(([id, cnt]) => Data.PART_MAP[id] && cnt > 0)
+      .map(([id, cnt]) => ({ part: Data.PART_MAP[id], cnt, cost: getCardSlotCost(id) }))
+      .filter((e) => (e.part.rarity === 'UR' ? canUseUr : true))
       .sort((a, b) => {
         if (preferredArchetype) {
           const am = a.part.archetype === preferredArchetype ? 1 : 0;
@@ -716,8 +828,22 @@
       });
 
     for (const s of meta.deckSlots) s.partId = null;
-    for (let i = 0; i < meta.deckSlots.length && i < entries.length; i++) {
-      meta.deckSlots[i].partId = entries[i].part.id;
+    let used = 0;
+    let slotIdx = 0;
+    for (const e of entries) {
+      if (slotIdx >= meta.deckSlots.length) break;
+      if (e.part.rarity === 'UR') {
+        if (used === 0 && canUseUr) {
+          meta.deckSlots[slotIdx++].partId = e.part.id;
+          used = 4;
+          break;
+        }
+        continue;
+      }
+      if (used + e.cost <= baseCap) {
+        meta.deckSlots[slotIdx++].partId = e.part.id;
+        used += e.cost;
+      }
     }
     syncStarterDeckWithStock(meta);
     return meta.starterDeck;
@@ -802,8 +928,15 @@
       return { ok: true, equipped: existing };
     }
 
-    if (meta.equippedCharms.length >= Data.SHATEKI_CONFIG.maxEquippedCharms) {
-      return { ok: false, reason: 'full', message: 'チャームは最大2個まで装備できます' };
+    const maxCharms = getMaxEquippedCharms(meta);
+    if (meta.equippedCharms.length >= maxCharms) {
+      return {
+        ok: false,
+        reason: 'full',
+        message: isStarterUsingUrCharmSlot(meta)
+          ? 'UR初期持込でチャーム1枠使用中のため最大1個まで装備できます'
+          : `チャームは最大${maxCharms}個まで装備できます`,
+      };
     }
 
     const defaultAngles = [45, 315];
@@ -900,19 +1033,36 @@
     return newlyUnlocked;
   }
 
+  function initStageState(run, stageNum = 1) {
+    if (!run) return run;
+    const clampedStage = clamp(Number(stageNum) || 1, 1, Data.SHATEKI_CONFIG.maxStages || 10);
+    run.round = clampedStage;
+    run.stageQuota = getStageQuota(clampedStage);
+    run.stageTriesTotal = Math.max(1, run.lives || Data.SHATEKI_CONFIG.initialLives || 3);
+    run.stageTriesUsed = 0;
+    run.stageCombo = 0;
+    run.stageHitScores = [];
+    run.stageScore = 0;
+    run.stageCleared = false;
+    return run;
+  }
+
   // ==================== RUN START ====================
   function createNewRun(meta = null, { consumeDeck = true } = {}) {
     const parts = {};
     const goldParts = {};
     let rewindCharges = 0;
     const carriedIn = [];
+    const initialPartIds = [];
     let guardedCount = 0;
     let goldCount = 0;
     let goldToggleInstruments = 0;
+    let urCharmPledged = false;
 
     if (meta) {
       syncStarterDeckWithStock(meta);
       syncEquippedCharms(meta);
+      urCharmPledged = isStarterUsingUrCharmSlot(meta);
       for (const slot of meta.deckSlots) {
         const pid = slot.partId;
         if (!pid) continue;
@@ -931,6 +1081,7 @@
         if (sleeveDef && !sleeveDef.consumesStock) guardedCount += 1;
 
         parts[pid] = Math.min(part.maxLv, (parts[pid] || 0) + 1);
+        if (!initialPartIds.includes(pid)) initialPartIds.push(pid);
         if (isGold) {
           goldParts[pid] = (goldParts[pid] || 0) + 1;
           goldCount += 1;
@@ -948,9 +1099,14 @@
 
     const baseLives = getInitialLivesForMeta(meta);
     const startLives = Math.min(Data.SHATEKI_CONFIG.maxLives, baseLives + charmBonus.startLife);
+    const slotCapacity =
+      (urCharmPledged ? (Data.SHATEKI_CONFIG.baseStarterSlots || 3) + 1 : Data.SHATEKI_CONFIG.baseStarterSlots || 3) +
+      (Data.SHATEKI_CONFIG.runBonusSlots || 3);
 
-    return {
+    const run = {
       round: 1,
+      maxStages: Data.SHATEKI_CONFIG.maxStages || 10,
+      victory: false,
       lives: startLives,
       initialLives: startLives,
       lifeStreak: 0,
@@ -958,16 +1114,27 @@
       maxStreak: 0,
       stagesCleared: 0,
       runPointsEarned: 0,
+      totalScoreEarned: 0,
       rewindCharges,
       parts,
       goldParts,
       goldToggleInstruments,
       charmBonus,
       carriedIn,
+      initialPartIds,
+      urCharmPledged,
+      slotCapacity,
       guardedCount,
       goldCount,
       stagePicks: 0,
       runUnlockedMilestones: [],
+      stageQuota: getStageQuota(1),
+      stageTriesTotal: startLives,
+      stageTriesUsed: 0,
+      stageCombo: 0,
+      stageHitScores: [],
+      stageScore: 0,
+      stageCleared: false,
       stats: {
         attempts: 0,
         totalAbsError: 0,
@@ -979,6 +1146,130 @@
         blindStreak: 0,
         maxBlindStreak: 0,
       },
+    };
+    return initStageState(run, 1);
+  }
+
+  function applyStageAttempt(run, res) {
+    const maxScored = Data.SHATEKI_CONFIG.maxScoredStopsPerStage || 5;
+    const maxStages = run.maxStages || Data.SHATEKI_CONFIG.maxStages || 10;
+
+    if (res.success) {
+      run.stageTriesUsed = (run.stageTriesUsed || 0) + 1;
+      run.stageCombo = (run.stageCombo || 0) + 1;
+      if (!Array.isArray(run.stageHitScores)) run.stageHitScores = [];
+      const stopPts = res.stagePointsEarned || res.pointsEarned || 0;
+      run.stageHitScores.push(stopPts);
+      run.stageScore = computeTopScoredSum(run.stageHitScores, maxScored);
+      run.totalScoreEarned = (run.totalScoreEarned || 0) + stopPts;
+
+      // Every 3 consecutive hits grants +1♥ (which also expands max tries!)
+      run.lifeStreak = (run.lifeStreak || 0) + 1;
+      let gainedLife = false;
+      const req = Data.SHATEKI_CONFIG.streakForExtraLife || 3;
+      if (run.lifeStreak >= req) {
+        run.lifeStreak = 0;
+        if (run.lives < Data.SHATEKI_CONFIG.maxLives) {
+          run.lives += 1;
+          run.stageTriesTotal = Math.max(run.stageTriesTotal, run.lives);
+          run.stats.livesGained = (run.stats.livesGained || 0) + 1;
+          gainedLife = true;
+        }
+      }
+
+      if (run.stageScore >= run.stageQuota) {
+        run.stageCleared = true;
+        run.stagesCleared = (run.stagesCleared || 0) + 1;
+        run.streak = (run.streak || 0) + 1;
+        if (run.streak > (run.maxStreak || 0)) run.maxStreak = run.streak;
+
+        const remainingTries = Math.max(0, run.stageTriesTotal - run.stageTriesUsed);
+        const isVictory = run.round >= maxStages;
+        if (isVictory) run.victory = true;
+
+        // Convert stage clear & leftover tries into Shateki meta PT!
+        const shatekiPtEarned = Math.round(
+          28 + run.round * 10 + remainingTries * 12 + Math.min(220, run.stageScore * 0.05) + (isVictory ? 300 : 0)
+        );
+        return {
+          outcome: isVictory ? 'victory' : 'stage_clear',
+          gainedLife,
+          shatekiPtEarned,
+          remainingTries,
+          stageScore: run.stageScore,
+          stageQuota: run.stageQuota,
+          stageTriesLeft: remainingTries,
+          scoredCount: Math.min(maxScored, run.stageHitScores.length),
+        };
+      }
+
+      const stageTriesLeft = Math.max(0, run.stageTriesTotal - run.stageTriesUsed);
+      if (stageTriesLeft <= 0) {
+        run.streak = 0;
+        return {
+          outcome: 'game_over',
+          gainedLife,
+          shatekiPtEarned: 0,
+          stageScore: run.stageScore,
+          stageQuota: run.stageQuota,
+          stageTriesLeft: 0,
+          scoredCount: Math.min(maxScored, run.stageHitScores.length),
+        };
+      }
+
+      return {
+        outcome: 'next_try',
+        gainedLife,
+        shatekiPtEarned: 0,
+        stageScore: run.stageScore,
+        stageQuota: run.stageQuota,
+        stageTriesLeft,
+        scoredCount: Math.min(maxScored, run.stageHitScores.length),
+      };
+    }
+
+    // MISS!
+    if ((run.rewindCharges || 0) > 0) {
+      run.rewindCharges -= 1;
+      run.stats.rewindsTriggered = (run.stats.rewindsTriggered || 0) + 1;
+      return {
+        outcome: 'rewind',
+        gainedLife: false,
+        shatekiPtEarned: 0,
+        stageScore: run.stageScore,
+        stageQuota: run.stageQuota,
+        stageTriesLeft: Math.max(0, run.stageTriesTotal - run.stageTriesUsed),
+        scoredCount: Math.min(maxScored, (run.stageHitScores || []).length),
+      };
+    }
+
+    run.stageTriesUsed = (run.stageTriesUsed || 0) + 1;
+    run.stageCombo = 0; // Reset doubling multiplier on miss!
+    run.lifeStreak = 0;
+    run.stats.blindStreak = 0;
+    const stageTriesLeft = Math.max(0, run.stageTriesTotal - run.stageTriesUsed);
+
+    if (stageTriesLeft <= 0) {
+      run.streak = 0;
+      return {
+        outcome: 'game_over',
+        gainedLife: false,
+        shatekiPtEarned: 0,
+        stageScore: run.stageScore,
+        stageQuota: run.stageQuota,
+        stageTriesLeft: 0,
+        scoredCount: Math.min(maxScored, (run.stageHitScores || []).length),
+      };
+    }
+
+    return {
+      outcome: 'miss_continue',
+      gainedLife: false,
+      shatekiPtEarned: 0,
+      stageScore: run.stageScore,
+      stageQuota: run.stageQuota,
+      stageTriesLeft,
+      scoredCount: Math.min(maxScored, (run.stageHitScores || []).length),
     };
   }
 
@@ -1435,17 +1726,19 @@
     }
 
     let pointsEarned = 0;
+    let stagePointsEarned = 0;
+    let comboDoublingMult = 1;
     let freeTicketsEarned = 0;
     let bonusBallsEarned = 0;
     const breakdown = [];
     const nextStreak = inWindow ? run.streak + 1 : 0;
+    const nextStageCombo = inWindow ? (run.stageCombo || 0) + 1 : 0;
 
     if (inWindow) {
       const syn = getActiveArchetypes(run);
-      const basePt = 28 + Math.min(40, roundConfig.round * 3);
-      const gradeBonusMap = { JUST: 65, PERFECT: 35, GREAT: 20, SAFE: 12 };
-      const gradePt = gradeBonusMap[grade];
-      let subtotal = basePt + gradePt;
+      const gradeScoreMap = Data.SHATEKI_CONFIG.baseGradeScore || { JUST: 100, PERFECT: 65, GREAT: 40, SAFE: 25 };
+      let subtotal = gradeScoreMap[grade] || 25;
+      comboDoublingMult = Math.pow(2, Math.min(4, Math.max(0, nextStageCombo - 1)));
 
       // 🟡UR 零秒の奇跡 (.00/.50 miracle +250PT & +2 balls!)
       if (zeroMiracle) {
@@ -1479,11 +1772,13 @@
         triggeredParts.push('mod_speedometer');
       }
 
-      // 🟣 連撃の契約 (2x at 5+ streak!)
+      // 🟣 連撃の契約 (2x at 5+ streak / 3+ stage combo!)
       const streakEcoPow = getPartEffectivePower(run, 'eco_streak_pt');
-      const streakMult = nextStreak >= 5 ? 2 : 1;
-      subtotal += nextStreak * (4 + streakEcoPow * 5 * streakMult);
-      if (streakEcoPow > 0) triggeredParts.push('eco_streak_pt');
+      if (streakEcoPow > 0) {
+        const streakMult = nextStreak >= 5 || nextStageCombo >= 3 ? 2 : 1;
+        subtotal += Math.max(1, nextStageCombo) * streakEcoPow * 10 * streakMult;
+        triggeredParts.push('eco_streak_pt');
+      }
 
       // 🟡 狙撃手の報酬 (3x on JUST!)
       const precPow = getPartEffectivePower(run, 'eco_precision_pt');
@@ -1627,7 +1922,8 @@
       const ballChance = (run && run.charmBonus && run.charmBonus.shatekiBallChance) || 0;
       if (ballChance > 0 && rng() * 100 < ballChance) bonusBallsEarned += 1;
 
-      pointsEarned = Math.max(1, Math.round(subtotal * mult));
+      stagePointsEarned = Math.max(1, Math.round(subtotal * mult * comboDoublingMult));
+      pointsEarned = stagePointsEarned;
     }
 
     return {
@@ -1644,6 +1940,9 @@
       digits,
       windows,
       nextStreak,
+      nextStageCombo,
+      comboDoublingMult,
+      stagePointsEarned,
       pointsEarned,
       freeTicketsEarned,
       bonusBallsEarned,
@@ -1697,16 +1996,49 @@
     return picked;
   }
 
-  function applyStageChoice(run, partId) {
+  function applyStageChoice(run, partId, { forceIgnoreSlots = false } = {}) {
     const part = Data.PART_MAP[partId];
     if (!part) return null;
     const prevLv = getPartLevel(run, partId);
     if (prevLv >= part.maxLv) return null;
+    if (!forceIgnoreSlots && prevLv === 0 && !canFitCardInRun(run, partId)) {
+      return { ok: false, reason: 'slots_full', neededSlots: getCardSlotCost(part) };
+    }
     const newLv = prevLv + 1;
     run.parts[partId] = newLv;
     run.stagePicks = (run.stagePicks || 0) + 1;
     if (partId === 'ast_rewind' || partId === 'eco_golden_all') run.rewindCharges = (run.rewindCharges || 0) + 1;
-    return { part, prevLv, newLv, isNew: prevLv === 0 };
+    return { ok: true, part, prevLv, newLv, isNew: prevLv === 0 };
+  }
+
+  function removeRunPart(run, partId) {
+    if (!run || !run.parts || !run.parts[partId]) return false;
+    delete run.parts[partId];
+    if (run.goldParts && run.goldParts[partId]) {
+      const part = Data.PART_MAP[partId];
+      if (part && part.maxLv === 1 && partId !== 'eco_golden_all') {
+        run.goldToggleInstruments = Math.max(0, (run.goldToggleInstruments || 0) - run.goldParts[partId]);
+      }
+      run.goldCount = Math.max(0, (run.goldCount || 0) - run.goldParts[partId]);
+      delete run.goldParts[partId];
+    }
+    return true;
+  }
+
+  function replaceRunCardsAndApply(run, discardIds = [], newPartId) {
+    const part = Data.PART_MAP[newPartId];
+    if (!part) return { ok: false, reason: 'invalid' };
+    const uniqueDiscards = Array.from(new Set(discardIds)).filter((id) => getPartLevel(run, id) > 0 && id !== newPartId);
+    const freed = uniqueDiscards.reduce((sum, id) => sum + getCardSlotCost(id), 0);
+    const needed = getPartLevel(run, newPartId) > 0 ? 0 : getCardSlotCost(newPartId);
+    const afterUsed = getRunUsedSlots(run) - freed + needed;
+    if (afterUsed > getRunSlotCapacity(run)) {
+      return { ok: false, reason: 'still_full', overflow: afterUsed - getRunSlotCapacity(run) };
+    }
+    for (const id of uniqueDiscards) {
+      removeRunPart(run, id);
+    }
+    return applyStageChoice(run, newPartId, { forceIgnoreSlots: true });
   }
 
   // ==================== PACHINKO SHATEKI ENGINE (AUTO-PAY + 3/5/10 SPREAD MODES!) ====================
@@ -1878,7 +2210,17 @@
     resetAnalytics,
     createDefaultMeta,
     normalizeMeta,
+    getCardSlotCost,
+    isStarterUsingUrCharmSlot,
+    getMaxEquippedCharms,
     getStarterSlotLimit,
+    getUsedStarterSlotCost,
+    getStageQuota,
+    computeTopScoredSum,
+    getNextComboMult,
+    getRunSlotCapacity,
+    getRunUsedSlots,
+    canFitCardInRun,
     getInitialLivesForMeta,
     getUnlockedSleeveCounts,
     getUsedSleeveCounts,
@@ -1906,7 +2248,9 @@
     computeEquippedCharmBonuses,
     getUnlockConditionForPart,
     evaluateUnlocks,
+    initStageState,
     createNewRun,
+    applyStageAttempt,
     applyLifeOnClear,
     applyLifeOnMiss,
     getPartLevel,
@@ -1925,6 +2269,8 @@
     evaluateAttempt,
     rollStageChoices,
     applyStageChoice,
+    removeRunPart,
+    replaceRunCardsAndApply,
     getSpreadMode,
     isSpreadModeUnlocked,
     getShotAutoPayCost,

@@ -186,52 +186,132 @@ test('streak milestones unlock Guard Sleeves (3/6/9), Gold Sleeves (4/8), +1 Ini
   assert.equal(Engine.getStarterSlotLimit(migrated), 3, 'Retroactive 6-streak unlocks 3 carry-in slots');
 });
 
-test('Guard, Gold (5x), and Gold Guard (no-consume + 5x) sleeves work on R/SR cards, while SSR/UR cannot be carried into starter deck', () => {
+test('Guard, Gold (5x), and Gold Guard sleeves work with slot-cost system (R:1/SR:2/SSR:3/UR:4) and UR 1-charm-slot rule', () => {
   const meta = Engine.createDefaultMeta();
-  Engine.evaluateUnlocks({ maxStreak: 12, streak: 12, stats: { maxBlindStreak: 0, bestError: 0.2, justCount: 0 } }, meta);
+  Engine.evaluateUnlocks({ maxStreak: 10, streak: 10, victory: true, stats: { maxBlindStreak: 0, bestError: 0.2, justCount: 0 } }, meta);
 
-  meta.stock.ast_wide_bezel = 1;
-  meta.stock.eco_even_pt = 1;
-  meta.stock.ast_magnet = 1;
-  meta.stock.mod_analog_hand = 2; // SSR -> cannot carry in!
-  meta.stock.mod_full_display = 1; // UR -> cannot carry in!
+  meta.stock.ast_wide_bezel = 1; // R (1枠)
+  meta.stock.eco_even_pt = 1; // R (1枠)
+  meta.stock.ast_magnet = 1; // R (1枠)
+  meta.stock.mod_metronome = 1; // SR (2枠)
+  meta.stock.mod_analog_hand = 2; // SSR (3枠)
+  meta.stock.mod_full_display = 1; // UR (4枠)
 
-  // SSR & UR rejected from starter deck, grant draft boost, and can be dismantled!
-  assert.equal(Engine.equipStockCardToDeck(meta, 'mod_analog_hand', 0).reason, 'rarity_restricted');
-  assert.equal(Engine.equipStockCardToDeck(meta, 'mod_full_display', 0).reason, 'rarity_restricted');
-  assert.equal(Engine.getStockDraftBoostPct(meta, 'mod_analog_hand'), 120);
-  assert.equal(Engine.getStockDraftBoostPct(meta, 'mod_full_display'), 60);
+  // R=1, SR=2, SSR=3, UR=4 slot costs
+  assert.equal(Engine.getCardSlotCost('ast_wide_bezel'), 1);
+  assert.equal(Engine.getCardSlotCost('mod_metronome'), 2);
+  assert.equal(Engine.getCardSlotCost('mod_analog_hand'), 3);
+  assert.equal(Engine.getCardSlotCost('mod_full_display'), 4);
 
-  const dis = Engine.dismantleStockCard(meta, 'mod_analog_hand');
-  assert.equal(dis.ok, true);
-  assert.equal(dis.ptGained, 45);
-  assert.equal(Engine.getStockCount(meta, 'mod_analog_hand'), 1);
+  // SSR (3枠) fills all 3 starter slots, blocking additional cards
+  assert.equal(Engine.equipStockCardToDeck(meta, 'mod_analog_hand', 0).ok, true);
+  assert.equal(Engine.getUsedStarterSlotCost(meta), 3);
+  assert.equal(Engine.equipStockCardToDeck(meta, 'ast_wide_bezel').reason, 'slots_full');
+  Engine.removeDeckSlot(meta, 0);
 
-  // Existing save with SSR in deckSlots gets safely unslotted without deleting stock!
-  meta.deckSlots[0].partId = 'mod_analog_hand';
-  Engine.syncStarterDeckWithStock(meta);
-  assert.equal(meta.deckSlots[0].partId, null);
-  assert.equal(Engine.getStockCount(meta, 'mod_analog_hand'), 1);
+  // UR (4枠) requires 1 free charm slot; blocked when 2 charms are equipped!
+  const c1 = Engine.awardShatekiCharm(meta, { rarity: 'R', templateId: 'charm_star', shelfRow: 2, rng: () => 0.1 });
+  const c2 = Engine.awardShatekiCharm(meta, { rarity: 'R', templateId: 'charm_bell', shelfRow: 2, rng: () => 0.2 });
+  assert.equal(Engine.equipCharm(meta, c1.uid).ok, true);
+  assert.equal(Engine.equipCharm(meta, c2.uid).ok, true);
+  assert.equal(Engine.equipStockCardToDeck(meta, 'mod_full_display').reason, 'need_charm_slot');
 
+  // Unequip 1 charm -> UR (4枠) succeeds, reducing max charms from 2 to 1 & expanding starter limit to 4!
+  assert.equal(Engine.unequipCharm(meta, c2.uid), true);
+  const urEq = Engine.equipStockCardToDeck(meta, 'mod_full_display');
+  assert.equal(urEq.ok, true);
+  assert.equal(urEq.usedUrCharmSlot, true);
+  assert.equal(Engine.isStarterUsingUrCharmSlot(meta), true);
+  assert.equal(Engine.getMaxEquippedCharms(meta), 1);
+  assert.equal(Engine.getStarterSlotLimit(meta), 4);
+  assert.equal(Engine.equipCharm(meta, c2.uid).ok, false, 'Cannot equip 2nd charm while UR uses 1 charm slot');
+
+  // Run starting with UR gets 7 total slots (4 starter + 3 mid-run) and can replace initial UR mid-run!
+  const urRun = Engine.createNewRun(meta, { consumeDeck: false });
+  assert.equal(Engine.getRunSlotCapacity(urRun), 7);
+  assert.equal(Engine.getRunUsedSlots(urRun), 4);
+  assert.equal(Engine.applyStageChoice(urRun, 'mod_analog_hand').ok, true); // 4 + 3 = 7
+  assert.equal(Engine.applyStageChoice(urRun, 'ast_magnet').reason, 'slots_full');
+  const swapped = Engine.replaceRunCardsAndApply(urRun, ['mod_full_display'], 'ast_magnet');
+  assert.equal(swapped.ok, true);
+  assert.equal(Engine.hasPart(urRun, 'mod_full_display'), false, 'Initial card can be replaced mid-run');
+  assert.equal(Engine.hasPart(urRun, 'ast_magnet'), true);
+
+  // Clean deck -> test 3x R cards with Guard, Gold (5x), and Gold Guard sleeves!
+  Engine.removeDeckSlot(meta, 0);
+  Engine.unequipCharm(meta, c1.uid);
   assert.equal(Engine.setSlotSleeve(meta, 0, 'guard').ok, true);
   assert.equal(Engine.equipStockCardToDeck(meta, 'ast_magnet', 0).ok, true);
-
   assert.equal(Engine.setSlotSleeve(meta, 1, 'gold').ok, true);
   assert.equal(Engine.equipStockCardToDeck(meta, 'eco_even_pt', 1).ok, true);
-
   assert.equal(Engine.setSlotSleeve(meta, 2, 'gold_guard').ok, true);
   assert.equal(Engine.equipStockCardToDeck(meta, 'ast_wide_bezel', 2).ok, true);
 
   const run = Engine.createNewRun(meta, { consumeDeck: true });
   assert.equal(run.lives, 4);
+  assert.equal(Engine.getRunSlotCapacity(run), 6);
+  assert.equal(Engine.getRunUsedSlots(run), 3);
   assert.equal(Engine.getPartEffectivePower(run, 'eco_even_pt'), 5, 'Gold Sleeve grants 5x power');
   assert.equal(Engine.getPartEffectivePower(run, 'ast_wide_bezel'), 5);
-  // base 0.50 + 5*0.035 + 0.05 (S1..5 early bonus) + 0.08 (green resonance: eco_even_pt + ast_wide_bezel!) = 0.805 -> 0.81
   assert.equal(Engine.getEffectiveWindows(1, run).early, 0.81);
+  // Leveling up already-owned card costs 0 extra slots!
+  assert.equal(Engine.canFitCardInRun(run, 'ast_magnet'), true);
+  assert.equal(Engine.applyStageChoice(run, 'ast_magnet').ok, true);
+  assert.equal(Engine.getRunUsedSlots(run), 3, 'LvUP costs 0 extra slots');
 
   assert.equal(Engine.getStockCount(meta, 'ast_magnet'), 1, 'Guard sleeve preserves stock');
   assert.equal(Engine.getStockCount(meta, 'ast_wide_bezel'), 1, 'Gold Guard sleeve preserves stock');
   assert.equal(Engine.getStockCount(meta, 'eco_even_pt'), 0, 'Gold sleeve consumes 1 stock');
+});
+
+test('10-stage point-clear quota, doubling combo (x1..x16), top-5 scoring cap, and STAGE 10 5x JUST victory', () => {
+  assert.equal(Data.STAGE_QUOTAS.length, 10);
+  assert.equal(Engine.getStageQuota(1), 100);
+  assert.equal(Engine.getStageQuota(10), 3100);
+
+  // STAGE 10 pure no-card JUST x5 consecutive = 100 + 200 + 400 + 800 + 1600 = 3,100 -> VICTORY!
+  const run10 = Engine.createNewRun();
+  run10.lives = 5;
+  Engine.initStageState(run10, 10);
+  const rc10 = { round: 10, target: 3.0, baseSpeed: 1.0, speedMode: 'constant', isTrial: false };
+  const expectedEarned = [100, 200, 400, 800, 1600];
+  let lastStageRes = null;
+  for (let i = 0; i < 5; i++) {
+    assert.equal(Engine.getNextComboMult(run10), Math.pow(2, i));
+    const evalRes = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc10, run: run10 });
+    assert.equal(evalRes.grade, 'JUST');
+    assert.equal(evalRes.stagePointsEarned, expectedEarned[i]);
+    lastStageRes = Engine.applyStageAttempt(run10, evalRes);
+    if (i < 4) assert.equal(lastStageRes.outcome, 'next_try');
+  }
+  assert.equal(run10.stageScore, 3100);
+  assert.equal(lastStageRes.outcome, 'victory');
+  assert.equal(run10.victory, true);
+
+  // Top-5 cap: when lives = 6, 6th hit only replaces lowest of top 5 (never sums 6 stops!)
+  assert.equal(Engine.computeTopScoredSum([25, 50, 100, 200, 400, 800], 5), 1550);
+
+  // Cyan heart (rewind) preserves both tries and doubling combo, while normal miss resets combo to x1!
+  const runMiss = Engine.createNewRun();
+  runMiss.lives = 4;
+  runMiss.rewindCharges = 1;
+  Engine.initStageState(runMiss, 4); // quota 600
+  const rc4 = { round: 4, target: 3.0, baseSpeed: 1.0, speedMode: 'constant', isTrial: false };
+  const hit1 = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc4, run: runMiss });
+  assert.equal(Engine.applyStageAttempt(runMiss, hit1).outcome, 'next_try');
+  assert.equal(Engine.getNextComboMult(runMiss), 2);
+
+  // Miss with cyan heart -> rewind keeps combo x2 and triesUsed = 1!
+  const miss1 = Engine.evaluateAttempt({ rawElapsed: 1.0, roundConfig: rc4, run: runMiss });
+  assert.equal(Engine.applyStageAttempt(runMiss, miss1).outcome, 'rewind');
+  assert.equal(Engine.getNextComboMult(runMiss), 2);
+  assert.equal(runMiss.stageTriesUsed, 1);
+
+  // Miss without cyan heart -> miss_continue uses try and resets doubling combo back to x1!
+  const miss2 = Engine.evaluateAttempt({ rawElapsed: 1.0, roundConfig: rc4, run: runMiss });
+  assert.equal(Engine.applyStageAttempt(runMiss, miss2).outcome, 'miss_continue');
+  assert.equal(Engine.getNextComboMult(runMiss), 1);
+  assert.equal(runMiss.stageTriesUsed, 2);
 });
 
 test('random-stat watch charms equip up to 2 at any angle, apply bonuses, and dismantle to PT', () => {

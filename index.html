@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=15" />
+  <link rel="stylesheet" href="css/style.css?v=16" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -169,7 +169,7 @@
         <div class="box-view is-active" id="box-view-cards">
           <div class="panel deck-slots-panel">
             <div class="deck-slot-bar-head">
-              <span class="deck-sec-label">🎒 持込枠(R/SR) <strong id="slot-count-badge" style="color:var(--cyan);">0/2</strong></span>
+              <span class="deck-sec-label">🎒 初期枠 <strong id="slot-count-badge" style="color:var(--cyan);">0/3枠</strong></span>
               <div class="sleeve-inventory-pills" id="sleeve-inventory-pills"></div>
               <div class="deck-preset-row">
                 <button class="preset-btn" id="btn-deck-auto" type="button">自動</button>
@@ -264,11 +264,11 @@
       <section class="screen" id="screen-play">
         <div class="play-grid">
           <section class="panel chrono-panel" id="chrono-panel">
-            <!-- ZONE 1: SINGLE UNIFIED TARGET HEADER -->
+            <!-- ZONE 1: SINGLE UNIFIED TARGET HEADER + STAGE POINT QUOTA -->
             <div class="round-banner" id="round-banner">
               <div class="round-left">
                 <div class="round-badge-row">
-                  <span class="round-chip" id="round-chip">STAGE 1</span>
+                  <span class="round-chip" id="round-chip">STAGE 1/10</span>
                   <span class="trial-chip is-interactive" id="trial-chip" style="display:none;" role="button" tabindex="0">⚡</span>
                   <span class="speed-chip is-interactive" id="clock-speed-pill" style="display:none;" role="button" tabindex="0">⚡<span id="clock-speed-text">1.00倍</span></span>
                 </div>
@@ -282,6 +282,17 @@
                 <span class="window-label">OK範囲</span>
                 <span class="window-value" id="window-value">2.50〜3.50</span>
                 <span class="window-next" id="window-next">±0.50秒</span>
+              </div>
+            </div>
+
+            <div class="quota-strip" id="quota-strip">
+              <div class="quota-top-row">
+                <span class="quota-score-text">🎯 <strong id="quota-current">0</strong> / <span id="quota-target">100</span>点</span>
+                <span class="quota-combo-badge" id="quota-combo-badge">次×1倍</span>
+                <span class="quota-tries-text" id="quota-tries-text">残3/3回 (反映0/5)</span>
+              </div>
+              <div class="quota-bar-track">
+                <div class="quota-bar-fill" id="quota-bar-fill" style="width:0%;"></div>
               </div>
             </div>
 
@@ -418,6 +429,7 @@
       <div class="vs-choice-head">
         <div class="vs-clear-badge" id="vs-clear-badge">CLEAR! +48PT</div>
         <h2 class="vs-choice-title">⚡ 1枚選んで強化</h2>
+        <div class="vs-slot-pill" id="vs-slot-pill">スロット 0/6枠（R:1 / SR:2 / SSR:3 / UR:4）</div>
         <div class="vs-build-progress" id="vs-build-progress"></div>
       </div>
 
@@ -499,6 +511,23 @@
     </div>
   </div>
 
+  <!-- SLOT SWAP MODAL (WHEN PICKED CARD EXCEEDS 6-SLOT BUDGET!) -->
+  <div class="modal-backdrop swap-backdrop" id="swap-modal" role="dialog" aria-modal="true" aria-labelledby="swap-title">
+    <div class="modal-card swap-modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title" id="swap-title">🔄 スロット入れ替え</h2>
+        <button class="icon-btn" id="btn-cancel-swap" type="button">✕</button>
+      </div>
+      <div class="swap-incoming-box" id="swap-incoming-info"></div>
+      <div class="swap-status-bar" id="swap-status-text">外すカードを選んで空き枠を作ってください</div>
+      <div class="swap-list" id="swap-current-list"></div>
+      <div class="closeup-actions">
+        <button class="primary-cta" id="btn-confirm-swap" type="button" disabled>✓ 入れ替えて獲得</button>
+        <button class="secondary-btn" id="btn-back-swap" type="button">戻る</button>
+      </div>
+    </div>
+  </div>
+
   <!-- CLOSE-UP CARD & CHARM INSPECTOR MODAL -->
   <div class="modal-backdrop closeup-backdrop" id="closeup-modal" role="dialog" aria-modal="true" aria-label="詳細プレビュー">
     <div class="closeup-shell">
@@ -527,12 +556,12 @@
         <button class="icon-btn" id="btn-close-guide" type="button">✕</button>
       </div>
       <div class="guide-section">
-        <h3>① 基本ルール＆残機</h3>
-        <p>時計は最初非表示！OK範囲で止めるとクリア＆4択で強化。初期ライフ♥3（5連続実績で♥4）、3連続ごとに♥+1UP！</p>
+        <h3>① 10ステージ・ポイントクリア制</h3>
+        <p>各ステージは<strong>残機♥分の回数</strong>ストップでき、上位<strong>5回分</strong>の合計スコアでノルマ達成を目指します！連続成功でポイントが<strong>倍々（×1→×2→×4→×8→×16）</strong>に増加！最終STAGE 10（3,100点＝ビタ止め×5連続相当）を1〜9で集めたカードで攻略しよう！</p>
       </div>
       <div class="guide-section">
-        <h3>② 5色ビルド＆共鳴シナジー</h3>
-        <p><strong>🟢初動</strong>(S1〜4安定)・<strong>🔵中盤</strong>(ギミック制御)・<strong>🟣終盤</strong>(後半覚醒)・<strong>🟡技巧</strong>(精密/ゾロ目)・<strong>🔴心眼</strong>(制約ハイリターン)の5色！同色2枚以上で共鳴ボーナス発動！</p>
+        <h3>② スロットコスト制＆5色共鳴</h3>
+        <p><strong>初期3枠（道中入替可）＋道中3枠＝計6枠</strong>！必要枠数は <strong>R:1 / SR:2 / SSR:3 / UR:4</strong>。URはチャーム枠を1枠使うことで初期から持ち込み可能！同色2枚以上で5色共鳴ボーナス発動！</p>
       </div>
       <div class="guide-section">
         <h3>③ 引っ張りパチンコ射的＆チェーンチャーム</h3>
@@ -541,11 +570,11 @@
     </div>
   </div>
 
-  <script defer src="js/data.js?v=15"></script>
-  <script defer src="js/engine.js?v=15"></script>
-  <script defer src="js/audio.js?v=15"></script>
-  <script defer src="js/effects.js?v=15"></script>
-  <script defer src="js/shateki.js?v=15"></script>
-  <script defer src="js/app.js?v=15"></script>
+  <script defer src="js/data.js?v=16"></script>
+  <script defer src="js/engine.js?v=16"></script>
+  <script defer src="js/audio.js?v=16"></script>
+  <script defer src="js/effects.js?v=16"></script>
+  <script defer src="js/shateki.js?v=16"></script>
+  <script defer src="js/app.js?v=16"></script>
 </body>
 </html>

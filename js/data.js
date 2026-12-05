@@ -89,6 +89,16 @@
 
   const ARCHETYPE_LIST = Object.values(ARCHETYPES);
 
+  const CARD_SLOT_COST = {
+    R: 1,
+    SR: 2,
+    SSR: 3,
+    UR: 4,
+  };
+
+  // 10-Stage Point Quota Curve (STAGE 10 = 3,100 pts = pure ビタ止め 100 × (1+2+4+8+16) ×5連続!)
+  const STAGE_QUOTAS = [100, 220, 380, 600, 900, 1250, 1650, 2100, 2600, 3100];
+
   const SHATEKI_CONFIG = {
     ballSingleCost: 15,
     ballPackCount: 5,
@@ -98,7 +108,11 @@
     initialLives: 3,
     maxLives: 9,
     streakForExtraLife: 3,
-    baseStarterSlots: 2,
+    baseStarterSlots: 3,
+    runBonusSlots: 3,
+    maxStages: 10,
+    maxScoredStopsPerStage: 5,
+    baseGradeScore: { JUST: 100, PERFECT: 65, GREAT: 40, SAFE: 25 },
     maxEquippedCharms: 2,
     stageChoiceCount: 4,
     stageSkipPt: 25,
@@ -849,10 +863,9 @@
     {
       id: 'u_streak_3',
       title: '初の3連続クリア！',
-      conditionText: '3連続クリア',
-      rewardText: '🛡 ガードスリーブ1枠目（無消費）＋ 持込3枠目 ＋ カード3種',
+      conditionText: 'STAGE 3到達（3連続）',
+      rewardText: '🛡 ガードスリーブ1枠目（無消費）＋ カード3種解放',
       guardSleeves: 1,
-      starterSlots: 3,
       unlockParts: ['mod_speedometer', 'ast_time_slow', 'eco_discount'],
       check: (run, meta) => bestStreakOf(run, meta) >= 3,
     },
@@ -884,9 +897,9 @@
     {
       id: 'u_streak_7',
       title: '初の7連続クリア！',
-      conditionText: '7連続クリア',
-      rewardText: '🎒 持込4枠目 ＋ 🔴SSR「残像のコンマ計」解放',
-      starterSlots: 4,
+      conditionText: 'STAGE 7到達（7連続）',
+      rewardText: '🎁 +100PT ＋ 🔴SSR「残像のコンマ計」解放',
+      bonusPt: 100,
       unlockParts: ['mod_tenth_digit'],
       check: (run, meta) => bestStreakOf(run, meta) >= 7,
     },
@@ -953,12 +966,13 @@
     },
     {
       id: 'u_streak_12',
-      title: '時の支配者',
-      conditionText: '12連続クリア',
-      rewardText: '🎒 持込5枠目 ＋ 🟣UR「終焉の黄金王冠」解放',
-      starterSlots: 5,
+      title: '全10ステージ完全制覇！',
+      conditionText: 'STAGE 10 クリア',
+      rewardText: '🎁 +250PT ＋ 🟣UR「終焉の黄金王冠」解放',
+      bonusPt: 250,
       unlockParts: ['eco_golden_all'],
-      check: (run, meta) => bestStreakOf(run, meta) >= 12,
+      check: (run, meta) =>
+        Boolean(run && run.victory) || bestStreakOf(run, meta) >= 10,
     },
   ];
 
@@ -966,6 +980,8 @@
     RARITY,
     ARCHETYPES,
     ARCHETYPE_LIST,
+    CARD_SLOT_COST,
+    STAGE_QUOTAS,
     SHATEKI_CONFIG,
     SLEEVE_TYPES,
     CHARM_TEMPLATES,
