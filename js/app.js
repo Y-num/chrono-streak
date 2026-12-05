@@ -32,6 +32,8 @@
     roundConfig: null,
     phase: 'ready', // 'ready' | 'running' | 'cooldown' | 'choosing' | 'over'
     stageChoices: [],
+    shatekiMode: 'meta', // 'meta' | 'run'
+    swapContext: 'stage_choice', // 'stage_choice' | 'run_shateki'
     pendingSwapPartId: null,
     pendingSwapDiscards: new Set(),
     lastShatekiPrize: null,
@@ -272,10 +274,38 @@
     if (name === 'play' && state.charmPendulums.length > 0) startCharmPhysics();
   }
 
-  // ==================== PULL-BACK PACHINKO SHATEKI SCREEN (AUTO-PAY + SPREAD MODES) ====================
+  function openShateki(mode = 'meta') {
+    const isRun = mode === 'run' && Boolean(state.run) && state.phase !== 'over';
+    state.shatekiMode = isRun ? 'run' : 'meta';
+    state.lastShatekiPrize = null;
+    if (isRun && state.run.pendingInstantCards && state.run.pendingInstantCards.length > 0) {
+      const pid = state.run.pendingInstantCards[0];
+      const part = Data.PART_MAP[pid];
+      if (part) {
+        state.lastShatekiPrize = { kind: 'instant_card', part, status: 'needs_swap', neededSlots: Engine.getCardSlotCost(part) };
+      }
+    }
+    Shateki.setMode(state.shatekiMode);
+    switchScreen('shateki');
+  }
+
+  function syncMidRunSkillCharges() {
+    if (!state.run) return;
+    const peekCfg = Engine.getPeekConfig(state.run);
+    const slowCfg = Engine.getSlowmoConfig(state.run);
+    if (peekCfg.unlocked && state.peekChargesLeft < peekCfg.charges) {
+      state.peekChargesLeft = peekCfg.charges;
+    }
+    if (slowCfg.unlocked && state.slowmoChargesLeft < slowCfg.charges) {
+      state.slowmoChargesLeft = slowCfg.charges;
+    }
+  }
+
+  // ==================== PULL-BACK PACHINKO SHATEKI SCREEN (META + MID-RUN INSTANT) ====================
   function renderShatekiUi() {
     const m = state.meta;
     const cfg = Data.SHATEKI_CONFIG;
+    const isRun = state.shatekiMode === 'run' && Boolean(state.run);
     renderTopHud();
 
     if (!Engine.isSpreadModeUnlocked(m, state.shatekiShotCount)) {
@@ -283,7 +313,26 @@
     }
     Shateki.setShotCount(state.shatekiShotCount);
 
-    $('shateki-balls-pill').textContent = (m.balls || 0) > 0 ? `⚪ 無料×${m.balls}` : '🪙 自動払い';
+    $('screen-shateki').classList.toggle('is-run-mode', isRun);
+    $('shateki-title').textContent = isRun ? '⚡ 途中射的 (ラン限定)' : '🎯 射的場';
+    $('btn-shateki-back').textContent = isRun ? '← プレイへ' : '← 戻る';
+    $('btn-shateki-to-deck').style.display = isRun ? 'none' : 'inline-flex';
+    $('btn-shateki-run-slots').style.display = isRun ? 'inline-flex' : 'none';
+    $('shateki-run-banner').style.display = isRun ? 'flex' : 'none';
+
+    const budget = isRun ? Engine.getRunShatekiBudget(state.run) : null;
+    if (isRun) {
+      $('shateki-balls-pill').textContent = `🎯 削れる ${budget.spendable}点`;
+      $('btn-shateki-run-slots').textContent = `⚡ ${Engine.getRunUsedSlots(state.run)}/${Engine.getRunSlotCapacity(state.run)}枠`;
+      const banner = $('shateki-run-banner');
+      banner.classList.toggle('is-below-quota', !budget.isQuotaMet);
+      $('shateki-run-banner-text').textContent = budget.isQuotaMet
+        ? `✅ ノルマ達成 (${budget.currentScore}/${budget.quota}点)｜落とした景品はこのトライ限定で即装備！`
+        : `⚠️ ノルマ未満 (${budget.currentScore}/${budget.quota}点)｜削った分は残り回数で要回収！`;
+      $('shateki-run-tries').textContent = `残${budget.triesLeft}回`;
+    } else {
+      $('shateki-balls-pill').textContent = (m.balls || 0) > 0 ? `⚪ 無料×${m.balls}` : '🪙 自動払い';
+    }
 
     const spreadIcons = { 1: '⚪ 1発', 3: '✨ 3発', 5: '🔥 5発', 10: '💥 10発' };
     const spreadBtns = [
@@ -294,7 +343,9 @@
     ];
 
     for (const item of spreadBtns) {
-      const info = Engine.getShotAutoPayCost(m, item.count);
+      const info = isRun
+        ? Engine.getRunShatekiShotCost(state.run, m, item.count)
+        : Engine.getShotAutoPayCost(m, item.count);
       const isActive = info.unlocked && state.shatekiShotCount === item.count;
       item.btn.classList.toggle('is-active', isActive);
       item.btn.classList.toggle('is-locked', !info.unlocked);
@@ -306,7 +357,10 @@
         item.costEl.style.color = '#94a3b8';
       } else {
         if (item.titleEl) item.titleEl.textContent = spreadIcons[item.count];
-        if (info.ptCost === 0) {
+        if (isRun) {
+          item.costEl.textContent = `-${info.scoreCost}点`;
+          item.costEl.style.color = info.canAfford ? (info.wouldDropBelowQuota ? '#fb923c' : '#fde047') : '#fda4af';
+        } else if (info.ptCost === 0) {
           item.costEl.textContent = '無料!';
           item.costEl.style.color = '#86efac';
         } else if (info.freeBallsUsed > 0) {
@@ -319,15 +373,16 @@
       }
     }
 
-    const canRefresh = (m.points || 0) >= cfg.refreshShelfCost;
     const ticketBtn = $('btn-redeem-ticket');
-    if ((m.freeTickets || 0) > 0) {
+    if (!isRun && (m.freeTickets || 0) > 0) {
       ticketBtn.style.display = 'flex';
       $('shateki-ticket-count').textContent = String(m.freeTickets);
     } else {
       ticketBtn.style.display = 'none';
     }
 
+    const canRefresh = isRun ? budget.spendable >= budget.refreshCost : (m.points || 0) >= cfg.refreshShelfCost;
+    $('shateki-refresh-price').textContent = isRun ? `${budget.refreshCost}点` : `${cfg.refreshShelfCost}PT`;
     $('btn-refresh-shelves').disabled = !canRefresh;
 
     // Show prize bar ONLY after hitting something so booth has maximum height & zero idle clutter!
@@ -338,6 +393,36 @@
 
     if (!last) {
       prizeBar.style.display = 'none';
+    } else if (last.kind === 'instant_charm') {
+      prizeBar.style.display = 'flex';
+      const ch = last.charm;
+      const rar = Data.RARITY[ch.rarity];
+      const statsText = ch.stats.map(Engine.formatCharmStat).join('・');
+      prizeEl.innerHTML = `${charmSpriteHtml(ch, 'px-icon-xs')} <strong style="color:${rar.color};">⚡[${rar.label}] ${ch.name}</strong> <span style="color:#a5f3fc;font-size:10px;">${statsText}</span>`;
+      equipBtn.disabled = true;
+      equipBtn.classList.add('is-done');
+      equipBtn.textContent = '✓ 即装着済';
+    } else if (last.kind === 'instant_card') {
+      prizeBar.style.display = 'flex';
+      const p = last.part;
+      const rar = Data.RARITY[p.rarity];
+      const cost = Engine.getCardSlotCost(p);
+      if (last.status === 'needs_swap') {
+        prizeEl.innerHTML = `${cardSpriteHtml(p, 'px-icon-xs')} <strong style="color:${rar.color};">⚡[${rar.label}·${cost}枠] ${p.name}</strong> <span style="color:#fda4af;font-size:10px;">満枠(入替で装備)</span>`;
+        equipBtn.disabled = false;
+        equipBtn.classList.remove('is-done');
+        equipBtn.textContent = `🔄 入替装備`;
+      } else if (last.status === 'max_bonus') {
+        prizeEl.innerHTML = `${cardSpriteHtml(p, 'px-icon-xs')} <strong style="color:${rar.color};">💎 ${p.name} MAX還元</strong> <span style="color:#a5f3fc;font-size:10px;">+${last.refundScore}点 & 水色♥+1</span>`;
+        equipBtn.disabled = true;
+        equipBtn.classList.add('is-done');
+        equipBtn.textContent = '✓ 還元済';
+      } else {
+        prizeEl.innerHTML = `${cardSpriteHtml(p, 'px-icon-xs')} <strong style="color:${rar.color};">⚡[${rar.label}·${cost}枠] ${p.name}</strong> <span class="stock-badge">Lv.${last.newLv}</span>`;
+        equipBtn.disabled = true;
+        equipBtn.classList.add('is-done');
+        equipBtn.textContent = '✓ 即装備済';
+      }
     } else if (last.kind === 'charm') {
       prizeBar.style.display = 'flex';
       const ch = last.charm;
@@ -392,12 +477,18 @@
     Audio.playCoin();
     renderShatekiUi();
     if (mode.count > 1) {
-      const info = Engine.getShotAutoPayCost(state.meta, mode.count);
-      showToast(`💥 ${mode.label}（自動 ${info.ptCost === 0 ? '無料玉使用' : `${info.ptCost}PT`}）`);
+      if (state.shatekiMode === 'run' && state.run) {
+        const info = Engine.getRunShatekiShotCost(state.run, state.meta, mode.count);
+        showToast(`💥 ${mode.label}（スコア -${info.scoreCost}点）`);
+      } else {
+        const info = Engine.getShotAutoPayCost(state.meta, mode.count);
+        showToast(`💥 ${mode.label}（自動 ${info.ptCost === 0 ? '無料玉使用' : `${info.ptCost}PT`}）`);
+      }
     }
   }
 
   function handleRedeemTicket() {
+    if (state.shatekiMode === 'run') return;
     const res = Engine.redeemFreeBallTicket(state.meta);
     if (!res.ok) return;
     Audio.playModuleUnlock();
@@ -407,6 +498,18 @@
   }
 
   function handleRefreshShelves() {
+    if (state.shatekiMode === 'run' && state.run) {
+      const res = Engine.refreshRunShatekiShelves(state.run);
+      if (!res.ok) {
+        showToast(`スコア不足（必要 ${res.cost}点 / 削れる ${res.spendable}点）`);
+        return;
+      }
+      Audio.playUiClick();
+      Shateki.refreshShelves(state.meta);
+      renderShatekiUi();
+      showToast(`🔄 棚を入れ替え！（スコア -${res.costPaid}点 → ${res.stageScore}点）`);
+      return;
+    }
     const cost = Data.SHATEKI_CONFIG.refreshShelfCost;
     if ((state.meta.points || 0) < cost) {
       showToast(`PT不足（${cost}PT）`);
@@ -420,6 +523,24 @@
   }
 
   function handleShatekiFireShot(count) {
+    if (state.shatekiMode === 'run' && state.run) {
+      const res = Engine.payAndConsumeRunShatekiShot(state.run, state.meta, count);
+      if (!res.ok) {
+        Audio.playUiClick();
+        if (res.reason === 'locked') {
+          showToast(`🔒 ${res.mode.label}は「${res.mode.unlockText}」で解放！`);
+        } else {
+          showToast(`🎯 削れるスコア不足（必要 ${res.scoreCost}点 / 現在 ${res.spendable}点）`);
+        }
+        return false;
+      }
+      renderShatekiUi();
+      if (res.droppedBelowQuota) {
+        showToast(`⚠️ ノルマ未満 (${res.stageScore}/${res.stageQuota}点) — プレイに戻って取り返そう！`);
+      }
+      return true;
+    }
+
     const res = Engine.payAndConsumeShot(state.meta, count);
     if (!res.ok) {
       Audio.playUiClick();
@@ -460,6 +581,23 @@
   }
 
   function handleShatekiHitCard(part) {
+    if (state.shatekiMode === 'run' && state.run) {
+      const awarded = Engine.awardInstantRunCard(state.run, part.id);
+      if (!awarded || !awarded.ok) return;
+      syncMidRunSkillCharges();
+      state.lastShatekiPrize = { kind: 'instant_card', part, ...awarded };
+      if (awarded.status === 'equipped') {
+        showToast(`⚡【ラン限定】${part.name} 即装備！(Lv.${awarded.newLv})`);
+      } else if (awarded.status === 'max_bonus') {
+        showToast(`💎 ${part.name} MAX還元！+${awarded.refundScore}点 ＆ 水色♥+1`);
+      } else {
+        showToast(`🔄 ${part.name} (${awarded.neededSlots}枠) は枠超過！「入替装備」で交換できます`);
+      }
+      renderShatekiUi();
+      requestAnimationFrame(() => Shateki.resize());
+      return;
+    }
+
     const prevHits = state.meta.totalShatekiHits || 0;
     const awarded = Engine.awardShatekiPrize(state.meta, part.id);
     if (!awarded) return;
@@ -471,6 +609,20 @@
   }
 
   function handleShatekiHitCharm(charmTemplate, rarity, rowIdx) {
+    if (state.shatekiMode === 'run' && state.run) {
+      const awarded = Engine.awardInstantRunCharm(state.run, {
+        templateId: charmTemplate.id,
+        rarity,
+        shelfRow: rowIdx,
+      });
+      if (!awarded || !awarded.ok) return;
+      state.lastShatekiPrize = { kind: 'instant_charm', charm: awarded.charm };
+      showToast(`⚡【ラン限定】💍 [${awarded.charm.rarity}] ${awarded.charm.name} 即装着！`);
+      renderShatekiUi();
+      requestAnimationFrame(() => Shateki.resize());
+      return;
+    }
+
     const prevHits = state.meta.totalShatekiHits || 0;
     const charm = Engine.awardShatekiCharm(state.meta, {
       templateId: charmTemplate.id,
@@ -487,6 +639,13 @@
   function handleShatekiQuickEquip() {
     const last = state.lastShatekiPrize;
     if (!last) return;
+    if (last.kind === 'instant_card') {
+      if (last.status === 'needs_swap') {
+        openSwapModal(last.part.id, 'run_shateki');
+      }
+      return;
+    }
+    if (last.kind === 'instant_charm') return;
     if (last.kind === 'charm') {
       const res = Engine.equipCharm(state.meta, last.charm.uid);
       if (res.ok) {
@@ -1167,8 +1326,8 @@
 
       const showCharmTip = (e) => {
         const tt = $('floating-tooltip');
-        $('tt-name').textContent = `💍 ${charm.name}`;
-        $('tt-rarity').textContent = rar.label;
+        $('tt-name').textContent = charm.isInstant ? `⚡💍 ${charm.name}` : `💍 ${charm.name}`;
+        $('tt-rarity').textContent = charm.isInstant ? `${rar.label}·ラン限定` : rar.label;
         $('tt-rarity').style.color = rar.color;
         $('tt-desc').textContent = charm.stats.map(Engine.formatCharmStat).join(' ／ ');
         tt.classList.add('is-visible');
@@ -1822,22 +1981,88 @@
     renderQuotaStrip();
   }
 
+  function advanceClearedStage() {
+    if (state.phase !== 'ready' || !state.run) return;
+    const fin = Engine.completeCurrentStage(state.run);
+    if (!fin.ok) {
+      showToast(`ノルマ未達 (${fin.stageScore || 0}/${fin.stageQuota || 100}点) — 残り回数で回収しよう！`);
+      return;
+    }
+
+    const run = state.run;
+    const meta = state.meta;
+    run.pendingInstantCards = [];
+    if (fin.shatekiPtEarned > 0) {
+      run.runPointsEarned += fin.shatekiPtEarned;
+      meta.points += fin.shatekiPtEarned;
+    }
+    if (run.maxStreak > (meta.bestStreak || 0)) meta.bestStreak = run.maxStreak;
+
+    const midUnlocked = Engine.evaluateUnlocks(run, meta);
+    if (midUnlocked.length > 0) {
+      if (!Array.isArray(run.runUnlockedMilestones)) run.runUnlockedMilestones = [];
+      for (const ms of midUnlocked) run.runUnlockedMilestones.push(ms);
+      showToast(`🎉 解放：${midUnlocked.map((x) => x.title).join(' / ')}`);
+    }
+    saveMeta();
+    renderTopHud();
+
+    if (fin.isVictory) {
+      state.phase = 'over';
+      showSummary({ effectiveTime: state.roundConfig ? state.roundConfig.target : 3.0 }, { victory: true });
+      return;
+    }
+
+    openStageChoiceModal(
+      { shatekiPtEarned: fin.shatekiPtEarned, stageScore: fin.stageScore, stageQuota: fin.stageQuota },
+      false
+    );
+  }
+
   function renderControls() {
     const run = state.run;
     if (!run) return;
+
+    const budget = Engine.getRunShatekiBudget(run);
+    const maxStages = run.maxStages || 10;
+    const showClearBar = state.phase === 'ready' && budget.isQuotaMet && run.round < maxStages;
+
+    const clearBar = $('stage-clear-bar');
+    clearBar.style.display = showClearBar ? 'grid' : 'none';
+    if (showClearBar) {
+      $('btn-stage-advance').textContent = `✅ 次ステージへ (4択)`;
+      const shBtn = $('btn-stage-shateki');
+      shBtn.textContent = `🎯 途中射的 (${budget.spendable}点)`;
+      shBtn.disabled = budget.spendable < budget.minShotCost;
+    }
+
+    const dockShatekiBtn = $('btn-play-shateki-peek');
+    const canShootDock = state.phase === 'ready' && budget.spendable >= budget.minShotCost;
+    dockShatekiBtn.classList.toggle('is-affordable', canShootDock);
+    dockShatekiBtn.textContent = canShootDock ? `🎯 途中射的(${budget.spendable})` : '🎯 途中射的';
+    dockShatekiBtn.disabled = state.phase === 'running';
 
     const trig = $('btn-trigger');
     const trigLabel = $('btn-trigger-label');
     trig.classList.remove('trigger-btn--start', 'trigger-btn--stop');
     if (state.phase === 'running') {
+      trig.style.display = 'flex';
       trig.classList.add('trigger-btn--stop');
       trigLabel.textContent = '■ ストップ！';
       trig.disabled = false;
     } else if (state.phase === 'ready') {
-      trig.classList.add('trigger-btn--start');
-      trigLabel.textContent = '▶ スタート';
-      trig.disabled = false;
+      if (budget.isQuotaMet && budget.triesLeft <= 0) {
+        trig.style.display = 'none';
+      } else {
+        trig.style.display = 'flex';
+        trig.classList.add('trigger-btn--start');
+        trigLabel.textContent = budget.isQuotaMet
+          ? `▶ 続けて稼ぐ (残${budget.triesLeft}回)`
+          : '▶ スタート';
+        trig.disabled = false;
+      }
     } else {
+      trig.style.display = 'flex';
       trig.classList.add('trigger-btn--start');
       trigLabel.textContent = '…';
       trig.disabled = true;
@@ -1931,6 +2156,7 @@
     $('btn-owned-next').disabled = state.ownedPage >= totalPages - 1;
 
     const initIds = Array.isArray(state.run.initialPartIds) ? state.run.initialPartIds : [];
+    const instantIds = Array.isArray(state.run.instantPartIds) ? state.run.instantPartIds : [];
     const slice = entries.slice(state.ownedPage * pageSize, (state.ownedPage + 1) * pageSize);
     const listEl = $('owned-modal-list');
     listEl.innerHTML = slice
@@ -1940,13 +2166,16 @@
         const rar = Data.RARITY[p.rarity];
         const cost = Engine.getCardSlotCost(p);
         const isInit = initIds.includes(id);
+        const isInst = instantIds.includes(id);
+        const originCls = isInst ? ' is-instant' : isInit ? ' is-init' : '';
+        const originTxt = isInst ? '射的' : isInit ? '初期' : '道中';
         const isGold = Engine.isGoldPart(state.run, id);
         const effPow = Engine.getPartEffectivePower(state.run, id);
         return `<div class="rate-item is-interactive" data-part-id="${id}" data-lv="${lv}">
           <div class="rate-item-row">
             ${cardSpriteHtml(p, 'px-icon-sm')}
             <div class="rate-item-left">
-              <strong>${p.name} <span style="color:${rar.color};font-family:var(--mono);font-size:10px;">[${p.rarity}·${cost}枠]</span> <span class="swap-origin-tag${isInit ? ' is-init' : ''}">${isInit ? '初期' : '道中'}</span> ${
+              <strong>${p.name} <span style="color:${rar.color};font-family:var(--mono);font-size:10px;">[${p.rarity}·${cost}枠]</span> <span class="swap-origin-tag${originCls}">${originTxt}</span> ${
                 isGold ? '<span class="gold-x5-tag">×5</span>' : ''
               }</strong>
               <span class="rate-item-sub" style="color:#ffffff;">${p.mainEffect(effPow)}</span>
@@ -2130,18 +2359,25 @@
     const tpl = Data.CHARM_TEMPLATE_MAP[charm.templateId];
     const eqIdx = meta.equippedCharms.findIndex((e) => e.uid === charm.uid);
     const isEquipped = eqIdx !== -1;
-    const angleText = isEquipped ? `枠${eqIdx + 1}・${meta.equippedCharms[eqIdx].angleDeg}° に装着中` : '未装備（装備BOX保管）';
+    const isInstant = Boolean(charm.isInstant);
+    const angleText = isInstant
+      ? '⚡ このトライ限定で即装着中（終了時リセット）'
+      : isEquipped
+      ? `枠${eqIdx + 1}・${meta.equippedCharms[eqIdx].angleDeg}° に装着中`
+      : '未装備（装備BOX保管）';
     const disPt = Data.CHARM_DISMANTLE_PT[charm.rarity] || 10;
 
     const host = $('closeup-card-host');
     host.innerHTML = `
       <div class="collect-card collect-card--${charm.rarity} closeup-card" style="--mtg-pinline:${rar.color};">
         <div class="mtg-head">
-          <span class="mtg-name">💍 ${charm.name}</span>
+          <span class="mtg-name">${isInstant ? '⚡💍' : '💍'} ${charm.name}</span>
           <span class="mtg-mana" style="color:${rar.color};">${rar.label} ${rar.stars}</span>
         </div>
         <div class="closeup-art" style="border-color:${rar.color};">
-          <span class="closeup-corner-badge" style="border-color:${rar.color};color:${rar.color};">${isEquipped ? `⌚ 装備中(枠${eqIdx + 1})` : '📦 所持品'}</span>
+          <span class="closeup-corner-badge" style="border-color:${rar.color};color:${rar.color};">${
+            isInstant ? '⚡ ラン限定・即装着' : isEquipped ? `⌚ 装備中(枠${eqIdx + 1})` : '📦 所持品'
+          }</span>
           ${charmSpriteHtml(charm, 'px-icon-lg')}
         </div>
         <div class="mtg-type-line">
@@ -2440,9 +2676,10 @@
     prepareRound(state.run.round + 1, false, { resetStage: true });
   }
 
-  function openSwapModal(partId) {
+  function openSwapModal(partId, context = 'stage_choice') {
     const part = Data.PART_MAP[partId];
     if (!part || !state.run) return;
+    state.swapContext = context;
     state.pendingSwapPartId = partId;
     state.pendingSwapDiscards = new Set();
     Audio.playUiClick();
@@ -2473,7 +2710,7 @@
       ${cardSpriteHtml(incoming, 'px-icon-sm')}
       <div style="min-width:0;flex:1;">
         <div style="font-size:12px;font-weight:700;color:#fff;">
-          獲得：${incoming.name}
+          ${state.swapContext === 'run_shateki' ? '⚡ラン限定獲得：' : '獲得：'}${incoming.name}
           <span style="color:${rar.color};font-family:var(--mono);font-size:10px;">[${incoming.rarity}·${inCost}枠]</span>
         </div>
         <div style="font-size:10px;color:#cbd5e1;">${incoming.mainEffect(1)}</div>
@@ -2490,6 +2727,7 @@
     $('btn-confirm-swap').disabled = shortfall > 0;
 
     const initIds = Array.isArray(run.initialPartIds) ? run.initialPartIds : [];
+    const instantIds = Array.isArray(run.instantPartIds) ? run.instantPartIds : [];
     const listEl = $('swap-current-list');
     listEl.innerHTML = '';
 
@@ -2500,6 +2738,9 @@
       const pRar = Data.RARITY[p.rarity];
       const pCost = Engine.getCardSlotCost(p);
       const isInit = initIds.includes(id);
+      const isInst = instantIds.includes(id);
+      const originCls = isInst ? ' is-instant' : isInit ? ' is-init' : '';
+      const originTxt = isInst ? '射的' : isInit ? '初期' : '道中';
       const selected = state.pendingSwapDiscards.has(id);
 
       const item = document.createElement('button');
@@ -2509,7 +2750,7 @@
         ${cardSpriteHtml(p, 'px-icon-sm')}
         <div class="swap-item-info">
           <div class="swap-item-title">
-            <span class="swap-origin-tag${isInit ? ' is-init' : ''}">${isInit ? '初期' : '道中'}</span>
+            <span class="swap-origin-tag${originCls}">${originTxt}</span>
             <span>${p.name}</span>
             <span style="color:${pRar.color};font-family:var(--mono);font-size:10px;">[${p.rarity}·Lv.${lv}]</span>
           </div>
@@ -2528,11 +2769,15 @@
   }
 
   function confirmSwapModal() {
-    if (state.phase !== 'choosing' || !state.pendingSwapPartId) return;
+    if (!state.pendingSwapPartId || !state.run) return;
+    const isRunShateki = state.swapContext === 'run_shateki';
+    if (!isRunShateki && state.phase !== 'choosing') return;
+
     const res = Engine.replaceRunCardsAndApply(
       state.run,
       Array.from(state.pendingSwapDiscards),
-      state.pendingSwapPartId
+      state.pendingSwapPartId,
+      { fromInstantShateki: isRunShateki }
     );
     if (!res || !res.ok) {
       showToast('空き枠が足りません！さらにカードを選んで外してください');
@@ -2540,10 +2785,25 @@
     }
     const rar = Data.RARITY[res.part.rarity];
     closeSwapModal();
-    $('stage-choice-modal').classList.remove('is-open');
     Audio.playCoin();
     FX.burst(window.innerWidth / 2, window.innerHeight / 2, rar.color, 28, 260);
     showToast(`🔄 ${res.part.name} と入れ替え完了！`);
+
+    if (isRunShateki) {
+      syncMidRunSkillCharges();
+      const nextQueued = state.run.pendingInstantCards && state.run.pendingInstantCards[0];
+      if (nextQueued && Data.PART_MAP[nextQueued]) {
+        const np = Data.PART_MAP[nextQueued];
+        state.lastShatekiPrize = { kind: 'instant_card', part: np, status: 'needs_swap', neededSlots: Engine.getCardSlotCost(np) };
+      } else {
+        state.lastShatekiPrize = { kind: 'instant_card', part: res.part, status: 'equipped', newLv: res.newLv };
+      }
+      if (state.screen === 'shateki') renderShatekiUi();
+      else renderPlayUi(true);
+      return;
+    }
+
+    $('stage-choice-modal').classList.remove('is-open');
     prepareRound(state.run.round + 1, false, { resetStage: true });
   }
 
@@ -2875,6 +3135,10 @@
         chips.push(`<span class="b-chip b-chip--grade">🏆 制覇 +${stageRes.shatekiPtEarned}PT</span>`);
       } else if (stageRes.outcome === 'stage_clear') {
         chips.push(`<span class="b-chip b-chip--grade">CLEAR! +${stageRes.shatekiPtEarned}PT</span>`);
+      } else if (stageRes.outcome === 'quota_met_continue') {
+        chips.push(`<span class="b-chip b-chip--grade">✅ ノルマ達成！続行・途中射的・次へOK</span>`);
+      } else if (stageRes.outcome === 'quota_met_final') {
+        chips.push(`<span class="b-chip b-chip--grade">✅ ノルマ達成！余剰点で途中射的OK</span>`);
       } else if (stageRes.outcome === 'game_over') {
         chips.push(`<span class="b-chip b-chip--skill">💔 ノルマ未達 (${stageRes.stageScore}/${stageRes.stageQuota})</span>`);
       }
@@ -2908,7 +3172,11 @@
             );
           }
         }, 680);
-      } else if (stageRes.outcome === 'next_try') {
+      } else if (
+        stageRes.outcome === 'next_try' ||
+        stageRes.outcome === 'quota_met_continue' ||
+        stageRes.outcome === 'quota_met_final'
+      ) {
         setTimeout(() => {
           if (state.screen === 'play' && state.phase === 'cooldown') {
             prepareRound(run.round, true, { resetStage: false });
@@ -2922,6 +3190,11 @@
         }, 880);
       }
     } else {
+      if (stageRes.shatekiPtEarned > 0) {
+        run.runPointsEarned += stageRes.shatekiPtEarned;
+        meta.points += stageRes.shatekiPtEarned;
+      }
+      if (run.maxStreak > (meta.bestStreak || 0)) meta.bestStreak = run.maxStreak;
       saveMeta();
 
       if (stageRes.outcome === 'rewind') {
@@ -2943,13 +3216,21 @@
             prepareRound(run.round, true, { resetStage: false });
           }
         }, 700);
-      } else if (stageRes.outcome === 'miss_continue') {
+      } else if (stageRes.outcome === 'miss_continue' || stageRes.outcome === 'quota_met_final') {
         Audio.playLifeLost();
         impulseAllCharms(-360);
         FX.burst(cx, cy, '#ff3355', 22, 220);
         FX.shake($('chrono-panel'), 'light');
-        FX.spawnFloatText($('chrono-panel'), '0点・倍々リセット', '#ff3355', false);
-        bEl.innerHTML = `<span class="b-chip b-chip--skill">💔 0点・倍々リセット ／ 残${stageRes.stageTriesLeft}回</span>`;
+        const alreadyCleared = stageRes.stageScore >= stageRes.stageQuota;
+        FX.spawnFloatText(
+          $('chrono-panel'),
+          alreadyCleared ? '0点 (ノルマ済!)' : '0点・倍々リセット',
+          alreadyCleared ? '#fde047' : '#ff3355',
+          false
+        );
+        bEl.innerHTML = alreadyCleared
+          ? `<span class="b-chip b-chip--grade">✅ ノルマ済！余剰点で途中射的 or 次へ</span>`
+          : `<span class="b-chip b-chip--skill">💔 0点・倍々リセット ／ 残${stageRes.stageTriesLeft}回</span>`;
 
         renderTopHud();
         renderQuotaStrip();
@@ -2960,6 +3241,28 @@
             prepareRound(run.round, true, { resetStage: false });
           }
         }, 760);
+      } else if (stageRes.outcome === 'stage_clear') {
+        Audio.playCoin();
+        bEl.innerHTML = `<span class="b-chip b-chip--grade">✅ ノルマ済でCLEAR! +${stageRes.shatekiPtEarned}PT</span>`;
+        renderTopHud();
+        renderQuotaStrip();
+        renderControls();
+        setTimeout(() => {
+          if (state.screen === 'play' && state.phase === 'cooldown') {
+            openStageChoiceModal(
+              { ...res, shatekiPtEarned: stageRes.shatekiPtEarned, stageScore: stageRes.stageScore, stageQuota: stageRes.stageQuota },
+              false
+            );
+          }
+        }, 720);
+      } else if (stageRes.outcome === 'victory') {
+        state.phase = 'over';
+        renderTopHud();
+        renderQuotaStrip();
+        renderControls();
+        setTimeout(() => {
+          showSummary(res, { victory: true });
+        }, 900);
       } else {
         state.phase = 'over';
         Audio.playGrade('MISS');
@@ -3182,20 +3485,33 @@
 
     $('btn-open-shateki').addEventListener('click', () => {
       Audio.playUiClick();
-      switchScreen('shateki');
+      openShateki('meta');
     });
     $('btn-summary-shateki').addEventListener('click', () => {
       Audio.playUiClick();
-      switchScreen('shateki');
+      openShateki('meta');
     });
     $('btn-deck-to-shateki').addEventListener('click', () => {
       Audio.playUiClick();
-      switchScreen('shateki');
+      openShateki('meta');
     });
     $('btn-play-shateki-peek').addEventListener('click', () => {
-      if (state.phase === 'running') return;
+      if (state.phase !== 'ready' || !state.run) return;
       Audio.playUiClick();
-      switchScreen('shateki');
+      openShateki('run');
+    });
+    $('btn-stage-shateki').addEventListener('click', () => {
+      if (state.phase !== 'ready' || !state.run) return;
+      Audio.playUiClick();
+      openShateki('run');
+    });
+    $('btn-stage-advance').addEventListener('click', () => {
+      Audio.playCoin();
+      advanceClearedStage();
+    });
+    $('btn-shateki-run-slots').addEventListener('click', () => {
+      Audio.playUiClick();
+      openOwnedModal();
     });
     $('btn-shateki-to-deck').addEventListener('click', () => {
       Audio.playUiClick();
@@ -3207,7 +3523,7 @@
     });
     $('btn-shateki-back').addEventListener('click', () => {
       Audio.playUiClick();
-      const back = state.prevScreen === 'play' && state.run && state.phase !== 'over' ? 'play' : 'title';
+      const back = state.shatekiMode === 'run' && state.run && state.phase !== 'over' ? 'play' : 'title';
       switchScreen(back);
       if (back === 'play') renderPlayUi(true);
     });
@@ -3222,8 +3538,11 @@
     $('shateki-last-prize').addEventListener('click', () => {
       const last = state.lastShatekiPrize;
       if (!last) return;
-      if (last.kind === 'charm') openCharmCloseup(last.charm, { showBoxActions: false });
-      else openCardCloseup(last.part, { lv: 1, displayLv: 1, showDeckAction: false });
+      if (last.kind === 'charm' || last.kind === 'instant_charm') {
+        openCharmCloseup(last.charm, { showBoxActions: false });
+      } else {
+        openCardCloseup(last.part, { lv: last.newLv || 1, displayLv: last.newLv || 1, showDeckAction: false });
+      }
     });
     $('closeup-modal').addEventListener('click', (e) => {
       if (e.target === $('closeup-modal')) closeCloseupModal();
@@ -3476,8 +3795,13 @@
       if (state.screen === 'play') {
         if (e.code === 'Space' || e.code === 'Enter') {
           e.preventDefault();
-          if (state.phase === 'ready') startStopwatch();
-          else if (state.phase === 'running') stopStopwatch(false);
+          if (state.phase === 'ready') {
+            const budget = Engine.getRunShatekiBudget(state.run);
+            if (budget.isQuotaMet && budget.triesLeft <= 0) advanceClearedStage();
+            else startStopwatch();
+          } else if (state.phase === 'running') {
+            stopStopwatch(false);
+          }
         } else if (e.code === 'Digit1') {
           activatePeek();
         } else if (e.code === 'Digit2') {
@@ -3498,6 +3822,10 @@
     FX.init($('fx-canvas'));
     Shateki.init($('shateki-canvas'), {
       getMeta: () => state.meta,
+      getShotCostInfo: (count) =>
+        state.shatekiMode === 'run' && state.run
+          ? Engine.getRunShatekiShotCost(state.run, state.meta, count)
+          : Engine.getShotAutoPayCost(state.meta, count),
       onFireShot: handleShatekiFireShot,
       onHitCard: handleShatekiHitCard,
       onHitCharm: handleShatekiHitCharm,

@@ -5031,7 +5031,150 @@ button {
   color: #cbd5e1;
 }
 
+.swap-origin-tag.is-init {
+  border-color: rgba(0, 229, 255, 0.6);
+  color: #a5f3fc;
+}
+
+.swap-origin-tag.is-instant {
+  border-color: rgba(255, 184, 0, 0.75);
+  background: rgba(255, 184, 0, 0.16);
+  color: #fde047;
+}
+
+.swap-item-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.swap-item-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.swap-item-sub {
+  font-size: 9.5px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.swap-item-cost {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--amber);
+  white-space: nowrap;
+}
+
+/* ==================== MID-RUN INSTANT SHATEKI & STAGE CLEAR CONTINUE BAR ==================== */
+.stage-clear-bar {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 6px;
+  width: 100%;
+}
+
+.stage-advance-btn {
+  padding: 8px 10px;
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 700;
+  color: #06140d;
+  background: linear-gradient(180deg, #4ade80 0%, #00e68a 55%, #059669 100%);
+  border: 2px solid #86efac;
+  box-shadow: 0 3px 0 #043927, 0 0 14px rgba(0, 230, 138, 0.45);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.stage-advance-btn:active {
+  transform: translateY(2px);
+}
+
+.stage-shateki-btn {
+  padding: 8px 8px;
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 700;
+  color: #1c1002;
+  background: linear-gradient(180deg, #fde047 0%, #ffb800 58%, #d97706 100%);
+  border: 2px solid #fef08a;
+  box-shadow: 0 3px 0 #451a03, 0 0 12px rgba(255, 184, 0, 0.4);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.stage-shateki-btn:disabled {
+  opacity: 0.45;
+  filter: grayscale(0.6);
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.rates-btn.is-affordable {
+  border-color: var(--amber) !important;
+  color: #fde047 !important;
+  background: rgba(255, 184, 0, 0.2) !important;
+  box-shadow: 0 0 10px rgba(255, 184, 0, 0.35);
+}
+
+.shateki-run-banner {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px;
+  background: linear-gradient(90deg, rgba(255, 184, 0, 0.2) 0%, rgba(0, 229, 255, 0.14) 100%);
+  border: 2px solid var(--amber);
+  font-size: 11px;
+  color: #fef3c7;
+}
+
+.shateki-run-banner.is-below-quota {
+  background: linear-gradient(90deg, rgba(255, 51, 85, 0.28) 0%, rgba(255, 184, 0, 0.16) 100%);
+  border-color: #fb7185;
+  color: #fecdd3;
+}
+
+.shateki-run-tries {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #a5f3fc;
+  white-space: nowrap;
+}
+
+.shateki-screen.is-run-mode .shateki-booth-wrap {
+  border-color: var(--amber);
+  box-shadow: inset 0 0 18px rgba(255, 184, 0, 0.22);
+}
+
+.shateki-run-slots-btn {
+  border-color: var(--cyan) !important;
+  color: #a5f3fc !important;
+  font-family: var(--mono);
+}
+
 @media (max-width: 880px) {
+  .stage-advance-btn,
+  .stage-shateki-btn {
+    padding: 6px 6px;
+    font-size: 11px;
+  }
+  .shateki-run-banner {
+    padding: 3px 7px;
+    font-size: 9.5px;
+  }
   .quota-strip {
     padding: 4px 7px;
     gap: 2px;
@@ -5052,7 +5195,7 @@ button {
   }
   /* Keep stopwatch comfortably sized with the slim quota strip inside 100dvh */
   .dial-frame {
-    width: clamp(188px, 33dvh, 252px) !important;
-    height: clamp(188px, 33dvh, 252px) !important;
+    width: clamp(182px, 31dvh, 246px) !important;
+    height: clamp(182px, 31dvh, 246px) !important;
   }
 }

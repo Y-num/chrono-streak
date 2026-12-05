@@ -39,6 +39,7 @@
       this.recoil = 0;
 
       // Pull-back slingshot aiming & spread mode state!
+      this.mode = 'meta'; // 'meta' (permanent BOX with PT) | 'run' (instant run-only shaving stage score)
       this.shotCount = 1; // 1 | 3 | 5 | 10
       this.pointerId = null;
       this.isPulling = false;
@@ -62,8 +63,26 @@
       this._boundLoop = this._loop.bind(this);
     }
 
+    setMode(mode) {
+      const next = mode === 'run' ? 'run' : 'meta';
+      if (this.mode !== next) {
+        this.mode = next;
+        this.rows = []; // Generate fresh shelves when switching between permanent & mid-run booths!
+      }
+    }
+
     setShotCount(count) {
       this.shotCount = Number(count) || 1;
+    }
+
+    _getCurrentCostInfo() {
+      if (this.callbacks.getShotCostInfo) {
+        return this.callbacks.getShotCostInfo(this.shotCount);
+      }
+      const meta = this.callbacks.getMeta ? this.callbacks.getMeta() : null;
+      return meta
+        ? Engine.getShotAutoPayCost(meta, this.shotCount)
+        : { count: 1, ptCost: 15, freeBallsUsed: 0, canAfford: true };
     }
 
     init(canvas, callbacks = {}) {
@@ -295,8 +314,7 @@
       this.pullValid = false;
       this.pullPower = 0;
 
-      const meta = this.callbacks.getMeta ? this.callbacks.getMeta() : null;
-      const costInfo = meta ? Engine.getShotAutoPayCost(meta, this.shotCount) : { canAfford: true };
+      const costInfo = this._getCurrentCostInfo();
       if (costInfo.canAfford) {
         Audio.playSlingshotPull();
       }
@@ -511,7 +529,7 @@
           x: clamp(ball.x, 82, this.width - 82),
           y: Math.max(66, ball.y - 12),
           text: `💍 ${item.charmTemplate.name} GET!`,
-          sub: `[${rar.label}] ランダム性能ロール!`,
+          sub: this.mode === 'run' ? `[${rar.label}] ⚡ラン限定・即装着!` : `[${rar.label}] ランダム性能ロール!`,
           color: rar.color,
           life: 1.3,
           maxLife: 1.3,
@@ -527,7 +545,7 @@
           x: clamp(ball.x, 76, this.width - 76),
           y: Math.max(66, ball.y - 12),
           text: `GET! ${item.part.name}`,
-          sub: `[${rar.label}] カードBOX+1`,
+          sub: this.mode === 'run' ? `[${rar.label}] ⚡ラン限定・即装備!` : `[${rar.label}] カードBOX+1`,
           color: rar.color,
           life: 1.2,
           maxLife: 1.2,
@@ -951,10 +969,8 @@
       const forkRightX = slingX + Math.round(slingSize * 0.24);
       const forkY = slingTopY + Math.round(slingSize * 0.24);
 
-      const meta = this.callbacks.getMeta ? this.callbacks.getMeta() : null;
-      const costInfo = meta
-        ? Engine.getShotAutoPayCost(meta, this.shotCount)
-        : { count: 1, ptCost: 15, freeBallsUsed: 0, canAfford: true };
+      const costInfo = this._getCurrentCostInfo();
+      const isRunMode = this.mode === 'run';
 
       if (aiming) {
         const isHighLob = pwr >= 0.72;
@@ -1029,7 +1045,11 @@
           ctx.font = 'bold 9.5px DotGothic16, monospace';
           ctx.textAlign = 'left';
           ctx.textBaseline = 'bottom';
-          const costTag = costInfo.ptCost === 0 ? '無料' : `${costInfo.ptCost}PT`;
+          const costTag = isRunMode
+            ? `-${costInfo.scoreCost}点`
+            : costInfo.ptCost === 0
+            ? '無料'
+            : `${costInfo.ptCost}PT`;
           ctx.fillText(
             isHighLob ? `🔥3列×${this.shotCount} (${costTag})` : `×${this.shotCount} ${degFromUp}° (${costTag})`,
             bx,
@@ -1050,26 +1070,35 @@
         const pulse = 0.74 + 0.26 * Math.sin(this.time * 4.6);
         ctx.save();
         ctx.globalAlpha = pulse;
-        const bw = Math.min(L.W - 24, 248);
+        const bw = Math.min(L.W - 24, 268);
         const bx = Math.round((L.W - bw) * 0.5);
         const by = Math.round(counterTop - 24);
-        ctx.fillStyle = 'rgba(15, 19, 34, 0.9)';
+        ctx.fillStyle = 'rgba(15, 19, 34, 0.92)';
         ctx.fillRect(bx, by, bw, 20);
-        ctx.strokeStyle = costInfo.canAfford ? '#00e5ff' : '#ff3355';
+        const warnBelow = isRunMode && costInfo.canAfford && costInfo.wouldDropBelowQuota;
+        ctx.strokeStyle = !costInfo.canAfford ? '#ff3355' : warnBelow ? '#ffb800' : '#00e5ff';
         ctx.lineWidth = 2;
         ctx.strokeRect(bx, by, bw, 20);
-        ctx.fillStyle = costInfo.canAfford ? '#a5f3fc' : '#fecdd3';
+        ctx.fillStyle = !costInfo.canAfford ? '#fecdd3' : warnBelow ? '#fde68a' : '#a5f3fc';
         ctx.font = 'bold 10px DotGothic16, monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        const costStr = costInfo.ptCost === 0 ? '無料玉使用' : `自動${costInfo.ptCost}PT`;
-        ctx.fillText(
-          costInfo.canAfford
+        let cueText;
+        if (isRunMode) {
+          if (!costInfo.canAfford) {
+            cueText = `削れる点数不足（×${this.shotCount}には ${costInfo.scoreCost}点 必要）`;
+          } else if (warnBelow) {
+            cueText = `⚠️ 発射でノルマ未満（-${costInfo.scoreCost}点・残回数で回収）`;
+          } else {
+            cueText = `↓ 引っ張って発射（×${this.shotCount}・スコア -${costInfo.scoreCost}点）`;
+          }
+        } else {
+          const costStr = costInfo.ptCost === 0 ? '無料玉使用' : `自動${costInfo.ptCost}PT`;
+          cueText = costInfo.canAfford
             ? `↓ 引っ張って発射（×${this.shotCount}・${costStr}）`
-            : `PT不足（×${this.shotCount}には ${costInfo.ptCost}PT 必要）`,
-          L.W * 0.5,
-          by + 10
-        );
+            : `PT不足（×${this.shotCount}には ${costInfo.ptCost}PT 必要）`;
+        }
+        ctx.fillText(cueText, L.W * 0.5, by + 10);
         ctx.restore();
       }
     }

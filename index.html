@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=16" />
+  <link rel="stylesheet" href="css/style.css?v=17" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -105,10 +105,16 @@
         <div class="subpage-bar">
           <button class="secondary-btn subpage-btn" id="btn-shateki-back" type="button">← 戻る</button>
           <div class="subpage-center">
-            <span class="subpage-title">🎯 射的場</span>
+            <span class="subpage-title" id="shateki-title">🎯 射的場</span>
             <span class="deck-m-pill shateki-ball-pill" id="shateki-balls-pill">自動払い</span>
           </div>
           <button class="deck-open-btn subpage-btn" id="btn-shateki-to-deck" type="button">🎒 BOX</button>
+          <button class="rates-btn subpage-btn shateki-run-slots-btn" id="btn-shateki-run-slots" type="button" style="display:none;">⚡ 0/6枠</button>
+        </div>
+
+        <div class="shateki-run-banner" id="shateki-run-banner" style="display:none;">
+          <span id="shateki-run-banner-text">⚡ このトライ限定（終了時リセット）｜現在 0/100点</span>
+          <span class="shateki-run-tries" id="shateki-run-tries">残3回</span>
         </div>
 
         <div class="shateki-booth-wrap" id="shateki-booth-wrap">
@@ -144,7 +150,7 @@
             </button>
             <button class="secondary-btn shateki-refresh-btn" id="btn-refresh-shelves" type="button">
               <span>🔄 入替</span>
-              <span class="shateki-sub-price">10PT</span>
+              <span class="shateki-sub-price" id="shateki-refresh-price">10PT</span>
             </button>
           </div>
         </div>
@@ -355,8 +361,13 @@
               <div class="result-line" id="breakdown-chips"></div>
             </div>
 
-            <!-- ZONE 3: TRIGGER + UNLOCKED SKILLS ONLY -->
+            <!-- ZONE 3: TRIGGER + STAGE CLEAR CHOICE BAR + UNLOCKED SKILLS -->
             <div class="controls-deck">
+              <div class="stage-clear-bar" id="stage-clear-bar" style="display:none;">
+                <button class="stage-advance-btn" id="btn-stage-advance" type="button">✅ 次ステージへ (4択)</button>
+                <button class="stage-shateki-btn" id="btn-stage-shateki" type="button">🎯 途中射的</button>
+              </div>
+
               <button class="trigger-btn trigger-btn--start" id="btn-trigger" type="button">
                 <span id="btn-trigger-label">▶ スタート</span>
               </button>
@@ -564,17 +575,17 @@
         <p><strong>初期3枠（道中入替可）＋道中3枠＝計6枠</strong>！必要枠数は <strong>R:1 / SR:2 / SSR:3 / UR:4</strong>。URはチャーム枠を1枠使うことで初期から持ち込み可能！同色2枚以上で5色共鳴ボーナス発動！</p>
       </div>
       <div class="guide-section">
-        <h3>③ 引っ張りパチンコ射的＆チェーンチャーム</h3>
-        <p>後ろに引っ張って自動支払いで直線発射！実績で<strong>3発/5発/10発ばら撒きモード</strong>が解放されます。<strong>強引き（金色オーラ）＝3列目貫通！</strong>チェーンチャームは時計の好きな位置に装着でき、タップで揺れます！</p>
+        <h3>③ 途中射的（ラン限定）＆ タイトル射的</h3>
+        <p><strong>プレイ中の「🎯 途中射的」</strong>では、現在のステージスコアを削る（50点〜）ことで<strong>このラン限定のカードやチャームを即獲得</strong>！序盤の余裕あるステージで余分に稼いで一気にデッキを揃える戦略が強力です。タイトル射的では恒久BOX用カード＆チャームを集められます。</p>
       </div>
     </div>
   </div>
 
-  <script defer src="js/data.js?v=16"></script>
-  <script defer src="js/engine.js?v=16"></script>
-  <script defer src="js/audio.js?v=16"></script>
-  <script defer src="js/effects.js?v=16"></script>
-  <script defer src="js/shateki.js?v=16"></script>
-  <script defer src="js/app.js?v=16"></script>
+  <script defer src="js/data.js?v=17"></script>
+  <script defer src="js/engine.js?v=17"></script>
+  <script defer src="js/audio.js?v=17"></script>
+  <script defer src="js/effects.js?v=17"></script>
+  <script defer src="js/shateki.js?v=17"></script>
+  <script defer src="js/app.js?v=17"></script>
 </body>
 </html>

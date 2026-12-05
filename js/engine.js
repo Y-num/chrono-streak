@@ -1033,6 +1033,15 @@
     return newlyUnlocked;
   }
 
+  function recomputeStageScore(run) {
+    if (!run) return 0;
+    const maxScored = Data.SHATEKI_CONFIG.maxScoredStopsPerStage || 5;
+    run.stageRawScore = computeTopScoredSum(run.stageHitScores || [], maxScored);
+    run.stageSpentScore = Math.max(0, Math.floor(run.stageSpentScore || 0));
+    run.stageScore = Math.max(0, run.stageRawScore - run.stageSpentScore);
+    return run.stageScore;
+  }
+
   function initStageState(run, stageNum = 1) {
     if (!run) return run;
     const clampedStage = clamp(Number(stageNum) || 1, 1, Data.SHATEKI_CONFIG.maxStages || 10);
@@ -1042,9 +1051,224 @@
     run.stageTriesUsed = 0;
     run.stageCombo = 0;
     run.stageHitScores = [];
+    run.stageRawScore = 0;
+    run.stageSpentScore = 0;
     run.stageScore = 0;
     run.stageCleared = false;
     return run;
+  }
+
+  function completeCurrentStage(run) {
+    if (!run) return { ok: false, reason: 'no_run' };
+    recomputeStageScore(run);
+    if (run.stageScore < run.stageQuota) {
+      return { ok: false, reason: 'below_quota', stageScore: run.stageScore, stageQuota: run.stageQuota };
+    }
+    const maxStages = run.maxStages || Data.SHATEKI_CONFIG.maxStages || 10;
+    const remainingTries = Math.max(0, run.stageTriesTotal - run.stageTriesUsed);
+    const isVictory = run.round >= maxStages;
+
+    if (!run.stageCleared) {
+      run.stageCleared = true;
+      run.stagesCleared = (run.stagesCleared || 0) + 1;
+      run.streak = (run.streak || 0) + 1;
+      if (run.streak > (run.maxStreak || 0)) run.maxStreak = run.streak;
+      if (isVictory) run.victory = true;
+    }
+
+    const shatekiPtEarned = Math.round(
+      28 + run.round * 10 + remainingTries * 12 + Math.min(220, run.stageScore * 0.05) + (isVictory ? 300 : 0)
+    );
+    return {
+      ok: true,
+      outcome: isVictory ? 'victory' : 'stage_clear',
+      isVictory,
+      shatekiPtEarned,
+      remainingTries,
+      stageScore: run.stageScore,
+      stageQuota: run.stageQuota,
+      stageTriesLeft: remainingTries,
+    };
+  }
+
+  // ==================== MID-RUN INSTANT SHATEKI (SHAVE STAGE SCORE FOR RUN-ONLY PRIZES!) ====================
+  function getRunShatekiBudget(run) {
+    const midCfg = Data.SHATEKI_CONFIG.midRunShateki || { refreshCost: 40, shotCosts: { 1: 50, 3: 130, 5: 200, 10: 360 } };
+    if (!run) {
+      return {
+        currentScore: 0,
+        quota: 100,
+        triesLeft: 0,
+        surplus: 0,
+        spendable: 0,
+        isQuotaMet: false,
+        canRiskBelowQuota: false,
+        refreshCost: midCfg.refreshCost || 40,
+        minShotCost: (midCfg.shotCosts && midCfg.shotCosts[1]) || 50,
+      };
+    }
+    recomputeStageScore(run);
+    const currentScore = run.stageScore || 0;
+    const quota = run.stageQuota || getStageQuota(run.round || 1);
+    const triesLeft = Math.max(0, (run.stageTriesTotal || run.lives || 3) - (run.stageTriesUsed || 0));
+    const surplus = Math.max(0, currentScore - quota);
+    const isQuotaMet = currentScore >= quota;
+    // With tries left you can gamble & shave even below quota; at 0 tries left only surplus above quota can be spent!
+    const spendable = triesLeft > 0 ? currentScore : surplus;
+    return {
+      currentScore,
+      quota,
+      triesLeft,
+      surplus,
+      spendable,
+      isQuotaMet,
+      canRiskBelowQuota: triesLeft > 0,
+      refreshCost: midCfg.refreshCost || 40,
+      minShotCost: (midCfg.shotCosts && midCfg.shotCosts[1]) || 50,
+    };
+  }
+
+  function getRunShatekiShotCost(run, meta, count = 1) {
+    const mode = getSpreadMode(count);
+    const unlocked = isSpreadModeUnlocked(meta, mode.count);
+    const midCfg = Data.SHATEKI_CONFIG.midRunShateki || { shotCosts: { 1: 50, 3: 130, 5: 200, 10: 360 } };
+    const scoreCost = (midCfg.shotCosts && midCfg.shotCosts[mode.count]) || mode.count * 50;
+    const budget = getRunShatekiBudget(run);
+    const canAfford = unlocked && budget.spendable >= scoreCost;
+    const afterScore = Math.max(0, budget.currentScore - scoreCost);
+    const wouldDropBelowQuota = canAfford && afterScore < budget.quota;
+    return {
+      mode,
+      count: mode.count,
+      scoreCost,
+      unlocked,
+      canAfford,
+      spendable: budget.spendable,
+      currentScore: budget.currentScore,
+      quota: budget.quota,
+      triesLeft: budget.triesLeft,
+      afterScore,
+      wouldDropBelowQuota,
+    };
+  }
+
+  function payAndConsumeRunShatekiShot(run, meta, count = 1) {
+    const info = getRunShatekiShotCost(run, meta, count);
+    if (!info.unlocked) {
+      return { ok: false, reason: 'locked', mode: info.mode };
+    }
+    if (!info.canAfford) {
+      return {
+        ok: false,
+        reason: 'insufficient_score',
+        scoreCost: info.scoreCost,
+        spendable: info.spendable,
+        mode: info.mode,
+      };
+    }
+    run.stageSpentScore = (run.stageSpentScore || 0) + info.scoreCost;
+    recomputeStageScore(run);
+    run.midShatekiShots = (run.midShatekiShots || 0) + info.count;
+    return {
+      ok: true,
+      count: info.count,
+      scorePaid: info.scoreCost,
+      stageScore: run.stageScore,
+      stageQuota: run.stageQuota,
+      isQuotaMet: run.stageScore >= run.stageQuota,
+      droppedBelowQuota: run.stageScore < run.stageQuota,
+      mode: info.mode,
+    };
+  }
+
+  function refreshRunShatekiShelves(run) {
+    const budget = getRunShatekiBudget(run);
+    const cost = budget.refreshCost;
+    if (!run || budget.spendable < cost) {
+      return { ok: false, reason: 'insufficient_score', cost, spendable: budget.spendable };
+    }
+    run.stageSpentScore = (run.stageSpentScore || 0) + cost;
+    recomputeStageScore(run);
+    return { ok: true, costPaid: cost, stageScore: run.stageScore };
+  }
+
+  function awardInstantRunCard(run, partId) {
+    const part = Data.PART_MAP[partId];
+    if (!run || !part) return { ok: false, reason: 'invalid' };
+    const prevLv = getPartLevel(run, partId);
+    const midCfg = Data.SHATEKI_CONFIG.midRunShateki || { maxLvRefundScore: 30 };
+
+    if (prevLv >= part.maxLv) {
+      const refund = midCfg.maxLvRefundScore || 30;
+      run.stageSpentScore = Math.max(0, (run.stageSpentScore || 0) - refund);
+      recomputeStageScore(run);
+      run.rewindCharges = (run.rewindCharges || 0) + 1;
+      run.midShatekiHits = (run.midShatekiHits || 0) + 1;
+      return { ok: true, status: 'max_bonus', part, refundScore: refund, gainedRewind: 1 };
+    }
+
+    if (canFitCardInRun(run, partId)) {
+      const applied = applyStageChoice(run, partId);
+      if (applied && applied.ok) {
+        if (!Array.isArray(run.instantPartIds)) run.instantPartIds = [];
+        if (prevLv === 0 && !run.instantPartIds.includes(partId)) {
+          run.instantPartIds.push(partId);
+        }
+        run.midShatekiHits = (run.midShatekiHits || 0) + 1;
+        return { ok: true, status: 'equipped', part, prevLv, newLv: applied.newLv, isNew: prevLv === 0 };
+      }
+    }
+
+    if (!Array.isArray(run.pendingInstantCards)) run.pendingInstantCards = [];
+    if (!run.pendingInstantCards.includes(partId)) {
+      run.pendingInstantCards.push(partId);
+    }
+    run.midShatekiHits = (run.midShatekiHits || 0) + 1;
+    return { ok: true, status: 'needs_swap', part, neededSlots: getCardSlotCost(part) };
+  }
+
+  function awardInstantRunCharm(run, { rarity = null, templateId = null, shelfRow = 1, rng = Math.random } = {}) {
+    if (!run) return { ok: false, reason: 'no_run' };
+    const charm = rollRandomCharm({ rarity, templateId, shelfRow, rng });
+    charm.isInstant = true;
+
+    if (!Array.isArray(run.instantCharms)) run.instantCharms = [];
+    if (!run.charmBonus) {
+      run.charmBonus = computeEquippedCharmBonuses(null);
+    }
+    if (!Array.isArray(run.charmBonus.charms)) run.charmBonus.charms = [];
+
+    const candidateAngles = [135, 225, 90, 270, 180, 0, 25, 335];
+    const usedAngles = new Set(run.charmBonus.charms.map((c) => c.angleDeg));
+    const angleDeg =
+      candidateAngles.find((deg) => !usedAngles.has(deg)) ?? ((135 + run.instantCharms.length * 47) % 360);
+
+    run.instantCharms.push({ charm, angleDeg });
+    const maxVisualTotal = (Data.SHATEKI_CONFIG.maxEquippedCharms || 2) + ((Data.SHATEKI_CONFIG.midRunShateki && Data.SHATEKI_CONFIG.midRunShateki.maxInstantCharms) || 4);
+    if (run.charmBonus.charms.length < maxVisualTotal) {
+      run.charmBonus.charms.push({ charm, angleDeg });
+    }
+
+    for (const st of charm.stats || []) {
+      if (st.type === 'safeWindowMs') run.charmBonus.safeWindowSec = round3((run.charmBonus.safeWindowSec || 0) + st.value / 1000);
+      else if (st.type === 'magnetMs') run.charmBonus.magnetSec = round3((run.charmBonus.magnetSec || 0) + st.value / 1000);
+      else if (st.type === 'ptPct') run.charmBonus.ptPct = (run.charmBonus.ptPct || 0) + st.value;
+      else if (st.type === 'slowPct') run.charmBonus.slowPct = (run.charmBonus.slowPct || 0) + st.value;
+      else if (st.type === 'justBonusPt') run.charmBonus.justBonusPt = (run.charmBonus.justBonusPt || 0) + st.value;
+      else if (st.type === 'shatekiBallChance') {
+        run.charmBonus.shatekiBallChance = Math.min(90, (run.charmBonus.shatekiBallChance || 0) + st.value);
+      } else if (st.type === 'startRewind') {
+        run.charmBonus.startRewind = (run.charmBonus.startRewind || 0) + st.value;
+        run.rewindCharges = (run.rewindCharges || 0) + st.value;
+      } else if (st.type === 'startLife') {
+        run.charmBonus.startLife = (run.charmBonus.startLife || 0) + st.value;
+        run.lives = Math.min(Data.SHATEKI_CONFIG.maxLives, (run.lives || 3) + st.value);
+        run.stageTriesTotal = Math.max(run.stageTriesTotal || run.lives, run.lives);
+      }
+    }
+
+    run.midShatekiHits = (run.midShatekiHits || 0) + 1;
+    return { ok: true, charm, angleDeg };
   }
 
   // ==================== RUN START ====================
@@ -1122,6 +1346,11 @@
       charmBonus,
       carriedIn,
       initialPartIds,
+      instantPartIds: [],
+      instantCharms: [],
+      pendingInstantCards: [],
+      midShatekiShots: 0,
+      midShatekiHits: 0,
       urCharmPledged,
       slotCapacity,
       guardedCount,
@@ -1133,6 +1362,8 @@
       stageTriesUsed: 0,
       stageCombo: 0,
       stageHitScores: [],
+      stageRawScore: 0,
+      stageSpentScore: 0,
       stageScore: 0,
       stageCleared: false,
       stats: {
@@ -1153,6 +1384,9 @@
   function applyStageAttempt(run, res) {
     const maxScored = Data.SHATEKI_CONFIG.maxScoredStopsPerStage || 5;
     const maxStages = run.maxStages || Data.SHATEKI_CONFIG.maxStages || 10;
+    const minShotCost =
+      (Data.SHATEKI_CONFIG.midRunShateki && Data.SHATEKI_CONFIG.midRunShateki.shotCosts && Data.SHATEKI_CONFIG.midRunShateki.shotCosts[1]) ||
+      50;
 
     if (res.success) {
       run.stageTriesUsed = (run.stageTriesUsed || 0) + 1;
@@ -1160,7 +1394,7 @@
       if (!Array.isArray(run.stageHitScores)) run.stageHitScores = [];
       const stopPts = res.stagePointsEarned || res.pointsEarned || 0;
       run.stageHitScores.push(stopPts);
-      run.stageScore = computeTopScoredSum(run.stageHitScores, maxScored);
+      recomputeStageScore(run);
       run.totalScoreEarned = (run.totalScoreEarned || 0) + stopPts;
 
       // Every 3 consecutive hits grants +1♥ (which also expands max tries!)
@@ -1177,33 +1411,54 @@
         }
       }
 
+      const stageTriesLeft = Math.max(0, run.stageTriesTotal - run.stageTriesUsed);
+      const scoredCount = Math.min(maxScored, run.stageHitScores.length);
+
       if (run.stageScore >= run.stageQuota) {
-        run.stageCleared = true;
-        run.stagesCleared = (run.stagesCleared || 0) + 1;
-        run.streak = (run.streak || 0) + 1;
-        if (run.streak > (run.maxStreak || 0)) run.maxStreak = run.streak;
+        // Final STAGE 10 clears immediately into Victory!
+        if (run.round >= maxStages) {
+          const fin = completeCurrentStage(run);
+          return {
+            ...fin,
+            gainedLife,
+            scoredCount,
+          };
+        }
 
-        const remainingTries = Math.max(0, run.stageTriesTotal - run.stageTriesUsed);
-        const isVictory = run.round >= maxStages;
-        if (isVictory) run.victory = true;
+        // Stages 1..9: if tries remain, let player choose to keep farming, shoot Mid-Run Shateki, or advance!
+        if (stageTriesLeft > 0) {
+          return {
+            outcome: 'quota_met_continue',
+            gainedLife,
+            shatekiPtEarned: 0,
+            stageScore: run.stageScore,
+            stageQuota: run.stageQuota,
+            stageTriesLeft,
+            scoredCount,
+          };
+        }
 
-        // Convert stage clear & leftover tries into Shateki meta PT!
-        const shatekiPtEarned = Math.round(
-          28 + run.round * 10 + remainingTries * 12 + Math.min(220, run.stageScore * 0.05) + (isVictory ? 300 : 0)
-        );
+        // 0 tries left, quota met: if surplus can afford a Mid-Run Shateki shot, allow spending surplus before advancing!
+        if (run.stageScore - run.stageQuota >= minShotCost) {
+          return {
+            outcome: 'quota_met_final',
+            gainedLife,
+            shatekiPtEarned: 0,
+            stageScore: run.stageScore,
+            stageQuota: run.stageQuota,
+            stageTriesLeft: 0,
+            scoredCount,
+          };
+        }
+
+        const fin = completeCurrentStage(run);
         return {
-          outcome: isVictory ? 'victory' : 'stage_clear',
+          ...fin,
           gainedLife,
-          shatekiPtEarned,
-          remainingTries,
-          stageScore: run.stageScore,
-          stageQuota: run.stageQuota,
-          stageTriesLeft: remainingTries,
-          scoredCount: Math.min(maxScored, run.stageHitScores.length),
+          scoredCount,
         };
       }
 
-      const stageTriesLeft = Math.max(0, run.stageTriesTotal - run.stageTriesUsed);
       if (stageTriesLeft <= 0) {
         run.streak = 0;
         return {
@@ -1213,7 +1468,7 @@
           stageScore: run.stageScore,
           stageQuota: run.stageQuota,
           stageTriesLeft: 0,
-          scoredCount: Math.min(maxScored, run.stageHitScores.length),
+          scoredCount,
         };
       }
 
@@ -1224,7 +1479,7 @@
         stageScore: run.stageScore,
         stageQuota: run.stageQuota,
         stageTriesLeft,
-        scoredCount: Math.min(maxScored, run.stageHitScores.length),
+        scoredCount,
       };
     }
 
@@ -1247,9 +1502,32 @@
     run.stageCombo = 0; // Reset doubling multiplier on miss!
     run.lifeStreak = 0;
     run.stats.blindStreak = 0;
+    recomputeStageScore(run);
     const stageTriesLeft = Math.max(0, run.stageTriesTotal - run.stageTriesUsed);
+    const scoredCount = Math.min(maxScored, (run.stageHitScores || []).length);
 
     if (stageTriesLeft <= 0) {
+      // If quota was ALREADY met before this bonus farming try missed, you STILL clear the stage!
+      if (run.stageScore >= run.stageQuota) {
+        if (run.round >= maxStages) {
+          const fin = completeCurrentStage(run);
+          return { ...fin, gainedLife: false, scoredCount };
+        }
+        if (run.stageScore - run.stageQuota >= minShotCost) {
+          return {
+            outcome: 'quota_met_final',
+            gainedLife: false,
+            shatekiPtEarned: 0,
+            stageScore: run.stageScore,
+            stageQuota: run.stageQuota,
+            stageTriesLeft: 0,
+            scoredCount,
+          };
+        }
+        const fin = completeCurrentStage(run);
+        return { ...fin, gainedLife: false, scoredCount };
+      }
+
       run.streak = 0;
       return {
         outcome: 'game_over',
@@ -1258,7 +1536,7 @@
         stageScore: run.stageScore,
         stageQuota: run.stageQuota,
         stageTriesLeft: 0,
-        scoredCount: Math.min(maxScored, (run.stageHitScores || []).length),
+        scoredCount,
       };
     }
 
@@ -1269,7 +1547,7 @@
       stageScore: run.stageScore,
       stageQuota: run.stageQuota,
       stageTriesLeft,
-      scoredCount: Math.min(maxScored, (run.stageHitScores || []).length),
+      scoredCount,
     };
   }
 
@@ -2025,7 +2303,7 @@
     return true;
   }
 
-  function replaceRunCardsAndApply(run, discardIds = [], newPartId) {
+  function replaceRunCardsAndApply(run, discardIds = [], newPartId, { fromInstantShateki = false } = {}) {
     const part = Data.PART_MAP[newPartId];
     if (!part) return { ok: false, reason: 'invalid' };
     const uniqueDiscards = Array.from(new Set(discardIds)).filter((id) => getPartLevel(run, id) > 0 && id !== newPartId);
@@ -2038,7 +2316,15 @@
     for (const id of uniqueDiscards) {
       removeRunPart(run, id);
     }
-    return applyStageChoice(run, newPartId, { forceIgnoreSlots: true });
+    const res = applyStageChoice(run, newPartId, { forceIgnoreSlots: true });
+    if (res && res.ok && fromInstantShateki) {
+      if (!Array.isArray(run.instantPartIds)) run.instantPartIds = [];
+      if (!run.instantPartIds.includes(newPartId)) run.instantPartIds.push(newPartId);
+      if (Array.isArray(run.pendingInstantCards)) {
+        run.pendingInstantCards = run.pendingInstantCards.filter((id) => id !== newPartId);
+      }
+    }
+    return res;
   }
 
   // ==================== PACHINKO SHATEKI ENGINE (AUTO-PAY + 3/5/10 SPREAD MODES!) ====================
@@ -2248,7 +2534,15 @@
     computeEquippedCharmBonuses,
     getUnlockConditionForPart,
     evaluateUnlocks,
+    recomputeStageScore,
     initStageState,
+    completeCurrentStage,
+    getRunShatekiBudget,
+    getRunShatekiShotCost,
+    payAndConsumeRunShatekiShot,
+    refreshRunShatekiShelves,
+    awardInstantRunCard,
+    awardInstantRunCharm,
     createNewRun,
     applyStageAttempt,
     applyLifeOnClear,

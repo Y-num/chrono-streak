@@ -314,6 +314,87 @@ test('10-stage point-clear quota, doubling combo (x1..x16), top-5 scoring cap, a
   assert.equal(runMiss.stageTriesUsed, 2);
 });
 
+test('mid-run instant shateki shaves stage score, allows post-quota surplus farming, and grants run-only instant cards/charms', () => {
+  const meta = Engine.createDefaultMeta();
+  const run = Engine.createNewRun(meta);
+  const rc1 = { round: 1, target: 3.0, baseSpeed: 1.0, speedMode: 'constant', isTrial: false };
+
+  // Stop 1 on STAGE 1: JUST (100/100) with 2 tries left -> quota_met_continue (can farm, shoot shateki, or advance!)
+  const hit1 = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc1, run });
+  const st1 = Engine.applyStageAttempt(run, hit1);
+  assert.equal(st1.outcome, 'quota_met_continue');
+  assert.equal(run.stageScore, 100);
+  assert.equal(st1.stageTriesLeft, 2);
+
+  // Stop 2: keep farming! JUST x2 = +200 -> 300/100 (1 try left, 200 surplus!)
+  const hit2 = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc1, run });
+  assert.equal(Engine.applyStageAttempt(run, hit2).outcome, 'quota_met_continue');
+  assert.equal(run.stageScore, 300);
+
+  // Shave 50 stage points in Mid-Run Shateki -> 250/100 (still cleared!)
+  const shot1 = Engine.payAndConsumeRunShatekiShot(run, meta, 1);
+  assert.equal(shot1.ok, true);
+  assert.equal(shot1.scorePaid, 50);
+  assert.equal(run.stageScore, 250);
+  assert.equal(shot1.droppedBelowQuota, false);
+
+  // Instant card knocked down equips immediately into run WITHOUT adding to permanent meta.stock!
+  const instCard = Engine.awardInstantRunCard(run, 'ast_magnet');
+  assert.equal(instCard.ok, true);
+  assert.equal(instCard.status, 'equipped');
+  assert.equal(Engine.hasPart(run, 'ast_magnet'), true);
+  assert.equal(Engine.getStockCount(meta, 'ast_magnet'), 0, 'Instant card must NOT enter permanent Box stock');
+
+  // Instant charm knocked down applies immediately to run WITHOUT entering permanent meta.charmBox!
+  const instCharm = Engine.awardInstantRunCharm(run, { rarity: 'SR', templateId: 'charm_star', shelfRow: 1, rng: () => 0.2 });
+  assert.equal(instCharm.ok, true);
+  assert.equal(instCharm.charm.isInstant, true);
+  assert.equal(run.instantCharms.length, 1);
+  assert.equal(meta.charmBox.length, 0, 'Instant charm must NOT enter permanent Equip Box');
+
+  // Greedy 3rd stop misses -> STILL clears with quota_met_final (150 surplus >= 50), NEVER game_over!
+  const miss3 = Engine.evaluateAttempt({ rawElapsed: 0.5, roundConfig: rc1, run });
+  const st3 = Engine.applyStageAttempt(run, miss3);
+  assert.equal(st3.outcome, 'quota_met_final');
+
+  // At 0 tries left, spendable budget is strictly capped to surplus (250 - 100 = 150) so you cannot self-bankrupt!
+  const budget0 = Engine.getRunShatekiBudget(run);
+  assert.equal(budget0.triesLeft, 0);
+  assert.equal(budget0.spendable, 150);
+  for (let i = 0; i < 3; i++) {
+    assert.equal(Engine.payAndConsumeRunShatekiShot(run, meta, 1).ok, true);
+  }
+  assert.equal(run.stageScore, 100);
+  assert.equal(Engine.payAndConsumeRunShatekiShot(run, meta, 1).reason, 'insufficient_score');
+
+  // Finalize stage clear cleanly!
+  const fin = Engine.completeCurrentStage(run);
+  assert.equal(fin.ok, true);
+  assert.equal(fin.outcome, 'stage_clear');
+  assert.equal(run.stagesCleared, 1);
+
+  // Risky shave test: with tries left, shaving below quota blocks advance until recovered!
+  Engine.initStageState(run, 2); // quota 220
+  run.stageHitScores = [100];
+  Engine.recomputeStageScore(run);
+  const risky = Engine.payAndConsumeRunShatekiShot(run, meta, 1);
+  assert.equal(risky.ok, true);
+  assert.equal(risky.droppedBelowQuota, true);
+  assert.equal(run.stageScore, 50);
+  assert.equal(Engine.completeCurrentStage(run).reason, 'below_quota');
+
+  // Slot-full instant card queues for swap and cleanly replaces via replaceRunCardsAndApply!
+  Engine.applyStageChoice(run, 'mod_full_display'); // 1 (magnet) + 4 = 5/6
+  Engine.applyStageChoice(run, 'eco_even_pt'); // 5 + 1 = 6/6 full!
+  const fullHit = Engine.awardInstantRunCard(run, 'mod_metronome'); // SR (2枠)
+  assert.equal(fullHit.status, 'needs_swap');
+  assert.ok(run.pendingInstantCards.includes('mod_metronome'));
+  const swapped = Engine.replaceRunCardsAndApply(run, ['ast_magnet', 'eco_even_pt'], 'mod_metronome', { fromInstantShateki: true });
+  assert.equal(swapped.ok, true);
+  assert.equal(Engine.hasPart(run, 'mod_metronome'), true);
+  assert.equal(run.pendingInstantCards.includes('mod_metronome'), false);
+});
+
 test('random-stat watch charms equip up to 2 at any angle, apply bonuses, and dismantle to PT', () => {
   const meta = Engine.createDefaultMeta();
   const c1 = Engine.awardShatekiCharm(meta, { rarity: 'UR', templateId: 'charm_heart', shelfRow: 0, rng: () => 0.1 });

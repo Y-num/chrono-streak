@@ -116,6 +116,12 @@
     maxEquippedCharms: 2,
     stageChoiceCount: 4,
     stageSkipPt: 25,
+    midRunShateki: {
+      refreshCost: 40,
+      maxInstantCharms: 4,
+      shotCosts: { 1: 50, 3: 130, 5: 200, 10: 360 },
+      maxLvRefundScore: 30,
+    },
     spreadModes: [
       { id: 's1', count: 1, cost: 15, spreadDeg: 0, label: '1発', unlockHits: 0, unlockStreak: 0, unlockText: '初期解放' },
       { id: 's3', count: 3, cost: 40, spreadDeg: 22, label: '3発ばら撒き', unlockHits: 3, unlockStreak: 3, unlockText: '射的3回 or 3連続' },
