@@ -428,9 +428,20 @@
       .reduce((sum, v) => sum + (Number(v) || 0), 0);
   }
 
+  function getComboDoublingMult(round, comboStepIndex) {
+    const step = Math.max(0, Math.floor(Number(comboStepIndex) || 0));
+    // STAGE 8..10: 6th+ consecutive hit stays at x16 (allows replacing 1st x1 hit via top-5 scoring!)
+    // STAGE 1..7: 5 consecutive hits (x1..x16 = max x31 total) is the cap; 6th hit resets to x1!
+    if ((Number(round) || 1) >= 8) {
+      return Math.pow(2, Math.min(4, step));
+    }
+    return Math.pow(2, step % 5);
+  }
+
   function getNextComboMult(run) {
     const combo = (run && run.stageCombo) || 0;
-    return Math.pow(2, Math.min(4, Math.max(0, combo)));
+    const round = (run && run.round) || 1;
+    return getComboDoublingMult(round, combo);
   }
 
   function getRunSlotCapacity(run) {
@@ -2197,7 +2208,7 @@
       const syn = getActiveArchetypes(run);
       const gradeScoreMap = Data.SHATEKI_CONFIG.baseGradeScore || { JUST: 100, PERFECT: 50, GREAT: 28, SAFE: 15 };
       let subtotal = gradeScoreMap[grade] || 15;
-      comboDoublingMult = Math.pow(2, Math.min(4, Math.max(0, nextStageCombo - 1)));
+      comboDoublingMult = getComboDoublingMult(roundConfig.round, nextStageCombo - 1);
 
       // 🟡UR 零秒の奇跡 (.00/.50 miracle +100 base & +2 balls!)
       if (zeroMiracle) {
@@ -2704,6 +2715,7 @@
     getUsedStarterSlotCost,
     getStageQuota,
     computeTopScoredSum,
+    getComboDoublingMult,
     getNextComboMult,
     getRunSlotCapacity,
     getRunUsedSlots,

@@ -302,6 +302,36 @@ test('10-stage point-clear quota, doubling combo (x1..x16), top-5 scoring cap, a
   // Top-5 cap: when lives = 6, 6th hit only replaces lowest of top 5 (never sums 6 stops!)
   assert.equal(Engine.computeTopScoredSum([25, 50, 100, 200, 400, 800], 5), 1550);
 
+  // STAGE 1..7: 5 consecutive hits (x1..x16) is max multiplier; 6th consecutive hit resets to x1!
+  const run7 = Engine.createNewRun();
+  run7.lives = 6;
+  Engine.initStageState(run7, 7);
+  const rc7 = { round: 7, target: 3.0, baseSpeed: 1.0, speedMode: 'constant', isTrial: false };
+  // Hit 1 = SAFE (30 x1 = 30), Hits 2..5 = JUST (200, 400, 800, 1600), Hit 6 = JUST (100 x1 = 100 -> replaces 30!)
+  const s7Deltas = [3.15, 3.0, 3.0, 3.0, 3.0, 3.0];
+  const s7ExpectedMults = [1, 2, 4, 8, 16, 1];
+  for (let i = 0; i < 6; i++) {
+    assert.equal(Engine.getNextComboMult(run7), s7ExpectedMults[i]);
+    const ev = Engine.evaluateAttempt({ rawElapsed: s7Deltas[i], roundConfig: rc7, run: run7 });
+    assert.equal(ev.comboDoublingMult, s7ExpectedMults[i]);
+    Engine.applyStageAttempt(run7, ev);
+  }
+  assert.equal(run7.stageRawScore, 3100, 'S1..7 6th hit resets to x1 and cleanly replaces weak 1st hit without exceeding x31');
+
+  // STAGE 8..10: 6th consecutive hit stays at x16, replacing 1st x1 hit via top-5 scoring (max x46)!
+  const run8 = Engine.createNewRun();
+  run8.lives = 6;
+  Engine.initStageState(run8, 8);
+  const rc8b = { round: 8, target: 3.0, baseSpeed: 1.0, speedMode: 'constant', isTrial: false };
+  const s8ExpectedMults = [1, 2, 4, 8, 16, 16];
+  for (let i = 0; i < 6; i++) {
+    assert.equal(Engine.getNextComboMult(run8), s8ExpectedMults[i]);
+    const ev = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc8b, run: run8 });
+    assert.equal(ev.comboDoublingMult, s8ExpectedMults[i]);
+    Engine.applyStageAttempt(run8, ev);
+  }
+  assert.equal(run8.stageRawScore, 4600, 'S8..10 6th hit stays at x16, replacing 1st x1 hit for 4,600 (x46)');
+
   // Cyan heart (rewind) preserves both tries and doubling combo, while normal miss resets combo to x1!
   const runMiss = Engine.createNewRun();
   runMiss.lives = 4;
