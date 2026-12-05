@@ -422,6 +422,37 @@
     return c;
   }
 
+  const CARD_DISMANTLE_PT = { R: 10, SR: 22, SSR: 45, UR: 90 };
+
+  function canCarryInStarterDeck(partOrId) {
+    const part = typeof partOrId === 'string' ? Data.PART_MAP[partOrId] : partOrId;
+    if (!part) return false;
+    return part.rarity !== 'SSR' && part.rarity !== 'UR';
+  }
+
+  function getStockDraftBoostPct(meta, partOrId) {
+    const part = typeof partOrId === 'string' ? Data.PART_MAP[partOrId] : partOrId;
+    if (!part || canCarryInStarterDeck(part)) return 0;
+    const cnt = getStockCount(meta, part.id);
+    return cnt > 0 ? Math.min(180, cnt * 60) : 0;
+  }
+
+  function dismantleStockCard(meta, partId) {
+    const part = Data.PART_MAP[partId];
+    if (!part) return { ok: false, reason: 'invalid' };
+    syncStarterDeckWithStock(meta);
+    const avail = getStockCount(meta, partId);
+    const equipped = getEquippedCountInDeck(meta, partId);
+    if (avail <= equipped) {
+      return { ok: false, reason: 'in_use', message: '持ち込み中のカードは分解できません' };
+    }
+    meta.stock[partId] = avail - 1;
+    if (meta.stock[partId] <= 0) delete meta.stock[partId];
+    const ptGained = CARD_DISMANTLE_PT[part.rarity] || 15;
+    meta.points = (meta.points || 0) + ptGained;
+    return { ok: true, ptGained, remaining: getStockCount(meta, partId) };
+  }
+
   function syncStarterDeckWithStock(meta) {
     const slotLimit = getStarterSlotLimit(meta);
     const unlockedSleeves = getUnlockedSleeveCounts(meta);
@@ -454,7 +485,7 @@
         const part = Data.PART_MAP[partId];
         const stockAvail = getStockCount(meta, partId);
         const cur = cardUsed[partId] || 0;
-        if (cur < stockAvail && cur < part.maxLv) {
+        if (canCarryInStarterDeck(part) && cur < stockAvail && cur < part.maxLv) {
           cardUsed[partId] = cur + 1;
         } else {
           partId = null;
@@ -572,6 +603,13 @@
     syncStarterDeckWithStock(meta);
     const part = Data.PART_MAP[partId];
     if (!part) return { ok: false, reason: 'invalid' };
+    if (!canCarryInStarterDeck(part)) {
+      return {
+        ok: false,
+        reason: 'rarity_restricted',
+        message: 'SSR・URは持ち込み不可（ラン中4択限定・所持で出現率UP！）',
+      };
+    }
 
     const inStock = getStockCount(meta, partId);
     const equipped = getEquippedCountInDeck(meta, partId);
@@ -666,7 +704,7 @@
     syncStarterDeckWithStock(meta);
     const order = { UR: 4, SSR: 3, SR: 2, R: 1 };
     const entries = Object.entries(meta.stock || {})
-      .filter(([id, cnt]) => Data.PART_MAP[id] && cnt > 0)
+      .filter(([id, cnt]) => Data.PART_MAP[id] && cnt > 0 && canCarryInStarterDeck(Data.PART_MAP[id]))
       .map(([id, cnt]) => ({ part: Data.PART_MAP[id], cnt }))
       .sort((a, b) => {
         if (preferredArchetype) {
@@ -1007,8 +1045,6 @@
       partMag += 0.015; // 【技巧】Near-pin extra pull!
     }
     if (hasPart(run, 'ast_time_slow')) partMag += 0.02;
-    if (hasPart(run, 'mod_analog_hand')) partMag += 0.03;
-    if (hasPart(run, 'mod_tenth_digit')) partMag += 0.035;
     if (hasPart(run, 'ast_zero_miracle')) partMag += 0.05;
     if (hasPart(run, 'eco_blind_master') && !hasPart(run, 'mod_full_display')) partMag += 0.025;
 
@@ -1042,8 +1078,8 @@
     const lateBoost = (run && run.round >= 7) ? 1 : 0; // 【覚醒】STAGE 7+ bonus!
     return {
       unlocked: true,
-      charges: (gold ? 6 : 2) + lateBoost,
-      duration: round2(1.6 + (pow - 1) * 0.5 + lateBoost * 0.6),
+      charges: (gold ? 4 : 1) + lateBoost,
+      duration: round2(1.3 + (pow - 1) * 0.4 + lateBoost * 0.5),
     };
   }
 
@@ -1070,14 +1106,17 @@
       const lateExtra = latePow * 0.1;
       if (latePow > 0 && run && run.lives <= 2) flat += 0.12; // 🟣【背水】赤♥2以下 bonus
 
-      if (hasPart(run, 'mod_half_flash')) flat += r >= 5 && r <= 10 ? 0.09 : 0.05; // 🔵【中盤】折り返しの閃光
+      if (hasPart(run, 'mod_half_flash')) flat += r >= 5 && r <= 10 ? 0.08 : 0.04; // 🔵【中盤】折り返しの閃光
       if (hasPart(run, 'mod_metronome')) flat += 0.05; // 🔵【中盤】調律メトロノーム
       if (hasPart(run, 'ast_shrink_brake') && r >= 5) flat += 0.08; // 🟣【覚醒】停滞の楔
       if (hasPart(run, 'eco_golden_all')) flat += 0.08; // 🟣UR 終焉の黄金王冠
-      if (hasPart(run, 'mod_analog_hand')) flat += 0.06; // 🔴SSR 紅の秒針
-      if (hasPart(run, 'mod_full_display')) flat += 0.06; // 🔴UR 禁断の全知眼
       if (hasPart(run, 'eco_blind_master') && !hasPart(run, 'mod_full_display')) flat += 0.06; // 🔴【心眼】
-      if (wasSlowmo && hasPart(run, 'mod_slowmo_unit')) flat += 0.1; // 🟣 氷結スロー中OK拡大
+      if (wasSlowmo && hasPart(run, 'mod_slowmo_unit')) flat += 0.06; // 🟣 氷結スロー中OK拡大
+
+      // 🔴【制約】紅の秒針 (mod_analog_hand): 70% needle blackout + -0.03s narrower OK window!
+      if (hasPart(run, 'mod_analog_hand')) flat -= 0.03;
+      // 🔴【制約】禁断の全知眼 (mod_full_display): 1.40x speed + -0.08s narrower OK window!
+      if (hasPart(run, 'mod_full_display')) flat -= 0.08;
 
       // 🔴【制約】強欲の契約書 (eco_discount) narrows safe window for massive PT!
       const greedPow = getPartEffectivePower(run, 'eco_discount');
@@ -1197,9 +1236,9 @@
       speed *= 0.9;
     }
 
-    // 🔴【制約】禁断の全知眼 (mod_full_display) drawback: +25% clock speed!
+    // 🔴【制約】禁断の全知眼 (mod_full_display) drawback: +40% clock speed!
     if (hasPart(run, 'mod_full_display')) {
-      speed *= 1.25;
+      speed *= 1.4;
     }
 
     // 🟣 重力の魔導 (ast_time_slow) scales powerfully with consecutive streak!
@@ -1212,9 +1251,9 @@
     }
 
     if (activeEffects && activeEffects.slowmoRemaining > 0) {
-      speed *= 0.3;
+      speed *= 0.35;
     }
-    return clamp(speed, 0.2, 2.5);
+    return clamp(speed, 0.22, 2.5);
   }
 
   function formatDisplayValue(roundConfig, elapsed, precision) {
@@ -1253,7 +1292,9 @@
       roundConfig.jamAt !== undefined &&
       elapsed >= roundConfig.jamAt;
 
-    const showHand = peeking || hasPart(run, 'mod_analog_hand');
+    const hasAnalogHand = hasPart(run, 'mod_analog_hand');
+    const handBlackedOut = !peeking && hasAnalogHand && elapsed >= roundConfig.target * 0.7;
+    const showHand = peeking || (hasAnalogHand && !handBlackedOut);
     const showSpeed = peeking || hasPart(run, 'mod_speedometer');
 
     const alertPow = getPartEffectivePower(run, 'mod_countdown_ring');
@@ -1272,7 +1313,7 @@
     const wholeBlackedOut = wholePow > 0 && remaining <= wholeBlackoutSec;
 
     const hasTenth = hasPart(run, 'mod_tenth_digit');
-    const tenthBlackedOut = hasTenth && remaining <= 0.45;
+    const tenthBlackedOut = hasTenth && remaining <= 0.55;
 
     let precision = 'hidden';
     let visibility = 'hidden';
@@ -1316,6 +1357,7 @@
       isFullyVisible: precision === 'full',
       isBlackout: visibility === 'blackout',
       showHand,
+      handBlackedOut,
       showSpeed,
       approachingAlert,
       jammed,
@@ -1526,29 +1568,30 @@
         triggeredParts.push('eco_discount');
       }
 
-      // 🔴 心眼の極意 (2.0 / 2.6 / 3.2x!) & 紅の秒針 (1.7x!) & 残像のコンマ計 (1.6x on blackout!)
+      // 🔴 心眼の極意 (2.0 / 2.6 / 3.2x!) & 紅の秒針 (1.8x + ±0.05s +60PT!) & 残像のコンマ計 (1.75x on blackout!)
       const blindPow = getPartEffectivePower(run, 'eco_blind_master');
       if (blindPow > 0 && wasBlinded) {
         mult *= round2(2.0 + (blindPow - 1) * 0.6);
         triggeredParts.push('eco_blind_master');
       }
       if (hasPart(run, 'mod_analog_hand') && wasBlinded) {
-        mult *= 1.7;
+        if (absDelta <= 0.05) subtotal += 60;
+        mult *= 1.8;
         triggeredParts.push('mod_analog_hand');
       }
       if (hasPart(run, 'mod_tenth_digit') && wasBlackout) {
-        mult *= 1.6;
+        mult *= 1.75;
         triggeredParts.push('mod_tenth_digit');
       }
 
-      // 🔴UR 禁断の全知眼: 1.25x speed constraint -> ±0.04s PERFECT/JUST earns 2.0x PT + free ball, sloppy stops -15% PT!
+      // 🔴UR 禁断の全知眼: 1.40x speed & -0.08s OK -> ±0.04s earns 2.0x PT + free ball, sloppy stops -20% PT!
       if (hasPart(run, 'mod_full_display')) {
         if (absDelta <= 0.04) {
           mult *= 2.0;
           bonusBallsEarned += 1;
           triggeredParts.push('mod_full_display');
         } else {
-          mult *= 0.85;
+          mult *= 0.8;
         }
       }
 
@@ -1623,6 +1666,9 @@
       if (getPartLevel(run, p.id) > 0) w *= 1.2;
       // Gently favor archetypes the player is already building so coherent decks come together!
       if ((archCounts[p.archetype] || 0) > 0) w *= 1.35;
+      // Owned SSR/UR cards in Card Box boost their appearance rate in 4-choice stage drafts!
+      const boostPct = getStockDraftBoostPct(meta, p);
+      if (boostPct > 0) w *= 1 + boostPct / 100;
       return w;
     };
 
@@ -1839,6 +1885,10 @@
     getStockCount,
     getTotalStockCount,
     getEquippedCountInDeck,
+    CARD_DISMANTLE_PT,
+    canCarryInStarterDeck,
+    getStockDraftBoostPct,
+    dismantleStockCard,
     syncStarterDeckWithStock,
     syncEquippedCharms,
     equipStockCardToDeck,

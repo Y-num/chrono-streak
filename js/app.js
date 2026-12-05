@@ -40,6 +40,7 @@
     slowmoChargesLeft: 0,
     hasTriggeredJamSfx: false,
     hasTriggeredBlackoutSfx: false,
+    hasTriggeredHandBlackoutSfx: false,
     hasTriggeredHalfFlash: false,
     hasTriggeredApproachBeep: false,
     lastHalfTickIdx: 0,
@@ -350,14 +351,22 @@
       const p = last.part;
       const rar = Data.RARITY[p.rarity];
       const stockCnt = Engine.getStockCount(m, p.id);
+      const canCarry = Engine.canCarryInStarterDeck(p);
       const eqCnt = Engine.getEquippedCountInDeck(m, p.id);
       const slotLimit = Engine.getStarterSlotLimit(m);
-      const canEquip = stockCnt > eqCnt && m.starterDeck.length < slotLimit && eqCnt < p.maxLv;
+      const canEquip = canCarry && stockCnt > eqCnt && m.starterDeck.length < slotLimit && eqCnt < p.maxLv;
+      const boostPct = Engine.getStockDraftBoostPct(m, p);
 
       prizeEl.innerHTML = `${cardSpriteHtml(p, 'px-icon-xs')} <strong style="color:${rar.color};">[${rar.label}] ${p.name}</strong> <span class="stock-badge">×${stockCnt}</span>`;
-      equipBtn.disabled = !canEquip;
-      equipBtn.classList.toggle('is-done', eqCnt > 0 && !canEquip);
-      equipBtn.textContent = canEquip ? '🎒 セット' : eqCnt > 0 ? '✓ セット済' : '満枠';
+      if (!canCarry) {
+        equipBtn.disabled = false;
+        equipBtn.classList.add('is-done');
+        equipBtn.textContent = `✨4択+${boostPct}%`;
+      } else {
+        equipBtn.disabled = !canEquip;
+        equipBtn.classList.toggle('is-done', eqCnt > 0 && !canEquip);
+        equipBtn.textContent = canEquip ? '🎒 セット' : eqCnt > 0 ? '✓ セット済' : '満枠';
+      }
     }
   }
 
@@ -480,6 +489,12 @@
         state.charmPage = 0;
         switchScreen('deck');
       }
+      return;
+    }
+    if (!Engine.canCarryInStarterDeck(last.part)) {
+      const boostPct = Engine.getStockDraftBoostPct(state.meta, last.part);
+      Audio.playUiClick();
+      showToast(`✨ SSR・URはラン中4択限定！所持ボーナスで出現率 +${boostPct}%`);
       return;
     }
     const eq = Engine.equipStockCardToDeck(state.meta, last.part.id);
@@ -716,7 +731,18 @@
           openCardCloseup(p, { lv: 1, displayLv: 1, locked: true });
         });
       } else {
-        const canEquip = availToAdd > 0 && meta.starterDeck.length < slotLimit && equippedCnt < p.maxLv;
+        const canCarry = Engine.canCarryInStarterDeck(p);
+        const canEquip = canCarry && availToAdd > 0 && meta.starterDeck.length < slotLimit && equippedCnt < p.maxLv;
+        const boostPct = Engine.getStockDraftBoostPct(meta, p);
+        const disPt = Engine.CARD_DISMANTLE_PT[p.rarity] || 45;
+        const footerLeft = canCarry
+          ? `<button class="dc-btn${equippedCnt > 0 ? ' is-equipped' : canEquip ? ' is-on' : ''}" data-act="equip" type="button" ${
+              !canEquip ? 'disabled' : ''
+            }>${stockCnt === 0 ? '射的で入手' : equippedCnt > 0 ? `✓ セット(${equippedCnt})` : '＋ セット'}</button>`
+          : stockCnt > 0
+          ? `<button class="dc-btn dc-btn--dismantle" data-act="dismantle" type="button" title="4択限定カード（所持で出現率+${boostPct}%）">4択+${boostPct}% ♻+${disPt}</button>`
+          : `<span class="dc-btn" style="opacity:0.75;cursor:default;">🔒 4択限定</span>`;
+
         card.innerHTML = `
           <div class="mtg-head">
             <span class="mtg-name">${p.name}</span>
@@ -735,9 +761,7 @@
             <span class="mtg-scroll-hint" aria-hidden="true">↕ スライド</span>
           </div>
           <div class="mtg-footer">
-            <button class="dc-btn${equippedCnt > 0 ? ' is-equipped' : canEquip ? ' is-on' : ''}" data-act="equip" type="button" ${
-          !canEquip ? 'disabled' : ''
-        }>${stockCnt === 0 ? '射的で入手' : equippedCnt > 0 ? `✓ セット(${equippedCnt})` : '＋ セット'}</button>
+            ${footerLeft}
             <span class="mtg-pt-box">${p.statBadge(1)}</span>
           </div>
         `;
@@ -754,17 +778,33 @@
           openCardCloseup(p, { lv: 1, displayLv: 1, showDeckAction: true });
         });
 
-        card.querySelector('[data-act="equip"]').addEventListener('click', (e) => {
-          e.stopPropagation();
-          const res = Engine.equipStockCardToDeck(meta, p.id);
-          if (!res.ok) {
-            showToast(res.message || 'セットできません');
-            return;
-          }
-          Audio.playCoin();
-          saveMeta();
-          renderBoxScreen();
-        });
+        const eqBtn = card.querySelector('[data-act="equip"]');
+        if (eqBtn) {
+          eqBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const res = Engine.equipStockCardToDeck(meta, p.id);
+            if (!res.ok) {
+              showToast(res.message || 'セットできません');
+              return;
+            }
+            Audio.playCoin();
+            saveMeta();
+            renderBoxScreen();
+          });
+        }
+        const disBtn = card.querySelector('[data-act="dismantle"]');
+        if (disBtn) {
+          disBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const res = Engine.dismantleStockCard(meta, p.id);
+            if (res.ok) {
+              Audio.playCoin();
+              saveMeta();
+              showToast(`♻ ${p.name} 分解 +${res.ptGained}PT`);
+              renderBoxScreen();
+            }
+          });
+        }
       }
 
       cardsGrid.appendChild(card);
@@ -1390,8 +1430,13 @@
       modeTag.style.color = '#ff3355';
     } else if (display.visibility === 'hidden') {
       digitsEl.classList.add('is-hidden');
-      modeTag.textContent = display.approachingAlert ? 'もうすぐ!' : '';
-      modeTag.style.color = '#ffb800';
+      if (display.handBlackedOut) {
+        modeTag.textContent = '針消灯!';
+        modeTag.style.color = '#fb7185';
+      } else {
+        modeTag.textContent = display.approachingAlert ? 'もうすぐ!' : '';
+        modeTag.style.color = '#ffb800';
+      }
     } else if (display.visibility === 'whole' || display.visibility === 'tenth') {
       digitsEl.classList.add('is-partial');
       modeTag.textContent = '';
@@ -1647,6 +1692,7 @@
     state.elapsed = 0;
     state.hasTriggeredJamSfx = false;
     state.hasTriggeredBlackoutSfx = false;
+    state.hasTriggeredHandBlackoutSfx = false;
     state.hasTriggeredHalfFlash = false;
     state.hasTriggeredApproachBeep = false;
     state.lastHalfTickIdx = 0;
@@ -1877,6 +1923,8 @@
     const locked = Boolean(opts.locked);
     const isGold = Boolean(opts.isGold);
     const stockCnt = Engine.getStockCount(meta, part.id);
+    const canCarry = Engine.canCarryInStarterDeck(part);
+    const boostPct = Engine.getStockDraftBoostPct(meta, part);
     const equippedCnt = Engine.getEquippedCountInDeck(meta, part.id);
     const slotLimit = Engine.getStarterSlotLimit(meta);
 
@@ -1886,6 +1934,7 @@
     else if (isGold) cornerBadge = '✨ ゴールド効果×5';
     else if (opts.isNew) cornerBadge = '✨ NEW';
     else if (opts.onPick || state.screen === 'play') cornerBadge = `Lv.${dispLv} / MAX ${part.maxLv}`;
+    else if (!canCarry) cornerBadge = stockCnt > 0 ? `✨ 4択限定 (出現+${boostPct}%)` : '🔒 ラン中4択限定';
 
     const host = $('closeup-card-host');
     host.innerHTML = `
@@ -1910,6 +1959,13 @@
               : `<div class="closeup-main-fx">${part.mainEffect(effLv)}</div>
                  <div class="closeup-sub-fx${part.hasConstraint ? ' is-warn' : ''}">${part.subEffect(effLv)}</div>
                  <div class="closeup-desc-note">${part.desc(effLv)}</div>
+                 ${
+                   !canCarry
+                     ? `<div class="closeup-desc-note" style="color:#fde68a;">🎲 SSR・URは初期デッキ持込不可（ラン中4択限定）${
+                         stockCnt > 0 ? `／所持×${stockCnt}で4択出現率 +${boostPct}%！` : ''
+                       }</div>`
+                     : ''
+                 }
                  <div class="closeup-desc-note" style="color:${arch.accent};">${arch.mana} 共鳴(${arch.resonanceThreshold}枚〜)：${arch.resonanceDesc}</div>
                  ${part.flavor ? `<div class="closeup-flavor">${part.flavor}</div>` : ''}`
           }
@@ -1935,25 +1991,48 @@
       });
       actions.appendChild(pickBtn);
     } else if (opts.showDeckAction && !locked) {
-      const canEquip = stockCnt > equippedCnt && meta.starterDeck.length < slotLimit && equippedCnt < part.maxLv;
-      const eqBtn = document.createElement('button');
-      eqBtn.type = 'button';
-      eqBtn.className = canEquip ? 'primary-cta' : 'secondary-btn';
-      eqBtn.disabled = !canEquip;
-      eqBtn.textContent = stockCnt === 0 ? '🎯 射的場で入手' : equippedCnt > 0 && !canEquip ? `✓ セット済(${equippedCnt})` : '🎒 デッキにセット';
-      eqBtn.addEventListener('click', () => {
-        const res = Engine.equipStockCardToDeck(meta, part.id);
-        if (!res.ok) {
-          showToast(res.message || 'セットできません');
-          return;
+      if (!canCarry) {
+        if (stockCnt > 0) {
+          const disPt = Engine.CARD_DISMANTLE_PT[part.rarity] || 45;
+          const disBtn = document.createElement('button');
+          disBtn.type = 'button';
+          disBtn.className = 'secondary-btn';
+          disBtn.style.borderColor = '#fb7185';
+          disBtn.style.color = '#fda4af';
+          disBtn.textContent = `♻ 1枚分解 (+${disPt}PT)`;
+          disBtn.addEventListener('click', () => {
+            const res = Engine.dismantleStockCard(meta, part.id);
+            if (res.ok) {
+              Audio.playCoin();
+              saveMeta();
+              renderBoxScreen();
+              closeCloseupModal();
+              showToast(`♻ ${part.name} 分解 +${res.ptGained}PT`);
+            }
+          });
+          actions.appendChild(disBtn);
         }
-        Audio.playCoin();
-        saveMeta();
-        renderBoxScreen();
-        closeCloseupModal();
-        showToast(`🎒 ${part.name} をセット！`);
-      });
-      actions.appendChild(eqBtn);
+      } else {
+        const canEquip = stockCnt > equippedCnt && meta.starterDeck.length < slotLimit && equippedCnt < part.maxLv;
+        const eqBtn = document.createElement('button');
+        eqBtn.type = 'button';
+        eqBtn.className = canEquip ? 'primary-cta' : 'secondary-btn';
+        eqBtn.disabled = !canEquip;
+        eqBtn.textContent = stockCnt === 0 ? '🎯 射的場で入手' : equippedCnt > 0 && !canEquip ? `✓ セット済(${equippedCnt})` : '🎒 デッキにセット';
+        eqBtn.addEventListener('click', () => {
+          const res = Engine.equipStockCardToDeck(meta, part.id);
+          if (!res.ok) {
+            showToast(res.message || 'セットできません');
+            return;
+          }
+          Audio.playCoin();
+          saveMeta();
+          renderBoxScreen();
+          closeCloseupModal();
+          showToast(`🎒 ${part.name} をセット！`);
+        });
+        actions.appendChild(eqBtn);
+      }
     }
 
     const closeBtn = document.createElement('button');
@@ -2327,6 +2406,7 @@
     state.lastWholeSecIdx = 0;
     state.hasTriggeredJamSfx = false;
     state.hasTriggeredBlackoutSfx = false;
+    state.hasTriggeredHandBlackoutSfx = false;
     state.hasTriggeredHalfFlash = false;
     state.hasTriggeredApproachBeep = false;
 
@@ -2377,6 +2457,10 @@
         state.hasTriggeredBlackoutSfx = true;
         Audio.playBlindShutter();
       }
+      if (display.handBlackedOut && !state.hasTriggeredHandBlackoutSfx) {
+        state.hasTriggeredHandBlackoutSfx = true;
+        Audio.playBlindShutter();
+      }
 
       if (
         !state.hasTriggeredHalfFlash &&
@@ -2384,7 +2468,7 @@
         Engine.hasPart(state.run, 'mod_half_flash')
       ) {
         state.hasTriggeredHalfFlash = true;
-        state.activeEffects.peekRemaining = Math.max(state.activeEffects.peekRemaining, 0.45);
+        state.activeEffects.peekRemaining = Math.max(state.activeEffects.peekRemaining, 0.35);
         Audio.playHalfwayFlash();
         triggerBeatRing('is-half-flash');
         triggerBellRattle();

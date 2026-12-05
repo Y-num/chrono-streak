@@ -37,7 +37,7 @@ test('all 28 MTG cards have valid 5-color archetypes, typeLine, flavor, statBadg
   assert.equal(reachable.size, 28);
 });
 
-test('display constraints: mod_whole_sec blacks out at 1.00s, mod_tenth_digit at 0.45s, mod_full_display runs 1.25x & rewards precision', () => {
+test('display & needle constraints: mod_whole_sec at 1.00s, mod_tenth_digit at 0.55s, mod_analog_hand blacks out at 70% & -0.03s, mod_full_display 1.40x & -0.08s', () => {
   const runWhole = Engine.createNewRun();
   Engine.applyStageChoice(runWhole, 'mod_whole_sec');
   const rc = { round: 2, target: 3.0, baseSpeed: 1.0, speedMode: 'constant', countdown: false };
@@ -53,21 +53,34 @@ test('display constraints: mod_whole_sec blacks out at 1.00s, mod_tenth_digit at
   assert.equal(late.isBlackout, true);
   assert.equal(late.digitsText, '??.--');
 
-  // mod_tenth_digit blacks out at remaining <= 0.45s
+  // mod_tenth_digit blacks out at remaining <= 0.55s
   const runTenth = Engine.createNewRun();
   Engine.applyStageChoice(runTenth, 'mod_tenth_digit');
   assert.equal(Engine.getClockDisplayState(rc, 2.2, runTenth, {}).visibility, 'tenth');
-  assert.equal(Engine.getClockDisplayState(rc, 2.6, runTenth, {}).visibility, 'blackout');
+  assert.equal(Engine.getClockDisplayState(rc, 2.5, runTenth, {}).visibility, 'blackout');
 
-  // mod_full_display: 1.25x speed; sloppy stop (-15% PT) vs precision ±0.04s (2.0x PT + free ball!)
+  // mod_analog_hand shows needle until 70% (2.10s of 3.0s), then blacks out & narrows window by -0.03s!
+  const runHand = Engine.createNewRun();
+  Engine.applyStageChoice(runHand, 'mod_analog_hand');
+  assert.equal(Engine.getClockDisplayState(rc, 2.0, runHand, {}).showHand, true);
+  const handLate = Engine.getClockDisplayState(rc, 2.15, runHand, {});
+  assert.equal(handLate.showHand, false);
+  assert.equal(handLate.handBlackedOut, true);
+  assert.ok(
+    Engine.getEffectiveWindows(1, runHand).early < Engine.getEffectiveWindows(1, Engine.createNewRun()).early,
+    'mod_analog_hand narrows OK window as drawback'
+  );
+
+  // mod_full_display: 1.40x speed & -0.08s narrower window; sloppy stop (-20% PT) vs precision ±0.04s (2.0x PT + free ball!)
   const runFull = Engine.createNewRun();
   Engine.applyStageChoice(runFull, 'mod_full_display');
-  assert.equal(Engine.computeClockSpeed(rc, 1.0, runFull, {}), 1.25);
+  assert.equal(Engine.computeClockSpeed(rc, 1.0, runFull, {}), 1.4);
+  assert.equal(Engine.getEffectiveWindows(1, runFull).early, 0.42);
 
   const runPlain = Engine.createNewRun();
   const ptPlainSloppy = Engine.evaluateAttempt({ rawElapsed: 3.25, roundConfig: rc, run: runPlain }).pointsEarned;
   const ptFullSloppy = Engine.evaluateAttempt({ rawElapsed: 3.25, roundConfig: rc, run: runFull, wasBlinded: false }).pointsEarned;
-  assert.ok(ptFullSloppy < ptPlainSloppy, 'mod_full_display penalizes sloppy stops (-15%)');
+  assert.ok(ptFullSloppy < ptPlainSloppy, 'mod_full_display penalizes sloppy stops (-20%)');
 
   const resFullExact = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc, run: runFull, wasBlinded: false });
   const ptPlainExact = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc, run: runPlain }).pointsEarned;
@@ -82,12 +95,12 @@ test('milestone-unlocked cards deliver strong build-defining power', () => {
   const rc5 = Engine.generateRoundConfig(5, runMetro);
   assert.equal(Engine.computeClockSpeed(rc5, 1.0, runMetro, {}), 1.0);
 
-  // 🟣 mod_slowmo_unit grants 2 charges, 0.30x super slow, and +0.10s window while active
+  // 🟣 mod_slowmo_unit grants 0.35x slowmo and +0.06s window while active
   const runSlow = Engine.createNewRun();
   Engine.applyStageChoice(runSlow, 'mod_slowmo_unit');
-  assert.equal(Engine.getSlowmoConfig(runSlow).charges, 2);
+  assert.equal(Engine.getSlowmoConfig(runSlow).charges, 1);
   const rc3 = { round: 3, target: 3.0, baseSpeed: 1.0, speedMode: 'constant' };
-  assert.equal(Engine.computeClockSpeed(rc3, 1.0, runSlow, { slowmoRemaining: 1.0 }), 0.3);
+  assert.equal(Engine.computeClockSpeed(rc3, 1.0, runSlow, { slowmoRemaining: 1.0 }), 0.35);
   assert.ok(Engine.getEffectiveWindows(3, runSlow, true).early > Engine.getEffectiveWindows(3, runSlow, false).early);
 
   // 🟡UR ast_zero_miracle triggers on .50 too, adds +0.05s magnet & +2 balls!
@@ -173,33 +186,52 @@ test('streak milestones unlock Guard Sleeves (3/6/9), Gold Sleeves (4/8), +1 Ini
   assert.equal(Engine.getStarterSlotLimit(migrated), 3, 'Retroactive 6-streak unlocks 3 carry-in slots');
 });
 
-test('Guard, Gold (5x), and Gold Guard (no-consume + 5x) sleeves work accurately on run start', () => {
+test('Guard, Gold (5x), and Gold Guard (no-consume + 5x) sleeves work on R/SR cards, while SSR/UR cannot be carried into starter deck', () => {
   const meta = Engine.createDefaultMeta();
   Engine.evaluateUnlocks({ maxStreak: 12, streak: 12, stats: { maxBlindStreak: 0, bestError: 0.2, justCount: 0 } }, meta);
 
   meta.stock.ast_wide_bezel = 1;
-  meta.stock.ast_rewind = 1;
+  meta.stock.eco_even_pt = 1;
   meta.stock.ast_magnet = 1;
+  meta.stock.mod_analog_hand = 2; // SSR -> cannot carry in!
+  meta.stock.mod_full_display = 1; // UR -> cannot carry in!
+
+  // SSR & UR rejected from starter deck, grant draft boost, and can be dismantled!
+  assert.equal(Engine.equipStockCardToDeck(meta, 'mod_analog_hand', 0).reason, 'rarity_restricted');
+  assert.equal(Engine.equipStockCardToDeck(meta, 'mod_full_display', 0).reason, 'rarity_restricted');
+  assert.equal(Engine.getStockDraftBoostPct(meta, 'mod_analog_hand'), 120);
+  assert.equal(Engine.getStockDraftBoostPct(meta, 'mod_full_display'), 60);
+
+  const dis = Engine.dismantleStockCard(meta, 'mod_analog_hand');
+  assert.equal(dis.ok, true);
+  assert.equal(dis.ptGained, 45);
+  assert.equal(Engine.getStockCount(meta, 'mod_analog_hand'), 1);
+
+  // Existing save with SSR in deckSlots gets safely unslotted without deleting stock!
+  meta.deckSlots[0].partId = 'mod_analog_hand';
+  Engine.syncStarterDeckWithStock(meta);
+  assert.equal(meta.deckSlots[0].partId, null);
+  assert.equal(Engine.getStockCount(meta, 'mod_analog_hand'), 1);
 
   assert.equal(Engine.setSlotSleeve(meta, 0, 'guard').ok, true);
   assert.equal(Engine.equipStockCardToDeck(meta, 'ast_magnet', 0).ok, true);
 
   assert.equal(Engine.setSlotSleeve(meta, 1, 'gold').ok, true);
-  assert.equal(Engine.equipStockCardToDeck(meta, 'ast_rewind', 1).ok, true);
+  assert.equal(Engine.equipStockCardToDeck(meta, 'eco_even_pt', 1).ok, true);
 
   assert.equal(Engine.setSlotSleeve(meta, 2, 'gold_guard').ok, true);
   assert.equal(Engine.equipStockCardToDeck(meta, 'ast_wide_bezel', 2).ok, true);
 
   const run = Engine.createNewRun(meta, { consumeDeck: true });
   assert.equal(run.lives, 4);
-  assert.equal(run.rewindCharges, 5, 'Gold Sleeve ast_rewind grants 5x = 5 rewinds');
+  assert.equal(Engine.getPartEffectivePower(run, 'eco_even_pt'), 5, 'Gold Sleeve grants 5x power');
   assert.equal(Engine.getPartEffectivePower(run, 'ast_wide_bezel'), 5);
-  // base 0.50 + 5*0.035 + 0.05 (S1..5 early bonus) + 0.08 (green resonance: ast_rewind + ast_wide_bezel!) = 0.805 -> 0.81
+  // base 0.50 + 5*0.035 + 0.05 (S1..5 early bonus) + 0.08 (green resonance: eco_even_pt + ast_wide_bezel!) = 0.805 -> 0.81
   assert.equal(Engine.getEffectiveWindows(1, run).early, 0.81);
 
   assert.equal(Engine.getStockCount(meta, 'ast_magnet'), 1, 'Guard sleeve preserves stock');
   assert.equal(Engine.getStockCount(meta, 'ast_wide_bezel'), 1, 'Gold Guard sleeve preserves stock');
-  assert.equal(Engine.getStockCount(meta, 'ast_rewind'), 0, 'Gold sleeve consumes 1 stock');
+  assert.equal(Engine.getStockCount(meta, 'eco_even_pt'), 0, 'Gold sleeve consumes 1 stock');
 });
 
 test('random-stat watch charms equip up to 2 at any angle, apply bonuses, and dismantle to PT', () => {
