@@ -73,20 +73,20 @@ test('display & needle rules: mod_whole_sec at 1.00s, mod_tenth_digit at 0.55s, 
     'mod_analog_hand narrows OK window by -0.03s'
   );
 
-  // mod_full_display: 1.40x speed & -0.08s narrower window; sloppy stop (-20% PT) vs precision ±0.04s (2.0x PT + free ball!)
+  // mod_full_display: 1.40x speed & -0.08s narrower window; sloppy stop (-22%) vs precision ±0.04s (1.45x + free ball!)
   const runFull = Engine.createNewRun();
   Engine.applyStageChoice(runFull, 'mod_full_display');
   assert.equal(Engine.computeClockSpeed(rc, 1.0, runFull, {}), 1.4);
-  assert.equal(Engine.getEffectiveWindows(1, runFull).early, 0.42);
+  assert.equal(Engine.getEffectiveWindows(1, runFull).early, 0.4);
 
   const runPlain = Engine.createNewRun();
   const ptPlainSloppy = Engine.evaluateAttempt({ rawElapsed: 3.25, roundConfig: rc, run: runPlain }).pointsEarned;
   const ptFullSloppy = Engine.evaluateAttempt({ rawElapsed: 3.25, roundConfig: rc, run: runFull, wasBlinded: false }).pointsEarned;
-  assert.ok(ptFullSloppy < ptPlainSloppy, 'mod_full_display penalizes sloppy stops (-20%)');
+  assert.ok(ptFullSloppy < ptPlainSloppy, 'mod_full_display penalizes sloppy stops (-22%)');
 
   const resFullExact = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc, run: runFull, wasBlinded: false });
   const ptPlainExact = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc, run: runPlain }).pointsEarned;
-  assert.ok(resFullExact.pointsEarned > ptPlainExact * 1.8, 'mod_full_display rewards ±0.04s precision with 2.0x PT');
+  assert.ok(resFullExact.pointsEarned >= ptPlainExact * 1.4, 'mod_full_display rewards ±0.04s precision with 1.45x score');
   assert.equal(resFullExact.bonusBallsEarned, 1, 'mod_full_display grants +1 free ball on precision stop');
 });
 
@@ -114,25 +114,25 @@ test('milestone-unlocked cards deliver strong build-defining power', () => {
   assert.equal(mir.grade, 'JUST');
   assert.equal(mir.bonusBallsEarned, 2);
 
-  // 🟣UR eco_golden_all grants +1 cyan heart (rewind) and huge PT multiplier!
+  // 🟣UR eco_golden_all grants +1 cyan heart (rewind) and 2.0x multiplier from Stage 6!
   const runCrown = Engine.createNewRun();
   Engine.applyStageChoice(runCrown, 'eco_golden_all');
   assert.equal(runCrown.rewindCharges, 1);
   const rc6 = { round: 6, target: 3.0, baseSpeed: 1.0, speedMode: 'constant' };
   const plain6 = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc6, run: Engine.createNewRun() }).pointsEarned;
   const crown6 = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc6, run: runCrown }).pointsEarned;
-  assert.ok(crown6 >= plain6 * 3.4);
+  assert.ok(crown6 >= plain6 * 1.95);
 });
 
 test('5-color build archetypes trigger resonance synergies across early, mid, late, precision, and risk builds', () => {
-  // 🟢 Early Build (2+ green cards): big STAGE 1..4 safe window!
+  // 🟢 Early Build (2+ green cards): STAGE 1..4 safe window!
   const runEarly = Engine.createNewRun();
   Engine.applyStageChoice(runEarly, 'ast_wide_bezel');
   Engine.applyStageChoice(runEarly, 'eco_even_pt');
   assert.equal(Engine.getActiveArchetypes(runEarly).has('early'), true);
   const wEarly1 = Engine.getEffectiveWindows(1, runEarly).early;
-  // base 0.50 + wide 0.035 + wide early bonus 0.05 + early resonance 0.08 = 0.665 -> 0.67
-  assert.equal(wEarly1, 0.67);
+  // base 0.48 + wide 0.024 + wide early bonus 0.03 + early resonance 0.04 = 0.574 -> 0.57
+  assert.equal(wEarly1, 0.57);
 
   // 🔵 Mid Build (2+ blue cards): dampens mid-game trial speed + S5..10 safe window!
   const runMid = Engine.createNewRun();
@@ -261,7 +261,7 @@ test('Guard, Gold (5x), and Gold Guard sleeves start at 0 unlocked and work with
   assert.equal(Engine.getRunUsedSlots(run), 3);
   assert.equal(Engine.getPartEffectivePower(run, 'eco_even_pt'), 5, 'Gold Sleeve grants 5x power');
   assert.equal(Engine.getPartEffectivePower(run, 'ast_wide_bezel'), 5);
-  assert.equal(Engine.getEffectiveWindows(1, run).early, 0.81);
+  assert.equal(Engine.getEffectiveWindows(1, run).early, 0.67);
   // Leveling up already-owned card costs 0 extra slots!
   assert.equal(Engine.canFitCardInRun(run, 'ast_magnet'), true);
   assert.equal(Engine.applyStageChoice(run, 'ast_magnet').ok, true);
@@ -272,23 +272,26 @@ test('Guard, Gold (5x), and Gold Guard sleeves start at 0 unlocked and work with
   assert.equal(Engine.getStockCount(meta, 'eco_even_pt'), 0, 'Gold sleeve consumes 1 stock');
 });
 
-test('10-stage point-clear quota, doubling combo (x1..x16), top-5 scoring cap, and STAGE 10 5x JUST victory', () => {
+test('10-stage point-clear quota, doubling combo (x1..x16), top-5 scoring cap, and STAGE 10 5x JUST victory (without trial score inflation)', () => {
   assert.equal(Data.STAGE_QUOTAS.length, 10);
-  assert.equal(Engine.getStageQuota(1), 100);
+  assert.equal(Engine.getStageQuota(1), 80);
   assert.equal(Engine.getStageQuota(10), 3100);
 
-  // STAGE 10 pure no-card JUST x5 consecutive = 100 + 200 + 400 + 800 + 1600 = 3,100 -> VICTORY!
+  // STAGE 10 (including trial countdown gimmick!) pure no-card JUST x5 consecutive = 100 + 200 + 400 + 800 + 1600 = 3,100 -> VICTORY!
   const run10 = Engine.createNewRun();
   run10.lives = 5;
   Engine.initStageState(run10, 10);
-  const rc10 = { round: 10, target: 3.0, baseSpeed: 1.0, speedMode: 'constant', isTrial: false };
+  const rc10 = Engine.generateRoundConfig(10, run10, () => 0.5);
+  assert.equal(rc10.isTrial, true, 'Stage 10 is a trial gimmick stage');
+  assert.equal(rc10.countdown, true, 'Stage 10 uses countdown gimmick');
   const expectedEarned = [100, 200, 400, 800, 1600];
   let lastStageRes = null;
   for (let i = 0; i < 5; i++) {
     assert.equal(Engine.getNextComboMult(run10), Math.pow(2, i));
-    const evalRes = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc10, run: run10 });
+    const evalRes = Engine.evaluateAttempt({ rawElapsed: rc10.target, roundConfig: rc10, run: run10 });
     assert.equal(evalRes.grade, 'JUST');
-    assert.equal(evalRes.stagePointsEarned, expectedEarned[i]);
+    assert.equal(evalRes.stagePointsEarned, expectedEarned[i], 'Trial stage does NOT inflate stage clear score');
+    assert.equal(evalRes.freeTicketsEarned, 1, 'Trial stage awards +1 free ticket');
     lastStageRes = Engine.applyStageAttempt(run10, evalRes);
     if (i < 4) assert.equal(lastStageRes.outcome, 'next_try');
   }
@@ -345,18 +348,18 @@ test('bonus shateki unlocks via achievement, escalates cost per volley with big 
   assert.equal(Engine.applyStageAttempt(run, hit2, meta).outcome, 'quota_met_continue');
   assert.equal(run.stageScore, 300);
 
-  // Verify 1st volley costs: 1=90 (90/ball), 5=320 (64/ball), 10=520 (52/ball -> big discount!)
+  // Verify 1st volley costs on STAGE 1 (quota=80): 1=90, 5=310 (62/ball), 10=500 (50/ball -> big discount!)
   assert.equal(Engine.getRunShatekiShotCost(run, meta, 1).scoreCost, 90);
-  assert.equal(Engine.getRunShatekiShotCost(run, meta, 5).scoreCost, 320);
-  assert.equal(Engine.getRunShatekiShotCost(run, meta, 10).scoreCost, 520);
+  assert.equal(Engine.getRunShatekiShotCost(run, meta, 5).scoreCost, 310);
+  assert.equal(Engine.getRunShatekiShotCost(run, meta, 10).scoreCost, 500);
 
-  // 1st volley (1-ball = 90) -> 210/100; 2nd volley escalates to 140!
+  // 1st volley (1-ball = 90) -> 210/80; 2nd volley (x1.8) escalates to 160!
   const shot1 = Engine.payAndConsumeRunShatekiShot(run, meta, 1);
   assert.equal(shot1.ok, true);
   assert.equal(shot1.scorePaid, 90);
   assert.equal(run.stageScore, 210);
-  assert.equal(Engine.getRunShatekiShotCost(run, meta, 1).scoreCost, 140, '2nd volley cost escalates!');
-  assert.equal(Engine.getRunShatekiShotCost(run, meta, 10).scoreCost, 830);
+  assert.equal(Engine.getRunShatekiShotCost(run, meta, 1).scoreCost, 160, '2nd volley cost escalates (x1.8)!');
+  assert.equal(Engine.getRunShatekiShotCost(run, meta, 10).scoreCost, 900);
 
   // Instant card & charm apply to run ONLY, leaving meta.stock & meta.charmBox untouched!
   const instCard = Engine.awardInstantRunCard(run, 'ast_magnet');
@@ -368,19 +371,18 @@ test('bonus shateki unlocks via achievement, escalates cost per volley with big 
   assert.equal(instCharm.charm.isInstant, true);
   assert.equal(meta.charmBox.length, 0);
 
-  // Greedy 3rd stop misses -> STILL clears with quota_met_final or stage_clear (NEVER game_over!)
+  // Greedy 3rd stop misses -> surplus = 210 - 80 = 130 < 160 (2nd volley min cost) -> auto stage_clear!
   const miss3 = Engine.evaluateAttempt({ rawElapsed: 0.5, roundConfig: rc1, run });
   const st3 = Engine.applyStageAttempt(run, miss3, meta);
-  // surplus = 210 - 100 = 110 < 140 (2nd volley min cost) -> auto stage_clear!
   assert.equal(st3.outcome, 'stage_clear');
 
-  // Next stage resets volley count back to 1st volley (90)!
+  // Next stage resets volley count back to 1st volley AND scales with Stage 2 quota (160 * 0.65 = 100)!
   Engine.initStageState(run, 2);
   assert.equal(run.stageBonusShotsTaken, 0);
-  assert.equal(Engine.getRunShatekiShotCost(run, meta, 1).scoreCost, 90);
+  assert.equal(Engine.getRunShatekiShotCost(run, meta, 1).scoreCost, 100);
 
-  // Risky shave below quota triggers funny gambler stat!
-  run.stageHitScores = [150];
+  // Risky shave below quota triggers funny gambler stat! (S2 quota=160, 1-ball=100)
+  run.stageHitScores = [220];
   Engine.recomputeStageScore(run);
   const risky = Engine.payAndConsumeRunShatekiShot(run, meta, 1);
   assert.equal(risky.ok, true);
@@ -391,11 +393,11 @@ test('bonus shateki unlocks via achievement, escalates cost per volley with big 
   // Verify once-cleared stage loses clear status if shaved below quota, and results in GAME OVER if not recovered!
   const runRevoke = Engine.createNewRun(meta);
   const rc1r = { round: 1, target: 3.0, baseSpeed: 1.0, speedMode: 'constant', isTrial: false };
-  // Hit 1: JUST (100/100) -> quota met!
+  // Hit 1: JUST (100/80) -> quota met!
   const rHit1 = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc1r, run: runRevoke });
   assert.equal(Engine.applyStageAttempt(runRevoke, rHit1, meta).outcome, 'quota_met_continue');
   assert.equal(Engine.getRunShatekiBudget(runRevoke).isQuotaMet, true);
-  // Shave 90 points in Bonus Shateki -> drops to 10/100 -> NO LONGER CLEARED!
+  // Shave 90 points in Bonus Shateki -> drops to 10/80 -> NO LONGER CLEARED!
   assert.equal(Engine.payAndConsumeRunShatekiShot(runRevoke, meta, 1).droppedBelowQuota, true);
   assert.equal(runRevoke.stageScore, 10);
   assert.equal(Engine.getRunShatekiBudget(runRevoke).isQuotaMet, false);
@@ -482,7 +484,7 @@ test('shateki shelves keep wide gaps on lower rows (3 items each) so 3rd row is 
 
 test('shateki auto-pay uses free balls first, deducts PT automatically, and unlocks 3/5/10 spread modes', () => {
   const meta = Engine.createDefaultMeta();
-  meta.points = 100;
+  meta.points = 300;
   meta.balls = 1;
   meta.totalShatekiHits = 0;
   meta.bestStreak = 0;
@@ -496,7 +498,7 @@ test('shateki auto-pay uses free balls first, deducts PT automatically, and unlo
   const locked = Engine.payAndConsumeShot(meta, 3);
   assert.equal(locked.ok, false);
   assert.equal(locked.reason, 'locked');
-  assert.equal(meta.points, 100);
+  assert.equal(meta.points, 300);
 
   // 1-ball shot uses free ball first (0 PT deducted)
   const freeShot = Engine.payAndConsumeShot(meta, 1);
@@ -504,13 +506,13 @@ test('shateki auto-pay uses free balls first, deducts PT automatically, and unlo
   assert.equal(freeShot.freeBallsUsed, 1);
   assert.equal(freeShot.ptPaid, 0);
   assert.equal(meta.balls, 0);
-  assert.equal(meta.points, 100);
+  assert.equal(meta.points, 300);
 
-  // Next 1-ball shot auto-pays 15 PT
+  // Next 1-ball shot auto-pays 50 PT
   const paidShot = Engine.payAndConsumeShot(meta, 1);
   assert.equal(paidShot.ok, true);
-  assert.equal(paidShot.ptPaid, 15);
-  assert.equal(meta.points, 85);
+  assert.equal(paidShot.ptPaid, 50);
+  assert.equal(meta.points, 250);
 
   // Unlock 3-ball (3 hits or 3 streak), 5-ball (8 hits or 5 streak), 10-ball (18 hits or 8 streak)
   meta.bestStreak = 5;
@@ -518,14 +520,14 @@ test('shateki auto-pay uses free balls first, deducts PT automatically, and unlo
   assert.equal(Engine.isSpreadModeUnlocked(meta, 5), true);
   assert.equal(Engine.isSpreadModeUnlocked(meta, 10), false);
 
-  meta.balls = 2; // 2 free balls discount 30PT off 40PT -> 10PT auto-pay
+  meta.balls = 2; // 2 free balls discount 100PT off 130PT -> 30PT auto-pay
   const spread3 = Engine.payAndConsumeShot(meta, 3);
   assert.equal(spread3.ok, true);
   assert.equal(spread3.count, 3);
   assert.equal(spread3.freeBallsUsed, 2);
-  assert.equal(spread3.ptPaid, 10);
+  assert.equal(spread3.ptPaid, 30);
   assert.equal(meta.balls, 0);
-  assert.equal(meta.points, 75);
+  assert.equal(meta.points, 220);
 
   // Unlock 10-ball via shateki hits
   meta.totalShatekiHits = 18;
@@ -533,7 +535,7 @@ test('shateki auto-pay uses free balls first, deducts PT automatically, and unlo
   const cantAfford10 = Engine.payAndConsumeShot(meta, 10);
   assert.equal(cantAfford10.ok, false);
   assert.equal(cantAfford10.reason, 'insufficient_points');
-  assert.equal(cantAfford10.ptCost, 110);
+  assert.equal(cantAfford10.ptCost, 360);
 });
 
 test('attempt analytics records early/late/timeout misses, signed bias, phase/duration breakdown, and advice', () => {

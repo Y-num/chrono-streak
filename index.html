@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=19" />
+  <link rel="stylesheet" href="css/style.css?v=20" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -111,19 +111,19 @@
           <div class="shateki-shop-row">
             <button class="spread-mode-btn is-active" id="btn-spread-1" data-shots="1" type="button">
               <span class="spread-title">⚪ 1発</span>
-              <span class="spread-cost" id="spread-cost-1">15PT</span>
+              <span class="spread-cost" id="spread-cost-1">50PT</span>
             </button>
             <button class="spread-mode-btn" id="btn-spread-3" data-shots="3" type="button">
               <span class="spread-title" id="spread-title-3">✨ 3発</span>
-              <span class="spread-cost" id="spread-cost-3">40PT</span>
+              <span class="spread-cost" id="spread-cost-3">130PT</span>
             </button>
             <button class="spread-mode-btn" id="btn-spread-5" data-shots="5" type="button">
               <span class="spread-title" id="spread-title-5">🔥 5発</span>
-              <span class="spread-cost" id="spread-cost-5">60PT</span>
+              <span class="spread-cost" id="spread-cost-5">200PT</span>
             </button>
             <button class="spread-mode-btn" id="btn-spread-10" data-shots="10" type="button">
               <span class="spread-title" id="spread-title-10">💥 10発</span>
-              <span class="spread-cost" id="spread-cost-10">110PT</span>
+              <span class="spread-cost" id="spread-cost-10">360PT</span>
             </button>
             <button class="free-ticket-btn shateki-ticket-btn" id="btn-redeem-ticket" type="button" style="display:none;">
               <span>🎁+3玉</span>
@@ -131,7 +131,7 @@
             </button>
             <button class="secondary-btn shateki-refresh-btn" id="btn-refresh-shelves" type="button">
               <span>🔄 入替</span>
-              <span class="shateki-sub-price" id="shateki-refresh-price">10PT</span>
+              <span class="shateki-sub-price" id="shateki-refresh-price">30PT</span>
             </button>
           </div>
         </div>
@@ -277,7 +277,7 @@
 
             <div class="quota-strip" id="quota-strip">
               <div class="quota-top-row">
-                <span class="quota-score-text">🎯 <strong id="quota-current">0</strong> / <span id="quota-target">100</span>点</span>
+                <span class="quota-score-text">🎯 <strong id="quota-current">0</strong> / <span id="quota-target">80</span>点</span>
                 <span class="quota-combo-badge" id="quota-combo-badge">次×1倍</span>
                 <span class="quota-tries-text" id="quota-tries-text">残3/3回 (反映0/5)</span>
               </div>
@@ -354,8 +354,8 @@
                 </div>
                 <div class="target-ok-inline">
                   <span class="window-label">OK</span>
-                  <span class="window-value" id="window-value">2.50〜3.50</span>
-                  <span class="window-next" id="window-next">±0.50秒</span>
+                  <span class="window-value" id="window-value">2.52〜3.48</span>
+                  <span class="window-next" id="window-next">±0.48秒</span>
                 </div>
               </div>
 
@@ -443,7 +443,7 @@
       <div class="vs-grid" id="vs-choice-grid"></div>
 
       <div class="vs-footer">
-        <button class="secondary-btn" id="btn-vs-skip" type="button">⏭ スキップ (+25PT)</button>
+        <button class="secondary-btn" id="btn-vs-skip" type="button">⏭ スキップ (+15PT)</button>
       </div>
     </div>
   </div>
@@ -577,11 +577,11 @@
     </div>
   </div>
 
-  <script defer src="js/data.js?v=19"></script>
-  <script defer src="js/engine.js?v=19"></script>
-  <script defer src="js/audio.js?v=19"></script>
-  <script defer src="js/effects.js?v=19"></script>
-  <script defer src="js/shateki.js?v=19"></script>
-  <script defer src="js/app.js?v=19"></script>
+  <script defer src="js/data.js?v=20"></script>
+  <script defer src="js/engine.js?v=20"></script>
+  <script defer src="js/audio.js?v=20"></script>
+  <script defer src="js/effects.js?v=20"></script>
+  <script defer src="js/shateki.js?v=20"></script>
+  <script defer src="js/app.js?v=20"></script>
 </body>
 </html>

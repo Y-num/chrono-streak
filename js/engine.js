@@ -1194,8 +1194,14 @@
       }
     }
 
+    const isTrialStage = run.round > 0 && run.round % 5 === 0;
     const shatekiPtEarned = Math.round(
-      28 + run.round * 10 + remainingTries * 12 + Math.min(220, run.stageScore * 0.05) + (isVictory ? 300 : 0)
+      4 +
+        run.round * 2 +
+        remainingTries * 2 +
+        Math.min(15, Math.floor((run.stageScore || 0) / 150)) +
+        (isTrialStage ? 20 : 0) +
+        (isVictory ? 120 : 0)
     );
     return {
       ok: true,
@@ -1209,7 +1215,7 @@
     };
   }
 
-  // ==================== BONUS SHATEKI (UNLOCKABLE, ESCALATING COST PER STAGE, RUN-ONLY PRIZES!) ====================
+  // ==================== BONUS SHATEKI (UNLOCKABLE, QUOTA-LINKED & ESCALATING PER STAGE!) ====================
   function isBonusShatekiUnlocked(meta) {
     if (!meta) return false;
     if (Array.isArray(meta.unlockedMilestones) && meta.unlockedMilestones.includes('u_bonus_shateki')) return true;
@@ -1220,16 +1226,25 @@
 
   function getBonusShatekiVolleyMult(volleysTaken = 0) {
     const n = Math.max(0, Math.floor(volleysTaken || 0));
-    return round2(1 + n * 0.6 + n * Math.max(0, n - 1) * 0.1);
+    return round2(1 + n * 0.8 + n * Math.max(0, n - 1) * 0.2);
+  }
+
+  function getBonusBaseCostForQuota(quota, count = 1) {
+    const midCfg = Data.SHATEKI_CONFIG.midRunShateki || {};
+    const floors = midCfg.shotCosts || { 1: 80, 3: 190, 5: 280, 10: 460 };
+    const ratios = midCfg.quotaRatios || { 1: 0.55, 3: 1.3, 5: 1.85, 10: 2.8 };
+    const floor = floors[count] || count * 80;
+    const ratio = ratios[count] || count * 0.55;
+    return Math.max(floor, Math.round(((quota || 90) * ratio) / 10) * 10);
   }
 
   function getRunShatekiBudget(run) {
-    const midCfg = Data.SHATEKI_CONFIG.midRunShateki || { refreshCost: 80, shotCosts: { 1: 90, 3: 220, 5: 320, 10: 520 } };
-    const base1 = (midCfg.shotCosts && midCfg.shotCosts[1]) || 90;
+    const midCfg = Data.SHATEKI_CONFIG.midRunShateki || { refreshCost: 60, refreshQuotaRatio: 0.45 };
     if (!run) {
+      const base1 = getBonusBaseCostForQuota(90, 1);
       return {
         currentScore: 0,
-        quota: 100,
+        quota: 90,
         triesLeft: 0,
         surplus: 0,
         spendable: 0,
@@ -1237,7 +1252,7 @@
         canRiskBelowQuota: false,
         volleysTaken: 0,
         volleyMult: 1,
-        refreshCost: midCfg.refreshCost || 80,
+        refreshCost: midCfg.refreshCost || 60,
         minShotCost: base1,
       };
     }
@@ -1250,7 +1265,12 @@
     const spendable = triesLeft > 0 ? currentScore : surplus;
     const volleysTaken = Math.max(0, Math.floor(run.stageBonusShotsTaken || 0));
     const volleyMult = getBonusShatekiVolleyMult(volleysTaken);
+    const base1 = getBonusBaseCostForQuota(quota, 1);
     const minShotCost = Math.round((base1 * volleyMult) / 10) * 10;
+    const refreshCost = Math.max(
+      midCfg.refreshCost || 60,
+      Math.round((quota * (midCfg.refreshQuotaRatio || 0.45)) / 10) * 10
+    );
     return {
       currentScore,
       quota,
@@ -1261,7 +1281,7 @@
       canRiskBelowQuota: triesLeft > 0,
       volleysTaken,
       volleyMult,
-      refreshCost: midCfg.refreshCost || 80,
+      refreshCost,
       minShotCost,
     };
   }
@@ -1270,9 +1290,8 @@
     const mode = getSpreadMode(count);
     const bonusUnlocked = isBonusShatekiUnlocked(meta);
     const unlocked = bonusUnlocked && isSpreadModeUnlocked(meta, mode.count);
-    const midCfg = Data.SHATEKI_CONFIG.midRunShateki || { shotCosts: { 1: 90, 3: 220, 5: 320, 10: 520 } };
-    const baseCost = (midCfg.shotCosts && midCfg.shotCosts[mode.count]) || mode.count * 90;
     const budget = getRunShatekiBudget(run);
+    const baseCost = getBonusBaseCostForQuota(budget.quota, mode.count);
     const scoreCost = Math.round((baseCost * budget.volleyMult) / 10) * 10;
     const canAfford = unlocked && budget.spendable >= scoreCost;
     const afterScore = Math.max(0, budget.currentScore - scoreCost);
@@ -1816,10 +1835,10 @@
 
   function getBaseWindowForRound(round, run) {
     const brakePow = getPartEffectivePower(run, 'ast_shrink_brake');
-    const brakeFactor = Math.min(0.95, brakePow * 0.35);
+    const brakeFactor = Math.min(0.8, brakePow * 0.28);
     const effStep = Math.max(0, round - 1) * (1 - brakeFactor);
-    const raw = 0.5 * Math.pow(0.91, effStep);
-    return Math.max(0.01, round2(raw));
+    const raw = 0.48 * Math.pow(0.905, effStep);
+    return Math.max(0.03, round2(raw));
   }
 
   function getEffectiveWindows(round, run, wasSlowmo = false) {
@@ -1829,38 +1848,38 @@
     const calcFor = (r, b) => {
       const syn = getActiveArchetypes(run);
       const widePow = getPartEffectivePower(run, 'ast_wide_bezel');
-      let flat = widePow * 0.035;
-      if (widePow > 0 && r <= 5) flat += 0.05; // 🟢【初動】STAGE 1〜5 bonus
+      let flat = widePow * 0.024;
+      if (widePow > 0 && r <= 5) flat += 0.03; // 🟢【初動】STAGE 1〜5 bonus
 
-      const earlyExtra = getPartEffectivePower(run, 'ast_early_pad') * 0.1;
+      const earlyExtra = getPartEffectivePower(run, 'ast_early_pad') * 0.07;
       const latePow = getPartEffectivePower(run, 'ast_late_pad');
-      const lateExtra = latePow * 0.1;
-      if (latePow > 0 && run && run.lives <= 2) flat += 0.12; // 🟣【背水】赤♥2以下 bonus
+      const lateExtra = latePow * 0.07;
+      if (latePow > 0 && run && run.lives <= 2) flat += 0.09; // 🟣【背水】赤♥2以下 bonus
 
-      if (hasPart(run, 'mod_half_flash')) flat += r >= 5 && r <= 10 ? 0.08 : 0.04; // 🔵【中盤】折り返しの閃光
-      if (hasPart(run, 'mod_metronome')) flat += 0.05; // 🔵【中盤】調律メトロノーム
-      if (hasPart(run, 'ast_shrink_brake') && r >= 5) flat += 0.08; // 🟣【覚醒】停滞の楔
-      if (hasPart(run, 'eco_golden_all')) flat += 0.08; // 🟣UR 終焉の黄金王冠
-      if (hasPart(run, 'eco_blind_master') && !hasPart(run, 'mod_full_display')) flat += 0.06; // 🔴【心眼】
-      if (wasSlowmo && hasPart(run, 'mod_slowmo_unit')) flat += 0.06; // 🟣 氷結スロー中OK拡大
+      if (hasPart(run, 'mod_half_flash')) flat += r >= 5 && r <= 10 ? 0.04 : 0.025; // 🔵【中盤】折り返しの閃光
+      if (hasPart(run, 'mod_metronome')) flat += 0.03; // 🔵【中盤】調律メトロノーム
+      if (hasPart(run, 'ast_shrink_brake') && r >= 5) flat += 0.04; // 🟣【覚醒】停滞の楔
+      if (hasPart(run, 'eco_golden_all')) flat += 0.045; // 🟣UR 終焉の黄金王冠
+      if (hasPart(run, 'eco_blind_master') && !hasPart(run, 'mod_full_display')) flat += 0.03; // 🔴【心眼】
+      if (wasSlowmo && hasPart(run, 'mod_slowmo_unit')) flat += 0.05; // 🟣 氷結スロー中OK拡大
 
       // 🔴UR【制約】紅の秒針 (mod_analog_hand): 70% needle blackout + -0.03s narrower OK window!
       if (hasPart(run, 'mod_analog_hand')) flat -= 0.03;
       // 🔴【制約】禁断の全知眼 (mod_full_display): 1.40x speed + -0.08s narrower OK window!
       if (hasPart(run, 'mod_full_display')) flat -= 0.08;
 
-      // 🔴【制約】強欲の契約書 (eco_discount) narrows safe window for massive PT!
+      // 🔴【制約】強欲の契約書 (eco_discount) narrows safe window for massive score!
       const greedPow = getPartEffectivePower(run, 'eco_discount');
-      if (greedPow > 0) flat -= Math.min(0.12, greedPow * 0.02);
+      if (greedPow > 0) flat -= Math.min(0.12, greedPow * 0.025);
 
       // 5-Color Archetype Resonance Bonuses!
-      if (syn.has('early') && r <= 4) flat += 0.08;
-      if (syn.has('mid') && r >= 5 && r <= 10) flat += 0.05;
-      if (syn.has('late') && (r >= 7 || (run && run.streak >= 5))) flat += 0.06;
-      if (syn.has('risk') && !hasPart(run, 'mod_full_display')) flat += 0.03;
+      if (syn.has('early') && r <= 4) flat += 0.04;
+      if (syn.has('mid') && r >= 5 && r <= 10) flat += 0.03;
+      if (syn.has('late') && (r >= 7 || (run && run.streak >= 5))) flat += 0.035;
+      if (syn.has('risk') && !hasPart(run, 'mod_full_display')) flat += 0.02;
 
       const charmSafe = (run && run.charmBonus && run.charmBonus.safeWindowSec) || 0;
-      const goldInstSafe = ((run && run.goldToggleInstruments) || 0) * 0.05;
+      const goldInstSafe = ((run && run.goldToggleInstruments) || 0) * 0.035;
 
       return {
         early: Math.max(0.02, round2(b + flat + earlyExtra + charmSafe + goldInstSafe)),
@@ -2160,8 +2179,8 @@
     let grade = 'MISS';
     if (inWindow) {
       if (absDelta <= 0.005 || zeroMiracle) grade = 'JUST';
-      else if (absDelta <= 0.04) grade = 'PERFECT';
-      else if (absDelta <= 0.1) grade = 'GREAT';
+      else if (absDelta <= 0.045) grade = 'PERFECT';
+      else if (absDelta <= 0.11) grade = 'GREAT';
       else grade = 'SAFE';
     }
 
@@ -2176,88 +2195,88 @@
 
     if (inWindow) {
       const syn = getActiveArchetypes(run);
-      const gradeScoreMap = Data.SHATEKI_CONFIG.baseGradeScore || { JUST: 100, PERFECT: 65, GREAT: 40, SAFE: 25 };
-      let subtotal = gradeScoreMap[grade] || 25;
+      const gradeScoreMap = Data.SHATEKI_CONFIG.baseGradeScore || { JUST: 100, PERFECT: 50, GREAT: 28, SAFE: 15 };
+      let subtotal = gradeScoreMap[grade] || 15;
       comboDoublingMult = Math.pow(2, Math.min(4, Math.max(0, nextStageCombo - 1)));
 
-      // 🟡UR 零秒の奇跡 (.00/.50 miracle +250PT & +2 balls!)
+      // 🟡UR 零秒の奇跡 (.00/.50 miracle +100 base & +2 balls!)
       if (zeroMiracle) {
-        subtotal += 250;
+        subtotal += 100;
         bonusBallsEarned += 2;
-        breakdown.push({ label: '零秒奇跡', value: '+250PT', type: 'relic' });
+        breakdown.push({ label: '零秒奇跡', value: '+100点', type: 'relic' });
       }
 
       // Charm JUST bonus
       const charmJust = (run && run.charmBonus && run.charmBonus.justBonusPt) || 0;
-      if (grade === 'JUST' && charmJust > 0) subtotal += charmJust;
+      if (grade === 'JUST' && charmJust > 0) subtotal += Math.round(charmJust * 0.5);
 
       // 🟢 初動 cards
       if (hasPart(run, 'ast_early_pad') && rawDelta <= 0) {
-        subtotal += roundConfig.round <= 4 ? 90 : 45;
+        subtotal += roundConfig.round <= 4 ? 28 : 16;
         triggeredParts.push('ast_early_pad');
       }
       if (hasPart(run, 'ast_rewind') && run.lives >= 3) {
-        subtotal += 30;
+        subtotal += 12;
         triggeredParts.push('ast_rewind');
       }
 
       // 🔵 中盤 cards
       if (hasPart(run, 'mod_half_flash')) {
-        subtotal += 35;
+        subtotal += 14;
         triggeredParts.push('mod_half_flash');
       }
       if (hasPart(run, 'mod_speedometer') && (Math.abs(speedAtStop - 1.0) > 0.03 || roundConfig.isTrial)) {
-        subtotal += 100;
+        subtotal += 40;
         bonusBallsEarned += 1;
         triggeredParts.push('mod_speedometer');
       }
 
-      // 🟣 連撃の契約 (2x at 5+ streak / 3+ stage combo!)
+      // 🟣 連撃の契約
       const streakEcoPow = getPartEffectivePower(run, 'eco_streak_pt');
       if (streakEcoPow > 0) {
-        const streakMult = nextStreak >= 5 || nextStageCombo >= 3 ? 2 : 1;
-        subtotal += Math.max(1, nextStageCombo) * streakEcoPow * 10 * streakMult;
+        const streakMult = nextStreak >= 5 || nextStageCombo >= 3 ? 1.5 : 1;
+        subtotal += Math.min(5, Math.max(1, nextStageCombo)) * streakEcoPow * 5 * streakMult;
         triggeredParts.push('eco_streak_pt');
       }
 
-      // 🟡 狙撃手の報酬 (3x on JUST!)
+      // 🟡 狙撃手の報酬
       const precPow = getPartEffectivePower(run, 'eco_precision_pt');
-      if (precPow > 0 && absDelta <= 0.08) {
-        subtotal += precPow * (grade === 'JUST' ? 90 : 30);
+      if (precPow > 0 && absDelta <= 0.07) {
+        subtotal += precPow * (grade === 'JUST' ? 45 : 16);
         triggeredParts.push('eco_precision_pt');
       }
 
       // 🟡 技巧共鳴 bonus
-      if (syn.has('precision') && absDelta <= 0.08) {
-        subtotal += 35;
+      if (syn.has('precision') && absDelta <= 0.07) {
+        subtotal += 20;
       }
 
       // 🟢 序盤の収穫
       const evenPow = getPartEffectivePower(run, 'eco_even_pt');
       if (evenPow > 0 && digits.isEvenLast) {
-        subtotal += evenPow * 22;
+        subtotal += evenPow * 14;
         triggeredParts.push('eco_even_pt');
       }
 
-      // 🟡 双子のダイス (buffed: +160PT/Lv + free ball on repdigit + ±0.05s +60PT!)
+      // 🟡 双子のダイス
       const repPow = getPartEffectivePower(run, 'eco_repdigit_pt');
       if (repPow > 0) {
         if (digits.isRepdigit) {
-          subtotal += repPow * 160;
+          subtotal += repPow * 60;
           bonusBallsEarned += 1;
           triggeredParts.push('eco_repdigit_pt');
         }
         if (absDelta <= 0.05) {
-          subtotal += 60;
+          subtotal += 24;
           triggeredParts.push('eco_repdigit_pt');
         }
       }
 
-      // 🟡 幸運のセブン (buffed: +120PT/Lv + ball per 7, 2+ sevens -> ticket, 25% passive ball!)
+      // 🟡 幸運のセブン
       const l7Pow = getPartEffectivePower(run, 'eco_lucky7_pt');
       if (l7Pow > 0) {
         if (digits.sevenCount > 0) {
-          subtotal += digits.sevenCount * l7Pow * 120;
+          subtotal += digits.sevenCount * l7Pow * 50;
           bonusBallsEarned += digits.sevenCount;
           if (digits.sevenCount >= 2) freeTicketsEarned += 1;
         } else if (rng() < 0.25) {
@@ -2268,94 +2287,94 @@
 
       let mult = 1.0;
 
-      // 🟢 序盤の収穫 STAGE 1..4 PT+30%
-      if (evenPow > 0 && roundConfig.round <= 4) mult *= 1.3;
+      // 🟢 序盤の収穫 STAGE 1..4 +16%
+      if (evenPow > 0 && roundConfig.round <= 4) mult *= 1.16;
 
-      // 🔵 警告の蒼輪: +40% PT on stopping while lit!
+      // 🔵 警告の蒼輪: +24% on stopping while lit
       if (hasPart(run, 'mod_countdown_ring') && wasApproachingAlert) {
-        mult *= 1.4;
+        mult *= 1.24;
         triggeredParts.push('mod_countdown_ring');
       }
 
-      // 🟣 粘り腰の呪印 (赤♥2以下で+40% PT) & 停滞の楔 (S5+で+30% PT)
+      // 🟣 粘り腰の呪印 & 停滞の楔
       if (hasPart(run, 'ast_late_pad') && run.lives <= 2) {
-        mult *= 1.4;
+        mult *= 1.25;
         triggeredParts.push('ast_late_pad');
       }
       if (hasPart(run, 'ast_shrink_brake') && roundConfig.round >= 5) {
-        mult *= 1.3;
+        mult *= 1.16;
         triggeredParts.push('ast_shrink_brake');
       }
 
-      // 🟡 双子のダイス & 幸運のセブン always-on PT multipliers + 零秒の奇跡 JUST 2.5x!
-      if (repPow > 0) mult *= round2(1 + repPow * 0.25);
-      if (l7Pow > 0) mult *= 1.2;
+      // 🟡 双子のダイス & 幸運のセブン + 零秒の奇跡
+      if (repPow > 0) mult *= round2(1 + repPow * 0.14);
+      if (l7Pow > 0) mult *= 1.12;
       if (hasPart(run, 'ast_zero_miracle') && grade === 'JUST') {
-        mult *= 2.5;
+        mult *= 1.6;
         triggeredParts.push('ast_zero_miracle');
       }
 
-      // 🔴 強欲の契約書 (+85% per power + 20% free ball!)
+      // 🔴 強欲の契約書 (+42%/Lv + 20% free ball!)
       const greedPow = getPartEffectivePower(run, 'eco_discount');
       if (greedPow > 0) {
-        mult *= round2(1 + greedPow * 0.85);
+        mult *= round2(1 + greedPow * 0.42);
         if (rng() < 0.2) bonusBallsEarned += 1;
         triggeredParts.push('eco_discount');
       }
 
-      // 🔴 心眼の極意 (2.0 / 2.6 / 3.2x!) & 紅の秒針 (1.8x + ±0.05s +60PT!) & 残像のコンマ計 (1.75x on blackout!)
+      // 🔴 心眼の極意 (1.38/1.63/1.88x) & 紅の秒針 (1.35x + ±0.05s +30) & 残像のコンマ計 (1.35x)
       const blindPow = getPartEffectivePower(run, 'eco_blind_master');
       if (blindPow > 0 && wasBlinded) {
-        mult *= round2(2.0 + (blindPow - 1) * 0.6);
+        mult *= round2(1.38 + (blindPow - 1) * 0.25);
         triggeredParts.push('eco_blind_master');
       }
       if (hasPart(run, 'mod_analog_hand') && wasBlinded) {
-        if (absDelta <= 0.05) subtotal += 60;
-        mult *= 1.8;
+        if (absDelta <= 0.05) subtotal += 30;
+        mult *= 1.35;
         triggeredParts.push('mod_analog_hand');
       }
       if (hasPart(run, 'mod_tenth_digit') && wasBlackout) {
-        mult *= 1.75;
+        mult *= 1.35;
         triggeredParts.push('mod_tenth_digit');
       }
 
-      // 🔴UR 禁断の全知眼: 1.40x speed & -0.08s OK -> ±0.04s earns 2.0x PT + free ball, sloppy stops -20% PT!
+      // 🔴UR 禁断の全知眼: ±0.04s -> 1.45x + ball, sloppy -> -22%
       if (hasPart(run, 'mod_full_display')) {
         if (absDelta <= 0.04) {
-          mult *= 2.0;
+          mult *= 1.45;
           bonusBallsEarned += 1;
           triggeredParts.push('mod_full_display');
         } else {
-          mult *= 0.8;
+          mult *= 0.78;
         }
       }
 
-      // 🟣UR 終焉の黄金王冠 (2.5x -> 3.5x at S6+ -> 6.0x with Gold Sleeve + ticket every 2 streaks!)
+      // 🟣UR 終焉の黄金王冠 (1.65x -> S6+ 2.0x -> Gold Sleeve 3.0x)
       if (hasPart(run, 'eco_golden_all')) {
         const isGold = isGoldPart(run, 'eco_golden_all');
-        const gMult = isGold ? 6.0 : roundConfig.round >= 6 ? 3.5 : 2.5;
+        const gMult = isGold ? 3.0 : roundConfig.round >= 6 ? 2.0 : 1.65;
         mult *= gMult;
         triggeredParts.push('eco_golden_all');
         if (isGold || nextStreak % 2 === 0) freeTicketsEarned += 1;
       }
 
-      // 5-Color Archetype Resonance PT multipliers!
-      if (syn.has('early') && roundConfig.round <= 4) mult *= 1.25;
-      if (syn.has('mid') && roundConfig.isTrial) mult *= 1.45;
-      if (syn.has('late') && (roundConfig.round >= 7 || nextStreak >= 5)) mult *= 1.45;
-      if (syn.has('risk') && wasBlinded) mult *= 1.35;
+      // 5-Color Archetype Resonance score multipliers!
+      if (syn.has('early') && roundConfig.round <= 4) mult *= 1.15;
+      if (syn.has('mid') && roundConfig.isTrial) mult *= 1.25;
+      if (syn.has('late') && (roundConfig.round >= 7 || nextStreak >= 5)) mult *= 1.25;
+      if (syn.has('risk') && wasBlinded) mult *= 1.2;
 
       // Gold Sleeve bonus on maxLv:1 instrument cards
       if ((run.goldToggleInstruments || 0) > 0) {
-        mult *= round2(1 + run.goldToggleInstruments * 0.5);
+        mult *= round2(1 + run.goldToggleInstruments * 0.35);
       }
 
       // Charm PT% bonus
       const charmPtPct = (run && run.charmBonus && run.charmBonus.ptPct) || 0;
       if (charmPtPct > 0) mult *= round2(1 + charmPtPct / 100);
 
+      // Trial gimmick stages award bonus Meta PT & Free Ticket (do NOT inflate stage clear score!)
       if (roundConfig.isTrial && roundConfig.trial) {
-        mult *= roundConfig.trial.ptMult;
         freeTicketsEarned += 1;
       }
 
@@ -2391,21 +2410,37 @@
     };
   }
 
-  // ==================== VAMPIRE SURVIVORS 4-CHOICE (WITH BUILD-SYNERGY BIAS!) ====================
+  // ==================== VAMPIRE SURVIVORS 4-CHOICE (CALIBRATED SCORE-CARD DROP RATE!) ====================
+  const SCORE_BOOSTER_PART_IDS = new Set([
+    'eco_even_pt',
+    'eco_streak_pt',
+    'eco_precision_pt',
+    'eco_repdigit_pt',
+    'eco_lucky7_pt',
+    'eco_blind_master',
+    'eco_discount',
+    'eco_golden_all',
+    'ast_zero_miracle',
+    'mod_analog_hand',
+    'mod_tenth_digit',
+    'mod_full_display',
+  ]);
+
   function rollStageChoices(run, meta, count = Data.SHATEKI_CONFIG.stageChoiceCount || 4, rng = Math.random) {
     const unlockedSet = new Set(meta && meta.unlockedParts ? meta.unlockedParts : getDefaultUnlockedPartIds());
     const eligible = Data.PARTS.filter((p) => unlockedSet.has(p.id) && getPartLevel(run, p.id) < p.maxLv);
 
     const archCounts = getArchetypeCounts(run && run.parts);
-    const luckBoost = Math.min(0.7, (run.round || 1) * 0.045);
+    const luckBoost = Math.min(0.55, (run.round || 1) * 0.04);
+    const scoreWeight = Data.SHATEKI_CONFIG.scoreCardDraftWeight || 0.36;
 
     const weightOf = (p) => {
       const base = Data.RARITY[p.rarity].weight;
-      let w = p.rarity === 'R' ? Math.max(26, base * (1 - luckBoost * 0.5)) : base * (1 + luckBoost * 0.9);
-      if (getPartLevel(run, p.id) > 0) w *= 1.2;
-      // Gently favor archetypes the player is already building so coherent decks come together!
-      if ((archCounts[p.archetype] || 0) > 0) w *= 1.35;
-      // Owned SSR/UR cards in Card Box boost their appearance rate in 4-choice stage drafts!
+      let w = p.rarity === 'R' ? Math.max(26, base * (1 - luckBoost * 0.45)) : base * (1 + luckBoost * 0.75);
+      // Control point-booster card drop rate so naked S10 clear rate stays around ~5% (meta charms/starters push it higher!)
+      if (SCORE_BOOSTER_PART_IDS.has(p.id)) w *= scoreWeight;
+      if (getPartLevel(run, p.id) > 0) w *= 1.15;
+      if ((archCounts[p.archetype] || 0) > 0) w *= 1.25;
       const boostPct = getStockDraftBoostPct(meta, p);
       if (boostPct > 0) w *= 1 + boostPct / 100;
       return w;

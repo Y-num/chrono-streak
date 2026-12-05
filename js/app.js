@@ -177,9 +177,10 @@
 
     if (inPlay) {
       $('hud-lives').textContent = String(state.run.lives);
-      const req = Data.SHATEKI_CONFIG.streakForExtraLife || 3;
+      const req = Data.SHATEKI_CONFIG.streakForExtraLife || 7;
       const filled = Math.min(req, state.run.lifeStreak || 0);
-      $('hud-life-pips').textContent = '●'.repeat(filled) + '○'.repeat(Math.max(0, req - filled));
+      $('hud-life-pips').textContent =
+        req <= 5 ? '●'.repeat(filled) + '○'.repeat(Math.max(0, req - filled)) : `${filled}/${req}`;
       $('hud-streak').textContent = String(state.run.streak);
       const rew = state.run.rewindCharges || 0;
       $('hud-rewind-wrap').style.display = rew > 0 ? 'inline-flex' : 'none';
@@ -1873,7 +1874,8 @@
       const run = state.run;
       const lives = run ? run.lives : 0;
       const rew = run ? run.rewindCharges || 0 : 0;
-      const req = Data.SHATEKI_CONFIG.streakForExtraLife || 3;
+      const req = Data.SHATEKI_CONFIG.streakForExtraLife || 7;
+      const maxLives = Data.SHATEKI_CONFIG.maxLives || 6;
       const filled = run ? Math.min(req, run.lifeStreak || 0) : 0;
       const remain = Math.max(1, req - filled);
       return {
@@ -1881,7 +1883,7 @@
         tag: rew > 0 ? `赤${lives}回 ＋ 水色${rew}` : `あと${remain}連続で+1`,
         tagColor: rew > 0 ? '#38bdf8' : '#fda4af',
         desc:
-          `赤♥（現在 ${lives}）：各ステージでストップできる回数！ただしポイントが反映されるのは上位5回まで（3連続成功で+1♥／あと${remain}回）。\n` +
+          `赤♥（現在 ${lives}/${maxLives}）：各ステージでストップできる回数！ただしポイントが反映されるのは上位5回まで（${req}連続成功で+1♥／あと${remain}回）。\n` +
           `水色♥（現在 ${rew}）：ミスを自動でやり直し！ストップ回数も倍々倍率も途切れません。`,
       };
     });
@@ -1919,21 +1921,24 @@
 
     bindTooltipTrigger($('hud-pt-pill'), () => {
       const pt = (state.meta && state.meta.points) || 0;
+      const modes = Data.SHATEKI_CONFIG.spreadModes || [];
+      const priceText = modes.map((m) => `${m.count}発${m.cost}PT`).join('／');
       return {
         name: '🪙 保有ポイント',
         tag: `${pt} PT`,
         tagColor: '#ffb800',
-        desc: '射的場でパチンコを撃つと自動で消費されます（1発15PT／3発40PT／5発60PT／10発110PT）。',
+        desc: `タイトル射的場でパチンコを撃つと自動で消費されます（${priceText}）。装備BOXのチャーム合成にも使用します。`,
       };
     });
 
     bindTooltipTrigger($('hud-balls-pill'), () => {
       const b = (state.meta && state.meta.balls) || 0;
+      const single = Data.SHATEKI_CONFIG.ballSingleCost || 50;
       return {
         name: '⚪ 無料パチンコ玉',
         tag: `${b} 玉`,
         tagColor: '#f1f5f9',
-        desc: '射的を撃つ際、PTより先に自動で消費されます（1玉＝15PT分）。',
+        desc: `タイトル射的を撃つ際、PTより先に自動で消費されます（1玉＝${single}PT分）。`,
       };
     });
 
@@ -1950,12 +1955,12 @@
     bindTooltipTrigger($('trial-chip'), () => {
       const tr = state.roundConfig && state.roundConfig.trial;
       return {
-        name: tr ? `⚡ ${tr.label}` : '⚡ トライアル',
-        tag: tr ? `PT ${tr.ptMult}倍` : '特殊ステージ',
+        name: tr ? `⚡ ギミック戦：${tr.label}` : '⚡ ギミック戦',
+        tag: '恒久PT+20 & 無料券',
         tagColor: '#fb7185',
         desc: tr
-          ? `5ステージごとに発生する特殊ルール！クリアで獲得PT ${tr.ptMult}倍＆🎟無料玉券を1枚獲得！`
-          : '特殊ルールステージです。',
+          ? `5ステージごと（STAGE 5＝時計1.28倍速／STAGE 10＝残り時間カウントダウン逆算）の特殊ルール！クリアすると恒久PT＋20＆🎟無料玉券を1枚獲得！`
+          : '5ステージごとに発生する特殊ルールステージです。',
       };
     });
 
@@ -2023,7 +2028,7 @@
 
     state.roundConfig = Engine.generateRoundConfig(roundNum, run);
     if (resetStage && state.roundConfig.isTrial && state.roundConfig.trial) {
-      showToast(`⚡ ${state.roundConfig.trial.label}（スコア ${state.roundConfig.trial.ptMult}倍＆無料券）`);
+      showToast(`⚡ ギミック戦：${state.roundConfig.trial.label}（クリアで恒久PT+20＆無料券！）`);
     }
 
     renderPlayUi(preserveLastReadout);
