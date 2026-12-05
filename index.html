@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=18" />
+  <link rel="stylesheet" href="css/style.css?v=19" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -214,11 +214,26 @@
 
           <div class="panel deck-cards-panel">
             <div class="deck-controls-top">
-              <span class="deck-sec-label">📦 装備ボックス</span>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span class="deck-sec-label">📦 装備ボックス</span>
+                <button class="rates-btn synth-toggle-btn" id="btn-charm-synth-mode" type="button">⚗️ 合成</button>
+              </div>
               <div class="deck-pager-inline">
                 <button class="icon-btn icon-btn--xs" id="btn-charm-prev" type="button">◀</button>
                 <span class="deck-page-info" id="charm-page-info">1/1</span>
                 <button class="icon-btn icon-btn--xs" id="btn-charm-next" type="button">▶</button>
+              </div>
+            </div>
+
+            <div class="charm-synth-bar" id="charm-synth-bar" style="display:none;">
+              <div class="synth-slots-pair">
+                <span class="synth-mat-chip" id="synth-slot-a">素材1を選択</span>
+                <span class="synth-plus">＋</span>
+                <span class="synth-mat-chip" id="synth-slot-b">素材2を選択</span>
+              </div>
+              <div class="synth-action-row">
+                <span class="synth-preview-text" id="synth-preview-text">未装備チャーム2個選択（同レアで確定ランクUP！）</span>
+                <button class="primary-cta synth-exec-btn" id="btn-do-synth" type="button" disabled>⚗️ 合成</button>
               </div>
             </div>
 
@@ -232,7 +247,7 @@
         <div class="box-view" id="box-view-milestones">
           <div class="panel deck-cards-panel">
             <div class="deck-controls-top">
-              <span class="deck-sec-label">🏆 連続実績・スリーブ解放</span>
+              <span class="deck-sec-label">🏆 実績・機能解放 <strong id="ms-progress-badge" style="color:var(--amber);">0/28</strong></span>
               <div class="deck-pager-inline">
                 <button class="icon-btn icon-btn--xs" id="btn-ms-prev" type="button">◀</button>
                 <span class="deck-page-info" id="ms-page-info">1/1</span>
@@ -247,28 +262,16 @@
         </div>
       </section>
 
-      <!-- ==================== PLAY SCREEN (3 CLEAN ZONES, ZERO CLUTTER!) ==================== -->
+      <!-- ==================== PLAY SCREEN (3 CLEAN ZONES, TARGET ABOVE START!) ==================== -->
       <section class="screen" id="screen-play">
         <div class="play-grid">
           <section class="panel chrono-panel" id="chrono-panel">
-            <!-- ZONE 1: SINGLE UNIFIED TARGET HEADER + STAGE POINT QUOTA -->
-            <div class="round-banner" id="round-banner">
-              <div class="round-left">
-                <div class="round-badge-row">
-                  <span class="round-chip" id="round-chip">STAGE 1/10</span>
-                  <span class="trial-chip is-interactive" id="trial-chip" style="display:none;" role="button" tabindex="0">⚡</span>
-                  <span class="speed-chip is-interactive" id="clock-speed-pill" style="display:none;" role="button" tabindex="0">⚡<span id="clock-speed-text">1.00倍</span></span>
-                </div>
-                <div class="target-main">
-                  <span class="target-label">目標</span>
-                  <span class="target-time" id="target-time">3.00秒</span>
-                </div>
-              </div>
-
-              <div class="window-box">
-                <span class="window-label">OK範囲</span>
-                <span class="window-value" id="window-value">2.50〜3.50</span>
-                <span class="window-next" id="window-next">±0.50秒</span>
+            <!-- ZONE 1: SLIM STAGE HEADER + POINT QUOTA BAR -->
+            <div class="round-banner round-banner--slim" id="round-banner">
+              <div class="round-badge-row">
+                <span class="round-chip" id="round-chip">STAGE 1/10</span>
+                <span class="trial-chip is-interactive" id="trial-chip" style="display:none;" role="button" tabindex="0">⚡</span>
+                <span class="speed-chip is-interactive" id="clock-speed-pill" style="display:none;" role="button" tabindex="0">⚡<span id="clock-speed-text">1.00倍</span></span>
               </div>
             </div>
 
@@ -342,11 +345,23 @@
               <div class="result-line" id="breakdown-chips"></div>
             </div>
 
-            <!-- ZONE 3: TRIGGER + STAGE CLEAR CHOICE BAR + UNLOCKED SKILLS -->
+            <!-- ZONE 3: TARGET READOUT + STAGE CLEAR BAR + TRIGGER + SKILLS -->
             <div class="controls-deck">
+              <div class="target-above-trigger" id="target-above-trigger">
+                <div class="target-main">
+                  <span class="target-label">目標</span>
+                  <span class="target-time" id="target-time">3.00秒</span>
+                </div>
+                <div class="target-ok-inline">
+                  <span class="window-label">OK</span>
+                  <span class="window-value" id="window-value">2.50〜3.50</span>
+                  <span class="window-next" id="window-next">±0.50秒</span>
+                </div>
+              </div>
+
               <div class="stage-clear-bar" id="stage-clear-bar" style="display:none;">
                 <button class="stage-advance-btn" id="btn-stage-advance" type="button">✅ 次ステージへ (4択)</button>
-                <button class="stage-shateki-btn" id="btn-stage-shateki" type="button">🎯 途中射的</button>
+                <button class="stage-shateki-btn" id="btn-stage-shateki" type="button">🎯 ボーナス射的</button>
               </div>
 
               <button class="trigger-btn trigger-btn--start" id="btn-trigger" type="button">
@@ -370,7 +385,7 @@
               <span>⚡ 構築 (<span id="owned-count">0</span>)</span>
               <div style="display:flex;gap:5px;align-items:center;">
                 <button class="rates-btn" id="btn-open-owned" type="button" style="display:none;">一覧</button>
-                <button class="rates-btn" id="btn-play-shateki-peek" type="button">🎯 射的</button>
+                <button class="rates-btn" id="btn-play-shateki-peek" type="button">🎯 ボーナス射的</button>
               </div>
             </div>
 
@@ -556,17 +571,17 @@
         <p><strong>初期3枠（道中入替可）＋道中3枠＝計6枠</strong>！必要枠数は <strong>R:1 / SR:2 / SSR:3 / UR:4</strong>。URはチャーム枠を1枠使うことで初期から持ち込み可能！同色2枚以上で5色共鳴ボーナス発動！</p>
       </div>
       <div class="guide-section">
-        <h3>③ 途中射的（ラン限定）＆ タイトル射的</h3>
-        <p><strong>プレイ中の「🎯 途中射的」</strong>では、現在のステージスコアを削る（50点〜）ことで<strong>このラン限定のカードやチャームを即獲得</strong>！序盤の余裕あるステージで余分に稼いで一気にデッキを揃える戦略が強力です。タイトル射的では恒久BOX用カード＆チャームを集められます。</p>
+        <h3>③ ボーナス射的（実績解放）＆ チャーム合成</h3>
+        <p>実績解放の<strong>「🎯 ボーナス射的」</strong>では、ステージスコアを削って<strong>このラン限定のカードやチャームを即獲得</strong>！撃つたびに必要点が上がるため、<strong>5玉・10玉まとめ撃ち</strong>が超お得です。装備BOXでは未装備チャーム2個＋PTで<strong>⚗️ チャーム合成（ランクUP）</strong>ができます。</p>
       </div>
     </div>
   </div>
 
-  <script defer src="js/data.js?v=18"></script>
-  <script defer src="js/engine.js?v=18"></script>
-  <script defer src="js/audio.js?v=18"></script>
-  <script defer src="js/effects.js?v=18"></script>
-  <script defer src="js/shateki.js?v=18"></script>
-  <script defer src="js/app.js?v=18"></script>
+  <script defer src="js/data.js?v=19"></script>
+  <script defer src="js/engine.js?v=19"></script>
+  <script defer src="js/audio.js?v=19"></script>
+  <script defer src="js/effects.js?v=19"></script>
+  <script defer src="js/shateki.js?v=19"></script>
+  <script defer src="js/app.js?v=19"></script>
 </body>
 </html>

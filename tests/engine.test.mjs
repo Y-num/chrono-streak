@@ -59,18 +59,18 @@ test('display & needle rules: mod_whole_sec at 1.00s, mod_tenth_digit at 0.55s, 
   assert.equal(Engine.getClockDisplayState(rc, 2.2, runTenth, {}).visibility, 'tenth');
   assert.equal(Engine.getClockDisplayState(rc, 2.5, runTenth, {}).visibility, 'blackout');
 
-  // mod_analog_hand keeps full needle visible all the way to target (slot cost = 3 is its trade-off, no blackout/window nerf!)
+  // mod_analog_hand is upgraded to UR (4 slots) with 70% needle blackout & -0.03s OK window restriction!
   const runHand = Engine.createNewRun();
   Engine.applyStageChoice(runHand, 'mod_analog_hand');
-  assert.equal(Engine.getCardSlotCost('mod_analog_hand'), 3);
+  assert.equal(Data.PART_MAP.mod_analog_hand.rarity, 'UR');
+  assert.equal(Engine.getCardSlotCost('mod_analog_hand'), 4);
   assert.equal(Engine.getClockDisplayState(rc, 2.0, runHand, {}).showHand, true);
-  const handLate = Engine.getClockDisplayState(rc, 2.85, runHand, {});
-  assert.equal(handLate.showHand, true);
-  assert.equal(handLate.handBlackedOut, false);
-  assert.equal(
-    Engine.getEffectiveWindows(1, runHand).early,
-    Engine.getEffectiveWindows(1, Engine.createNewRun()).early,
-    'mod_analog_hand has no extra OK-window penalty now that SSR costs 3 slots'
+  const handLate = Engine.getClockDisplayState(rc, 2.15, runHand, {});
+  assert.equal(handLate.showHand, false);
+  assert.equal(handLate.handBlackedOut, true);
+  assert.ok(
+    Engine.getEffectiveWindows(1, runHand).early < Engine.getEffectiveWindows(1, Engine.createNewRun()).early,
+    'mod_analog_hand narrows OK window by -0.03s'
   );
 
   // mod_full_display: 1.40x speed & -0.08s narrower window; sloppy stop (-20% PT) vs precision ±0.04s (2.0x PT + free ball!)
@@ -188,25 +188,31 @@ test('streak milestones unlock Guard Sleeves (3/6/9), Gold Sleeves (4/8), +1 Ini
   assert.equal(Engine.getStarterSlotLimit(migrated), 3, 'Retroactive 6-streak unlocks 3 carry-in slots');
 });
 
-test('Guard, Gold (5x), and Gold Guard sleeves work with slot-cost system (R:1/SR:2/SSR:3/UR:4) and UR 1-charm-slot rule', () => {
+test('Guard, Gold (5x), and Gold Guard sleeves start at 0 unlocked and work with slot-cost system (R:1/SR:2/SSR:3/UR:4) and UR 1-charm-slot rule', () => {
   const meta = Engine.createDefaultMeta();
+  // Starts with 0 sleeves unlocked until earned via achievements!
+  assert.deepEqual(Engine.getUnlockedSleeveCounts(meta), { guard: 0, gold: 0, gold_guard: 0 });
+  assert.equal(Engine.isBonusShatekiUnlocked(meta), false, 'Bonus shateki starts locked until achievement');
+
   Engine.evaluateUnlocks({ maxStreak: 10, streak: 10, victory: true, stats: { maxBlindStreak: 0, bestError: 0.2, justCount: 0 } }, meta);
 
   meta.stock.ast_wide_bezel = 1; // R (1枠)
   meta.stock.eco_even_pt = 1; // R (1枠)
   meta.stock.ast_magnet = 1; // R (1枠)
   meta.stock.mod_metronome = 1; // SR (2枠)
-  meta.stock.mod_analog_hand = 2; // SSR (3枠)
+  meta.stock.mod_tenth_digit = 2; // SSR (3枠)
+  meta.stock.mod_analog_hand = 1; // UR (4枠)
   meta.stock.mod_full_display = 1; // UR (4枠)
 
   // R=1, SR=2, SSR=3, UR=4 slot costs
   assert.equal(Engine.getCardSlotCost('ast_wide_bezel'), 1);
   assert.equal(Engine.getCardSlotCost('mod_metronome'), 2);
-  assert.equal(Engine.getCardSlotCost('mod_analog_hand'), 3);
+  assert.equal(Engine.getCardSlotCost('mod_tenth_digit'), 3);
+  assert.equal(Engine.getCardSlotCost('mod_analog_hand'), 4);
   assert.equal(Engine.getCardSlotCost('mod_full_display'), 4);
 
   // SSR (3枠) fills all 3 starter slots, blocking additional cards
-  assert.equal(Engine.equipStockCardToDeck(meta, 'mod_analog_hand', 0).ok, true);
+  assert.equal(Engine.equipStockCardToDeck(meta, 'mod_tenth_digit', 0).ok, true);
   assert.equal(Engine.getUsedStarterSlotCost(meta), 3);
   assert.equal(Engine.equipStockCardToDeck(meta, 'ast_wide_bezel').reason, 'slots_full');
   Engine.removeDeckSlot(meta, 0);
@@ -232,7 +238,7 @@ test('Guard, Gold (5x), and Gold Guard sleeves work with slot-cost system (R:1/S
   const urRun = Engine.createNewRun(meta, { consumeDeck: false });
   assert.equal(Engine.getRunSlotCapacity(urRun), 7);
   assert.equal(Engine.getRunUsedSlots(urRun), 4);
-  assert.equal(Engine.applyStageChoice(urRun, 'mod_analog_hand').ok, true); // 4 + 3 = 7
+  assert.equal(Engine.applyStageChoice(urRun, 'mod_tenth_digit').ok, true); // 4 + 3 = 7
   assert.equal(Engine.applyStageChoice(urRun, 'ast_magnet').reason, 'slots_full');
   const swapped = Engine.replaceRunCardsAndApply(urRun, ['mod_full_display'], 'ast_magnet');
   assert.equal(swapped.ok, true);
@@ -316,85 +322,116 @@ test('10-stage point-clear quota, doubling combo (x1..x16), top-5 scoring cap, a
   assert.equal(runMiss.stageTriesUsed, 2);
 });
 
-test('mid-run instant shateki shaves stage score, allows post-quota surplus farming, and grants run-only instant cards/charms', () => {
+test('bonus shateki unlocks via achievement, escalates cost per volley with big 5/10-ball discounts, and grants run-only instant prizes', () => {
   const meta = Engine.createDefaultMeta();
   const run = Engine.createNewRun(meta);
   const rc1 = { round: 1, target: 3.0, baseSpeed: 1.0, speedMode: 'constant', isTrial: false };
 
-  // Stop 1 on STAGE 1: JUST (100/100) with 2 tries left -> quota_met_continue (can farm, shoot shateki, or advance!)
-  const hit1 = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc1, run });
-  const st1 = Engine.applyStageAttempt(run, hit1);
-  assert.equal(st1.outcome, 'quota_met_continue');
-  assert.equal(run.stageScore, 100);
-  assert.equal(st1.stageTriesLeft, 2);
+  // Locked initially!
+  assert.equal(Engine.isBonusShatekiUnlocked(meta), false);
+  assert.equal(Engine.payAndConsumeRunShatekiShot(run, meta, 1).reason, 'bonus_locked');
 
-  // Stop 2: keep farming! JUST x2 = +200 -> 300/100 (1 try left, 200 surplus!)
+  // Unlock Bonus Shateki & 5/10-ball spread via milestones!
+  meta.bestStreak = 8;
+  Engine.evaluateUnlocks(null, meta);
+  assert.equal(Engine.isBonusShatekiUnlocked(meta), true);
+  assert.equal(Engine.isSpreadModeUnlocked(meta, 5), true);
+  assert.equal(Engine.isSpreadModeUnlocked(meta, 10), true);
+
+  // Stop 1 + Stop 2 on STAGE 1: JUST (100) + JUST x2 (200) = 300/100 (1 try left)
+  const hit1 = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc1, run });
+  assert.equal(Engine.applyStageAttempt(run, hit1, meta).outcome, 'quota_met_continue');
   const hit2 = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc1, run });
-  assert.equal(Engine.applyStageAttempt(run, hit2).outcome, 'quota_met_continue');
+  assert.equal(Engine.applyStageAttempt(run, hit2, meta).outcome, 'quota_met_continue');
   assert.equal(run.stageScore, 300);
 
-  // Shave 50 stage points in Mid-Run Shateki -> 250/100 (still cleared!)
+  // Verify 1st volley costs: 1=90 (90/ball), 5=320 (64/ball), 10=520 (52/ball -> big discount!)
+  assert.equal(Engine.getRunShatekiShotCost(run, meta, 1).scoreCost, 90);
+  assert.equal(Engine.getRunShatekiShotCost(run, meta, 5).scoreCost, 320);
+  assert.equal(Engine.getRunShatekiShotCost(run, meta, 10).scoreCost, 520);
+
+  // 1st volley (1-ball = 90) -> 210/100; 2nd volley escalates to 140!
   const shot1 = Engine.payAndConsumeRunShatekiShot(run, meta, 1);
   assert.equal(shot1.ok, true);
-  assert.equal(shot1.scorePaid, 50);
-  assert.equal(run.stageScore, 250);
-  assert.equal(shot1.droppedBelowQuota, false);
+  assert.equal(shot1.scorePaid, 90);
+  assert.equal(run.stageScore, 210);
+  assert.equal(Engine.getRunShatekiShotCost(run, meta, 1).scoreCost, 140, '2nd volley cost escalates!');
+  assert.equal(Engine.getRunShatekiShotCost(run, meta, 10).scoreCost, 830);
 
-  // Instant card knocked down equips immediately into run WITHOUT adding to permanent meta.stock!
+  // Instant card & charm apply to run ONLY, leaving meta.stock & meta.charmBox untouched!
   const instCard = Engine.awardInstantRunCard(run, 'ast_magnet');
-  assert.equal(instCard.ok, true);
   assert.equal(instCard.status, 'equipped');
-  assert.equal(Engine.hasPart(run, 'ast_magnet'), true);
-  assert.equal(Engine.getStockCount(meta, 'ast_magnet'), 0, 'Instant card must NOT enter permanent Box stock');
+  assert.equal(Engine.getStockCount(meta, 'ast_magnet'), 0);
 
-  // Instant charm knocked down applies immediately to run WITHOUT entering permanent meta.charmBox!
   const instCharm = Engine.awardInstantRunCharm(run, { rarity: 'SR', templateId: 'charm_star', shelfRow: 1, rng: () => 0.2 });
   assert.equal(instCharm.ok, true);
   assert.equal(instCharm.charm.isInstant, true);
-  assert.equal(run.instantCharms.length, 1);
-  assert.equal(meta.charmBox.length, 0, 'Instant charm must NOT enter permanent Equip Box');
+  assert.equal(meta.charmBox.length, 0);
 
-  // Greedy 3rd stop misses -> STILL clears with quota_met_final (150 surplus >= 50), NEVER game_over!
+  // Greedy 3rd stop misses -> STILL clears with quota_met_final or stage_clear (NEVER game_over!)
   const miss3 = Engine.evaluateAttempt({ rawElapsed: 0.5, roundConfig: rc1, run });
-  const st3 = Engine.applyStageAttempt(run, miss3);
-  assert.equal(st3.outcome, 'quota_met_final');
+  const st3 = Engine.applyStageAttempt(run, miss3, meta);
+  // surplus = 210 - 100 = 110 < 140 (2nd volley min cost) -> auto stage_clear!
+  assert.equal(st3.outcome, 'stage_clear');
 
-  // At 0 tries left, spendable budget is strictly capped to surplus (250 - 100 = 150) so you cannot self-bankrupt!
-  const budget0 = Engine.getRunShatekiBudget(run);
-  assert.equal(budget0.triesLeft, 0);
-  assert.equal(budget0.spendable, 150);
-  for (let i = 0; i < 3; i++) {
-    assert.equal(Engine.payAndConsumeRunShatekiShot(run, meta, 1).ok, true);
-  }
-  assert.equal(run.stageScore, 100);
-  assert.equal(Engine.payAndConsumeRunShatekiShot(run, meta, 1).reason, 'insufficient_score');
+  // Next stage resets volley count back to 1st volley (90)!
+  Engine.initStageState(run, 2);
+  assert.equal(run.stageBonusShotsTaken, 0);
+  assert.equal(Engine.getRunShatekiShotCost(run, meta, 1).scoreCost, 90);
 
-  // Finalize stage clear cleanly!
-  const fin = Engine.completeCurrentStage(run);
-  assert.equal(fin.ok, true);
-  assert.equal(fin.outcome, 'stage_clear');
-  assert.equal(run.stagesCleared, 1);
-
-  // Risky shave test: with tries left, shaving below quota blocks advance until recovered!
-  Engine.initStageState(run, 2); // quota 220
-  run.stageHitScores = [100];
+  // Risky shave below quota triggers funny gambler stat!
+  run.stageHitScores = [150];
   Engine.recomputeStageScore(run);
   const risky = Engine.payAndConsumeRunShatekiShot(run, meta, 1);
   assert.equal(risky.ok, true);
   assert.equal(risky.droppedBelowQuota, true);
-  assert.equal(run.stageScore, 50);
-  assert.equal(Engine.completeCurrentStage(run).reason, 'below_quota');
+  assert.equal(meta.funStats.shavedBelowQuota, 1);
+  assert.equal(Engine.completeCurrentStage(run, meta).reason, 'below_quota');
 
   // Slot-full instant card queues for swap and cleanly replaces via replaceRunCardsAndApply!
   Engine.applyStageChoice(run, 'mod_full_display'); // 1 (magnet) + 4 = 5/6
   Engine.applyStageChoice(run, 'eco_even_pt'); // 5 + 1 = 6/6 full!
   const fullHit = Engine.awardInstantRunCard(run, 'mod_metronome'); // SR (2枠)
   assert.equal(fullHit.status, 'needs_swap');
-  assert.ok(run.pendingInstantCards.includes('mod_metronome'));
   const swapped = Engine.replaceRunCardsAndApply(run, ['ast_magnet', 'eco_even_pt'], 'mod_metronome', { fromInstantShateki: true });
   assert.equal(swapped.ok, true);
   assert.equal(Engine.hasPart(run, 'mod_metronome'), true);
   assert.equal(run.pendingInstantCards.includes('mod_metronome'), false);
+});
+
+test('charm synthesis fuses 2 unequipped charms with PT into ranked-up charm and unlocks funny achievements', () => {
+  const meta = Engine.createDefaultMeta();
+  meta.points = 300;
+  const r1 = Engine.awardShatekiCharm(meta, { rarity: 'R', templateId: 'charm_star', shelfRow: 2, rng: () => 0.1 });
+  const r2 = Engine.awardShatekiCharm(meta, { rarity: 'R', templateId: 'charm_bell', shelfRow: 2, rng: () => 0.2 });
+
+  // Equipped charm rejected from synthesis
+  Engine.equipCharm(meta, r1.uid);
+  assert.equal(Engine.getCharmSynthesisPreview(meta, r1.uid, r2.uid).reason, 'equipped');
+  Engine.unequipCharm(meta, r1.uid);
+
+  // R + R -> guaranteed SR rank-up for 60 PT!
+  const prev = Engine.getCharmSynthesisPreview(meta, r1.uid, r2.uid);
+  assert.equal(prev.ok, true);
+  assert.equal(prev.targetRarity, 'SR');
+  assert.equal(prev.isRankUp, true);
+  assert.equal(prev.cost, 60);
+
+  const synth = Engine.synthesizeCharms(meta, r1.uid, r2.uid, () => 0.5);
+  assert.equal(synth.ok, true);
+  assert.equal(synth.charm.rarity, 'SR');
+  assert.equal(meta.charmBox.length, 1);
+  assert.equal(meta.funStats.charmSyntheses, 1);
+  assert.ok(meta.unlockedMilestones.includes('u_funny_alchemist'), 'First synthesis unlocks funny alchemist milestone!');
+
+  // Funny ±0.01s tragedy achievement check
+  Engine.recordAttemptAnalytics(meta, {
+    res: { success: true, timedOut: false, rawElapsed: 3.01, delta: 0.01, absDelta: 0.01 },
+    roundConfig: { round: 1, target: 3.0, isTrial: false },
+  });
+  const funnyUnlocks = Engine.evaluateUnlocks(null, meta);
+  assert.ok(funnyUnlocks.some((m) => m.id === 'u_funny_001_pain'));
+  assert.ok(Data.UNLOCK_MILESTONES.length >= 28, 'Expanded achievement list has 28+ milestones');
 });
 
 test('random-stat watch charms equip up to 2 at any angle, apply bonuses, and dismantle to PT', () => {

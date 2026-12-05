@@ -117,10 +117,10 @@
     stageChoiceCount: 4,
     stageSkipPt: 25,
     midRunShateki: {
-      refreshCost: 40,
+      refreshCost: 80,
       maxInstantCharms: 4,
-      shotCosts: { 1: 50, 3: 130, 5: 200, 10: 360 },
-      maxLvRefundScore: 30,
+      shotCosts: { 1: 90, 3: 220, 5: 320, 10: 520 },
+      maxLvRefundScore: 50,
     },
     spreadModes: [
       { id: 's1', count: 1, cost: 15, spreadDeg: 0, label: '1発', unlockHits: 0, unlockStreak: 0, unlockText: '初期解放' },
@@ -192,6 +192,7 @@
   };
 
   const CHARM_DISMANTLE_PT = { R: 10, SR: 20, SSR: 35, UR: 60 };
+  const CHARM_SYNTH_COST = { R: 30, SR: 60, SSR: 110, UR: 180 };
 
   const CHARM_STAT_DEFS = {
     safeWindowMs: {
@@ -742,20 +743,20 @@
       id: 'mod_analog_hand',
       archetype: 'risk',
       machine: 'instrument',
-      rarity: 'SSR',
+      rarity: 'UR',
       maxLv: 1,
       defaultUnlocked: false,
       icon: '🧭',
       name: '紅の秒針',
-      typeLine: '🔴 心眼ビルド・針',
-      tag: '秒針+1.8倍',
-      statBadge: () => '針/×1.8',
-      mainEffect: () => '妨害無効のドット絵針が常時可動！',
-      subEffect: () => '数字非表示クリアでPT 1.8倍（±0.05sで＋60PT）',
-      hasConstraint: false,
-      desc: () => '妨害無効のドット絵針が目標まで常時動く！数字非表示のままクリアすると獲得PT 1.8倍＆±0.05秒以内で＋60PT！',
-      shortDesc: 'ドット絵針が常時可動＆非表示クリアでPT 1.8倍',
-      flavor: '「数字が消えても、紅き秒針だけは真実を刻み続ける。」',
+      typeLine: '🔴 心眼ビルド・針UR(制約)',
+      tag: '70%針消灯',
+      statBadge: () => '70%針/×1.8',
+      mainEffect: () => 'ドット絵針が可動＆非表示クリアでPT 1.8倍（±0.05sで＋60PT）',
+      subEffect: () => '⚠ 制約：目標70%で針が消灯＆OK範囲 -0.03秒',
+      hasConstraint: true,
+      desc: () => '妨害無効のドット絵針が動く！【制約】目標の70%（残り30%）で針が消灯＆OK範囲 -0.03秒。数字非表示クリアでPT 1.8倍＆±0.05秒以内で＋60PT！',
+      shortDesc: 'ドット針可動＆PT1.8倍（⚠70%で針消灯＆OK-0.03s）',
+      flavor: '「終盤の霧へ消える紅き針。最後の三割は己の鼓動で刻め。」',
     },
     {
       id: 'mod_tenth_digit',
@@ -859,12 +860,31 @@
       check: (run, meta) => bestStreakOf(run, meta) >= 1,
     },
     {
+      id: 'u_bonus_shateki',
+      title: '🎪 ボーナス射的解禁！',
+      conditionText: '2連続クリア or 累計3ステージクリア',
+      rewardText: '⚡ ボーナス射的（スコア消費・ラン限定）解放 ＋ 30PT',
+      bonusPt: 30,
+      unlockFeature: 'bonus_shateki',
+      check: (run, meta) =>
+        bestStreakOf(run, meta) >= 2 ||
+        ((meta && meta.funStats && meta.funStats.totalStagesCleared) || 0) >= 3,
+    },
+    {
       id: 'u_streak_2',
       title: 'リズムを掴んだ',
       conditionText: '2連続クリア',
       rewardText: '🔵中盤カード2種（調律メトロノーム・警告の蒼輪）解放',
       unlockParts: ['mod_metronome', 'mod_countdown_ring'],
       check: (run, meta) => bestStreakOf(run, meta) >= 2,
+    },
+    {
+      id: 'u_spread_3',
+      title: '✨ 散弾デビュー（3玉）',
+      conditionText: '射的3回命中 or 3連続クリア',
+      rewardText: '✨ 射的「3発ばら撒き」解放！',
+      unlockSpread: 3,
+      check: (run, meta) => ((meta && meta.totalShatekiHits) || 0) >= 3 || bestStreakOf(run, meta) >= 3,
     },
     {
       id: 'u_streak_3',
@@ -893,6 +913,14 @@
       check: (run, meta) => bestStreakOf(run, meta) >= 5,
     },
     {
+      id: 'u_spread_5',
+      title: '🔥 連射の達人（5玉）',
+      conditionText: '射的8回命中 or 5連続クリア',
+      rewardText: '🔥 射的「5発ばら撒き」解放！',
+      unlockSpread: 5,
+      check: (run, meta) => ((meta && meta.totalShatekiHits) || 0) >= 8 || bestStreakOf(run, meta) >= 5,
+    },
+    {
       id: 'u_streak_6',
       title: '初の6連続クリア！',
       conditionText: '6連続クリア',
@@ -916,6 +944,14 @@
       rewardText: '✨ ゴールドスリーブ2枠目 解放（計2枠・効果×5倍）',
       goldSleeves: 2,
       check: (run, meta) => bestStreakOf(run, meta) >= 8,
+    },
+    {
+      id: 'u_spread_10',
+      title: '💥 弾幕パチンカー（10玉）',
+      conditionText: '射的18回命中 or 8連続クリア',
+      rewardText: '💥 射的「10発ばら撒き」解放！',
+      unlockSpread: 10,
+      check: (run, meta) => ((meta && meta.totalShatekiHits) || 0) >= 18 || bestStreakOf(run, meta) >= 8,
     },
     {
       id: 'u_streak_9',
@@ -946,7 +982,7 @@
       id: 'u_precision_05',
       title: '神精度の一撃',
       conditionText: 'ズレ±0.05秒以内',
-      rewardText: '🔴SSR「紅の秒針」＋ 🟡SR「双子のダイス」解放',
+      rewardText: '🔴UR「紅の秒針」＋ 🟡SR「双子のダイス」解放',
       unlockParts: ['mod_analog_hand', 'eco_repdigit_pt'],
       check: (run, meta) =>
         (run && run.stats && run.stats.bestError !== null && run.stats.bestError <= 0.05) ||
@@ -980,6 +1016,91 @@
       check: (run, meta) =>
         Boolean(run && run.victory) || bestStreakOf(run, meta) >= 10,
     },
+    // ==================== 面白系・やり込み実績 ====================
+    {
+      id: 'u_funny_early_bird',
+      title: '🐦 せっかち大賞',
+      conditionText: '早押しミスを累計5回',
+      rewardText: '🎁 +40PT（深呼吸しよう！）',
+      bonusPt: 40,
+      check: (_run, meta) => ((meta && meta.analytics && meta.analytics.earlyMisses) || 0) >= 5,
+    },
+    {
+      id: 'u_funny_oversleep',
+      title: '🛌 寝過ごし常習犯',
+      conditionText: '遅押しミスを累計5回',
+      rewardText: '🎁 +40PT（目覚まし時計代）',
+      bonusPt: 40,
+      check: (_run, meta) => ((meta && meta.analytics && meta.analytics.lateMisses) || 0) >= 5,
+    },
+    {
+      id: 'u_funny_timeout',
+      title: '🗿 石像プレイ',
+      conditionText: '時間切れを1回体験する',
+      rewardText: '🎁 +30PT（画面見てましたか？）',
+      bonusPt: 30,
+      check: (_run, meta) => ((meta && meta.analytics && meta.analytics.timeoutMisses) || 0) >= 1,
+    },
+    {
+      id: 'u_funny_001_pain',
+      title: '😭 0.01秒の悲劇',
+      conditionText: 'ズレ±0.01秒でピタリ賞を逃す',
+      rewardText: '🎁 +50PT（泣いていいよ…）',
+      bonusPt: 50,
+      check: (_run, meta) => ((meta && meta.funStats && meta.funStats.nearJust001) || 0) >= 1,
+    },
+    {
+      id: 'u_funny_gambler',
+      title: '💸 借金ギャンブラー',
+      conditionText: 'ボーナス射的でノルマ未満まで削る',
+      rewardText: '🎁 +50PT（度胸賞！）',
+      bonusPt: 50,
+      check: (_run, meta) => ((meta && meta.funStats && meta.funStats.shavedBelowQuota) || 0) >= 1,
+    },
+    {
+      id: 'u_funny_all_in',
+      title: '🎰 射的屋の上客',
+      conditionText: '1ステージでボーナス射的を3回以上撃つ',
+      rewardText: '🎁 +80PT（毎度あり！）',
+      bonusPt: 80,
+      check: (run, meta) =>
+        ((run && run.stageBonusShotsTaken) || 0) >= 3 ||
+        ((meta && meta.funStats && meta.funStats.maxBonusVolleysInStage) || 0) >= 3,
+    },
+    {
+      id: 'u_funny_alchemist',
+      title: '⚗️ 錬金術師の第一歩',
+      conditionText: 'チャーム合成を1回行う',
+      rewardText: '🎁 +60PT（合成マニア）',
+      bonusPt: 60,
+      check: (_run, meta) => ((meta && meta.funStats && meta.funStats.charmSyntheses) || 0) >= 1,
+    },
+    {
+      id: 'u_funny_shateki_addict',
+      title: '🔫 親指マッチョ',
+      conditionText: '累計50発以上射的を撃つ',
+      rewardText: '🎁 +100PT（もうパチンコ屋）',
+      bonusPt: 100,
+      check: (_run, meta) => ((meta && meta.totalShotsFired) || 0) >= 50,
+    },
+    {
+      id: 'u_funny_survivor',
+      title: '🩹 綱渡りの達人',
+      conditionText: '残り0回＆ノルマ+10点以内でクリア',
+      rewardText: '🎁 +70PT（心臓に悪い！）',
+      bonusPt: 70,
+      check: (_run, meta) => ((meta && meta.funStats && meta.funStats.clutchClears) || 0) >= 1,
+    },
+    {
+      id: 'u_funny_naked_clear',
+      title: '🥋 裸一貫チャンプ',
+      conditionText: '初期持ち込み0枠でSTAGE 3クリア',
+      rewardText: '🎁 +120PT（素手が一番強い）',
+      bonusPt: 120,
+      check: (run, meta) =>
+        Boolean(run && (run.carriedIn || []).length === 0 && (run.stagesCleared || 0) >= 3) ||
+        ((meta && meta.funStats && meta.funStats.nakedStage3) || 0) >= 1,
+    },
   ];
 
   root.ChronoData = {
@@ -994,6 +1115,7 @@
     CHARM_TEMPLATE_MAP,
     CHARM_PREFIXES,
     CHARM_DISMANTLE_PT,
+    CHARM_SYNTH_COST,
     CHARM_STAT_DEFS,
     PARTS,
     PART_MAP,

@@ -17,6 +17,8 @@
     deckTab: 'stock',
     deckPage: 0,
     charmPage: 0,
+    charmSynthMode: false,
+    charmSynthSelection: [],
     msPage: 0,
     selectedCharmSlot: 0,
     isDraggingWatchCharm: false,
@@ -273,6 +275,11 @@
 
   function openShateki(mode = 'meta') {
     const isRun = mode === 'run' && Boolean(state.run) && state.phase !== 'over';
+    if (isRun && !Engine.isBonusShatekiUnlocked(state.meta)) {
+      Audio.playUiClick();
+      showToast('🔒 ボーナス射的は実績「2連続クリア or 累計3ステージクリア」で解放！');
+      return;
+    }
     state.shatekiMode = isRun ? 'run' : 'meta';
     state.lastShatekiPrize = null;
     if (isRun && state.run.pendingInstantCards && state.run.pendingInstantCards.length > 0) {
@@ -311,7 +318,7 @@
     Shateki.setShotCount(state.shatekiShotCount);
 
     $('screen-shateki').classList.toggle('is-run-mode', isRun);
-    $('shateki-title').textContent = isRun ? '⚡ 途中射的 (ラン限定)' : '🎯 射的場';
+    $('shateki-title').textContent = isRun ? '⚡ ボーナス射的 (ラン限定)' : '🎯 射的場';
     $('btn-shateki-back').textContent = isRun ? '← プレイへ' : '← 戻る';
     $('btn-shateki-to-deck').style.display = isRun ? 'none' : 'inline-flex';
     $('btn-shateki-run-slots').style.display = isRun ? 'inline-flex' : 'none';
@@ -323,9 +330,10 @@
       $('btn-shateki-run-slots').textContent = `⚡ ${Engine.getRunUsedSlots(state.run)}/${Engine.getRunSlotCapacity(state.run)}枠`;
       const banner = $('shateki-run-banner');
       banner.classList.toggle('is-below-quota', !budget.isQuotaMet);
+      const volleyTag = `第${budget.volleysTaken + 1}射目${budget.volleyMult > 1 ? `(×${budget.volleyMult})` : ''}`;
       $('shateki-run-banner-text').textContent = budget.isQuotaMet
-        ? `✅ ノルマ達成 (${budget.currentScore}/${budget.quota}点)｜落とした景品はこのトライ限定で即装備！`
-        : `⚠️ ノルマ未満 (${budget.currentScore}/${budget.quota}点)｜削った分は残り回数で要回収！`;
+        ? `✅ ${volleyTag}｜ノルマ済 (${budget.currentScore}/${budget.quota}点)・5玉/10玉がお得！`
+        : `⚠️ ${volleyTag}｜ノルマ未満 (${budget.currentScore}/${budget.quota}点)・残回数で要回収！`;
       $('shateki-run-tries').textContent = `残${budget.triesLeft}回`;
     } else {
       $('shateki-balls-pill').textContent = (m.balls || 0) > 0 ? `⚪ 無料×${m.balls}` : '🪙 自動払い';
@@ -524,15 +532,24 @@
       const res = Engine.payAndConsumeRunShatekiShot(state.run, state.meta, count);
       if (!res.ok) {
         Audio.playUiClick();
-        if (res.reason === 'locked') {
-          showToast(`🔒 ${res.mode.label}は「${res.mode.unlockText}」で解放！`);
+        if (res.reason === 'bonus_locked') {
+          showToast('🔒 ボーナス射的は実績で解放！');
+        } else if (res.reason === 'locked') {
+          showToast(`🔒 ${res.mode.label}は実績「${res.mode.unlockText}」で解放！`);
         } else {
           showToast(`🎯 削れるスコア不足（必要 ${res.scoreCost}点 / 現在 ${res.spendable}点）`);
         }
         return false;
       }
+      const newly = Engine.evaluateUnlocks(state.run, state.meta);
+      saveMeta();
       renderShatekiUi();
-      if (res.droppedBelowQuota) {
+      if (newly.length > 0) {
+        Audio.playModuleUnlock();
+        if (!Array.isArray(state.run.runUnlockedMilestones)) state.run.runUnlockedMilestones = [];
+        for (const ms of newly) state.run.runUnlockedMilestones.push(ms);
+        showToast(`🎉 実績解放：${newly.map((x) => x.title).join(' / ')}`);
+      } else if (res.droppedBelowQuota) {
         showToast(`⚠️ ノルマ未満 (${res.stageScore}/${res.stageQuota}点) — プレイに戻って取り返そう！`);
       }
       return true;
@@ -1083,6 +1100,44 @@
     if (cb.startLife > 0) parts.push(`♥+${cb.startLife}`);
     $('charm-bonus-summary').textContent = parts.length > 0 ? `合計：${parts.join(' / ')}` : 'チャーム未装備';
 
+    // Sync Charm Synthesis UI state
+    const eqUidSet = new Set(meta.equippedCharms.map((e) => e.uid));
+    state.charmSynthSelection = (state.charmSynthSelection || []).filter(
+      (uid) => byUid.has(uid) && !eqUidSet.has(uid)
+    );
+    const synthToggle = $('btn-charm-synth-mode');
+    synthToggle.classList.toggle('is-active', state.charmSynthMode);
+    synthToggle.textContent = state.charmSynthMode ? '✕ 合成終了' : '⚗️ 合成';
+    $('charm-synth-bar').style.display = state.charmSynthMode ? 'flex' : 'none';
+
+    if (state.charmSynthMode) {
+      const cA = byUid.get(state.charmSynthSelection[0]) || null;
+      const cB = byUid.get(state.charmSynthSelection[1]) || null;
+      const sA = $('synth-slot-a');
+      const sB = $('synth-slot-b');
+      sA.classList.toggle('is-filled', Boolean(cA));
+      sB.classList.toggle('is-filled', Boolean(cB));
+      sA.textContent = cA ? `[${cA.rarity}] ${cA.name}` : '素材1をタップ';
+      sB.textContent = cB ? `[${cB.rarity}] ${cB.name}` : '素材2をタップ';
+
+      const prev = cA && cB ? Engine.getCharmSynthesisPreview(meta, cA.uid, cB.uid) : null;
+      const execBtn = $('btn-do-synth');
+      if (prev && prev.ok) {
+        const upLabel = prev.isRankUp
+          ? `→ [${prev.targetRarity}] 確定ランクUP!`
+          : prev.isUrReroll
+          ? '→ [UR] 極上リロール!'
+          : `→ [${prev.targetRarity}]${prev.bonusRankUpChancePct > 0 ? ` (${prev.bonusRankUpChancePct}%で+1)` : ''}`;
+        $('synth-preview-text').textContent = `${upLabel} ／ 必要 ${prev.cost}PT`;
+        execBtn.disabled = !prev.canAfford;
+        execBtn.textContent = prev.canAfford ? `⚗️ 合成 (-${prev.cost}PT)` : `PT不足 (${prev.cost}PT)`;
+      } else {
+        $('synth-preview-text').textContent = '未装備2個を選択（同レア同士で確定ランクUP！）';
+        execBtn.disabled = true;
+        execBtn.textContent = '⚗️ 合成';
+      }
+    }
+
     const grid = $('charm-box-grid');
     grid.innerHTML = '';
 
@@ -1105,17 +1160,40 @@
     $('btn-charm-prev').disabled = state.charmPage <= 0;
     $('btn-charm-next').disabled = state.charmPage >= totalPages - 1;
 
+    const toggleSynthPick = (ch, isEquipped) => {
+      if (isEquipped) {
+        Audio.playUiClick();
+        showToast('装備中のチャームは外してから合成素材にしてください');
+        return;
+      }
+      Audio.playUiClick();
+      const idx = state.charmSynthSelection.indexOf(ch.uid);
+      if (idx !== -1) {
+        state.charmSynthSelection.splice(idx, 1);
+      } else if (state.charmSynthSelection.length < 2) {
+        state.charmSynthSelection.push(ch.uid);
+      } else {
+        state.charmSynthSelection[1] = ch.uid;
+      }
+      renderEquipBoxView();
+    };
+
     for (const ch of pageItems) {
       const rar = Data.RARITY[ch.rarity];
       const eqIdx = meta.equippedCharms.findIndex((e) => e.uid === ch.uid);
       const isEquipped = eqIdx !== -1;
       const disPt = Data.CHARM_DISMANTLE_PT[ch.rarity] || 10;
+      const synthIdx = state.charmSynthSelection.indexOf(ch.uid);
+      const isSynthPicked = state.charmSynthMode && synthIdx !== -1;
 
       const card = document.createElement('div');
-      card.className = `deck-card collect-card collect-card--${ch.rarity}${isEquipped ? ' is-in-deck' : ''}`;
+      card.className = `deck-card collect-card collect-card--${ch.rarity}${isEquipped ? ' is-in-deck' : ''}${
+        isSynthPicked ? ' is-synth-selected' : state.charmSynthMode && isEquipped ? ' is-synth-disabled' : ''
+      }`;
       card.innerHTML = `
         <div class="collect-meta-row">
           <span style="color:${rar.color};font-weight:700;">${rar.label} ${rar.stars}</span>
+          ${isSynthPicked ? `<span style="color:#e9d5ff;font-weight:700;">素材${synthIdx + 1}</span>` : ''}
         </div>
         <div class="dc-art-stage collect-art-bg" style="border-color:${rar.color};">
           ${charmSpriteHtml(ch, 'px-icon-md')}
@@ -1130,51 +1208,97 @@
             .join('')}
         </div>
         <div class="dc-actions">
-          <button class="dc-btn${isEquipped ? ' is-equipped' : ' is-on'}" data-act="toggle" type="button">
-            ${isEquipped ? `✓ 枠${eqIdx + 1}` : '⌚ 装備'}
-          </button>
-          <button class="dc-btn dc-btn--dismantle" data-act="dismantle" type="button" ${isEquipped ? 'disabled' : ''}>♻+${disPt}</button>
+          ${
+            state.charmSynthMode
+              ? `<button class="dc-btn${isSynthPicked ? ' is-equipped' : ' is-on'}" data-act="synth-pick" type="button" ${
+                  isEquipped ? 'disabled' : ''
+                }>${isEquipped ? '装備中' : isSynthPicked ? `✓ 素材${synthIdx + 1}` : '⚗️ 選択'}</button>`
+              : `<button class="dc-btn${isEquipped ? ' is-equipped' : ' is-on'}" data-act="toggle" type="button">
+                  ${isEquipped ? `✓ 枠${eqIdx + 1}` : '⌚ 装備'}
+                </button>
+                <button class="dc-btn dc-btn--dismantle" data-act="dismantle" type="button" ${isEquipped ? 'disabled' : ''}>♻+${disPt}</button>`
+          }
         </div>
       `;
 
       card.addEventListener('click', (e) => {
         if (e.target.closest('button')) return;
-        openCharmCloseup(ch, { showBoxActions: true });
-      });
-
-      card.querySelector('[data-act="toggle"]').addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (isEquipped) {
-          Audio.playUiClick();
-          Engine.unequipCharm(meta, ch.uid);
-          saveMeta();
-          renderBoxScreen();
+        if (state.charmSynthMode) {
+          toggleSynthPick(ch, isEquipped);
         } else {
-          const res = Engine.equipCharm(meta, ch.uid);
-          if (!res.ok) {
-            showToast(res.message || '装備できません');
-            return;
-          }
-          Audio.playCoin();
-          state.selectedCharmSlot = meta.equippedCharms.length - 1;
-          saveMeta();
-          renderBoxScreen();
+          openCharmCloseup(ch, { showBoxActions: true });
         }
       });
 
-      card.querySelector('[data-act="dismantle"]').addEventListener('click', (e) => {
-        e.stopPropagation();
-        const res = Engine.dismantleCharm(meta, ch.uid);
-        if (res.ok) {
-          Audio.playCoin();
-          saveMeta();
-          showToast(`♻ +${res.ptGained}PT`);
-          renderBoxScreen();
-        }
-      });
+      const spBtn = card.querySelector('[data-act="synth-pick"]');
+      if (spBtn) {
+        spBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleSynthPick(ch, isEquipped);
+        });
+      }
+
+      const togBtn = card.querySelector('[data-act="toggle"]');
+      if (togBtn) {
+        togBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (isEquipped) {
+            Audio.playUiClick();
+            Engine.unequipCharm(meta, ch.uid);
+            saveMeta();
+            renderBoxScreen();
+          } else {
+            const res = Engine.equipCharm(meta, ch.uid);
+            if (!res.ok) {
+              showToast(res.message || '装備できません');
+              return;
+            }
+            Audio.playCoin();
+            state.selectedCharmSlot = meta.equippedCharms.length - 1;
+            saveMeta();
+            renderBoxScreen();
+          }
+        });
+      }
+
+      const disBtn = card.querySelector('[data-act="dismantle"]');
+      if (disBtn) {
+        disBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const res = Engine.dismantleCharm(meta, ch.uid);
+          if (res.ok) {
+            Audio.playCoin();
+            saveMeta();
+            showToast(`♻ +${res.ptGained}PT`);
+            renderBoxScreen();
+          }
+        });
+      }
 
       grid.appendChild(card);
     }
+  }
+
+  function handleCharmSynthesis() {
+    if (state.charmSynthSelection.length < 2) return;
+    const [uidA, uidB] = state.charmSynthSelection;
+    const res = Engine.synthesizeCharms(state.meta, uidA, uidB);
+    if (!res.ok) {
+      Audio.playUiClick();
+      showToast(res.message || '合成できません');
+      return;
+    }
+    state.charmSynthSelection = [];
+    saveMeta();
+    Audio.playModuleUnlock();
+    const rar = Data.RARITY[res.charm.rarity];
+    FX.burst(window.innerWidth / 2, window.innerHeight / 2, rar.color, 36, 280);
+    renderBoxScreen();
+    const extraMs = res.newlyUnlocked && res.newlyUnlocked.length > 0
+      ? ` ／ 🎉 ${res.newlyUnlocked.map((m) => m.title).join('・')}`
+      : '';
+    showToast(`⚗️ 合成成功！[${res.charm.rarity}] ${res.charm.name} 誕生！${extraMs}`);
+    openCharmCloseup(res.charm, { showBoxActions: true });
   }
 
   function updateWatchCharmAngleFromEvent(e) {
@@ -1193,6 +1317,7 @@
   function renderMilestonesView() {
     const meta = state.meta;
     const msList = $('milestones-list');
+    $('ms-progress-badge').textContent = `${meta.unlockedMilestones.length}/${Data.UNLOCK_MILESTONES.length}`;
     const isMobile = window.innerWidth <= 880;
     const pageSize = isMobile ? 4 : 6;
     const totalPages = Math.max(1, Math.ceil(Data.UNLOCK_MILESTONES.length / pageSize));
@@ -1980,7 +2105,7 @@
 
   function advanceClearedStage() {
     if (state.phase !== 'ready' || !state.run) return;
-    const fin = Engine.completeCurrentStage(state.run);
+    const fin = Engine.completeCurrentStage(state.run, state.meta);
     if (!fin.ok) {
       showToast(`ノルマ未達 (${fin.stageScore || 0}/${fin.stageQuota || 100}点) — 残り回数で回収しよう！`);
       return;
@@ -2021,6 +2146,7 @@
     if (!run) return;
 
     const budget = Engine.getRunShatekiBudget(run);
+    const bonusUnlocked = Engine.isBonusShatekiUnlocked(state.meta);
     const maxStages = run.maxStages || 10;
     const showClearBar = state.phase === 'ready' && budget.isQuotaMet && run.round < maxStages;
 
@@ -2029,14 +2155,23 @@
     if (showClearBar) {
       $('btn-stage-advance').textContent = `✅ 次ステージへ (4択)`;
       const shBtn = $('btn-stage-shateki');
-      shBtn.textContent = `🎯 途中射的 (${budget.spendable}点)`;
-      shBtn.disabled = budget.spendable < budget.minShotCost;
+      if (!bonusUnlocked) {
+        shBtn.textContent = '🔒 ボーナス射的';
+        shBtn.disabled = false;
+      } else {
+        shBtn.textContent = `🎯 ボーナス射的 (${budget.spendable}点)`;
+        shBtn.disabled = budget.spendable < budget.minShotCost;
+      }
     }
 
     const dockShatekiBtn = $('btn-play-shateki-peek');
-    const canShootDock = state.phase === 'ready' && budget.spendable >= budget.minShotCost;
+    const canShootDock = bonusUnlocked && state.phase === 'ready' && budget.spendable >= budget.minShotCost;
     dockShatekiBtn.classList.toggle('is-affordable', canShootDock);
-    dockShatekiBtn.textContent = canShootDock ? `🎯 途中射的(${budget.spendable})` : '🎯 途中射的';
+    dockShatekiBtn.textContent = !bonusUnlocked
+      ? '🔒 ボーナス射的'
+      : canShootDock
+      ? `🎯 ボーナス(${budget.spendable})`
+      : '🎯 ボーナス射的';
     dockShatekiBtn.disabled = state.phase === 'running';
 
     const trig = $('btn-trigger');
@@ -3067,7 +3202,7 @@
     const bEl = $('breakdown-chips');
     bEl.innerHTML = '';
 
-    const stageRes = Engine.applyStageAttempt(run, res);
+    const stageRes = Engine.applyStageAttempt(run, res, meta);
 
     if (res.success) {
       meta.freeTickets += res.freeTicketsEarned;
@@ -3133,9 +3268,9 @@
       } else if (stageRes.outcome === 'stage_clear') {
         chips.push(`<span class="b-chip b-chip--grade">CLEAR! +${stageRes.shatekiPtEarned}PT</span>`);
       } else if (stageRes.outcome === 'quota_met_continue') {
-        chips.push(`<span class="b-chip b-chip--grade">✅ ノルマ達成！続行・途中射的・次へOK</span>`);
+        chips.push(`<span class="b-chip b-chip--grade">✅ ノルマ達成！続行・ボーナス射的・次へOK</span>`);
       } else if (stageRes.outcome === 'quota_met_final') {
-        chips.push(`<span class="b-chip b-chip--grade">✅ ノルマ達成！余剰点で途中射的OK</span>`);
+        chips.push(`<span class="b-chip b-chip--grade">✅ ノルマ達成！余剰点でボーナス射的OK</span>`);
       } else if (stageRes.outcome === 'game_over') {
         chips.push(`<span class="b-chip b-chip--skill">💔 ノルマ未達 (${stageRes.stageScore}/${stageRes.stageQuota})</span>`);
       }
@@ -3192,6 +3327,12 @@
         meta.points += stageRes.shatekiPtEarned;
       }
       if (run.maxStreak > (meta.bestStreak || 0)) meta.bestStreak = run.maxStreak;
+      const missUnlocked = Engine.evaluateUnlocks(run, meta);
+      if (missUnlocked.length > 0) {
+        if (!Array.isArray(run.runUnlockedMilestones)) run.runUnlockedMilestones = [];
+        for (const ms of missUnlocked) run.runUnlockedMilestones.push(ms);
+        showToast(`🎉 実績解放：${missUnlocked.map((x) => x.title).join(' / ')}`);
+      }
       saveMeta();
 
       if (stageRes.outcome === 'rewind') {
@@ -3226,7 +3367,7 @@
           false
         );
         bEl.innerHTML = alreadyCleared
-          ? `<span class="b-chip b-chip--grade">✅ ノルマ済！余剰点で途中射的 or 次へ</span>`
+          ? `<span class="b-chip b-chip--grade">✅ ノルマ済！余剰点でボーナス射的 or 次へ</span>`
           : `<span class="b-chip b-chip--skill">💔 0点・倍々リセット ／ 残${stageRes.stageTriesLeft}回</span>`;
 
         renderTopHud();
@@ -3632,6 +3773,14 @@
       state.deckPage += 1;
       renderBoxScreen();
     });
+
+    $('btn-charm-synth-mode').addEventListener('click', () => {
+      Audio.playUiClick();
+      state.charmSynthMode = !state.charmSynthMode;
+      state.charmSynthSelection = [];
+      renderEquipBoxView();
+    });
+    $('btn-do-synth').addEventListener('click', handleCharmSynthesis);
 
     $('btn-charm-prev').addEventListener('click', () => {
       if (state.charmPage > 0) {

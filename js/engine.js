@@ -211,6 +211,11 @@
     if (isMiss) an.byDuration[durKey].misses += 1;
     if (!isTimeout) an.byDuration[durKey].sumDelta = round3(an.byDuration[durKey].sumDelta + rawDelta);
 
+    if (!isTimeout && Math.abs((res.absDelta || 0) - 0.01) < 0.005) {
+      if (!meta.funStats) meta.funStats = createDefaultFunStats();
+      meta.funStats.nearJust001 = (meta.funStats.nearJust001 || 0) + 1;
+    }
+
     an.recentAttempts.push({
       delta: round2(res.delta || 0),
       rawDelta,
@@ -329,6 +334,27 @@
     meta.analytics = createDefaultAnalytics();
   }
 
+  function createDefaultFunStats() {
+    return {
+      totalStagesCleared: 0,
+      nearJust001: 0,
+      shavedBelowQuota: 0,
+      maxBonusVolleysInStage: 0,
+      charmSyntheses: 0,
+      clutchClears: 0,
+      nakedStage3: 0,
+    };
+  }
+
+  function normalizeFunStats(raw) {
+    const base = createDefaultFunStats();
+    if (!raw || typeof raw !== 'object') return base;
+    for (const k of Object.keys(base)) {
+      base[k] = Math.max(0, Math.floor(Number(raw[k]) || 0));
+    }
+    return base;
+  }
+
   function createDefaultMeta() {
     return {
       points: 0,
@@ -352,6 +378,7 @@
       bestErrorMs: null,
       totalRuns: 0,
       analytics: createDefaultAnalytics(),
+      funStats: createDefaultFunStats(),
     };
   }
 
@@ -673,6 +700,7 @@
       bestErrorMs: raw.bestErrorMs === null || raw.bestErrorMs === undefined ? null : Number(raw.bestErrorMs),
       totalRuns: Number(raw.totalRuns) || 0,
       analytics: normalizeAnalytics(raw.analytics),
+      funStats: normalizeFunStats(raw.funStats),
     };
 
     // Retroactively grant any milestones already earned by bestStreak / totalJust / bestErrorMs!
@@ -977,6 +1005,84 @@
     return { ok: true, charm, ptGained: pt };
   }
 
+  function getCharmSynthesisPreview(meta, uidA, uidB) {
+    if (!meta || !uidA || !uidB || uidA === uidB) return { ok: false, reason: 'need_two' };
+    syncEquippedCharms(meta);
+    const cA = (meta.charmBox || []).find((c) => c.uid === uidA);
+    const cB = (meta.charmBox || []).find((c) => c.uid === uidB);
+    if (!cA || !cB) return { ok: false, reason: 'not_found' };
+    const eqSet = new Set((meta.equippedCharms || []).map((e) => e.uid));
+    if (eqSet.has(uidA) || eqSet.has(uidB)) {
+      return { ok: false, reason: 'equipped', message: '装備中のチャームは合成素材にできません' };
+    }
+
+    const order = ['R', 'SR', 'SSR', 'UR'];
+    const iA = Math.max(0, order.indexOf(cA.rarity));
+    const iB = Math.max(0, order.indexOf(cB.rarity));
+    const sameRarity = iA === iB;
+    const baseTargetIdx = sameRarity ? Math.min(3, iA + 1) : Math.max(iA, iB);
+    const targetRarity = order[baseTargetIdx];
+    const cost = (Data.CHARM_SYNTH_COST && Data.CHARM_SYNTH_COST[targetRarity]) || 60;
+    const canAfford = (meta.points || 0) >= cost;
+
+    return {
+      ok: true,
+      charmA: cA,
+      charmB: cB,
+      sameRarity,
+      isRankUp: sameRarity && iA < 3,
+      isUrReroll: sameRarity && iA === 3,
+      bonusRankUpChancePct: !sameRarity && baseTargetIdx < 3 ? 35 : 0,
+      targetRarity,
+      cost,
+      canAfford,
+    };
+  }
+
+  function synthesizeCharms(meta, uidA, uidB, rng = Math.random) {
+    const prev = getCharmSynthesisPreview(meta, uidA, uidB);
+    if (!prev.ok) return prev;
+    if (!prev.canAfford) {
+      return { ok: false, reason: 'insufficient_points', cost: prev.cost, message: `PT不足（必要 ${prev.cost}PT）` };
+    }
+
+    const order = ['R', 'SR', 'SSR', 'UR'];
+    let finalRarity = prev.targetRarity;
+    let rankedUp = prev.isRankUp;
+    if (!prev.sameRarity && prev.bonusRankUpChancePct > 0 && rng() * 100 < prev.bonusRankUpChancePct) {
+      const nextIdx = Math.min(3, order.indexOf(finalRarity) + 1);
+      finalRarity = order[nextIdx];
+      rankedUp = true;
+    }
+
+    meta.points -= prev.cost;
+    meta.charmBox = meta.charmBox.filter((c) => c.uid !== uidA && c.uid !== uidB);
+
+    // Choose template from one of the two parents & bias stat rolls toward upper 60% of the range!
+    const templateId = rng() < 0.6 ? prev.charmA.templateId : prev.charmB.templateId;
+    const boostedRng = () => 0.4 + rng() * 0.599;
+    const forged = rollRandomCharm({ rarity: finalRarity, templateId, shelfRow: 0, rng: boostedRng });
+
+    // Upgrade prefix cleanly to distinguish high-quality forged charms
+    if (prev.isUrReroll && !forged.name.startsWith('極・')) {
+      forged.name = `極・${forged.name}`;
+    }
+
+    meta.charmBox.unshift(forged);
+    if (!meta.funStats) meta.funStats = createDefaultFunStats();
+    meta.funStats.charmSyntheses = (meta.funStats.charmSyntheses || 0) + 1;
+    const newlyUnlocked = evaluateUnlocks(null, meta);
+
+    return {
+      ok: true,
+      charm: forged,
+      costPaid: prev.cost,
+      rankedUp,
+      finalRarity,
+      newlyUnlocked,
+    };
+  }
+
   function computeEquippedCharmBonuses(meta) {
     const out = {
       safeWindowSec: 0,
@@ -1054,11 +1160,12 @@
     run.stageRawScore = 0;
     run.stageSpentScore = 0;
     run.stageScore = 0;
+    run.stageBonusShotsTaken = 0;
     run.stageCleared = false;
     return run;
   }
 
-  function completeCurrentStage(run) {
+  function completeCurrentStage(run, meta = null) {
     if (!run) return { ok: false, reason: 'no_run' };
     recomputeStageScore(run);
     if (run.stageScore < run.stageQuota) {
@@ -1074,6 +1181,17 @@
       run.streak = (run.streak || 0) + 1;
       if (run.streak > (run.maxStreak || 0)) run.maxStreak = run.streak;
       if (isVictory) run.victory = true;
+
+      if (meta) {
+        if (!meta.funStats) meta.funStats = createDefaultFunStats();
+        meta.funStats.totalStagesCleared = (meta.funStats.totalStagesCleared || 0) + 1;
+        if (remainingTries === 0 && run.stageScore - run.stageQuota <= 10) {
+          meta.funStats.clutchClears = (meta.funStats.clutchClears || 0) + 1;
+        }
+        if ((run.carriedIn || []).length === 0 && run.stagesCleared >= 3) {
+          meta.funStats.nakedStage3 = (meta.funStats.nakedStage3 || 0) + 1;
+        }
+      }
     }
 
     const shatekiPtEarned = Math.round(
@@ -1091,9 +1209,23 @@
     };
   }
 
-  // ==================== MID-RUN INSTANT SHATEKI (SHAVE STAGE SCORE FOR RUN-ONLY PRIZES!) ====================
+  // ==================== BONUS SHATEKI (UNLOCKABLE, ESCALATING COST PER STAGE, RUN-ONLY PRIZES!) ====================
+  function isBonusShatekiUnlocked(meta) {
+    if (!meta) return false;
+    if (Array.isArray(meta.unlockedMilestones) && meta.unlockedMilestones.includes('u_bonus_shateki')) return true;
+    if ((meta.bestStreak || 0) >= 2) return true;
+    if (meta.funStats && (meta.funStats.totalStagesCleared || 0) >= 3) return true;
+    return false;
+  }
+
+  function getBonusShatekiVolleyMult(volleysTaken = 0) {
+    const n = Math.max(0, Math.floor(volleysTaken || 0));
+    return round2(1 + n * 0.6 + n * Math.max(0, n - 1) * 0.1);
+  }
+
   function getRunShatekiBudget(run) {
-    const midCfg = Data.SHATEKI_CONFIG.midRunShateki || { refreshCost: 40, shotCosts: { 1: 50, 3: 130, 5: 200, 10: 360 } };
+    const midCfg = Data.SHATEKI_CONFIG.midRunShateki || { refreshCost: 80, shotCosts: { 1: 90, 3: 220, 5: 320, 10: 520 } };
+    const base1 = (midCfg.shotCosts && midCfg.shotCosts[1]) || 90;
     if (!run) {
       return {
         currentScore: 0,
@@ -1103,8 +1235,10 @@
         spendable: 0,
         isQuotaMet: false,
         canRiskBelowQuota: false,
-        refreshCost: midCfg.refreshCost || 40,
-        minShotCost: (midCfg.shotCosts && midCfg.shotCosts[1]) || 50,
+        volleysTaken: 0,
+        volleyMult: 1,
+        refreshCost: midCfg.refreshCost || 80,
+        minShotCost: base1,
       };
     }
     recomputeStageScore(run);
@@ -1113,8 +1247,10 @@
     const triesLeft = Math.max(0, (run.stageTriesTotal || run.lives || 3) - (run.stageTriesUsed || 0));
     const surplus = Math.max(0, currentScore - quota);
     const isQuotaMet = currentScore >= quota;
-    // With tries left you can gamble & shave even below quota; at 0 tries left only surplus above quota can be spent!
     const spendable = triesLeft > 0 ? currentScore : surplus;
+    const volleysTaken = Math.max(0, Math.floor(run.stageBonusShotsTaken || 0));
+    const volleyMult = getBonusShatekiVolleyMult(volleysTaken);
+    const minShotCost = Math.round((base1 * volleyMult) / 10) * 10;
     return {
       currentScore,
       quota,
@@ -1123,24 +1259,32 @@
       spendable,
       isQuotaMet,
       canRiskBelowQuota: triesLeft > 0,
-      refreshCost: midCfg.refreshCost || 40,
-      minShotCost: (midCfg.shotCosts && midCfg.shotCosts[1]) || 50,
+      volleysTaken,
+      volleyMult,
+      refreshCost: midCfg.refreshCost || 80,
+      minShotCost,
     };
   }
 
   function getRunShatekiShotCost(run, meta, count = 1) {
     const mode = getSpreadMode(count);
-    const unlocked = isSpreadModeUnlocked(meta, mode.count);
-    const midCfg = Data.SHATEKI_CONFIG.midRunShateki || { shotCosts: { 1: 50, 3: 130, 5: 200, 10: 360 } };
-    const scoreCost = (midCfg.shotCosts && midCfg.shotCosts[mode.count]) || mode.count * 50;
+    const bonusUnlocked = isBonusShatekiUnlocked(meta);
+    const unlocked = bonusUnlocked && isSpreadModeUnlocked(meta, mode.count);
+    const midCfg = Data.SHATEKI_CONFIG.midRunShateki || { shotCosts: { 1: 90, 3: 220, 5: 320, 10: 520 } };
+    const baseCost = (midCfg.shotCosts && midCfg.shotCosts[mode.count]) || mode.count * 90;
     const budget = getRunShatekiBudget(run);
+    const scoreCost = Math.round((baseCost * budget.volleyMult) / 10) * 10;
     const canAfford = unlocked && budget.spendable >= scoreCost;
     const afterScore = Math.max(0, budget.currentScore - scoreCost);
     const wouldDropBelowQuota = canAfford && afterScore < budget.quota;
     return {
       mode,
       count: mode.count,
+      baseCost,
       scoreCost,
+      volleyNum: budget.volleysTaken + 1,
+      volleyMult: budget.volleyMult,
+      bonusUnlocked,
       unlocked,
       canAfford,
       spendable: budget.spendable,
@@ -1154,6 +1298,9 @@
 
   function payAndConsumeRunShatekiShot(run, meta, count = 1) {
     const info = getRunShatekiShotCost(run, meta, count);
+    if (!info.bonusUnlocked) {
+      return { ok: false, reason: 'bonus_locked', mode: info.mode };
+    }
     if (!info.unlocked) {
       return { ok: false, reason: 'locked', mode: info.mode };
     }
@@ -1167,16 +1314,30 @@
       };
     }
     run.stageSpentScore = (run.stageSpentScore || 0) + info.scoreCost;
+    run.stageBonusShotsTaken = (run.stageBonusShotsTaken || 0) + 1;
     recomputeStageScore(run);
     run.midShatekiShots = (run.midShatekiShots || 0) + info.count;
+
+    const droppedBelowQuota = run.stageScore < run.stageQuota;
+    if (meta) {
+      meta.totalShotsFired = (meta.totalShotsFired || 0) + info.count;
+      if (!meta.funStats) meta.funStats = createDefaultFunStats();
+      if (droppedBelowQuota) meta.funStats.shavedBelowQuota = (meta.funStats.shavedBelowQuota || 0) + 1;
+      meta.funStats.maxBonusVolleysInStage = Math.max(
+        meta.funStats.maxBonusVolleysInStage || 0,
+        run.stageBonusShotsTaken
+      );
+    }
+
     return {
       ok: true,
       count: info.count,
       scorePaid: info.scoreCost,
+      volleyNum: run.stageBonusShotsTaken,
       stageScore: run.stageScore,
       stageQuota: run.stageQuota,
       isQuotaMet: run.stageScore >= run.stageQuota,
-      droppedBelowQuota: run.stageScore < run.stageQuota,
+      droppedBelowQuota,
       mode: info.mode,
     };
   }
@@ -1365,6 +1526,7 @@
       stageRawScore: 0,
       stageSpentScore: 0,
       stageScore: 0,
+      stageBonusShotsTaken: 0,
       stageCleared: false,
       stats: {
         attempts: 0,
@@ -1381,12 +1543,12 @@
     return initStageState(run, 1);
   }
 
-  function applyStageAttempt(run, res) {
+  function applyStageAttempt(run, res, meta = null) {
     const maxScored = Data.SHATEKI_CONFIG.maxScoredStopsPerStage || 5;
     const maxStages = run.maxStages || Data.SHATEKI_CONFIG.maxStages || 10;
-    const minShotCost =
-      (Data.SHATEKI_CONFIG.midRunShateki && Data.SHATEKI_CONFIG.midRunShateki.shotCosts && Data.SHATEKI_CONFIG.midRunShateki.shotCosts[1]) ||
-      50;
+    const budgetBefore = getRunShatekiBudget(run);
+    const minShotCost = budgetBefore.minShotCost;
+    const bonusOpen = !meta || isBonusShatekiUnlocked(meta);
 
     if (res.success) {
       run.stageTriesUsed = (run.stageTriesUsed || 0) + 1;
@@ -1417,7 +1579,7 @@
       if (run.stageScore >= run.stageQuota) {
         // Final STAGE 10 clears immediately into Victory!
         if (run.round >= maxStages) {
-          const fin = completeCurrentStage(run);
+          const fin = completeCurrentStage(run, meta);
           return {
             ...fin,
             gainedLife,
@@ -1425,7 +1587,7 @@
           };
         }
 
-        // Stages 1..9: if tries remain, let player choose to keep farming, shoot Mid-Run Shateki, or advance!
+        // Stages 1..9: if tries remain, let player choose to keep farming, shoot Bonus Shateki, or advance!
         if (stageTriesLeft > 0) {
           return {
             outcome: 'quota_met_continue',
@@ -1438,8 +1600,8 @@
           };
         }
 
-        // 0 tries left, quota met: if surplus can afford a Mid-Run Shateki shot, allow spending surplus before advancing!
-        if (run.stageScore - run.stageQuota >= minShotCost) {
+        // 0 tries left, quota met: if Bonus Shateki unlocked & surplus affords a shot, allow spending surplus before advancing!
+        if (bonusOpen && run.stageScore - run.stageQuota >= minShotCost) {
           return {
             outcome: 'quota_met_final',
             gainedLife,
@@ -1451,7 +1613,7 @@
           };
         }
 
-        const fin = completeCurrentStage(run);
+        const fin = completeCurrentStage(run, meta);
         return {
           ...fin,
           gainedLife,
@@ -1510,10 +1672,10 @@
       // If quota was ALREADY met before this bonus farming try missed, you STILL clear the stage!
       if (run.stageScore >= run.stageQuota) {
         if (run.round >= maxStages) {
-          const fin = completeCurrentStage(run);
+          const fin = completeCurrentStage(run, meta);
           return { ...fin, gainedLife: false, scoredCount };
         }
-        if (run.stageScore - run.stageQuota >= minShotCost) {
+        if (bonusOpen && run.stageScore - run.stageQuota >= minShotCost) {
           return {
             outcome: 'quota_met_final',
             gainedLife: false,
@@ -1524,7 +1686,7 @@
             scoredCount,
           };
         }
-        const fin = completeCurrentStage(run);
+        const fin = completeCurrentStage(run, meta);
         return { ...fin, gainedLife: false, scoredCount };
       }
 
@@ -1682,6 +1844,8 @@
       if (hasPart(run, 'eco_blind_master') && !hasPart(run, 'mod_full_display')) flat += 0.06; // 🔴【心眼】
       if (wasSlowmo && hasPart(run, 'mod_slowmo_unit')) flat += 0.06; // 🟣 氷結スロー中OK拡大
 
+      // 🔴UR【制約】紅の秒針 (mod_analog_hand): 70% needle blackout + -0.03s narrower OK window!
+      if (hasPart(run, 'mod_analog_hand')) flat -= 0.03;
       // 🔴【制約】禁断の全知眼 (mod_full_display): 1.40x speed + -0.08s narrower OK window!
       if (hasPart(run, 'mod_full_display')) flat -= 0.08;
 
@@ -1860,8 +2024,8 @@
       elapsed >= roundConfig.jamAt;
 
     const hasAnalogHand = hasPart(run, 'mod_analog_hand');
-    const handBlackedOut = false;
-    const showHand = peeking || hasAnalogHand;
+    const handBlackedOut = !peeking && hasAnalogHand && elapsed >= roundConfig.target * 0.7;
+    const showHand = peeking || (hasAnalogHand && !handBlackedOut);
     const showSpeed = peeking || hasPart(run, 'mod_speedometer');
 
     const alertPow = getPartEffectivePower(run, 'mod_countdown_ring');
@@ -2336,6 +2500,8 @@
   function isSpreadModeUnlocked(meta, countOrId = 1) {
     const mode = getSpreadMode(countOrId);
     if (!mode || (mode.unlockHits <= 0 && mode.unlockStreak <= 0)) return true;
+    const msId = `u_spread_${mode.count}`;
+    if (meta && Array.isArray(meta.unlockedMilestones) && meta.unlockedMilestones.includes(msId)) return true;
     const hits = (meta && meta.totalShatekiHits) || 0;
     const best = (meta && meta.bestStreak) || 0;
     return hits >= mode.unlockHits || best >= mode.unlockStreak;
@@ -2492,6 +2658,8 @@
     recordAttemptAnalytics,
     summarizeAnalytics,
     resetAnalytics,
+    createDefaultFunStats,
+    normalizeFunStats,
     createDefaultMeta,
     normalizeMeta,
     getCardSlotCost,
@@ -2529,12 +2697,16 @@
     unequipCharm,
     moveEquippedCharm,
     dismantleCharm,
+    getCharmSynthesisPreview,
+    synthesizeCharms,
     computeEquippedCharmBonuses,
     getUnlockConditionForPart,
     evaluateUnlocks,
     recomputeStageScore,
     initStageState,
     completeCurrentStage,
+    isBonusShatekiUnlocked,
+    getBonusShatekiVolleyMult,
     getRunShatekiBudget,
     getRunShatekiShotCost,
     payAndConsumeRunShatekiShot,
