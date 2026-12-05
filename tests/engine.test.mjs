@@ -388,6 +388,24 @@ test('bonus shateki unlocks via achievement, escalates cost per volley with big 
   assert.equal(meta.funStats.shavedBelowQuota, 1);
   assert.equal(Engine.completeCurrentStage(run, meta).reason, 'below_quota');
 
+  // Verify once-cleared stage loses clear status if shaved below quota, and results in GAME OVER if not recovered!
+  const runRevoke = Engine.createNewRun(meta);
+  const rc1r = { round: 1, target: 3.0, baseSpeed: 1.0, speedMode: 'constant', isTrial: false };
+  // Hit 1: JUST (100/100) -> quota met!
+  const rHit1 = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc1r, run: runRevoke });
+  assert.equal(Engine.applyStageAttempt(runRevoke, rHit1, meta).outcome, 'quota_met_continue');
+  assert.equal(Engine.getRunShatekiBudget(runRevoke).isQuotaMet, true);
+  // Shave 90 points in Bonus Shateki -> drops to 10/100 -> NO LONGER CLEARED!
+  assert.equal(Engine.payAndConsumeRunShatekiShot(runRevoke, meta, 1).droppedBelowQuota, true);
+  assert.equal(runRevoke.stageScore, 10);
+  assert.equal(Engine.getRunShatekiBudget(runRevoke).isQuotaMet, false);
+  assert.equal(Engine.completeCurrentStage(runRevoke, meta).reason, 'below_quota');
+  // Miss all remaining tries (initialLives=4 after 5-streak unlock -> 3 tries left) -> GAME OVER!
+  const rMiss = Engine.evaluateAttempt({ rawElapsed: 0.5, roundConfig: rc1r, run: runRevoke });
+  assert.equal(Engine.applyStageAttempt(runRevoke, rMiss, meta).outcome, 'miss_continue');
+  assert.equal(Engine.applyStageAttempt(runRevoke, rMiss, meta).outcome, 'miss_continue');
+  assert.equal(Engine.applyStageAttempt(runRevoke, rMiss, meta).outcome, 'game_over');
+
   // Slot-full instant card queues for swap and cleanly replaces via replaceRunCardsAndApply!
   Engine.applyStageChoice(run, 'mod_full_display'); // 1 (magnet) + 4 = 5/6
   Engine.applyStageChoice(run, 'eco_even_pt'); // 5 + 1 = 6/6 full!
