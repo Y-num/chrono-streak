@@ -607,10 +607,40 @@ button {
   display: grid;
   place-items: center;
   flex-shrink: 0;
+  transition: filter 0.18s ease;
+}
+
+.dial-frame.is-running {
+  filter: drop-shadow(0 0 12px rgba(0, 229, 255, 0.36));
+}
+
+.dial-frame.is-running.is-slowmo-active {
+  filter: drop-shadow(0 0 16px rgba(167, 139, 250, 0.6));
 }
 
 .dial-frame.is-approaching {
-  filter: drop-shadow(0 0 18px rgba(255, 184, 0, 0.65));
+  filter: drop-shadow(0 0 18px rgba(255, 184, 0, 0.72));
+}
+
+.dial-frame.is-start-kick {
+  animation: dialStartKick 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dial-frame.is-stop-snap {
+  animation: dialStopSnap 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes dialStartKick {
+  0% { transform: translateY(0) scale(1); }
+  32% { transform: translateY(5px) scale(0.95, 1.03); }
+  70% { transform: translateY(-2px) scale(1.02, 0.98); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@keyframes dialStopSnap {
+  0% { transform: scale(1.045); }
+  55% { transform: scale(0.975); }
+  100% { transform: scale(1); }
 }
 
 .dial-pixel-shell {
@@ -622,6 +652,23 @@ button {
   transform: translateY(-10px);
   filter: drop-shadow(0 6px 0 rgba(0, 0, 0, 0.65));
   z-index: 0;
+  will-change: transform;
+}
+
+.dial-frame.is-running .dial-pixel-shell {
+  animation: dialCaseTick 0.37s ease-in-out infinite;
+}
+
+.dial-frame.is-running.is-slowmo-active .dial-pixel-shell {
+  animation-duration: 0.97s;
+}
+
+@keyframes dialCaseTick {
+  0%   { transform: translateY(-10px) rotate(0deg); }
+  25%  { transform: translateY(-11.5px) rotate(-1.35deg); }
+  50%  { transform: translateY(-9.5px) rotate(0deg); }
+  75%  { transform: translateY(-11.5px) rotate(1.35deg); }
+  100% { transform: translateY(-10px) rotate(0deg); }
 }
 
 .dial-svg {
@@ -630,6 +677,45 @@ button {
   width: 82%;
   height: 82%;
   overflow: visible;
+}
+
+.dial-run-spinner,
+.dial-run-spinner-inner {
+  transform-origin: 130px 130px;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+.dial-frame.is-running .dial-run-spinner {
+  opacity: 1;
+  animation: dialRunSpinCW 1.73s linear infinite;
+}
+
+.dial-frame.is-running .dial-run-spinner-inner {
+  opacity: 1;
+  animation: dialRunSpinCCW 2.81s linear infinite;
+}
+
+.dial-frame.is-running.is-slowmo-active .dial-run-spinner {
+  animation-duration: 4.3s;
+}
+
+.dial-frame.is-running.is-slowmo-active .dial-run-spinner circle:first-child {
+  stroke: rgba(167, 139, 250, 0.75);
+}
+
+.dial-frame.is-running.is-slowmo-active .dial-run-spinner-inner {
+  animation-duration: 6.7s;
+}
+
+@keyframes dialRunSpinCW {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+@keyframes dialRunSpinCCW {
+  from { transform: rotate(360deg); }
+  to   { transform: rotate(0deg); }
 }
 
 .dial-center-readout {
@@ -650,6 +736,17 @@ button {
   height: 14px;
 }
 
+.dial-mode-tag.is-live-rec {
+  color: var(--cyan);
+  text-shadow: 0 0 8px rgba(0, 229, 255, 0.65);
+  animation: liveRecBlink 0.73s steps(2, end) infinite;
+}
+
+@keyframes liveRecBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.42; }
+}
+
 .dial-digits {
   font-family: var(--mono);
   font-size: clamp(24px, 4.5dvh, 42px);
@@ -659,17 +756,35 @@ button {
 }
 
 .dial-digits.is-hidden { color: #7c8da8; animation: stealthPulse 1.2s steps(3, end) infinite; }
+.dial-frame.is-running .dial-digits.is-hidden {
+  color: #7dd3fc;
+  text-shadow: 0 0 10px rgba(0, 229, 255, 0.45), 0 3px 0 #05070d;
+  animation: runningBlindPulse 0.67s steps(4, end) infinite;
+}
 .dial-digits.is-partial { color: #a5f3fc; }
 .dial-digits.is-blinded { color: var(--crimson); animation: blindPulse 0.8s steps(2, end) infinite; }
 .dial-digits.is-peek { color: var(--cyan); }
 .dial-digits.is-slowmo { color: var(--violet); }
 
 @keyframes stealthPulse { 0%, 100% { opacity: 0.92; } 50% { opacity: 0.45; } }
+@keyframes runningBlindPulse {
+  0%   { opacity: 0.96; transform: translateY(0); }
+  50%  { opacity: 0.58; transform: translateY(-1px); }
+  100% { opacity: 0.96; transform: translateY(0); }
+}
 @keyframes blindPulse { 0%, 100% { opacity: 0.95; } 50% { opacity: 0.35; } }
 
 .dial-subreadout {
   font-size: 11px;
   min-height: 15px;
+}
+
+.dial-subreadout.is-running-dots {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 3px;
+  color: #38bdf8;
+  text-shadow: 0 0 6px rgba(0, 229, 255, 0.5);
 }
 
 .dial-grade-badge {

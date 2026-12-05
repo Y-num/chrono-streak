@@ -1639,6 +1639,7 @@
     const handEl = $('dial-pixel-hand');
     const sweepEl = $('dial-sweep-arc');
     const modeTag = $('dial-mode-tag');
+    const subEl = $('dial-subreadout');
     const frameEl = $('dial-frame');
 
     const ratio = elapsed / rc.target;
@@ -1646,9 +1647,12 @@
     const hasAnyCard = Object.values(run.parts).some((lv) => lv > 0);
 
     digitsEl.classList.remove('is-blinded', 'is-hidden', 'is-partial', 'is-slowmo', 'is-peek');
+    modeTag.classList.remove('is-live-rec');
     frameEl.classList.remove('is-approaching');
+    frameEl.classList.toggle('is-slowmo-active', state.phase === 'running' && state.activeEffects.slowmoRemaining > 0);
 
     if (revealOverride) {
+      subEl.classList.remove('is-running-dots');
       digitsEl.textContent = Engine.formatTime(elapsed);
       handEl.style.opacity = '1';
       sweepEl.style.opacity = '1';
@@ -1660,6 +1664,10 @@
     }
 
     if (state.phase === 'ready' || state.phase === 'choosing') {
+      if (subEl.classList.contains('is-running-dots')) {
+        subEl.classList.remove('is-running-dots');
+        subEl.textContent = '';
+      }
       const hasAnyLcd =
         Engine.hasPart(run, 'mod_full_display') ||
         Engine.hasPart(run, 'mod_tenth_digit') ||
@@ -1729,15 +1737,32 @@
       if (display.handBlackedOut) {
         modeTag.textContent = '針消灯!';
         modeTag.style.color = '#fb7185';
-      } else {
-        modeTag.textContent = display.approachingAlert ? 'もうすぐ!' : '';
+      } else if (display.approachingAlert) {
+        modeTag.textContent = 'もうすぐ!';
         modeTag.style.color = '#ffb800';
+      } else {
+        modeTag.textContent = '● 計測中';
+        modeTag.style.color = '';
+        modeTag.classList.add('is-live-rec');
       }
     } else if (display.visibility === 'whole' || display.visibility === 'tenth') {
       digitsEl.classList.add('is-partial');
-      modeTag.textContent = '';
+      modeTag.textContent = '● 計測中';
+      modeTag.style.color = '';
+      modeTag.classList.add('is-live-rec');
     } else {
       modeTag.textContent = '';
+    }
+
+    if (state.phase === 'running') {
+      // Non-counting decorative running equalizer (137ms cadence — never leaks 1.00s!)
+      const dotFrames = ['▪▫▫▫', '▫▪▫▫', '▫▫▪▫', '▫▫▫▪', '▫▫▪▫', '▫▪▫▫'];
+      const frameIdx = Math.floor(performance.now() / 137) % dotFrames.length;
+      subEl.classList.add('is-running-dots');
+      subEl.textContent = dotFrames[frameIdx];
+    } else if (subEl.classList.contains('is-running-dots')) {
+      subEl.classList.remove('is-running-dots');
+      subEl.textContent = '';
     }
 
     if (state.activeEffects.slowmoRemaining > 0 && !display.peeking) {
@@ -3009,8 +3034,19 @@
     $('breakdown-chips').innerHTML = '';
 
     Audio.playStart();
-    $('dial-frame').classList.add('is-running');
-    impulseAllCharms(170);
+    const frameEl = $('dial-frame');
+    frameEl.classList.remove('is-start-kick', 'is-stop-snap', 'is-slowmo-active');
+    void frameEl.offsetWidth;
+    frameEl.classList.add('is-running', 'is-start-kick');
+    setTimeout(() => frameEl.classList.remove('is-start-kick'), 260);
+
+    const startRect = frameEl.getBoundingClientRect();
+    if (startRect.width > 0) {
+      FX.ring(startRect.left + startRect.width / 2, startRect.top + startRect.height / 2, '#00e5ff', 105);
+    }
+
+    impulseAllCharms(210);
+    updateDialVisual(0, false);
     renderControls();
 
     const loop = (now) => {
@@ -3120,6 +3156,8 @@
       cancelAnimationFrame(state.rafId);
       state.rafId = null;
     }
+    const frameEl = $('dial-frame');
+    if (frameEl) frameEl.classList.remove('is-running', 'is-slowmo-active', 'is-start-kick');
   }
 
   function stopStopwatch(timedOut = false) {
@@ -3132,7 +3170,12 @@
 
     cancelStopwatchLoop();
     state.phase = 'cooldown';
-    $('dial-frame').classList.remove('is-running');
+    const frameEl = $('dial-frame');
+    frameEl.classList.remove('is-running', 'is-slowmo-active', 'is-start-kick');
+    void frameEl.offsetWidth;
+    frameEl.classList.add('is-stop-snap');
+    setTimeout(() => frameEl.classList.remove('is-stop-snap'), 200);
+    $('dial-subreadout').classList.remove('is-running-dots');
 
     const displayAtStop = Engine.getClockDisplayState(
       state.roundConfig,

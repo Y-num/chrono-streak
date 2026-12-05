@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=21" />
+  <link rel="stylesheet" href="css/style.css?v=22" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -312,6 +312,14 @@
                 <div class="dial-beat-ring" id="dial-beat-ring"></div>
                 <svg class="dial-svg" viewBox="0 0 260 260" id="dial-svg" aria-hidden="true">
                   <circle cx="130" cy="130" r="106" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="8" />
+                  <g class="dial-run-spinner" id="dial-run-spinner">
+                    <circle cx="130" cy="130" r="95" fill="none" stroke="rgba(0,229,255,0.52)" stroke-width="3.5" stroke-dasharray="14 16 6 16" stroke-linecap="butt" />
+                    <circle cx="130" cy="35" r="4" fill="#00e5ff" />
+                    <circle cx="130" cy="225" r="3" fill="#ffb800" />
+                  </g>
+                  <g class="dial-run-spinner-inner" id="dial-run-spinner-inner">
+                    <circle cx="130" cy="130" r="85" fill="none" stroke="rgba(255,184,0,0.34)" stroke-width="2.5" stroke-dasharray="4 14" stroke-linecap="butt" />
+                  </g>
                   <g id="dial-ticks"></g>
                   <path id="dial-safe-arc" fill="none" stroke="rgba(0,230,138,0.52)" stroke-width="10" stroke-linecap="butt" />
                   <path id="dial-perfect-arc" fill="none" stroke="rgba(0,229,255,0.85)" stroke-width="10" stroke-linecap="butt" />
@@ -577,11 +585,11 @@
     </div>
   </div>
 
-  <script defer src="js/data.js?v=21"></script>
-  <script defer src="js/engine.js?v=21"></script>
-  <script defer src="js/audio.js?v=21"></script>
-  <script defer src="js/effects.js?v=21"></script>
-  <script defer src="js/shateki.js?v=21"></script>
-  <script defer src="js/app.js?v=21"></script>
+  <script defer src="js/data.js?v=22"></script>
+  <script defer src="js/engine.js?v=22"></script>
+  <script defer src="js/audio.js?v=22"></script>
+  <script defer src="js/effects.js?v=22"></script>
+  <script defer src="js/shateki.js?v=22"></script>
+  <script defer src="js/app.js?v=22"></script>
 </body>
 </html>
