@@ -1734,3 +1734,63 @@ test('v56: stage-clear 4-choice reroll spends leftover stageScore with quota-sca
   assert.equal(html.includes('id="vs-reroll-cost"'), true, '4-choice modal displays reroll cost & remaining score');
   assert.equal(appJs.includes('rerollStageChoiceModal'), true, 'app.js wires up rerollStageChoiceModal');
 });
+
+test('v57: START button shows remaining tries badge, build dock scrolls horizontally, and all 36 original pixel icons exist and are wired', () => {
+  const expectedIcons = [
+    'cond_calm',
+    'cond_swift',
+    'cond_longhand',
+    'cond_silent',
+    'cond_needle',
+    'cond_tempest',
+    'gim_precision',
+    'gim_countdown',
+    'gim_big_point',
+    'gim_downer_param',
+    'gim_one_wing',
+    'gim_crazy_time',
+    'gim_naked',
+    'ui_equip',
+    'ui_trophy',
+    'ui_cards',
+    'ui_crown_cap',
+    'ui_stats',
+    'ui_sound_on',
+    'ui_sound_off',
+    'ui_coin',
+    'ui_ticket',
+    'ui_ball',
+    'ui_reroll',
+    'ui_mode_normal',
+    'ui_mode_ura',
+    'ui_streak',
+    'ui_clock_speed',
+  ];
+  for (const name of expectedIcons) {
+    const p = path.join(ROOT, 'assets/pixel/icons', `${name}.png`);
+    assert.equal(fs.existsSync(p), true, `Missing original pixel icon: assets/pixel/icons/${name}.png`);
+  }
+  for (const curse of Data.DEMERIT_CARDS) {
+    const p = path.join(ROOT, 'assets/pixel/curses', `${curse.id}.png`);
+    assert.equal(fs.existsSync(p), true, `Missing original curse sprite: assets/pixel/curses/${curse.id}.png`);
+  }
+
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+  const shatekiJs = fs.readFileSync(path.join(ROOT, 'js/shateki.js'), 'utf8');
+
+  // 1) Remaining tries counter badge on START button
+  assert.equal(html.includes('id="btn-trigger-tries"'), true, 'START button contains #btn-trigger-tries badge');
+  assert.equal(appJs.includes("$('btn-trigger-tries')"), true, 'app.js updates #btn-trigger-tries');
+
+  // 2) Horizontally scrollable build skill dock (#parts-grid)
+  assert.equal(css.includes('#screen-play .parts-grid') && css.includes('overflow-x: auto !important'), true, 'Play build dock enables horizontal scroll');
+  assert.equal(appJs.includes("const isScrollablePlayDock = targetEl.id === 'parts-grid'"), true, 'Play build dock renders all active skills without cutoff');
+
+  // 3) Original pixel icons wired into UI and Shateki canvas
+  assert.equal(appJs.includes('function condIconHtml('), true, 'app.js uses condIconHtml for Run Conditions (incl. 針穴の刻)');
+  assert.equal(appJs.includes('function gimmickIconHtml('), true, 'app.js uses gimmickIconHtml for Gimmicks & Trials');
+  assert.equal(appJs.includes('function curseSpriteHtml('), true, 'app.js uses curseSpriteHtml for Demerit Curses');
+  assert.equal(shatekiJs.includes('assets/pixel/curses/'), true, 'Shateki canvas draws original curse pixel sprites');
+});

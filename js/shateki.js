@@ -197,6 +197,8 @@
     _preloadItemSprite(item) {
       if (item.kind === 'charm' && item.charmTemplate) {
         this._getSprite(`assets/pixel/charms/${item.charmTemplate.id}.png`);
+      } else if (item.kind === 'demerit' && item.curse) {
+        this._getSprite(`assets/pixel/curses/${item.curse.id}.png`);
       } else if (item.part) {
         this._getSprite(`assets/pixel/cards/${item.part.id}.png`);
       }
@@ -962,11 +964,24 @@
         ctx.font = 'bold 8px DotGothic16, monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('💀 デメリット', w * 0.5, 8.5, w - 6);
+        ctx.fillText('呪い', w * 0.5, 8.5, w - 6);
 
-        ctx.fillStyle = '#fecdd3';
-        ctx.font = `${Math.max(18, Math.round(h * 0.34))}px sans-serif`;
-        ctx.fillText(item.curse.icon || '💀', w * 0.5, h * 0.49);
+        const curseImg = this._getSprite(`assets/pixel/curses/${item.curse.id}.png`);
+        if (curseImg) {
+          const spSize = Math.min(w - 14, h - 28, 30);
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(
+            curseImg,
+            Math.round((w - spSize) * 0.5),
+            Math.round(14 + (h - 28 - spSize) * 0.5),
+            spSize,
+            spSize
+          );
+        } else {
+          ctx.fillStyle = '#fecdd3';
+          ctx.font = `${Math.max(18, Math.round(h * 0.34))}px sans-serif`;
+          ctx.fillText(item.curse.icon || '💀', w * 0.5, h * 0.49);
+        }
 
         ctx.fillStyle = '#fda4af';
         ctx.font = 'bold 8px DotGothic16, monospace';

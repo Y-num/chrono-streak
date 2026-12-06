@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=56" />
+  <link rel="stylesheet" href="css/style.css?v=57" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -31,15 +31,15 @@
           <span class="life-heart-cyan" id="hud-rewind-wrap" style="display:none;">+♥<span id="hud-rewind">0</span></span>
           <span class="life-pips" id="hud-life-pips">○○○</span>
         </div>
-        <div class="stat-pill stat-pill--streak is-interactive" id="hud-streak-pill" style="display:none;" role="button" tabindex="0">🔥<span id="hud-streak">0</span></div>
-        <div class="stat-pill stat-pill--gold is-interactive" id="hud-pt-pill" role="button" tabindex="0">🪙<span id="hud-pt">0</span></div>
-        <div class="stat-pill stat-pill--balls is-interactive" id="hud-balls-pill" style="display:none;" role="button" tabindex="0">⚪<span id="hud-balls">0</span></div>
-        <div class="stat-pill stat-pill--ticket is-interactive" id="hud-ticket-pill" style="display:none;" role="button" tabindex="0">🎟<span id="hud-ticket">0</span></div>
+        <div class="stat-pill stat-pill--streak is-interactive" id="hud-streak-pill" style="display:none;" role="button" tabindex="0"><img src="assets/pixel/icons/ui_streak.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" /><span id="hud-streak">0</span></div>
+        <div class="stat-pill stat-pill--gold is-interactive" id="hud-pt-pill" role="button" tabindex="0"><img src="assets/pixel/icons/ui_coin.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" /><span id="hud-pt">0</span></div>
+        <div class="stat-pill stat-pill--balls is-interactive" id="hud-balls-pill" style="display:none;" role="button" tabindex="0"><img src="assets/pixel/icons/ui_ball.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" /><span id="hud-balls">0</span></div>
+        <div class="stat-pill stat-pill--ticket is-interactive" id="hud-ticket-pill" style="display:none;" role="button" tabindex="0"><img src="assets/pixel/icons/ui_ticket.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" /><span id="hud-ticket">0</span></div>
       </div>
 
       <div class="hud-actions">
-        <button class="icon-btn" id="btn-stats" type="button" title="失敗傾向・統計">📊</button>
-        <button class="icon-btn" id="btn-mute" type="button" title="効果音 ON/OFF">🔊</button>
+        <button class="icon-btn" id="btn-stats" type="button" title="失敗傾向・統計"><img src="assets/pixel/icons/ui_stats.png" alt="統計" class="px-sprite px-ui-icon px-ui-icon--btn" /></button>
+        <button class="icon-btn" id="btn-mute" type="button" title="効果音 ON/OFF"><img src="assets/pixel/icons/ui_sound_on.png" alt="音声" class="px-sprite px-ui-icon px-ui-icon--btn" /></button>
         <button class="icon-btn" id="btn-home" type="button" style="display:none;" title="タイトルへ戻る">↺</button>
       </div>
     </header>
@@ -154,20 +154,20 @@
         </div>
 
         <div class="title-mini-strip">
-          <span>🔥 <strong id="rec-streak">0連続</strong></span>
+          <span class="px-inline-label"><img src="assets/pixel/icons/ui_streak.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" /><strong id="rec-streak">0連続</strong></span>
           <span class="title-dot">·</span>
           <span style="color:#fda4af;"><strong id="rec-init-lives">♥3</strong></span>
           <span class="title-dot">·</span>
-          <span style="color:var(--cyan);">🎒 <strong id="rec-deck-status">0/3枠</strong></span>
+          <span class="px-inline-label" style="color:var(--cyan);"><img src="assets/pixel/icons/ui_cards.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" /><strong id="rec-deck-status">0/3枠</strong></span>
         </div>
 
         <div class="title-mode-switch" id="title-mode-switch" style="display:none;">
-          <button class="mode-switch-btn is-active" id="btn-mode-normal" data-mode="normal" type="button">☀ 表ステージ</button>
-          <button class="mode-switch-btn mode-switch-btn--ura" id="btn-mode-ura" data-mode="ura" type="button">🌑 裏ステージ</button>
+          <button class="mode-switch-btn is-active" id="btn-mode-normal" data-mode="normal" type="button"><img src="assets/pixel/icons/ui_mode_normal.png" alt="" class="px-sprite px-ui-icon" /><span>表ステージ</span></button>
+          <button class="mode-switch-btn mode-switch-btn--ura" id="btn-mode-ura" data-mode="ura" type="button"><img src="assets/pixel/icons/ui_mode_ura.png" alt="" class="px-sprite px-ui-icon" /><span>裏ステージ</span></button>
         </div>
 
         <div class="run-cond-strip" id="title-run-condition" title="毎回変わる今回のラン環境。装備画面で構成を合わせよう！">
-          <span class="run-cond-badge" id="title-run-cond-badge">☀️ 平穏の刻</span>
+          <span class="run-cond-badge" id="title-run-cond-badge"><img src="assets/pixel/icons/cond_calm.png" alt="" class="px-sprite px-ui-icon" /><span>平穏の刻</span></span>
           <span class="run-cond-desc" id="title-run-cond-desc">標準計測（全ビルド等倍・バランス型）</span>
         </div>
 
@@ -182,7 +182,7 @@
               <span class="deck-pill-meta" id="title-shateki-meta">0PT</span>
             </button>
             <button class="deck-open-btn" id="btn-open-deck" type="button">
-              <span>⚙ 装備</span>
+              <span class="btn-emblem-row"><img src="assets/pixel/icons/ui_equip.png" alt="" class="px-sprite px-ui-icon" />装備</span>
               <span class="deck-pill-meta" id="title-deck-meta">0</span>
             </button>
           </div>
@@ -197,8 +197,8 @@
             <span class="subpage-title" id="shateki-title"><img src="assets/pixel/shateki_emblem.png" alt="" class="px-sprite shateki-emblem-icon" />射的場</span>
             <span class="deck-m-pill shateki-ball-pill" id="shateki-balls-pill">自動払い</span>
           </div>
-          <button class="deck-open-btn subpage-btn" id="btn-shateki-to-deck" type="button">⚙ 装備</button>
-          <button class="rates-btn subpage-btn shateki-run-slots-btn" id="btn-shateki-run-slots" type="button" style="display:none;">🃏 0/6枠</button>
+          <button class="deck-open-btn subpage-btn" id="btn-shateki-to-deck" type="button"><img src="assets/pixel/icons/ui_equip.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />装備</button>
+          <button class="rates-btn subpage-btn shateki-run-slots-btn" id="btn-shateki-run-slots" type="button" style="display:none;"><img src="assets/pixel/icons/ui_cards.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />0/6枠</button>
         </div>
 
         <div class="shateki-run-banner" id="shateki-run-banner" style="display:none;">
@@ -221,7 +221,7 @@
 
           <div class="shateki-shop-row" id="shateki-shop-row">
             <button class="spread-mode-btn is-active" id="btn-spread-1" data-shots="1" type="button">
-              <span class="spread-title">⚪ 1発</span>
+              <span class="spread-title"><img src="assets/pixel/icons/ui_ball.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />1発</span>
               <span class="spread-cost" id="spread-cost-1">50PT</span>
             </button>
             <button class="spread-mode-btn" id="btn-spread-3" data-shots="3" type="button" style="display:none;">
@@ -258,8 +258,8 @@
         <div class="subpage-bar">
           <button class="secondary-btn subpage-btn" id="btn-deck-back" type="button">← 戻る</button>
           <div class="box-mode-switch" id="box-mode-switch">
-            <button class="box-mode-btn is-active" id="btn-box-loadout" data-box="loadout" type="button">⚙ 装備</button>
-            <button class="box-mode-btn" id="btn-box-milestones" data-box="milestones" type="button">🏆 実績</button>
+            <button class="box-mode-btn is-active" id="btn-box-loadout" data-box="loadout" type="button"><img src="assets/pixel/icons/ui_equip.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" /><span>装備</span></button>
+            <button class="box-mode-btn" id="btn-box-milestones" data-box="milestones" type="button"><img src="assets/pixel/icons/ui_trophy.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" /><span>実績</span></button>
           </div>
           <div class="subpage-right-pair">
             <button class="gacha-open-btn subpage-btn" id="btn-deck-to-shateki" type="button" title="射的場へ"><img src="assets/pixel/shateki_emblem.png" alt="射的場" class="px-sprite shateki-emblem-icon" /></button>
@@ -270,15 +270,15 @@
         <!-- ========== UNIFIED EQUIPMENT VIEW: SEPARATE PANES FOR CARDS / CROWN CAPS / GEMS ========== -->
         <div class="box-view is-active" id="box-view-loadout">
           <div class="run-cond-strip run-cond-strip--deck" id="deck-run-condition" title="次のランの時の気流に合わせて構成を組もう">
-            <span class="run-cond-badge" id="deck-run-cond-badge">☀️ 平穏の刻</span>
+            <span class="run-cond-badge" id="deck-run-cond-badge"><img src="assets/pixel/icons/cond_calm.png" alt="" class="px-sprite px-ui-icon" /><span>平穏の刻</span></span>
             <span class="run-cond-desc" id="deck-run-cond-desc">標準計測（全ビルド等倍・バランス型）</span>
           </div>
 
           <div class="unified-inv-bar equip-cat-bar">
             <div class="unified-inv-tabs" id="unified-inv-tabs">
-              <button class="inv-tab-btn is-active" id="btn-inv-cards" data-inv="cards" type="button">🃏 カード枠(<span id="box-cards-count">0</span>)</button>
-              <button class="inv-tab-btn" id="btn-inv-caps" data-inv="caps" type="button">👑 キャップ枠(<span id="box-equip-count">0</span>)</button>
-              <button class="inv-tab-btn inv-tab-btn--ura" id="btn-inv-ura" data-inv="ura" type="button" style="display:none;">💎 ジェム・機構</button>
+              <button class="inv-tab-btn is-active" id="btn-inv-cards" data-inv="cards" type="button"><img src="assets/pixel/icons/ui_cards.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />カード枠(<span id="box-cards-count">0</span>)</button>
+              <button class="inv-tab-btn" id="btn-inv-caps" data-inv="caps" type="button"><img src="assets/pixel/icons/ui_crown_cap.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />キャップ枠(<span id="box-equip-count">0</span>)</button>
+              <button class="inv-tab-btn inv-tab-btn--ura" id="btn-inv-ura" data-inv="ura" type="button" style="display:none;"><img src="assets/pixel/gems/gem_point.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />ジェム・機構</button>
             </div>
           </div>
 
@@ -287,7 +287,7 @@
             <div class="panel equip-loadout-box">
               <div class="unified-slot-block">
                 <div class="deck-slot-bar-head">
-                  <span class="deck-sec-label">🃏 初期カード枠 <strong id="slot-count-badge" style="color:var(--cyan);">0/3枠</strong></span>
+                  <span class="deck-sec-label"><img src="assets/pixel/icons/ui_cards.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />初期カード枠 <strong id="slot-count-badge" style="color:var(--cyan);">0/3枠</strong></span>
                   <div class="sleeve-inventory-pills" id="sleeve-inventory-pills"></div>
                   <div class="deck-preset-row">
                     <button class="preset-btn" id="btn-deck-auto" type="button">自動</button>
@@ -341,7 +341,7 @@
               <div class="unified-slots-col">
                 <div class="unified-slot-block">
                   <div class="deck-slot-bar-head">
-                    <span class="deck-sec-label">👑 リューズキャップ枠 <strong id="charm-count-badge" style="color:var(--cyan);">0/2</strong></span>
+                    <span class="deck-sec-label"><img src="assets/pixel/icons/ui_crown_cap.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />リューズキャップ枠 <strong id="charm-count-badge" style="color:var(--cyan);">0/2</strong></span>
                     <span class="charm-bonus-summary" id="charm-bonus-summary">未装着</span>
                   </div>
                   <div class="equipped-charms-row" id="equipped-charms-row"></div>
@@ -383,7 +383,7 @@
             <div class="panel equip-loadout-box" id="unified-ura-slots" style="display:none;">
               <div class="unified-slot-block">
                 <div class="deck-slot-bar-head">
-                  <span class="deck-sec-label">💎 ジェム枠 <strong id="gem-slot-badge" style="color:#c084fc;">0/3枠</strong></span>
+                  <span class="deck-sec-label"><img src="assets/pixel/gems/gem_point.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />ジェム枠 <strong id="gem-slot-badge" style="color:#c084fc;">0/3枠</strong></span>
                   <button class="rates-btn gem-drill-btn" id="btn-unlock-gem-slot" type="button">🔧 開孔 (100PT)</button>
                 </div>
                 <div class="equipped-gems-row" id="equipped-gems-row"></div>
@@ -394,7 +394,7 @@
               <div class="deck-body-area inv-ura-scroll">
                 <div class="gem-stock-grid" id="gem-stock-grid"></div>
                 <div class="deck-controls-top" style="margin-top:4px;">
-                  <span class="deck-sec-label">⚙️ 三大機構 <strong id="complications-progress-badge" style="color:var(--amber);">ギミック 0/10</strong></span>
+                  <span class="deck-sec-label"><img src="assets/pixel/complications/tourbillon.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />三大機構 <strong id="complications-progress-badge" style="color:var(--amber);">ギミック 0/10</strong></span>
                 </div>
                 <div class="complications-list" id="complications-list"></div>
               </div>
@@ -406,7 +406,7 @@
         <div class="box-view" id="box-view-milestones">
           <div class="panel deck-cards-panel">
             <div class="deck-controls-top">
-              <span class="deck-sec-label">🏆 実績・機能解放 <strong id="ms-progress-badge" style="color:var(--amber);">0/28</strong></span>
+              <span class="deck-sec-label"><img src="assets/pixel/icons/ui_trophy.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />実績・機能解放 <strong id="ms-progress-badge" style="color:var(--amber);">0/28</strong></span>
               <div class="deck-pager-inline">
                 <button class="icon-btn icon-btn--xs" id="btn-ms-prev" type="button">◀</button>
                 <span class="deck-page-info" id="ms-page-info">1/1</span>
@@ -430,7 +430,7 @@
               <div class="round-badge-row">
                 <span class="round-chip" id="round-chip">STAGE 1/10</span>
                 <span class="trial-chip is-interactive" id="trial-chip" style="display:none;" role="button" tabindex="0">⚡</span>
-                <span class="speed-chip is-interactive" id="clock-speed-pill" style="display:none;" role="button" tabindex="0">⏱<span id="clock-speed-text">1.00倍</span></span>
+                <span class="speed-chip is-interactive" id="clock-speed-pill" style="display:none;" role="button" tabindex="0"><img src="assets/pixel/icons/ui_clock_speed.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" /><span id="clock-speed-text">1.00倍</span></span>
               </div>
             </div>
 
@@ -443,7 +443,7 @@
               <div class="quota-top-row">
                 <span class="quota-score-text">⚑ <strong id="quota-current">0</strong> / <span id="quota-target">80</span>点</span>
                 <span class="quota-combo-badge" id="quota-combo-badge">次×1倍</span>
-                <span class="quota-tries-text" id="quota-tries-text">残3/3回 (反映0/5)</span>
+                <span class="quota-tries-text" id="quota-tries-text">上位 0/5反映</span>
               </div>
               <div class="quota-bar-track">
                 <div class="quota-bar-fill" id="quota-bar-fill" style="width:0%;"></div>
@@ -462,7 +462,7 @@
                   </button>
                   <aside class="buff-drawer" id="buff-drawer" aria-hidden="true">
                     <div class="buff-drawer-head">
-                      <span class="buff-drawer-title">⚙ 発動中バフ合計</span>
+                      <span class="buff-drawer-title"><img src="assets/pixel/icons/ui_equip.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />発動中バフ合計</span>
                       <button class="icon-btn icon-btn--xs" id="btn-close-buff-drawer" type="button" aria-label="閉じる">✕</button>
                     </div>
                     <div class="buff-drawer-list" id="buff-drawer-list"></div>
@@ -576,14 +576,15 @@
 
               <button class="trigger-btn trigger-btn--start" id="btn-trigger" type="button">
                 <span id="btn-trigger-label">▶ スタート</span>
+                <span class="trigger-tries-badge" id="btn-trigger-tries">残3/3回</span>
               </button>
 
               <div class="active-tools-row" id="active-tools-row" style="display:none;">
                 <button class="tool-btn" id="btn-peek" type="button" style="display:none;">
-                  <span class="tool-top" id="btn-peek-top">🔭 チラ見</span>
+                  <span class="tool-top" id="btn-peek-top"><img src="assets/pixel/cards/mod_peek_unit.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />チラ見</span>
                 </button>
                 <button class="tool-btn is-violet" id="btn-slowmo" type="button" style="display:none;">
-                  <span class="tool-top" id="btn-slowmo-top">❄️ スロー</span>
+                  <span class="tool-top" id="btn-slowmo-top"><img src="assets/pixel/cards/mod_slowmo_unit.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />スロー</span>
                 </button>
               </div>
             </div>
@@ -592,7 +593,7 @@
           <!-- COMPACT ACTIVE BUILD DOCK -->
           <aside class="panel build-panel" id="build-panel">
             <div class="inventory-head">
-              <span>🃏 構築 (<span id="owned-count">0</span>)</span>
+              <span class="px-inline-label"><img src="assets/pixel/icons/ui_cards.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />構築 (<span id="owned-count">0</span>)</span>
               <div style="display:flex;gap:5px;align-items:center;">
                 <button class="rates-btn" id="btn-open-owned" type="button" style="display:none;">一覧</button>
                 <button class="rates-btn" id="btn-play-shateki-peek" type="button" style="display:none;"><img src="assets/pixel/shateki_emblem.png" alt="" class="px-sprite shateki-emblem-icon shateki-emblem-icon--xs" />ボーナス射的</button>
@@ -624,7 +625,7 @@
 
           <div class="summary-stats-grid" id="summary-stats"></div>
           <button class="summary-tendency-bar" id="summary-tendency-bar" type="button">
-            <span id="summary-tendency-text">📊 失敗傾向・統計を見る</span>
+            <span class="px-inline-label" id="summary-tendency-text"><img src="assets/pixel/icons/ui_stats.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />失敗傾向・統計を見る</span>
             <span class="summary-tendency-cta">統計 ›</span>
           </button>
           <div class="next-goals-box" id="summary-next-goals"></div>
@@ -632,7 +633,7 @@
           <div class="summary-actions">
             <button class="primary-cta" id="btn-new-run" type="button">▶ もう1回</button>
             <button class="gacha-open-btn" id="btn-summary-shateki" type="button"><img src="assets/pixel/shateki_emblem.png" alt="" class="px-sprite shateki-emblem-icon" />射的</button>
-            <button class="deck-open-btn" id="btn-summary-deck" type="button">⚙ 装備</button>
+            <button class="deck-open-btn" id="btn-summary-deck" type="button"><img src="assets/pixel/icons/ui_equip.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />装備</button>
             <button class="secondary-btn" id="btn-summary-title" type="button">タイトル</button>
           </div>
         </div>
@@ -654,7 +655,7 @@
 
       <div class="vs-footer">
         <button class="vs-reroll-btn" id="btn-vs-reroll" type="button">
-          <span class="vs-reroll-label">🎲 リロール</span>
+          <span class="vs-reroll-label"><img src="assets/pixel/icons/ui_reroll.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />リロール</span>
           <span class="vs-reroll-cost" id="vs-reroll-cost">-40点（残0点）</span>
         </button>
         <button class="secondary-btn" id="btn-vs-skip" type="button">⏭ スキップ (+15PT)</button>
@@ -666,7 +667,7 @@
   <div class="modal-backdrop" id="owned-modal" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-head">
-        <h2 class="modal-title">🃏 発動中のカード</h2>
+        <h2 class="modal-title px-inline-label"><img src="assets/pixel/icons/ui_cards.png" alt="" class="px-sprite px-ui-icon" />発動中のカード</h2>
         <button class="icon-btn" id="btn-close-owned" type="button">✕</button>
       </div>
       <div class="rates-list" id="owned-modal-list"></div>
@@ -682,7 +683,7 @@
   <div class="modal-backdrop" id="stats-modal" role="dialog" aria-modal="true" aria-labelledby="stats-title">
     <div class="modal-card stats-modal-card">
       <div class="modal-head">
-        <h2 class="modal-title" id="stats-title">📊 失敗傾向・タイミング統計</h2>
+        <h2 class="modal-title px-inline-label" id="stats-title"><img src="assets/pixel/icons/ui_stats.png" alt="" class="px-sprite px-ui-icon" />失敗傾向・タイミング統計</h2>
         <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
           <button class="rates-btn" id="btn-reset-stats" type="button" title="統計データをリセット">🗑 統計リセット</button>
           <button class="rates-btn rates-btn--danger" id="btn-delete-save" type="button" title="全セーブデータを完全削除">⚠️ データ削除</button>
@@ -785,11 +786,11 @@
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
 
-  <script defer src="js/data.js?v=56"></script>
-  <script defer src="js/engine.js?v=56"></script>
-  <script defer src="js/audio.js?v=56"></script>
-  <script defer src="js/effects.js?v=56"></script>
-  <script defer src="js/shateki.js?v=56"></script>
-  <script defer src="js/app.js?v=56"></script>
+  <script defer src="js/data.js?v=57"></script>
+  <script defer src="js/engine.js?v=57"></script>
+  <script defer src="js/audio.js?v=57"></script>
+  <script defer src="js/effects.js?v=57"></script>
+  <script defer src="js/shateki.js?v=57"></script>
+  <script defer src="js/app.js?v=57"></script>
 </body>
 </html>

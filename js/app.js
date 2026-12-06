@@ -88,6 +88,35 @@
     return `<img class="px-sprite ${cls}" src="assets/pixel/shateki_emblem.png" alt="" />`;
   }
 
+  function uiIconHtml(name, cls = 'px-ui-icon') {
+    return `<img class="px-sprite ${cls}" src="assets/pixel/icons/${name}.png" alt="" />`;
+  }
+
+  function curseSpriteHtml(curseOrId, cls = 'px-icon-sm') {
+    const cid = typeof curseOrId === 'string' ? curseOrId : curseOrId.id;
+    const alt = typeof curseOrId === 'string' ? '呪い' : curseOrId.name || '呪い';
+    return `<img class="px-sprite ${cls}" src="assets/pixel/curses/${cid}.png" alt="${alt}" loading="lazy" />`;
+  }
+
+  function condIconHtml(cond, cls = 'px-ui-icon') {
+    const id = typeof cond === 'string' ? cond : cond && cond.id;
+    return uiIconHtml(`cond_${id || 'calm'}`, cls);
+  }
+
+  function gimmickIconHtml(gimmickOrId, cls = 'px-ui-icon') {
+    const id = typeof gimmickOrId === 'string' ? gimmickOrId : gimmickOrId && gimmickOrId.id;
+    const map = {
+      big_point: 'gim_big_point',
+      downer_param: 'gim_downer_param',
+      one_wing: 'gim_one_wing',
+      crazy_time: 'gim_crazy_time',
+      naked: 'gim_naked',
+      precision_trial: 'gim_precision',
+      reverse_count: 'gim_countdown',
+    };
+    return uiIconHtml(map[id] || 'gim_precision', cls);
+  }
+
   function crownCapWatchSpritePath(tplId, side) {
     if (!tplId) return `assets/pixel/stopwatch_crown_${side}.png`;
     return `assets/pixel/crown_caps/${tplId}_${side}.png?v=30`;
@@ -280,7 +309,7 @@
         const cond = Engine.getRunCondition(m);
         condStrip.style.display = 'flex';
         condStrip.style.borderColor = cond.color || '#c99a4b';
-        $('title-run-cond-badge').textContent = `${cond.icon} ${cond.name}`;
+        $('title-run-cond-badge').innerHTML = `${condIconHtml(cond)}<span>${cond.name}</span>`;
         $('title-run-cond-badge').style.color = cond.color || '#fde68a';
         $('title-run-cond-desc').textContent = cond.shortDesc;
       }
@@ -459,17 +488,17 @@
       const left = Math.max(0, state.run.forcedShatekiBallsLeft || 0);
       const total = Math.max(left, state.run.forcedShatekiTotalBalls || left);
       const readyNext = left === 0 && !state.forcedShatekiInFlight;
-      $('shateki-balls-pill').textContent = left > 0 ? `🌑 一括 ${left}玉` : '✅ 発射完了';
-      $('btn-shateki-run-slots').textContent = `🃏 ${Engine.getRunUsedSlots(state.run)}/${Engine.getRunSlotCapacity(state.run)}枠`;
+      $('shateki-balls-pill').innerHTML = left > 0 ? `${uiIconHtml('ui_mode_ura', 'px-ui-icon px-ui-icon--xs')}一括 ${left}玉` : '✅ 発射完了';
+      $('btn-shateki-run-slots').innerHTML = `${uiIconHtml('ui_cards', 'px-ui-icon px-ui-icon--xs')}${Engine.getRunUsedSlots(state.run)}/${Engine.getRunSlotCapacity(state.run)}枠`;
       $('shateki-forced-status').textContent = readyNext
         ? '✅ 一括発射完了！次の裏ステージへ進もう'
         : left === 0
         ? `💥 全${total}玉 一括発射中…着弾を待っています！`
-        : `🌑 強制射的：全${total}玉を一括発射！（呪いはスリーブ無視！）`;
+        : `強制射的：全${total}玉を一括発射！（呪いはスリーブ無視！）`;
       $('btn-shateki-forced-next').style.display = readyNext ? 'inline-flex' : 'none';
     } else if (isRun) {
       $('shateki-balls-pill').textContent = `⚡ 削れる ${budget.spendable}点`;
-      $('btn-shateki-run-slots').textContent = `🃏 ${Engine.getRunUsedSlots(state.run)}/${Engine.getRunSlotCapacity(state.run)}枠`;
+      $('btn-shateki-run-slots').innerHTML = `${uiIconHtml('ui_cards', 'px-ui-icon px-ui-icon--xs')}${Engine.getRunUsedSlots(state.run)}/${Engine.getRunSlotCapacity(state.run)}枠`;
       const banner = $('shateki-run-banner');
       banner.classList.toggle('is-below-quota', !budget.isQuotaMet);
       const volleyTag = `第${budget.volleysTaken + 1}射目${budget.volleyMult > 1 ? `(×${budget.volleyMult})` : ''}`;
@@ -965,7 +994,7 @@
       if (item.kind === 'demerit' && item.curse) {
         row.className = 'shateki-reward-item is-demerit';
         row.innerHTML = `
-          <div class="sr-icon">${item.curse.icon || '💀'}</div>
+          <div class="sr-icon">${curseSpriteHtml(item.curse, 'px-icon-sm')}</div>
           <div class="sr-info">
             <div class="sr-head">
               <span class="sr-badge sr-badge--curse">呪い</span>
@@ -990,7 +1019,9 @@
             </div>
             <div class="sr-desc">${ch.stats.map(Engine.formatCharmStat).join(' / ')}</div>
           </div>
-          <button class="rates-btn sr-act-btn" type="button" ${isEq ? 'disabled' : ''}>${isEq ? '✓装着済' : '👑装着'}</button>
+          <button class="rates-btn sr-act-btn" type="button" ${isEq ? 'disabled' : ''}>${
+            isEq ? '✓装着済' : `${uiIconHtml('ui_crown_cap', 'px-ui-icon px-ui-icon--xs')}装着`
+          }</button>
         `;
         row.addEventListener('click', (e) => {
           if (e.target.closest('button')) return;
@@ -1130,14 +1161,14 @@
       if (isUraSelected) {
         deckCondEl.style.display = 'flex';
         deckCondEl.style.borderColor = '#e05263';
-        $('deck-run-cond-badge').textContent = '🌑 裏ステージ';
+        $('deck-run-cond-badge').innerHTML = `${uiIconHtml('ui_mode_ura')}<span>裏ステージ</span>`;
         $('deck-run-cond-badge').style.color = '#fda4af';
         $('deck-run-cond-desc').textContent = '毎面ランダム裏ギミック＆強制射的（ジェム・三大機構を活かそう）';
       } else {
         const cond = Engine.getRunCondition(meta);
         deckCondEl.style.display = 'flex';
         deckCondEl.style.borderColor = cond.color || '#c99a4b';
-        $('deck-run-cond-badge').textContent = `次回：${cond.icon} ${cond.name}`;
+        $('deck-run-cond-badge').innerHTML = `<span>次回：</span>${condIconHtml(cond)}<span>${cond.name}</span>`;
         $('deck-run-cond-badge').style.color = cond.color || '#fde68a';
         $('deck-run-cond-desc').textContent = cond.shortDesc;
       }
@@ -3313,7 +3344,7 @@
     comboEl.textContent = `次×${nextMult}倍`;
     comboEl.classList.toggle('is-hot', nextMult >= 4);
 
-    $('quota-tries-text').textContent = `残${triesLeft}/${triesTotal}回 (反映${scoredCnt}/${maxScored})`;
+    $('quota-tries-text').textContent = `上位 ${scoredCnt}/${maxScored}反映`;
   }
 
   function renderPlayUi(preserveLastReadout = false) {
@@ -3360,7 +3391,9 @@
     const banner = $('round-banner');
     banner.classList.toggle('is-trial', rc.isTrial || isUra);
 
-    $('round-chip').textContent = isUra ? `🌑 裏 S${rc.round}/${run.maxStages || 10}` : `STAGE ${rc.round}/${run.maxStages || 10}`;
+    $('round-chip').innerHTML = isUra
+      ? `${uiIconHtml('ui_mode_ura', 'px-ui-icon px-ui-icon--xs')}裏 S${rc.round}/${run.maxStages || 10}`
+      : `STAGE ${rc.round}/${run.maxStages || 10}`;
     const gBanner = $('gimmick-banner');
     const gTag = $('gimmick-banner-tag');
     const gDesc = $('gimmick-banner-desc');
@@ -3376,26 +3409,28 @@
       gBanner.style.display = 'flex';
       if (shattered) {
         gBanner.classList.add('is-neutralized');
-        gTag.textContent = '🔔 ネイキッド無効化！';
+        gTag.innerHTML = `${complicationSpriteHtml('minute_repeater', 'px-ui-icon px-ui-icon--xs')}ネイキッド無効化！`;
         gDesc.textContent = 'ミニッツリピーター0.44発動！全カード・ジェム・機構が復活中';
       } else {
         gBanner.classList.add('is-ura');
-        gTag.textContent = `${g.icon} ${g.name}`;
+        gTag.innerHTML = `${gimmickIconHtml(g, 'px-ui-icon px-ui-icon--xs')}${g.name}`;
         let desc = g.shortDesc || g.desc;
         if (g.id === 'crazy_time') {
           desc = Engine.isComplicationActive(run, 'tourbillon')
-            ? '速度変動（⚙トゥールビヨン75%軽減中・右上倍率表示）'
+            ? '速度変動（トゥールビヨン75%軽減中・右上倍率表示）'
             : '速度0.45〜2.15×変動（右上に現在倍率を常時表示）';
         } else if (g.id === 'one_wing') {
           const isLateBan = (run.uraOneWingSide || 'early_only') === 'early_only';
           const hasTour = Engine.isComplicationActive(run, 'tourbillon');
-          gTag.textContent = isLateBan ? '🪽 片翼の刻（遅止め禁止）' : '🪽 片翼の刻（早止め禁止）';
+          gTag.innerHTML = `${gimmickIconHtml('one_wing', 'px-ui-icon px-ui-icon--xs')}${
+            isLateBan ? '片翼の刻（遅止め禁止）' : '片翼の刻（早止め禁止）'
+          }`;
           desc = isLateBan
             ? hasTour
-              ? '目標オーバーNG（⚙トゥールビヨンで35%救済中・速度1.00×）'
+              ? '目標オーバーNG（トゥールビヨンで35%救済中・速度1.00×）'
               : '目標オーバー即ミス！手前で止めろ（速度1.00×公平）'
             : hasTour
-            ? '早止めNG（⚙トゥールビヨンで35%救済中・速度1.00×）'
+            ? '早止めNG（トゥールビヨンで35%救済中・速度1.00×）'
             : '早止め即ミス！目標以降を狙え（速度1.00×公平）';
         }
         gDesc.textContent = desc;
@@ -3409,9 +3444,10 @@
         lcd_jam: '後半45%でノイズ妨害！',
         wave_pulse: '時計速度が波状に変動！',
       };
+      const cleanLabel = String(rc.trial.label || '').replace(/^🎯\s*/, '');
       gBanner.style.display = 'flex';
       gBanner.classList.add('is-trial');
-      gTag.textContent = rc.trial.label.startsWith('🎯') ? rc.trial.label : `⚡ ${rc.trial.label}`;
+      gTag.innerHTML = `${gimmickIconHtml(rc.trial.id, 'px-ui-icon px-ui-icon--xs')}${cleanLabel}`;
       gDesc.textContent = trialDescMap[rc.trial.id] || '特殊ルールステージ！';
     } else {
       gBanner.style.display = 'none';
@@ -3419,7 +3455,7 @@
         const cond = run.runCondition;
         const tc = $('trial-chip');
         tc.style.display = 'inline-flex';
-        tc.textContent = `${cond.icon} ${cond.name}`;
+        tc.innerHTML = `${condIconHtml(cond, 'px-ui-icon px-ui-icon--xs')}<span>${cond.name}</span>`;
         tc.title = cond.shortDesc;
       }
     }
@@ -3534,11 +3570,20 @@
 
     const trig = $('btn-trigger');
     const trigLabel = $('btn-trigger-label');
+    const trigTries = $('btn-trigger-tries');
+    const triesTotal = run.stageTriesTotal || run.lives || 3;
+    const triesUsed = run.stageTriesUsed || 0;
+    const triesLeft = Math.max(0, triesTotal - triesUsed);
     trig.classList.remove('trigger-btn--start', 'trigger-btn--stop');
     if (state.phase === 'running') {
       trig.style.display = 'flex';
       trig.classList.add('trigger-btn--stop');
       trigLabel.textContent = isRoulette ? '■ ルーレット停止！' : '■ ストップ！';
+      if (trigTries) {
+        trigTries.style.display = 'inline-flex';
+        trigTries.textContent = `${Math.min(triesTotal, triesUsed + 1)}/${triesTotal}回目`;
+        trigTries.classList.remove('is-last-try');
+      }
       trig.disabled = false;
     } else if (state.phase === 'ready') {
       if (budget.isQuotaMet && budget.triesLeft <= 0) {
@@ -3549,14 +3594,20 @@
         trigLabel.textContent = isRoulette
           ? '🌀 ルーレット回転！'
           : budget.isQuotaMet
-          ? `▶ 続けて稼ぐ (残${budget.triesLeft}回)`
+          ? '▶ 続けて稼ぐ'
           : '▶ スタート';
+        if (trigTries) {
+          trigTries.style.display = 'inline-flex';
+          trigTries.textContent = `残${triesLeft}/${triesTotal}回`;
+          trigTries.classList.toggle('is-last-try', triesLeft === 1 && !budget.isQuotaMet);
+        }
         trig.disabled = false;
       }
     } else {
       trig.style.display = 'flex';
       trig.classList.add('trigger-btn--start');
       trigLabel.textContent = '…';
+      if (trigTries) trigTries.style.display = 'none';
       trig.disabled = true;
     }
 
@@ -3571,14 +3622,14 @@
     const peekBtn = $('btn-peek');
     peekBtn.style.display = peekCfg.unlocked ? 'flex' : 'none';
     if (peekCfg.unlocked) {
-      $('btn-peek-top').textContent = `🔭 チラ見 (${state.peekChargesLeft})`;
+      $('btn-peek-top').innerHTML = `<img src="assets/pixel/cards/mod_peek_unit.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />チラ見 (${state.peekChargesLeft})`;
       peekBtn.disabled = state.phase !== 'running' || state.peekChargesLeft <= 0;
     }
 
     const slowBtn = $('btn-slowmo');
     slowBtn.style.display = slowCfg.unlocked ? 'flex' : 'none';
     if (slowCfg.unlocked) {
-      $('btn-slowmo-top').textContent = `❄️ スロー (${state.slowmoChargesLeft})`;
+      $('btn-slowmo-top').innerHTML = `<img src="assets/pixel/cards/mod_slowmo_unit.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />スロー (${state.slowmoChargesLeft})`;
       slowBtn.disabled = state.phase !== 'running' || state.slowmoChargesLeft <= 0;
     }
   }
@@ -3591,7 +3642,7 @@
     const naked = Engine.isNakedActive(run);
     if (targetEl.id === 'parts-grid') {
       $('owned-count').textContent = `${Engine.getRunUsedSlots(run)}/${Engine.getRunSlotCapacity(run)}枠${
-        demeritEntries.length > 0 ? `・💀${demeritEntries.length}` : ''
+        demeritEntries.length > 0 ? `・呪い${demeritEntries.length}` : ''
       }`;
       $('btn-open-owned').style.display = entries.length + demeritEntries.length > 0 ? 'inline-block' : 'none';
       const syn = Engine.getActiveArchetypes(run);
@@ -3606,8 +3657,8 @@
     }
 
     targetEl.innerHTML = '';
-    const isMobile = window.innerWidth <= 880;
-    const maxVisible = isMobile ? 7 : 14;
+    const isScrollablePlayDock = targetEl.id === 'parts-grid';
+    const maxVisible = isScrollablePlayDock ? Infinity : window.innerWidth <= 880 ? 7 : 14;
     let shown = 0;
 
     for (const [id, lv] of demeritEntries) {
@@ -3616,9 +3667,9 @@
       if (!curse) continue;
       const chip = document.createElement('div');
       chip.className = 'part-chip is-demerit';
-      chip.innerHTML = `<span>${curse.icon}</span><span>${curse.name}</span><span class="part-lv">${lv}</span>`;
+      chip.innerHTML = `${curseSpriteHtml(curse, 'px-icon-xs')}<span>${curse.name}</span><span class="part-lv">${lv}</span>`;
       bindTooltipTrigger(chip, () => ({
-        name: `${curse.icon} 【デメリット呪い】${curse.name} (Lv.${lv})`,
+        name: `【デメリット呪い】${curse.name} (Lv.${lv})`,
         tag: naked ? 'ネイキッド中無効' : 'スリーブ無視・強制取得',
         tagColor: '#f43f5e',
         desc: `${curse.desc(lv)}${naked ? '\n※現在はネイキッド発動中のため無効化されています' : ''}`,
@@ -3696,7 +3747,7 @@
           if (!cu) return '';
           return `<div class="rate-item" style="border-color:#f43f5e;background:#250712;">
             <div class="rate-item-row">
-              <span style="font-size:20px;width:28px;text-align:center;">${cu.icon}</span>
+              <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;flex-shrink:0;">${curseSpriteHtml(cu, 'px-icon-sm')}</span>
               <div class="rate-item-left">
                 <strong style="color:#fecdd3;">${cu.name} <span style="color:#f43f5e;font-family:var(--mono);font-size:10px;">[デメリット呪い]</span></strong>
                 <span class="rate-item-sub" style="color:#fda4af;">${cu.desc(entry.lv)}</span>
@@ -5236,9 +5287,9 @@
         anSum.totalMisses > 0
           ? `早${anSum.earlyMissPct}% / 遅${anSum.lateMissPct}%`
           : 'ミス0';
-      $('summary-tendency-text').innerHTML = `📊 <strong style="color:${anSum.biasColor};">${anSum.biasLabel}</strong>（平均 ${biasSigned}・${missHint}）`;
+      $('summary-tendency-text').innerHTML = `${uiIconHtml('ui_stats', 'px-ui-icon px-ui-icon--xs')}<strong style="color:${anSum.biasColor};">${anSum.biasLabel}</strong>（平均 ${biasSigned}・${missHint}）`;
     } else {
-      $('summary-tendency-text').textContent = '📊 失敗傾向・タイミング統計を見る';
+      $('summary-tendency-text').innerHTML = `${uiIconHtml('ui_stats', 'px-ui-icon px-ui-icon--xs')}失敗傾向・タイミング統計を見る`;
     }
 
     const nextGoals = Engine.getVisibleMilestones(meta)
@@ -5419,7 +5470,7 @@
 
   // ==================== INPUT WIRING ====================
   function updateMuteButton() {
-    $('btn-mute').textContent = Audio.muted ? '🔇' : '🔊';
+    $('btn-mute').innerHTML = uiIconHtml(Audio.muted ? 'ui_sound_off' : 'ui_sound_on', 'px-ui-icon px-ui-icon--btn');
   }
 
   function bindEvents() {
