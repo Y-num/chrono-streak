@@ -1689,8 +1689,8 @@
     charms.forEach(({ charm, angleDeg }, idx) => {
       const rar = Data.RARITY[charm.rarity];
       const rad = ((angleDeg - 90) * Math.PI) / 180;
-      const leftPct = 49.8 + Math.cos(rad) * 37.5;
-      const topPct = 58.8 + Math.sin(rad) * 37.5;
+      const leftPct = 49.8 + Math.cos(rad) * 43.5;
+      const topPct = 58.8 + Math.sin(rad) * 43.5;
 
       const anchor = document.createElement('div');
       anchor.className = 'dial-charm-anchor';
@@ -1787,23 +1787,8 @@
 
   function buildDialTicks() {
     const g = $('dial-ticks');
-    if (!g) return;
-    g.innerHTML = '';
-    for (let i = 0; i < 60; i++) {
-      const deg = i * 6;
-      const major = i % 5 === 0;
-      const p1 = polarToCartesian(130, 130, major ? 100 : 103, deg);
-      const p2 = polarToCartesian(130, 130, 112, deg);
-      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-      line.setAttribute('x1', p1.x.toFixed(1));
-      line.setAttribute('y1', p1.y.toFixed(1));
-      line.setAttribute('x2', p2.x.toFixed(1));
-      line.setAttribute('y2', p2.y.toFixed(1));
-      line.setAttribute('stroke', major ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.1)');
-      line.setAttribute('stroke-width', major ? '2' : '1');
-      g.appendChild(line);
-    }
-    const halfPos = polarToCartesian(130, 130, 106, 135);
+    if (g) g.innerHTML = ''; // Pixel stopwatch bezel already has crisp hand-drawn golden tick marks!
+    const halfPos = polarToCartesian(130, 130, 114, 135);
     $('dial-half-marker').setAttribute('cx', halfPos.x.toFixed(1));
     $('dial-half-marker').setAttribute('cy', halfPos.y.toFixed(1));
   }
@@ -1865,65 +1850,36 @@
   function renderComplicationsDial() {
     const run = state.run;
     const seasonBg = $('dial-season-bg');
+    const compBar = $('watch-complications-bar');
     const calWin = $('dial-calendar-win');
     const tourCage = $('dial-tourbillon-cage');
     const repBadge = $('dial-repeater-badge');
-    const gemsLayer = $('dial-gems-layer');
     const rouletteLayer = $('dial-roulette-layer');
+    const centerReadout = $('dial-center-readout');
     if (!run || !seasonBg || !calWin || !tourCage || !rouletteLayer) return;
 
     const calOn = Engine.isComplicationActive(run, 'perpetual_calendar');
+    const tourOn = Engine.isComplicationActive(run, 'tourbillon');
+    const repOn = Engine.isComplicationActive(run, 'minute_repeater');
+
+    // Pure soft seasonal / moonphase sky backdrop inside watch glass (ZERO overlapping text boxes!)
     seasonBg.classList.remove('is-active', 'season-spring', 'season-summer', 'season-autumn', 'season-winter', 'season-moon');
     if (calOn) {
       const season = Engine.getCalendarSeason(run.round);
       seasonBg.classList.add('is-active', `season-${season.id}`);
       calWin.style.display = 'inline-flex';
-      calWin.innerHTML = `<img src="assets/pixel/complications/perpetual_calendar.png" alt="" class="px-sprite cal-emblem-sprite" /><span>${season.name} S${run.round} · #${(run.totalStopsInRun || 0) + 1}</span>`;
+      calWin.innerHTML = `<img src="assets/pixel/complications/perpetual_calendar.png" alt="" class="px-sprite watch-comp-icon" /><span>${season.name} S${run.round}·#${(run.totalStopsInRun || 0) + 1}</span>`;
     } else {
       calWin.style.display = 'none';
     }
 
-    const tourOn = Engine.isComplicationActive(run, 'tourbillon');
-    tourCage.style.display = tourOn ? 'flex' : 'none';
-
-    if (repBadge) {
-      const repOn = Engine.isComplicationActive(run, 'minute_repeater');
-      repBadge.style.display = repOn ? 'flex' : 'none';
-    }
-
-    // Mount slotted 16-bit pixel Gems right on the watch bezel rim (9 o'clock, 3 o'clock, 6 o'clock outer rim)!
-    if (gemsLayer) {
-      const gems = Array.isArray(run.gems) ? run.gems : [];
-      const naked = Engine.isNakedActive(run);
-      const positions = [
-        { left: 15.8, top: 58.8 },
-        { left: 83.8, top: 58.8 },
-        { left: 49.8, top: 92.8 },
-      ];
-      gemsLayer.innerHTML = '';
-      gems.slice(0, 3).forEach((slot, idx) => {
-        const gem = Data.GEM_MAP && Data.GEM_MAP[slot.id];
-        if (!gem) return;
-        const pos = positions[idx] || positions[0];
-        const sock = document.createElement('button');
-        sock.type = 'button';
-        sock.className = `dial-gem-socket${slot.used ? ' is-used' : naked ? ' is-blocked' : ''}`;
-        sock.style.left = `${pos.left}%`;
-        sock.style.top = `${pos.top}%`;
-        if (!slot.used && !naked) sock.style.borderColor = gem.color;
-        sock.disabled = slot.used || state.phase !== 'ready';
-        sock.title = `${gem.name}：${gem.desc}`;
-        sock.innerHTML = gemSpriteHtml(gem, 'gem-sprite-sm');
-        sock.addEventListener('click', (e) => {
-          e.stopPropagation();
-          handleActivateGem(idx);
-        });
-        gemsLayer.appendChild(sock);
-      });
-    }
+    tourCage.style.display = tourOn ? 'inline-flex' : 'none';
+    if (repBadge) repBadge.style.display = repOn ? 'inline-flex' : 'none';
+    if (compBar) compBar.style.display = calOn || tourOn || repOn ? 'flex' : 'none';
 
     const rouletteOn = Boolean(run.stageAntiGravityActive && !Engine.isNakedActive(run));
     rouletteLayer.style.display = rouletteOn ? 'block' : 'none';
+    if (centerReadout) centerReadout.style.display = rouletteOn ? 'none' : 'flex';
     if (rouletteOn) {
       buildRouletteSvg();
       $('dial-roulette-wheel').style.transform = `rotate(${state.rouletteAngle.toFixed(1)}deg)`;
@@ -1956,13 +1912,6 @@
       btn.addEventListener('click', () => handleActivateGem(idx));
       bar.appendChild(btn);
     });
-    const dialSocks = $('dial-gems-layer');
-    if (dialSocks) {
-      dialSocks.querySelectorAll('.dial-gem-socket').forEach((s, i) => {
-        const sl = gems[i];
-        s.disabled = !sl || sl.used || state.phase !== 'ready';
-      });
-    }
   }
 
   function handleActivateGem(idx) {
@@ -2018,16 +1967,16 @@
     const lateDeg = Math.min(84, (win.late / target) * 270);
     const perfDeg = Math.min(earlyDeg, lateDeg, (0.04 / target) * 270);
 
-    const hasHand = Engine.hasPart(state.run, 'mod_analog_hand');
-    const hasBezelMod =
-      Engine.hasPart(state.run, 'ast_wide_bezel') || Engine.hasPart(state.run, 'ast_early_pad');
+    const hasHand =
+      Engine.hasPart(state.run, 'mod_analog_hand') ||
+      (!Engine.isNakedActive(state.run) && (state.run.stageTimeStoneActive || state.run.repeaterNextHand));
     const safeArc = $('dial-safe-arc');
     const perfArc = $('dial-perfect-arc');
-    safeArc.setAttribute('d', describeArc(130, 130, 106, 270 - earlyDeg, 270 + lateDeg));
-    perfArc.setAttribute('d', describeArc(130, 130, 106, 270 - perfDeg, 270 + perfDeg));
-    safeArc.style.opacity = hasHand ? '1' : hasBezelMod ? '0.78' : '0.32';
-    perfArc.style.opacity = hasHand ? '1' : hasBezelMod ? '0.68' : '0.32';
-    $('dial-half-marker').style.opacity = Engine.hasPart(state.run, 'mod_half_flash') ? '1' : '0.18';
+    safeArc.setAttribute('d', describeArc(130, 130, 114, 270 - earlyDeg, 270 + lateDeg));
+    perfArc.setAttribute('d', describeArc(130, 130, 114, 270 - perfDeg, 270 + perfDeg));
+    safeArc.style.opacity = hasHand ? '0.92' : '0';
+    perfArc.style.opacity = hasHand ? '0.95' : '0';
+    $('dial-half-marker').style.opacity = Engine.hasPart(state.run, 'mod_half_flash') ? '0.9' : '0';
 
     const halfSpan = 0.65;
     const leftPct = Math.max(0, 50 - (win.early / halfSpan) * 50);
@@ -2072,10 +2021,9 @@
     if (revealOverride) {
       subEl.classList.remove('is-running-dots');
       digitsEl.textContent = Engine.formatTime(elapsed);
-      handEl.style.opacity = '1';
-      sweepEl.style.opacity = '1';
-      setPixelHandTransform(handEl, angle);
-      sweepEl.setAttribute('d', describeArc(130, 130, 106, 0, angle));
+      handEl.style.opacity = '0';
+      sweepEl.style.opacity = '0.78';
+      sweepEl.setAttribute('d', describeArc(130, 130, 114, 0, angle));
       sweepEl.setAttribute('stroke', '#ffb800');
       modeTag.textContent = '';
       return;
@@ -2101,15 +2049,28 @@
         Engine.hasPart(run, 'mod_whole_sec') ||
         Engine.hasPart(run, 'mod_first_second');
 
+      const calOn = Engine.isComplicationActive(run, 'perpetual_calendar');
       if (!hasAnyLcd) {
         digitsEl.textContent = '--.--';
         digitsEl.classList.add('is-hidden');
-        modeTag.textContent = '非表示';
-        modeTag.style.color = '#6e7fa0';
+        if (calOn) {
+          const season = Engine.getCalendarSeason(run.round);
+          modeTag.textContent = `${season.icon}S${run.round}·#${(run.totalStopsInRun || 0) + 1}`;
+          modeTag.style.color = '#fef08a';
+        } else {
+          modeTag.textContent = '非表示';
+          modeTag.style.color = '#7c92be';
+        }
       } else {
         digitsEl.textContent = rc.countdown ? Engine.formatTime(rc.target) : '00.00';
-        modeTag.textContent = rc.countdown ? '逆算' : '';
-        modeTag.style.color = '#94a3b8';
+        if (calOn) {
+          const season = Engine.getCalendarSeason(run.round);
+          modeTag.textContent = `${season.icon}S${run.round}·#${(run.totalStopsInRun || 0) + 1}`;
+          modeTag.style.color = '#fef08a';
+        } else {
+          modeTag.textContent = rc.countdown ? '逆算' : '';
+          modeTag.style.color = '#94a3b8';
+        }
       }
       setPixelHandTransform(handEl, 0);
       sweepEl.setAttribute('d', '');
@@ -2128,20 +2089,18 @@
 
     if (display.showHand) {
       handEl.style.opacity = '1';
-      sweepEl.style.opacity = '1';
+      sweepEl.style.opacity = '0.9';
       setPixelHandTransform(handEl, angle);
-      sweepEl.setAttribute('d', describeArc(130, 130, 106, 0, angle));
+      sweepEl.setAttribute('d', describeArc(130, 130, 114, 0, angle));
     } else if (display.visibility === 'full' || display.visibility === 'tenth') {
-      handEl.style.opacity = '0.92';
-      sweepEl.style.opacity = '0.65';
-      setPixelHandTransform(handEl, angle);
-      sweepEl.setAttribute('d', describeArc(130, 130, 106, 0, angle));
+      handEl.style.opacity = '0';
+      sweepEl.style.opacity = '0.55';
+      sweepEl.setAttribute('d', describeArc(130, 130, 114, 0, angle));
     } else if (display.visibility === 'whole') {
       const steppedAngle = Math.min(355, Math.max(0, (Math.floor(elapsed) / rc.target) * 270));
-      handEl.style.opacity = '0.88';
-      sweepEl.style.opacity = '0.45';
-      setPixelHandTransform(handEl, steppedAngle);
-      sweepEl.setAttribute('d', describeArc(130, 130, 106, 0, steppedAngle));
+      handEl.style.opacity = '0';
+      sweepEl.style.opacity = '0.42';
+      sweepEl.setAttribute('d', describeArc(130, 130, 114, 0, steppedAngle));
     } else {
       handEl.style.opacity = '0';
       sweepEl.style.opacity = '0';
@@ -3748,14 +3707,11 @@
       const dt = Math.min(0.05, Math.max(0, (now - state.lastFrameTs) / 1000));
       state.lastFrameTs = now;
 
-      // 🌀 Anti-Gravity Stone: dial turns into a live spinning roulette wheel!
+      // 🌀 Anti-Gravity Stone: dial turns into a live spinning roulette wheel (no overlapping text!)
       if (state.run && state.run.stageAntiGravityActive && !Engine.isNakedActive(state.run)) {
         state.rouletteAngle = (state.rouletteAngle + dt * 540) % 360;
         const wheel = $('dial-roulette-wheel');
         if (wheel) wheel.style.transform = `rotate(${state.rouletteAngle.toFixed(1)}deg)`;
-        $('dial-digits').textContent = 'SPIN!';
-        $('dial-mode-tag').textContent = '🌀 ルーレット';
-        $('dial-mode-tag').style.color = '#38bdf8';
         state.rafId = requestAnimationFrame(loop);
         return;
       }

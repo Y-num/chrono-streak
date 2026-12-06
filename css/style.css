@@ -5646,145 +5646,56 @@ button {
     radial-gradient(circle, rgba(30, 27, 75, 0.78) 0%, rgba(15, 23, 42, 0.52) 72%, transparent 100%);
 }
 
-.dial-calendar-win {
-  position: absolute;
-  left: 49.8%;
-  top: 40.6%;
-  transform: translate(-50%, -50%);
-  z-index: 4;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-family: var(--mono);
-  font-size: 8.5px;
-  font-weight: 700;
-  padding: 2px 6px 2px 3px;
-  background: rgba(9, 13, 24, 0.88);
-  border: 1px solid rgba(253, 224, 71, 0.65);
-  color: #fef08a;
-  white-space: nowrap;
-  pointer-events: none;
-  text-shadow: 0 1px 0 #05070d;
-}
-
-.cal-emblem-sprite {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  filter: drop-shadow(0 0 3px rgba(253, 224, 71, 0.55));
-}
-
-/* Minute Repeater Gong Badge on Dial (top bezel interior; chimes on 0.11/0.22/0.33/0.44!) */
-.dial-repeater-badge {
-  position: absolute;
-  left: 33.5%;
-  top: 73.5%;
-  transform: translate(-50%, -50%);
-  width: 24px;
-  height: 24px;
-  z-index: 4;
-  pointer-events: none;
+/* Dedicated Watch Complications Strip (Cleanly OUTSIDE the watch — ZERO overlap on dial!) */
+.watch-complications-bar {
   display: flex;
   align-items: center;
   justify-content: center;
-  opacity: 0.9;
-  transition: transform 0.16s ease, filter 0.16s ease;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  flex-shrink: 0;
 }
 
-.dial-repeater-sprite {
-  width: 24px;
-  height: 24px;
-  filter: drop-shadow(0 1px 0 #05070d) drop-shadow(0 0 4px rgba(251, 191, 36, 0.45));
+.watch-comp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px 2px 4px;
+  background: linear-gradient(180deg, #1a285f 0%, #0c1436 100%);
+  border: 2px solid rgba(253, 224, 71, 0.72);
+  box-shadow: 0 0 0 1px #050712, 0 2px 0 #050712;
+  color: #fef08a;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
 }
 
-.dial-repeater-badge.is-chime {
+.watch-comp-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  display: block;
+}
+
+.watch-comp-pill.is-chime {
   animation: repeaterChime 0.55s ease-out;
 }
 
 @keyframes repeaterChime {
-  0%   { transform: translate(-50%, -50%) scale(1); filter: brightness(1); }
-  25%  { transform: translate(-50%, -50%) scale(1.48) rotate(-8deg); filter: brightness(1.75) drop-shadow(0 0 12px #fde047); }
-  55%  { transform: translate(-50%, -50%) scale(1.32) rotate(7deg); filter: brightness(1.45) drop-shadow(0 0 8px #ffb800); }
-  100% { transform: translate(-50%, -50%) scale(1) rotate(0deg); filter: brightness(1); }
-}
-
-/* Tourbillon Rotating Mechanical Cage (6 o'clock — real 16-bit pixel art!) */
-.dial-tourbillon-cage {
-  position: absolute;
-  left: 49.8%;
-  top: 75.5%;
-  transform: translate(-50%, -50%);
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(12, 16, 28, 0.82) 55%, transparent 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 4;
-  pointer-events: none;
+  0%   { transform: scale(1); filter: brightness(1); }
+  25%  { transform: scale(1.18); filter: brightness(1.75) drop-shadow(0 0 10px #fde047); border-color: #ffffff; }
+  60%  { transform: scale(1.08); filter: brightness(1.35); }
+  100% { transform: scale(1); filter: brightness(1); }
 }
 
 .tourbillon-wheel {
-  width: 32px;
-  height: 32px;
-  display: block;
-  filter: drop-shadow(0 1px 0 #05070d) drop-shadow(0 0 6px rgba(251, 191, 36, 0.5));
   animation: tourbillonSpin 3.6s linear infinite;
 }
 
-.dial-frame.is-running .tourbillon-wheel {
+.chrono-panel:has(.dial-frame.is-running) .tourbillon-wheel {
   animation-duration: 1.15s;
-}
-
-/* Mounted Pixel-Art Gems Socketed onto Watch Bezel Rim */
-.dial-gems-layer {
-  position: absolute;
-  inset: 0;
-  z-index: 7;
-  pointer-events: none;
-}
-
-.dial-gem-socket {
-  position: absolute;
-  width: 26px;
-  height: 26px;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  border: 2px solid #c084fc;
-  background: radial-gradient(circle, rgba(28, 16, 48, 0.94) 0%, rgba(9, 11, 16, 0.96) 100%);
-  box-shadow: 0 2px 0 #05070d, 0 0 8px rgba(192, 132, 252, 0.55);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  pointer-events: auto;
-  cursor: pointer;
-  transition: transform 0.12s ease, opacity 0.18s ease, filter 0.18s ease;
-}
-
-.dial-gem-socket:hover:not(:disabled) {
-  transform: translate(-50%, -50%) scale(1.16);
-}
-
-.dial-gem-socket img {
-  width: 20px;
-  height: 20px;
-  display: block;
-}
-
-.dial-gem-socket.is-used {
-  opacity: 0.28;
-  filter: grayscale(1);
-  border-color: #475569;
-  box-shadow: none;
-  cursor: default;
-}
-
-.dial-gem-socket.is-blocked {
-  opacity: 0.35;
-  filter: grayscale(0.85);
-  border-color: #f43f5e;
 }
 
 @keyframes tourbillonSpin {
@@ -6271,24 +6182,104 @@ body::after {
   font-size: 12px;
 }
 
+/* Auto-fitting Container-Query Slot for the Stopwatch: ZERO vertical/horizontal overlap EVER! */
+.dial-arena {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  overflow: hidden;
+}
+
+.dial-stage-slot {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+  padding: 4px 0;
+}
+
+.dial-frame {
+  width: min(92cqw, 92cqh, 248px) !important;
+  height: min(92cqw, 92cqh, 248px) !important;
+  container-type: size;
+}
+
+.dial-svg {
+  width: 48% !important;
+  height: 48% !important;
+}
+
+.dial-season-bg {
+  width: 47% !important;
+  height: 47% !important;
+}
+
+.dial-roulette-layer {
+  width: 48% !important;
+  height: 48% !important;
+}
+
+.dial-pixel-hand {
+  width: 46% !important;
+  height: 46% !important;
+}
+
+.dial-beat-ring {
+  width: 47% !important;
+  height: 47% !important;
+}
+
+/* Right-crown OK-zone scan reveals clean arcs momentarily on demand */
+.dial-frame.is-zone-scan #dial-safe-arc,
+.dial-frame.is-zone-scan #dial-perfect-arc {
+  opacity: 0.95 !important;
+  filter: drop-shadow(0 0 8px rgba(0, 230, 138, 0.95)) brightness(1.3);
+}
+
+.dial-center-readout {
+  top: 58.8% !important;
+  width: 44% !important;
+  height: 42% !important;
+  gap: 2px !important;
+}
+
 .dial-digits {
   font-family: var(--mono) !important;
-  font-size: clamp(20px, 3.6dvh, 30px) !important;
-  letter-spacing: 0.04em !important;
+  font-size: clamp(10px, 6.8cqw, 17px) !important;
+  line-height: 1.15 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  letter-spacing: 0.01em !important;
   text-shadow: 2px 2px 0 #04060e, -1px -1px 0 #04060e, 1px -1px 0 #04060e, -1px 1px 0 #04060e !important;
 }
 
 .dial-mode-tag {
   font-family: var(--sans);
-  font-size: 10px;
-  letter-spacing: 0.08em;
+  font-size: clamp(7.5px, 4.1cqw, 10px) !important;
+  height: auto !important;
+  line-height: 1.15 !important;
+  letter-spacing: 0.03em;
   text-shadow: 1px 1px 0 #04060e;
 }
 
 .dial-subreadout {
   font-family: var(--mono);
-  font-size: 10px !important;
-  text-shadow: 2px 2px 0 #04060e;
+  font-size: clamp(7px, 3.6cqw, 9px) !important;
+  min-height: 10px !important;
+  text-shadow: 1px 1px 0 #04060e;
+}
+
+.dial-charm-sprite {
+  width: clamp(18px, 11cqw, 26px) !important;
+  height: clamp(18px, 11cqw, 26px) !important;
 }
 
 .round-chip {
@@ -6488,8 +6479,13 @@ body::after {
   .brand-title {
     font-size: 8.5px !important;
   }
-  .dial-digits {
-    font-size: clamp(18px, 3.3dvh, 25px) !important;
+  .watch-comp-pill {
+    font-size: 9px;
+    padding: 1px 5px 1px 3px;
+  }
+  .watch-comp-icon {
+    width: 15px;
+    height: 15px;
   }
   .target-above-trigger .target-time {
     font-size: 14px !important;
@@ -6505,9 +6501,5 @@ body::after {
   .gimmick-banner-desc {
     font-size: 9.5px;
     line-height: 1.25;
-  }
-  .dial-frame {
-    width: clamp(174px, 29.5dvh, 236px) !important;
-    height: clamp(174px, 29.5dvh, 236px) !important;
   }
 }
