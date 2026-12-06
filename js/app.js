@@ -298,12 +298,20 @@
 
     const shatekiBtn = $('btn-open-shateki');
     const canShootOrBuy =
+      Boolean(m.freeTitleRefresh) ||
       (m.balls || 0) > 0 ||
       (m.freeTickets || 0) > 0 ||
       (m.points || 0) >= Data.SHATEKI_CONFIG.ballSingleCost;
     shatekiBtn.classList.toggle('is-ready', canShootOrBuy);
-    $('title-shateki-meta').textContent =
-      (m.balls || 0) > 0 ? `${m.balls}玉` : m.freeTickets > 0 ? `券×${m.freeTickets}` : `${m.points}PT`;
+    $('title-shateki-meta').textContent = m.freeTitleRefresh
+      ? (m.balls || 0) > 0
+        ? `🔄無料·${m.balls}玉`
+        : '🔄無料入替'
+      : (m.balls || 0) > 0
+      ? `${m.balls}玉`
+      : m.freeTickets > 0
+      ? `券×${m.freeTickets}`
+      : `${m.points}PT`;
 
     $('title-deck-meta').textContent = `${totalStock + m.charmBox.length}`;
 
@@ -523,9 +531,16 @@
 
     if (!isForced) {
       const metaRefreshCost = Engine.getMetaRefreshShelfCost(m);
-      const canRefresh = isRun ? budget.spendable >= budget.refreshCost : (m.points || 0) >= metaRefreshCost;
-      $('shateki-refresh-price').textContent = isRun ? `${budget.refreshCost}点` : `${metaRefreshCost}PT`;
-      $('btn-refresh-shelves').disabled = !canRefresh;
+      const isFreeTitleRefresh = !isRun && Boolean(m.freeTitleRefresh);
+      const canRefresh = isRun ? budget.spendable >= budget.refreshCost : isFreeTitleRefresh || (m.points || 0) >= metaRefreshCost;
+      const refreshBtn = $('btn-refresh-shelves');
+      $('shateki-refresh-price').textContent = isRun
+        ? `${budget.refreshCost}点`
+        : isFreeTitleRefresh
+        ? '無料!'
+        : `${metaRefreshCost}PT`;
+      refreshBtn.classList.toggle('is-free-refresh', isFreeTitleRefresh);
+      refreshBtn.disabled = !canRefresh;
     }
 
     // Show prize bar ONLY after hitting something so booth has maximum height & zero idle clutter!
@@ -589,7 +604,13 @@
       prizeBar.style.display = 'flex';
       const ch = last.charm;
       const rar = Data.RARITY[ch.rarity];
-      const statsText = ch.stats.map(Engine.formatCharmStat).join('・');
+      const statsText = ch.stats
+        .map((st) =>
+          st.type === 'cooldownReduce'
+            ? `<strong style="color:#f0abfc;">★超レア:${Engine.formatCharmStat(st)}</strong>`
+            : Engine.formatCharmStat(st)
+        )
+        .join('・');
       const isEquipped = m.equippedCharms.some((e) => e.uid === ch.uid);
       const canEquip = !isEquipped && m.equippedCharms.length < Engine.getMaxEquippedCharms(m);
 
@@ -603,6 +624,8 @@
       const rar = Data.RARITY[p.rarity];
       const stockCnt = Engine.getStockCount(m, p.id);
       const eqCnt = Engine.getEquippedCountInDeck(m, p.id);
+      const cd = Engine.getCardCooldownRemaining(m, p.id);
+      const hasEmptyGG = Engine.hasEmptyGoldGuardSlot(m);
       const cost = Engine.getCardSlotCost(p);
       const usedCost = Engine.getUsedStarterSlotCost(m);
       const baseCap = cfg.baseStarterSlots || 3;
@@ -612,13 +635,20 @@
         p.rarity === 'UR'
           ? usedCost === 0 && (m.equippedCharms || []).length < maxCharms
           : !hasUr && usedCost + cost <= baseCap;
-      const canEquip = stockCnt > eqCnt && eqCnt < p.maxLv && fitsStarter;
+      const blockedByCd = cd > 0 && !hasEmptyGG;
+      const canEquip = !blockedByCd && stockCnt > eqCnt && eqCnt < p.maxLv && fitsStarter;
 
-      prizeEl.innerHTML = `${cardSpriteHtml(p, 'px-icon-xs')} <strong style="color:${rar.color};">[${rar.label}·${cost}枠] ${p.name}</strong> <span class="stock-badge">×${stockCnt}</span>`;
-      equipBtn.disabled = eqCnt > 0 && !canEquip;
-      equipBtn.classList.toggle('is-done', eqCnt > 0 && !canEquip);
-      equipBtn.textContent = canEquip
-        ? `🎒 セット(${cost}枠)`
+      prizeEl.innerHTML = `${cardSpriteHtml(p, 'px-icon-xs')} <strong style="color:${rar.color};">[${rar.label}·${cost}枠] ${p.name}</strong> <span class="stock-badge">×${stockCnt}</span>${
+        cd > 0 ? ` <span class="stock-badge" style="color:#93c5fd;border-color:#60a5fa;">⏳${cd}戦</span>` : ''
+      }`;
+      equipBtn.disabled = blockedByCd || (eqCnt > 0 && !canEquip);
+      equipBtn.classList.toggle('is-done', blockedByCd || (eqCnt > 0 && !canEquip));
+      equipBtn.textContent = blockedByCd
+        ? `⏳ 休憩(${cd}戦)`
+        : canEquip
+        ? cd > 0
+          ? '👑 金ガードへ'
+          : `🎒 セット(${cost}枠)`
         : eqCnt > 0
         ? '✓ セット済'
         : p.rarity === 'UR' && (m.equippedCharms || []).length >= maxCharms
@@ -673,16 +703,18 @@
       showToast(`🔄 棚を入れ替え！（スコア -${res.costPaid}点 → ${res.stageScore}点）`);
       return;
     }
-    const cost = Engine.getMetaRefreshShelfCost(state.meta);
-    if ((state.meta.points || 0) < cost) {
-      showToast(`PT不足（${cost}PT）`);
+    const res = Engine.refreshMetaShatekiShelf(state.meta);
+    if (!res.ok) {
+      showToast(`PT不足（${res.cost}PT）`);
       return;
     }
-    state.meta.points -= cost;
     Audio.playUiClick();
     saveMeta();
     Shateki.refreshShelves(state.meta);
     renderShatekiUi();
+    if (res.free) {
+      showToast('🔄 プレイ特典で棚を無料入替しました！');
+    }
   }
 
   function handleShatekiFireShot(count) {
@@ -954,7 +986,13 @@
               <span class="sr-badge" style="background:${rar.color};color:#090604;">${rar.label}</span>
               <strong class="sr-name">${ch.name}</strong>
             </div>
-            <div class="sr-desc">${ch.stats.map(Engine.formatCharmStat).join(' / ')}</div>
+            <div class="sr-desc">${ch.stats
+              .map((st) =>
+                st.type === 'cooldownReduce'
+                  ? `<strong style="color:#f0abfc;">★超レア:${Engine.formatCharmStat(st)}</strong>`
+                  : Engine.formatCharmStat(st)
+              )
+              .join(' / ')}</div>
           </div>
           <button class="rates-btn sr-act-btn" type="button" ${isEq ? 'disabled' : ''}>${isEq ? '✓装着済' : '👑装着'}</button>
         `;
@@ -1271,6 +1309,8 @@
     const unlockedSleeves = Engine.getUnlockedSleeveCounts(meta);
     const usedSleeves = Engine.getUsedSleeveCounts(meta);
     const hasAnySleeve = unlockedSleeves.guard + unlockedSleeves.gold + unlockedSleeves.gold_guard > 0;
+    const charmBonus = Engine.computeEquippedCharmBonuses(meta);
+    const hasEmptyGG = Engine.hasEmptyGoldGuardSlot(meta);
 
     $('slot-count-badge').textContent = `${usedCost}/${slotLimit}枠${usingUrCharm ? '(👑-1)' : ''}`;
 
@@ -1279,6 +1319,11 @@
       <span class="sleeve-pill sleeve-pill--guard is-interactive${unlockedSleeves.guard > 0 ? ' is-unlocked' : ''}" data-sleeve-info="guard" role="button" tabindex="0">🛡${usedSleeves.guard}/${unlockedSleeves.guard}</span>
       <span class="sleeve-pill sleeve-pill--gold is-interactive${unlockedSleeves.gold > 0 ? ' is-unlocked' : ''}" data-sleeve-info="gold" role="button" tabindex="0">✨${usedSleeves.gold}/${unlockedSleeves.gold}</span>
       <span class="sleeve-pill sleeve-pill--gold_guard is-interactive${unlockedSleeves.gold_guard > 0 ? ' is-unlocked' : ''}" data-sleeve-info="gold_guard" role="button" tabindex="0">👑${usedSleeves.gold_guard}/${unlockedSleeves.gold_guard}</span>
+      ${
+        charmBonus.cooldownReduce > 0
+          ? `<span class="sleeve-pill sleeve-pill--ct is-unlocked" title="装着中のリューズキャップ効果で全カードの出撃後クールタイム短縮！">⏳CT-${charmBonus.cooldownReduce}戦</span>`
+          : ''
+      }
     `;
     sleeveInvEl.querySelectorAll('[data-sleeve-info]').forEach((el) => {
       const key = el.dataset.sleeveInfo;
@@ -1287,7 +1332,7 @@
       const unlockHintMap = {
         guard: '3・6・9連続クリアで最大3枠解放',
         gold: '4・8連続クリアで最大2枠解放',
-        gold_guard: '10連続クリアで1枠解放',
+        gold_guard: '裏STAGE 10制覇で1枠解放',
       };
       bindTooltipTrigger(el, () => ({
         name: `${sd.icon} ${sd.name}`,
@@ -1318,6 +1363,14 @@
 
       const sleeveLabel = sleeveDef ? sleeveDef.shortName : hasAnySleeve ? '+スリーブ' : 'スリーブ';
       const cost = part ? Engine.getCardSlotCost(part) : 0;
+      const slotEffCd = part ? Engine.getEffectiveCardCooldown(meta, part, sleeveKey) : 0;
+      const slotCdTag = part
+        ? sleeveDef && sleeveDef.ignoresCooldown
+          ? '連投OK'
+          : slotEffCd === 0
+          ? 'CT0'
+          : `CT${slotEffCd}`
+        : '';
       const emptyLabel = usingUrCharm
         ? 'URで満枠(👑-1)'
         : usedCost >= baseCap
@@ -1334,7 +1387,7 @@
                 ${cardSpriteHtml(part, 'px-icon-sm')}
                 <div style="min-width:0;">
                   <div class="slot-card-name">${part.name}</div>
-                  <div class="slot-card-sub">${cost}枠${part.rarity === 'UR' ? '·👑-1' : ''} ${sleeveDef ? sleeveDef.badge : `×${Engine.getStockCount(meta, part.id)}`}</div>
+                  <div class="slot-card-sub">${cost}枠${part.rarity === 'UR' ? '·👑-1' : ''} ${sleeveDef ? sleeveDef.badge : `×${Engine.getStockCount(meta, part.id)}`} · ${slotCdTag}</div>
                 </div>
               </div>`
             : `<div class="slot-card-name" style="color:var(--text-muted);">${emptyLabel}</div>`
@@ -1401,6 +1454,11 @@
       const sa = Engine.getStockCount(meta, a.id);
       const sb = Engine.getStockCount(meta, b.id);
       if ((sb > 0 ? 1 : 0) !== (sa > 0 ? 1 : 0)) return (sb > 0 ? 1 : 0) - (sa > 0 ? 1 : 0);
+      if (sa > 0 && sb > 0) {
+        const ca = Engine.getCardCooldownRemaining(meta, a.id) > 0 ? 1 : 0;
+        const cb = Engine.getCardCooldownRemaining(meta, b.id) > 0 ? 1 : 0;
+        if (ca !== cb) return ca - cb;
+      }
       const ua = meta.unlockedParts.includes(a.id) ? 1 : 0;
       const ub = meta.unlockedParts.includes(b.id) ? 1 : 0;
       if (ub !== ua) return ub - ua;
@@ -1431,12 +1489,13 @@
       const stockCnt = Engine.getStockCount(meta, p.id);
       const equippedCnt = Engine.getEquippedCountInDeck(meta, p.id);
       const availToAdd = stockCnt - equippedCnt;
+      const cd = Engine.getCardCooldownRemaining(meta, p.id);
       const rar = Data.RARITY[p.rarity];
       const arch = Data.ARCHETYPES[p.archetype] || Data.ARCHETYPES.early;
 
       const card = document.createElement('div');
       card.className = `deck-card mtg-card mtg-card--${arch.colorKey} mtg-rar--${p.rarity}${
-        !unlocked ? ' is-locked' : stockCnt > 0 ? ' is-in-deck' : ' is-excluded'
+        !unlocked ? ' is-locked' : cd > 0 && stockCnt > 0 ? ' is-cooldown' : stockCnt > 0 ? ' is-in-deck' : ' is-excluded'
       }`;
 
       const cost = Engine.getCardSlotCost(p);
@@ -1470,15 +1529,20 @@
           p.rarity === 'UR'
             ? usedCost === 0 && (meta.equippedCharms || []).length < maxCharms
             : !usingUrCharm && usedCost + cost <= baseCap;
-        const canEquip = availToAdd > 0 && equippedCnt < p.maxLv && fitsStarter;
-        const btnDisabled = stockCnt === 0 || (availToAdd <= 0 && equippedCnt > 0) || equippedCnt >= p.maxLv;
+        const blockedByCd = cd > 0 && !hasEmptyGG;
+        const canEquip = !blockedByCd && availToAdd > 0 && equippedCnt < p.maxLv && fitsStarter;
+        const btnDisabled = stockCnt === 0 || blockedByCd || (availToAdd <= 0 && equippedCnt > 0) || equippedCnt >= p.maxLv;
         const btnText =
           stockCnt === 0
             ? '射的で入手'
             : equippedCnt > 0 && availToAdd <= 0
             ? `✓ セット(${equippedCnt})`
+            : blockedByCd
+            ? `⏳ あと${cd}戦`
             : canEquip
-            ? `＋ セット(${cost}枠)`
+            ? cd > 0
+              ? '👑 金ガードへ'
+              : `＋ セット(${cost}枠)`
             : p.rarity === 'UR' && (meta.equippedCharms || []).length >= maxCharms
             ? '👑1枠空け'
             : `枠不足(${cost}枠)`;
@@ -1490,6 +1554,7 @@
           </div>
           <div class="mtg-art">
             ${cardSpriteHtml(p, 'px-icon-md')}
+            ${cd > 0 ? `<span class="mtg-cd-corner">⏳ あと${cd}戦</span>` : ''}
             <span class="mtg-stock-corner${stockCnt === 0 ? ' is-zero' : ''}">×${stockCnt}</span>
           </div>
           <div class="mtg-type-line"><span>${p.typeLine}</span></div>
@@ -1501,9 +1566,9 @@
             <span class="mtg-scroll-hint" aria-hidden="true">↕ スライド</span>
           </div>
           <div class="mtg-footer">
-            <button class="dc-btn${equippedCnt > 0 ? ' is-equipped' : canEquip ? ' is-on' : ''}" data-act="equip" type="button" ${
-              btnDisabled ? 'disabled' : ''
-            }>${btnText}</button>
+            <button class="dc-btn${
+              equippedCnt > 0 ? ' is-equipped' : blockedByCd ? ' is-cooldown-btn' : canEquip ? ' is-on' : ''
+            }" data-act="equip" type="button" ${btnDisabled ? 'disabled' : ''}>${btnText}</button>
             <span class="mtg-pt-box">${p.statBadge(1)}</span>
           </div>
         `;
@@ -1531,7 +1596,9 @@
             }
             Audio.playCoin();
             saveMeta();
-            if (res.usedUrCharmSlot) {
+            if (res.bypassedCooldownWithGoldGuard) {
+              showToast(`👑 ${p.name} を金ガード枠にセット！（クールタイム無視）`);
+            } else if (res.usedUrCharmSlot) {
               showToast(`🎒 ${p.name} セット！（👑キャップ枠を1枠使用）`);
             }
             renderBoxScreen();
@@ -1650,6 +1717,7 @@
     if (cb.shatekiBallChance > 0) parts.push(`玉+${cb.shatekiBallChance}%`);
     if (cb.startRewind > 0) parts.push(`水色♥+${cb.startRewind}`);
     if (cb.startLife > 0) parts.push(`♥+${cb.startLife}`);
+    if (cb.cooldownReduce > 0) parts.push(`⏳CT-${cb.cooldownReduce}戦`);
     $('charm-bonus-summary').textContent = parts.length > 0 ? `合計：${parts.join(' / ')}` : 'リューズキャップ未装着';
 
     // Sync Charm Synthesis UI state
@@ -1754,8 +1822,11 @@
         <div class="charm-stat-list">
           ${ch.stats
             .map((st) => {
+              const ultra = st.type === 'cooldownReduce';
               const rare = st.type === 'startLife' || st.type === 'startRewind';
-              return `<div class="charm-stat-chip${rare ? ' charm-stat-chip--rare' : ''}">${Engine.formatCharmStat(st)}</div>`;
+              return `<div class="charm-stat-chip${
+                ultra ? ' charm-stat-chip--ultrarare' : rare ? ' charm-stat-chip--rare' : ''
+              }">${ultra ? '★' : ''}${Engine.formatCharmStat(st)}</div>`;
             })
             .join('')}
         </div>
@@ -3640,6 +3711,10 @@
     const isGold = Boolean(opts.isGold);
     const stockCnt = Engine.getStockCount(meta, part.id);
     const cost = Engine.getCardSlotCost(part);
+    const cd = Engine.getCardCooldownRemaining(meta, part.id);
+    const baseCd = Engine.getCardBaseCooldown(part);
+    const effCd = Engine.getEffectiveCardCooldown(meta, part, opts.sleeveDef ? opts.sleeveDef.id : null);
+    const hasEmptyGG = Engine.hasEmptyGoldGuardSlot(meta);
     const equippedCnt = Engine.getEquippedCountInDeck(meta, part.id);
     const usedCost = Engine.getUsedStarterSlotCost(meta);
     const baseCap = Data.SHATEKI_CONFIG.baseStarterSlots || 3;
@@ -3650,12 +3725,25 @@
         ? usedCost === 0 && (meta.equippedCharms || []).length < maxCharms
         : !usingUrCharm && usedCost + cost <= baseCap;
 
-    let cornerBadge = `在庫 ×${stockCnt}・${cost}枠`;
+    let cornerBadge = cd > 0 ? `⏳ あと${cd}戦休憩・×${stockCnt}` : `在庫 ×${stockCnt}・${cost}枠`;
     if (locked) cornerBadge = `🔒 未解放・${cost}枠`;
     else if (opts.sleeveDef) cornerBadge = `${opts.sleeveDef.icon} ${opts.sleeveDef.name}`;
     else if (isGold) cornerBadge = '✨ ゴールド効果×2';
     else if (opts.isNew) cornerBadge = `✨ NEW・${cost}枠`;
     else if (opts.onPick || state.screen === 'play') cornerBadge = `Lv.${dispLv} / MAX ${part.maxLv}・${cost}枠`;
+
+    const cdDescLine =
+      cd > 0
+        ? `<div class="closeup-desc-note" style="color:#93c5fd;">⏳ クールタイム中：あと ${cd}戦 休憩（出撃不可／👑金ガード枠なら連投OK！）</div>`
+        : `<div class="closeup-desc-note" style="color:#cbd5e1;">⏳ 出撃後クールタイム：${effCd}戦${
+            effCd < baseCd
+              ? `（通常${baseCd}戦 → ${
+                  opts.sleeveDef && opts.sleeveDef.ignoresCooldown
+                    ? '👑金ガードで無効！'
+                    : `👑キャップ効果 -${baseCd - effCd}戦！`
+                }）`
+              : '（👑金ガード枠で無効・超レアキャップで短縮可）'
+          }</div>`;
 
     const host = $('closeup-card-host');
     host.innerHTML = `
@@ -3683,6 +3771,7 @@
                  <div class="closeup-desc-note" style="color:#a5f3fc;">📦 必要スロット：${cost}枠（初期3枠[道中入替可]＋道中3枠＝計6枠／LvUPは0枠）${
                    part.rarity === 'UR' ? ' ※URはリューズキャップ枠を1枠消費で初期持込OK！' : ''
                  }</div>
+                 ${cdDescLine}
                  <div class="closeup-desc-note" style="color:${arch.accent};">${arch.mana} 共鳴(${arch.resonanceThreshold}枚〜)：${arch.resonanceDesc}</div>
                  ${part.flavor ? `<div class="closeup-flavor">${part.flavor}</div>` : ''}`
           }
@@ -3709,18 +3798,23 @@
       });
       actions.appendChild(pickBtn);
     } else if (opts.showDeckAction && !locked) {
-      const canEquip = stockCnt > equippedCnt && equippedCnt < part.maxLv && fitsStarter;
+      const blockedByCd = cd > 0 && !hasEmptyGG;
+      const canEquip = !blockedByCd && stockCnt > equippedCnt && equippedCnt < part.maxLv && fitsStarter;
       const eqBtn = document.createElement('button');
       eqBtn.type = 'button';
       eqBtn.className = canEquip ? 'primary-cta' : 'secondary-btn';
-      eqBtn.disabled = stockCnt === 0 || (stockCnt <= equippedCnt && equippedCnt > 0) || equippedCnt >= part.maxLv;
+      eqBtn.disabled = stockCnt === 0 || blockedByCd || (stockCnt <= equippedCnt && equippedCnt > 0) || equippedCnt >= part.maxLv;
       eqBtn.textContent =
         stockCnt === 0
           ? '射的場で入手'
           : equippedCnt > 0 && stockCnt <= equippedCnt
           ? `✓ セット済(${equippedCnt})`
+          : blockedByCd
+          ? `⏳ クールタイム中 (あと${cd}戦)`
           : canEquip
-          ? `🎒 初期枠にセット (${cost}枠)`
+          ? cd > 0
+            ? '👑 金ガード枠にセット (CT無視)'
+            : `🎒 初期枠にセット (${cost}枠)`
           : part.rarity === 'UR' && (meta.equippedCharms || []).length >= maxCharms
           ? '👑 キャップ1枠空けてセット'
           : `枠不足 (${cost}枠必要)`;
@@ -3734,7 +3828,13 @@
         saveMeta();
         renderBoxScreen();
         closeCloseupModal();
-        showToast(res.usedUrCharmSlot ? `🎒 ${part.name} セット！（👑キャップ1枠使用）` : `🎒 ${part.name} をセット！`);
+        showToast(
+          res.bypassedCooldownWithGoldGuard
+            ? `👑 ${part.name} を金ガード枠にセット！（クールタイム無視）`
+            : res.usedUrCharmSlot
+            ? `🎒 ${part.name} セット！（👑キャップ1枠使用）`
+            : `🎒 ${part.name} をセット！`
+        );
       });
       actions.appendChild(eqBtn);
 
@@ -3810,8 +3910,11 @@
           <div class="closeup-charm-stats">
             ${charm.stats
               .map((st) => {
+                const ultra = st.type === 'cooldownReduce';
                 const rare = st.type === 'startLife' || st.type === 'startRewind';
-                return `<div class="closeup-charm-stat${rare ? ' closeup-charm-stat--rare' : ''}">✦ ${Engine.formatCharmStat(st)}</div>`;
+                return `<div class="closeup-charm-stat${
+                  ultra ? ' closeup-charm-stat--ultrarare' : rare ? ' closeup-charm-stat--rare' : ''
+                }">${ultra ? '★【超レア】' : '✦ '}${Engine.formatCharmStat(st)}</div>`;
               })
               .join('')}
           </div>
@@ -4944,6 +5047,7 @@
     const meta = state.meta;
     meta.totalRuns = (meta.totalRuns || 0) + 1;
 
+    Engine.completeRunCooldowns(run, meta);
     const endUnlocked = Engine.evaluateUnlocks(run, meta);
     const newlyUnlocked = [...(run.runUnlockedMilestones || []), ...endUnlocked];
     Engine.syncStarterDeckWithStock(meta);

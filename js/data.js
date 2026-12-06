@@ -96,6 +96,14 @@
     UR: 4,
   };
 
+  // Starter card deployment cooldowns (runs to rest after carrying into a run; bypassed by Gold Guard sleeve & reduced by ultra-rare CT Crown Caps!)
+  const CARD_COOLDOWN_BY_RARITY = {
+    R: 1,
+    SR: 2,
+    SSR: 2,
+    UR: 3,
+  };
+
   // 10-Stage Point Quota Curve (calibrated via live-engine Monte Carlo for ~5% naked S10 clear; S10 = 3,100 = pure ビタ止め×5連続!)
   const STAGE_QUOTAS = [80, 160, 300, 520, 820, 1220, 1680, 2140, 2620, 3100];
 
@@ -142,10 +150,11 @@
       badge: '消費なし',
       icon: '🛡',
       consumesStock: false,
+      ignoresCooldown: false,
       effectMult: 1,
       color: '#00e5ff',
       maxOwned: 3,
-      desc: '枠のカードを消費せず毎回くり返し持ち込める！',
+      desc: '枠のカードを消費せずに持ち込める！（出撃後はクールタイム発生）',
     },
     gold: {
       id: 'gold',
@@ -154,22 +163,24 @@
       badge: '効果2倍',
       icon: '✨',
       consumesStock: true,
+      ignoresCooldown: false,
       effectMult: 2,
       color: '#ffb800',
       maxOwned: 2,
-      desc: '持ち込んだカードの効果が2倍になる！（在庫1枚消費）',
+      desc: '持ち込んだカードの効果が2倍になる！（在庫1枚消費・出撃後クールタイムあり）',
     },
     gold_guard: {
       id: 'gold_guard',
       name: 'ゴールドガードスリーブ',
       shortName: '👑金ガード×2',
-      badge: '消費なし×2',
+      badge: '無消費×2·連投OK',
       icon: '👑',
       consumesStock: false,
+      ignoresCooldown: true,
       effectMult: 2,
       color: '#fde047',
       maxOwned: 1,
-      desc: '消費なし＆効果2倍で持ち込める伝説スリーブ！（裏STAGE 10制覇で解放）',
+      desc: '消費なし・効果2倍・クールタイム無効で毎ラン連投できる伝説スリーブ！（裏STAGE 10制覇で解放）',
     },
   };
 
@@ -253,6 +264,14 @@
       rareOnly: true,
       ranges: { SSR: [1, 1], UR: [1, 1] },
       format: (v) => `開始♥ +${v}`,
+    },
+    cooldownReduce: {
+      type: 'cooldownReduce',
+      label: 'CT短縮',
+      rareOnly: true,
+      ultraRareOnly: true,
+      ranges: { SSR: [1, 1], UR: [1, 1] },
+      format: (v) => `クールタイム -${v}戦`,
     },
   };
 
@@ -1531,7 +1550,7 @@
       requiresUra: true,
       title: '👑 深淵の時の支配者（裏10制覇）',
       conditionText: '裏ステージ STAGE 10 をクリア',
-      rewardText: '👑 ゴールドガードスリーブ（無消費×2倍！）＋ 💎全5種ジェム×1 ＆ 👑UR王冠パールキャップ進呈！',
+      rewardText: '👑 ゴールドガードスリーブ（無消費×2倍＆クールタイム無効！）＋ 💎全5種ジェム×1 ＆ 👑UR王冠パールキャップ進呈！',
       goldGuardSleeves: 1,
       grantAllGems: true,
       grantCharm: { rarity: 'UR', templateId: 'charm_crown' },
@@ -1738,6 +1757,7 @@
     ARCHETYPES,
     ARCHETYPE_LIST,
     CARD_SLOT_COST,
+    CARD_COOLDOWN_BY_RARITY,
     STAGE_QUOTAS,
     SHATEKI_CONFIG,
     SLEEVE_TYPES,

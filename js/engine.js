@@ -368,6 +368,8 @@
       unlockedMilestones: [],
       unlockedParts: getDefaultUnlockedPartIds(),
       stock: {},
+      cardCooldowns: {},
+      freeTitleRefresh: false,
       deckSlots: [
         { partId: null, sleeve: null },
         { partId: null, sleeve: null },
@@ -750,6 +752,64 @@
     return { ok: true, ptGained, remaining: getStockCount(meta, partId) };
   }
 
+  function getCardBaseCooldown(partOrId) {
+    const part = typeof partOrId === 'string' ? Data.PART_MAP[partOrId] : partOrId;
+    if (!part) return 1;
+    const map = Data.CARD_COOLDOWN_BY_RARITY || { R: 1, SR: 2, SSR: 2, UR: 3 };
+    return Math.max(0, Number(map[part.rarity] ?? 1));
+  }
+
+  function getCardCooldownRemaining(meta, partId) {
+    if (!meta || !meta.cardCooldowns || !partId) return 0;
+    return Math.max(0, Math.floor(Number(meta.cardCooldowns[partId]) || 0));
+  }
+
+  function getEffectiveCardCooldown(meta, partOrId, sleeveType = null) {
+    const sleeveDef = sleeveType && Data.SLEEVE_TYPES ? Data.SLEEVE_TYPES[sleeveType] : null;
+    if (sleeveDef && sleeveDef.ignoresCooldown) return 0;
+    const base = getCardBaseCooldown(partOrId);
+    const reduce = (computeEquippedCharmBonuses(meta).cooldownReduce || 0);
+    return Math.max(0, base - reduce);
+  }
+
+  function hasEmptyGoldGuardSlot(meta) {
+    if (!meta || !Array.isArray(meta.deckSlots)) return false;
+    return meta.deckSlots.some(
+      (s) => s && !s.partId && s.sleeve && Data.SLEEVE_TYPES[s.sleeve] && Data.SLEEVE_TYPES[s.sleeve].ignoresCooldown
+    );
+  }
+
+  function completeRunCooldowns(run, meta) {
+    if (!meta) return { recoveredIds: [], grantedFreeRefresh: false };
+    if (run && run.cooldownsCompleted) return { recoveredIds: [], grantedFreeRefresh: false };
+    if (!meta.cardCooldowns || typeof meta.cardCooldowns !== 'object') meta.cardCooldowns = {};
+
+    const idsToTick =
+      run && Array.isArray(run.priorCoolingIds)
+        ? run.priorCoolingIds
+        : Object.keys(meta.cardCooldowns);
+
+    const recoveredIds = [];
+    for (const pid of idsToTick) {
+      const cur = Math.max(0, Math.floor(Number(meta.cardCooldowns[pid]) || 0));
+      if (cur <= 0) {
+        delete meta.cardCooldowns[pid];
+        continue;
+      }
+      const next = cur - 1;
+      if (next <= 0) {
+        delete meta.cardCooldowns[pid];
+        recoveredIds.push(pid);
+      } else {
+        meta.cardCooldowns[pid] = next;
+      }
+    }
+
+    meta.freeTitleRefresh = true;
+    if (run) run.cooldownsCompleted = true;
+    return { recoveredIds, grantedFreeRefresh: true };
+  }
+
   function syncStarterDeckWithStock(meta) {
     const baseCap = Data.SHATEKI_CONFIG.baseStarterSlots || 3; // 3 starter slots (up to 3 card holders)
     const holderCount = baseCap;
@@ -784,14 +844,17 @@
         }
       }
 
+      const sleeveDef = sleeve ? Data.SLEEVE_TYPES[sleeve] : null;
       let partId = raw.partId && Data.PART_MAP[raw.partId] ? raw.partId : null;
       if (partId) {
         const part = Data.PART_MAP[partId];
         const cost = getCardSlotCost(part);
         const stockAvail = getStockCount(meta, partId);
         const cur = cardUsed[partId] || 0;
+        const blockedByCooldown =
+          getCardCooldownRemaining(meta, partId) > 0 && !(sleeveDef && sleeveDef.ignoresCooldown);
         let fits = false;
-        if (cur < stockAvail && cur < part.maxLv) {
+        if (!blockedByCooldown && cur < stockAvail && cur < part.maxLv) {
           if (part.rarity === 'UR') {
             fits = !hasUr && usedCost === 0 && canPledgeCharmForUr;
           } else {
@@ -863,6 +926,15 @@
       }
     }
 
+    const cardCooldowns = {};
+    if (raw.cardCooldowns && typeof raw.cardCooldowns === 'object') {
+      for (const [id, rem] of Object.entries(raw.cardCooldowns)) {
+        if (Data.PART_MAP[id] && Number(rem) > 0) {
+          cardCooldowns[id] = clamp(Math.floor(Number(rem)), 1, 10);
+        }
+      }
+    }
+
     const charmBox = [];
     if (Array.isArray(raw.charmBox)) {
       for (const c of raw.charmBox) {
@@ -913,6 +985,8 @@
       unlockedMilestones,
       unlockedParts: Array.from(unlockedSet),
       stock,
+      cardCooldowns,
+      freeTitleRefresh: Boolean(raw.freeTitleRefresh),
       deckSlots: deckSlots || [],
       starterDeck: [],
       charmBox,
@@ -993,8 +1067,37 @@
       };
     }
 
+    const cd = getCardCooldownRemaining(meta, partId);
+    const isEmptyGoldGuard = (idx) => {
+      const s = meta.deckSlots[idx];
+      return Boolean(
+        s &&
+          !s.partId &&
+          s.sleeve &&
+          Data.SLEEVE_TYPES[s.sleeve] &&
+          Data.SLEEVE_TYPES[s.sleeve].ignoresCooldown
+      );
+    };
+
     let targetIdx = -1;
-    if (
+    if (cd > 0) {
+      if (preferredSlotIdx !== null && isEmptyGoldGuard(preferredSlotIdx)) {
+        targetIdx = preferredSlotIdx;
+      } else {
+        targetIdx = meta.deckSlots.findIndex((_, i) => isEmptyGoldGuard(i));
+      }
+      if (targetIdx === -1) {
+        const unlockedGoldGuard = (getUnlockedSleeveCounts(meta).gold_guard || 0) > 0;
+        return {
+          ok: false,
+          reason: 'cooldown',
+          cooldown: cd,
+          message: unlockedGoldGuard
+            ? `⏳ クールタイム中（あと${cd}戦）※👑金ガード枠なら連投OK！`
+            : `⏳ クールタイム中（あと${cd}戦 休憩）`,
+        };
+      }
+    } else if (
       preferredSlotIdx !== null &&
       preferredSlotIdx >= 0 &&
       preferredSlotIdx < meta.deckSlots.length &&
@@ -1011,7 +1114,12 @@
 
     meta.deckSlots[targetIdx].partId = partId;
     syncStarterDeckWithStock(meta);
-    return { ok: true, slotIndex: targetIdx, usedUrCharmSlot: part.rarity === 'UR' };
+    return {
+      ok: true,
+      slotIndex: targetIdx,
+      usedUrCharmSlot: part.rarity === 'UR',
+      bypassedCooldownWithGoldGuard: cd > 0,
+    };
   }
 
   function removeDeckSlot(meta, slotIndex) {
@@ -1027,6 +1135,7 @@
     if (slotIndex < 0 || slotIndex >= meta.deckSlots.length) return { ok: false, reason: 'invalid_slot' };
     if (sleeveType === null) {
       meta.deckSlots[slotIndex].sleeve = null;
+      syncStarterDeckWithStock(meta);
       return { ok: true, sleeve: null };
     }
     if (!Data.SLEEVE_TYPES[sleeveType]) return { ok: false, reason: 'invalid_sleeve' };
@@ -1044,6 +1153,7 @@
       };
     }
     meta.deckSlots[slotIndex].sleeve = sleeveType;
+    syncStarterDeckWithStock(meta);
     return { ok: true, sleeve: sleeveType };
   }
 
@@ -1059,6 +1169,7 @@
       const cand = order[(startIdx + step) % order.length];
       if (cand === null) {
         meta.deckSlots[slotIndex].sleeve = null;
+        syncStarterDeckWithStock(meta);
         return { ok: true, sleeve: null };
       }
       const usedElsewhere = meta.deckSlots.reduce(
@@ -1067,6 +1178,7 @@
       );
       if (usedElsewhere < (unlocked[cand] || 0)) {
         meta.deckSlots[slotIndex].sleeve = cand;
+        syncStarterDeckWithStock(meta);
         return { ok: true, sleeve: cand };
       }
     }
@@ -1079,11 +1191,19 @@
     const baseCap = Data.SHATEKI_CONFIG.baseStarterSlots || 3;
     const canUseUr = (meta.equippedCharms || []).length < (Data.SHATEKI_CONFIG.maxEquippedCharms || 2);
     const order = { UR: 4, SSR: 3, SR: 2, R: 1 };
+    const isSlotGoldGuard = (s) =>
+      Boolean(s && s.sleeve && Data.SLEEVE_TYPES[s.sleeve] && Data.SLEEVE_TYPES[s.sleeve].ignoresCooldown);
     const entries = Object.entries(meta.stock || {})
       .filter(([id, cnt]) => Data.PART_MAP[id] && cnt > 0)
-      .map(([id, cnt]) => ({ part: Data.PART_MAP[id], cnt, cost: getCardSlotCost(id) }))
+      .map(([id, cnt]) => ({
+        part: Data.PART_MAP[id],
+        cnt,
+        cost: getCardSlotCost(id),
+        cooling: getCardCooldownRemaining(meta, id) > 0,
+      }))
       .filter((e) => (e.part.rarity === 'UR' ? canUseUr : true))
       .sort((a, b) => {
+        if ((a.cooling ? 1 : 0) !== (b.cooling ? 1 : 0)) return (a.cooling ? 1 : 0) - (b.cooling ? 1 : 0);
         if (preferredArchetype) {
           const am = a.part.archetype === preferredArchetype ? 1 : 0;
           const bm = b.part.archetype === preferredArchetype ? 1 : 0;
@@ -1094,19 +1214,21 @@
 
     for (const s of meta.deckSlots) s.partId = null;
     let used = 0;
-    let slotIdx = 0;
     for (const e of entries) {
-      if (slotIdx >= meta.deckSlots.length) break;
+      const targetIdx = e.cooling
+        ? meta.deckSlots.findIndex((s) => !s.partId && isSlotGoldGuard(s))
+        : meta.deckSlots.findIndex((s) => !s.partId);
+      if (targetIdx === -1) continue;
       if (e.part.rarity === 'UR') {
         if (used === 0 && canUseUr) {
-          meta.deckSlots[slotIdx++].partId = e.part.id;
+          meta.deckSlots[targetIdx].partId = e.part.id;
           used = 4;
           break;
         }
         continue;
       }
       if (used + e.cost <= baseCap) {
-        meta.deckSlots[slotIdx++].partId = e.part.id;
+        meta.deckSlots[targetIdx].partId = e.part.id;
         used += e.cost;
       }
     }
@@ -1115,7 +1237,14 @@
   }
 
   // ==================== RANDOM-STAT CHARMS ====================
-  function rollRandomCharm({ rarity = null, templateId = null, shelfRow = 1, rng = Math.random } = {}) {
+  function rollRandomCharm({
+    rarity = null,
+    templateId = null,
+    shelfRow = 1,
+    rng = Math.random,
+    minStatRollRatio = 0,
+    ultraRareBonus = 1,
+  } = {}) {
     let finalRarity = rarity;
     if (!finalRarity) {
       const r = rng();
@@ -1123,6 +1252,11 @@
       else if (shelfRow === 1) finalRarity = r < 0.08 ? 'UR' : r < 0.36 ? 'SSR' : r < 0.82 ? 'SR' : 'R';
       else finalRarity = r < 0.02 ? 'UR' : r < 0.14 ? 'SSR' : r < 0.48 ? 'SR' : 'R';
     }
+
+    const valRng =
+      minStatRollRatio > 0
+        ? () => clamp(minStatRollRatio + rng() * (1 - minStatRollRatio), 0, 0.999999)
+        : rng;
 
     const tpl =
       (templateId && Data.CHARM_TEMPLATE_MAP[templateId]) ||
@@ -1132,7 +1266,7 @@
       finalRarity === 'UR' ? 3 : finalRarity === 'SSR' ? (rng() < 0.45 ? 3 : 2) : finalRarity === 'SR' ? 2 : 1;
 
     const allDefs = Object.values(Data.CHARM_STAT_DEFS);
-    const eligible = allDefs.filter((d) => Boolean(d.ranges[finalRarity]));
+    const eligible = allDefs.filter((d) => Boolean(d.ranges[finalRarity]) && !d.ultraRareOnly);
 
     const stats = [];
     const chosenTypes = new Set();
@@ -1140,8 +1274,24 @@
     const themeDef = Data.CHARM_STAT_DEFS[tpl.themeStat];
     if (themeDef && themeDef.ranges[finalRarity] && (finalRarity === 'UR' || finalRarity === 'SSR' || rng() < 0.65)) {
       const [lo, hi] = themeDef.ranges[finalRarity];
-      stats.push({ type: themeDef.type, value: randInt(lo, hi, rng) });
+      stats.push({ type: themeDef.type, value: randInt(lo, hi, valRng) });
       chosenTypes.add(themeDef.type);
+    }
+
+    // Ultra-rare stat roll (cooldownReduce): 4% on SSR, 10% on UR (slightly boosted on synthesis), 0% on R/SR!
+    const ctDef = Data.CHARM_STAT_DEFS.cooldownReduce;
+    if (
+      ctDef &&
+      ctDef.ranges[finalRarity] &&
+      stats.length < statCount &&
+      !chosenTypes.has(ctDef.type)
+    ) {
+      const baseUrChance = finalRarity === 'UR' ? 0.1 : 0.04;
+      if (rng() < baseUrChance * ultraRareBonus) {
+        const [lo, hi] = ctDef.ranges[finalRarity];
+        stats.push({ type: ctDef.type, value: randInt(lo, hi, valRng) });
+        chosenTypes.add(ctDef.type);
+      }
     }
 
     let guardLoop = 0;
@@ -1152,7 +1302,7 @@
       const pick = pool[Math.floor(rng() * pool.length)];
       if (pick.rareOnly && finalRarity === 'SSR' && rng() > 0.45) continue;
       const [lo, hi] = pick.ranges[finalRarity];
-      stats.push({ type: pick.type, value: randInt(lo, hi, rng) });
+      stats.push({ type: pick.type, value: randInt(lo, hi, valRng) });
       chosenTypes.add(pick.type);
     }
 
@@ -1298,10 +1448,16 @@
     meta.points -= prev.cost;
     meta.charmBox = meta.charmBox.filter((c) => c.uid !== uidA && c.uid !== uidB);
 
-    // Choose template from one of the two parents & bias stat rolls toward upper 60% of the range!
+    // Choose template from one of the two parents & bias stat values toward upper 60% while preserving fair ultra-rare rolls!
     const templateId = rng() < 0.6 ? prev.charmA.templateId : prev.charmB.templateId;
-    const boostedRng = () => 0.4 + rng() * 0.599;
-    const forged = rollRandomCharm({ rarity: finalRarity, templateId, shelfRow: 0, rng: boostedRng });
+    const forged = rollRandomCharm({
+      rarity: finalRarity,
+      templateId,
+      shelfRow: 0,
+      rng,
+      minStatRollRatio: 0.4,
+      ultraRareBonus: prev.isUrReroll ? 1.5 : 1.25,
+    });
 
     // Upgrade prefix cleanly to distinguish high-quality forged charms
     if (prev.isUrReroll && !forged.name.startsWith('極・')) {
@@ -1333,6 +1489,7 @@
       shatekiBallChance: 0,
       startRewind: 0,
       startLife: 0,
+      cooldownReduce: 0,
       charms: [],
     };
     if (!meta || !Array.isArray(meta.equippedCharms) || !Array.isArray(meta.charmBox)) return out;
@@ -1350,6 +1507,7 @@
         else if (st.type === 'shatekiBallChance') out.shatekiBallChance = Math.min(90, out.shatekiBallChance + st.value);
         else if (st.type === 'startRewind') out.startRewind += st.value;
         else if (st.type === 'startLife') out.startLife += st.value;
+        else if (st.type === 'cooldownReduce') out.cooldownReduce += st.value;
       }
     }
     return out;
@@ -1368,8 +1526,23 @@
   }
 
   function getMetaRefreshShelfCost(meta) {
+    if (meta && meta.freeTitleRefresh) return 0;
     const base = (Data.SHATEKI_CONFIG && Data.SHATEKI_CONFIG.refreshShelfCost) || 30;
     return hasUnlockedFeature(meta, 'shateki_half_refresh') ? Math.max(10, Math.round(base * 0.5)) : base;
+  }
+
+  function refreshMetaShatekiShelf(meta) {
+    if (!meta) return { ok: false, reason: 'invalid' };
+    if (meta.freeTitleRefresh) {
+      meta.freeTitleRefresh = false;
+      return { ok: true, free: true, costPaid: 0 };
+    }
+    const cost = getMetaRefreshShelfCost(meta);
+    if ((meta.points || 0) < cost) {
+      return { ok: false, reason: 'insufficient_points', cost };
+    }
+    meta.points -= cost;
+    return { ok: true, free: false, costPaid: cost };
   }
 
   function evaluateUnlocks(run, meta) {
@@ -1845,11 +2018,21 @@
         ? 'ura'
         : 'normal';
 
+    let priorCoolingIds = [];
     if (meta) {
       syncStarterDeckWithStock(meta);
       syncEquippedCharms(meta);
       syncEquippedGems(meta);
       urCharmPledged = isStarterUsingUrCharmSlot(meta);
+    }
+
+    const charmBonus = computeEquippedCharmBonuses(meta);
+
+    if (meta) {
+      if (consumeDeck) {
+        if (!meta.cardCooldowns || typeof meta.cardCooldowns !== 'object') meta.cardCooldowns = {};
+        priorCoolingIds = Object.keys(meta.cardCooldowns).filter((id) => Number(meta.cardCooldowns[id]) > 0);
+      }
       for (const slot of meta.deckSlots) {
         const pid = slot.partId;
         if (!pid) continue;
@@ -1860,10 +2043,17 @@
         const sleeveDef = slot.sleeve ? Data.SLEEVE_TYPES[slot.sleeve] : null;
         const shouldConsume = consumeDeck && (!sleeveDef || sleeveDef.consumesStock);
         const isGold = Boolean(sleeveDef && sleeveDef.effectMult >= 2);
+        const ignoresCooldown = Boolean(sleeveDef && sleeveDef.ignoresCooldown);
 
         if (shouldConsume) {
           meta.stock[pid] = Math.max(0, avail - 1);
           if (meta.stock[pid] === 0) delete meta.stock[pid];
+        }
+        if (consumeDeck && !ignoresCooldown) {
+          const effCd = Math.max(0, getCardBaseCooldown(part) - (charmBonus.cooldownReduce || 0));
+          if (effCd > 0) {
+            meta.cardCooldowns[pid] = Math.max(Number(meta.cardCooldowns[pid]) || 0, effCd);
+          }
         }
         if (sleeveDef && !sleeveDef.consumesStock) guardedCount += 1;
 
@@ -1881,7 +2071,6 @@
       if (consumeDeck) syncStarterDeckWithStock(meta);
     }
 
-    const charmBonus = computeEquippedCharmBonuses(meta);
     rewindCharges += charmBonus.startRewind;
     if (hasUnlockedFeature(meta, 'survivor_shield')) rewindCharges += 1;
     if (meta && consumeDeck && hasUnlockedFeature(meta, 'shateki_vip')) {
@@ -1938,6 +2127,8 @@
       gems,
       carriedIn,
       initialPartIds,
+      priorCoolingIds,
+      cooldownsCompleted: false,
       instantPartIds: [],
       instantCharms: [],
       pendingInstantCards: [],
@@ -3886,17 +4077,17 @@
     };
   }
 
-  // Title Shateki (通常射的): ~90% DUD / 5% R / 3% SR / 2% SSR / 1% UR (respawns exact 89/5/3/2/1; 10-target shelf 9 DUD + 1 prize at 5:3:2:1!)
-  const TITLE_SHATEKI_DROP_WEIGHTS = Object.freeze({ DUD: 89, R: 5, SR: 3, SSR: 2, UR: 1 });
+  // Title Shateki (通常射的 Plan A): fun 60% DUD / 20% R / 11% SR / 6% SSR / 3% UR (10-target shelf = 6 DUD + 4 prizes!)
+  const TITLE_SHATEKI_DROP_WEIGHTS = Object.freeze({ DUD: 60, R: 20, SR: 11, SSR: 6, UR: 3 });
   // Bonus Shateki (道中ボーナス射的): high-cost run-only card shelf keeps 3:3:2:1:1
   const SHATEKI_TIER_WEIGHTS = Object.freeze({ DUD: 3, R: 3, SR: 2, SSR: 1, UR: 1 });
 
   function rollTitlePrizeRarity(rng) {
-    // Exact 5:3:2:1 rarity ratio among hits (~R 4.55% / SR 2.73% / SSR 1.82% / UR 0.91% of 10-slot shelf!)
-    const r = rng() * 11;
-    if (r < 5) return 'R';
-    if (r < 8) return 'SR';
-    if (r < 10) return 'SSR';
+    // Exact 20:11:6:3 rarity ratio among hits (40% prize rate -> 20% R / 11% SR / 6% SSR / 3% UR!)
+    const r = rng() * 40;
+    if (r < 20) return 'R';
+    if (r < 31) return 'SR';
+    if (r < 37) return 'SSR';
     return 'UR';
   }
 
@@ -3966,7 +4157,7 @@
 
   /**
    * Generates 3 shooting shelves (4 + 3 + 3 = 10 targets total):
-   * - Title Shateki (includeCharms !== false): 9 DUD (90%) + 1 Prize rolled at R:5 / SR:3 / SSR:2 / UR:1!
+   * - Title Shateki (includeCharms !== false): 6 DUD (60%) + 4 Prizes rolled at R:20 / SR:11 / SSR:6 / UR:3 (deduped!)
    * - Bonus Shateki (includeCharms === false): 3 DUD : 3 R : 2 SR : 1 SSR : 1 UR (run-only cards, deduped!)
    */
   function generateShelfLineup(meta, rng = Math.random, options = {}) {
@@ -3976,42 +4167,37 @@
     const usedCardIds = new Set();
 
     if (includeCharms) {
-      const prizeTier = rollTitlePrizeRarity(rng);
-      // Place rare UR/SSR on top row (0), SR on row 0 or 1, R on row 1 or 2
-      const prizeRow =
-        prizeTier === 'UR' || prizeTier === 'SSR'
-          ? 0
-          : prizeTier === 'SR'
-          ? rng() < 0.45
-            ? 0
-            : 1
-          : rng() < 0.45
-          ? 1
-          : 2;
+      const tierRank = { UR: 4, SSR: 3, SR: 2, R: 1 };
+      const prizes = [
+        rollTitlePrizeRarity(rng),
+        rollTitlePrizeRarity(rng),
+        rollTitlePrizeRarity(rng),
+        rollTitlePrizeRarity(rng),
+      ].sort((a, b) => (tierRank[b] || 0) - (tierRank[a] || 0));
 
-      const rowSizes = [4, 3, 3];
-      const hasCardForTier = unlocked.some((p) => p.rarity === prizeTier);
-      const preferCharm = !hasCardForTier || rng() < 0.3;
+      // Place top 2 rarest prizes on top shelf (4 slots), 3rd on middle (3 slots), 4th on bottom (3 slots) -> 6 DUD + 4 Prizes!
+      const rowTierSpecs = [
+        shuffleWithRng([prizes[0], prizes[1], 'DUD', 'DUD'], rng),
+        shuffleWithRng([prizes[2], 'DUD', 'DUD'], rng),
+        shuffleWithRng([prizes[3], 'DUD', 'DUD'], rng),
+      ];
 
-      return rowSizes.map((sz, rowIdx) => {
-        const tiers = Array(sz).fill('DUD');
-        if (rowIdx === prizeRow) {
-          tiers[0] = prizeTier;
-        }
-        const shuffled = shuffleWithRng(tiers, rng);
-        return shuffled.map((tier, slotIdx) =>
-          makeShatekiTargetForTier({
+      return rowTierSpecs.map((tiers, rowIdx) =>
+        tiers.map((tier, slotIdx) => {
+          const hasCardForTier = tier !== 'DUD' && unlocked.some((p) => p.rarity === tier);
+          const preferCharm = tier !== 'DUD' && (!hasCardForTier || rng() < 0.3);
+          return makeShatekiTargetForTier({
             tier,
             unlocked,
             rowIdx,
             slotIdx,
             rng,
             includeCharms: true,
-            preferCharm: tier !== 'DUD' && preferCharm,
+            preferCharm,
             usedCardIds,
-          })
-        );
-      });
+          });
+        })
+      );
     }
 
     const rowTierSpecs = [
@@ -4038,7 +4224,7 @@
 
   /**
    * Rolls a single respawn target:
-   * - Title Shateki (includeCharms !== false): 89% DUD / 5% R / 3% SR / 2% SSR / 1% UR
+   * - Title Shateki (includeCharms !== false): 60% DUD / 20% R / 11% SR / 6% SSR / 3% UR
    * - Bonus Shateki (includeCharms === false): 30% DUD / 30% R / 20% SR / 10% SSR / 10% UR
    */
   function rollShatekiReplacementItem(meta, rowIdx = 0, rng = Math.random, options = {}) {
@@ -4049,10 +4235,10 @@
     let tier = 'UR';
     if (includeCharms) {
       const roll = rng() * 100;
-      if (roll < 89) tier = 'DUD';
-      else if (roll < 94) tier = 'R';
-      else if (roll < 97) tier = 'SR';
-      else if (roll < 99) tier = 'SSR';
+      if (roll < 60) tier = 'DUD';
+      else if (roll < 80) tier = 'R';
+      else if (roll < 91) tier = 'SR';
+      else if (roll < 97) tier = 'SSR';
       else tier = 'UR';
     } else {
       const roll = rng() * 10;
@@ -4186,6 +4372,11 @@
     canCarryInStarterDeck,
     getStockDraftBoostPct,
     dismantleStockCard,
+    getCardBaseCooldown,
+    getCardCooldownRemaining,
+    getEffectiveCardCooldown,
+    hasEmptyGoldGuardSlot,
+    completeRunCooldowns,
     syncStarterDeckWithStock,
     syncEquippedCharms,
     equipStockCardToDeck,
@@ -4206,6 +4397,7 @@
     getUnlockConditionForPart,
     hasUnlockedFeature,
     getMetaRefreshShelfCost,
+    refreshMetaShatekiShelf,
     evaluateUnlocks,
     rollUraGimmick,
     recomputeStageScore,
