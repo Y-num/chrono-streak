@@ -173,25 +173,25 @@
     },
   };
 
-  // ==================== COLLECTIBLE WATCH CHARMS ====================
+  // ==================== COLLECTIBLE WATCH CROWN CAPS ====================
   const CHARM_TEMPLATES = [
-    { id: 'charm_star', name: '星のチャーム', icon: '⭐', themeStat: 'ptPct', flavor: '幸運を呼ぶ金の星' },
-    { id: 'charm_bell', name: '黄金の鈴', icon: '🔔', themeStat: 'safeWindowMs', flavor: '澄んだ音色の神社の鈴' },
-    { id: 'charm_clover', name: '四つ葉チャーム', icon: '🍀', themeStat: 'shatekiBallChance', flavor: '奇跡を呼ぶ四つ葉' },
-    { id: 'charm_gear', name: '歯車チャーム', icon: '⚙️', themeStat: 'slowPct', flavor: '時を刻む真鍮歯車' },
-    { id: 'charm_heart', name: 'ルビーハート', icon: '❤️', themeStat: 'startLife', flavor: '命を宿す紅い宝石' },
-    { id: 'charm_wing', name: '天使の羽', icon: '🪽', themeStat: 'magnetMs', flavor: 'ズレを吸い寄せる羽' },
-    { id: 'charm_crystal', name: '時の結晶', icon: '💎', themeStat: 'justBonusPt', flavor: '時を封じた青い結晶' },
-    { id: 'charm_crown', name: '王冠チャーム', icon: '👑', themeStat: 'startRewind', flavor: '王者の風格を放つ冠' },
+    { id: 'charm_star', name: '星紋リューズキャップ', icon: '✦', themeStat: 'ptPct', flavor: '羅針盤の星を刻んだ真鍮キャップ' },
+    { id: 'charm_bell', name: '双環ブロンズキャップ', icon: '🔔', themeStat: 'safeWindowMs', flavor: '共鳴環を巻いた精巧な青銅キャップ' },
+    { id: 'charm_clover', name: '四葉彫金キャップ', icon: '♣', themeStat: 'shatekiBallChance', flavor: '翠玉の四葉文様を彫った幸運キャップ' },
+    { id: 'charm_gear', name: '歯車刻みキャップ', icon: '⚙', themeStat: 'slowPct', flavor: '青焼きネジを留めた歯車型キャップ' },
+    { id: 'charm_heart', name: '紅玉ルビーキャップ', icon: '♦', themeStat: 'startLife', flavor: '軸受ルビーを嵌め込んだ黄金キャップ' },
+    { id: 'charm_wing', name: '白銀翼リューズキャップ', icon: '🪽', themeStat: 'magnetMs', flavor: '機械翼を打ち出した銀製キャップ' },
+    { id: 'charm_crystal', name: '蒼玉サファイアキャップ', icon: '💎', themeStat: 'justBonusPt', flavor: '切子サファイアを載せた古銅キャップ' },
+    { id: 'charm_crown', name: '王冠パールキャップ', icon: '👑', themeStat: 'startRewind', flavor: '真珠と王冠飾りの最高級キャップ' },
   ];
 
   const CHARM_TEMPLATE_MAP = Object.fromEntries(CHARM_TEMPLATES.map((c) => [c.id, c]));
 
   const CHARM_PREFIXES = {
-    R: ['素朴な', '小さな', '縁日の'],
+    R: ['真鍮の', '刻みの', '古雅な'],
     SR: ['輝く', '精巧な', '上質な'],
-    SSR: ['神秘の', '星屑の', '極上の'],
-    UR: ['伝説の', '時空の', '神話の'],
+    SSR: ['神秘の', '銘工の', '極上の'],
+    UR: ['伝説の', '時空の', '王家の'],
   };
 
   const CHARM_DISMANTLE_PT = { R: 10, SR: 20, SSR: 35, UR: 60 };
@@ -900,8 +900,8 @@
       frequency: 'low',
       weight: 12,
       color: '#e2e8f0',
-      shortDesc: 'カード・ジェム・チャーム・三大機構 すべて無効！',
-      desc: 'メリット／デメリットカード・ジェム・チャーム・三大機構がすべて無効化される超高難度戦！（ミニッツリピーター0.44で無効化可能）',
+      shortDesc: 'カード・ジェム・キャップ・三大機構 すべて無効！',
+      desc: 'メリット／デメリットカード・ジェム・リューズキャップ・三大機構がすべて無効化される超高難度戦！（ミニッツリピーター0.44で無効化可能）',
     },
   ];
   const URA_GIMMICK_MAP = Object.fromEntries(URA_GIMMICKS.map((g) => [g.id, g]));
@@ -1359,7 +1359,7 @@
     {
       id: 'u_funny_alchemist',
       title: '⚗️ 錬金術師の第一歩',
-      conditionText: 'チャーム合成を1回行う',
+      conditionText: 'リューズキャップ合成を1回行う',
       rewardText: '🎁 +60PT（合成マニア）',
       bonusPt: 60,
       check: (_run, meta) => ((meta && meta.funStats && meta.funStats.charmSyntheses) || 0) >= 1,

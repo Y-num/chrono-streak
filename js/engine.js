@@ -954,7 +954,7 @@
         return {
           ok: false,
           reason: 'need_charm_slot',
-          message: 'UR(4枠)を初期持ち込みするにはチャーム枠を1枠空けてください！',
+          message: 'UR(4枠)を初期持ち込みするにはリューズキャップ枠を1枠空けてください！',
         };
       }
       if (usedCost > 0) {
@@ -1180,8 +1180,8 @@
         ok: false,
         reason: 'full',
         message: isStarterUsingUrCharmSlot(meta)
-          ? 'UR初期持込でチャーム1枠使用中のため最大1個まで装備できます'
-          : `チャームは最大${maxCharms}個まで装備できます`,
+          ? 'UR初期持込でリューズキャップ1枠使用中のため最大1個まで装着できます'
+          : `リューズキャップは最大${maxCharms}個まで装着できます`,
       };
     }
 
@@ -1231,7 +1231,7 @@
     if (!cA || !cB) return { ok: false, reason: 'not_found' };
     const eqSet = new Set((meta.equippedCharms || []).map((e) => e.uid));
     if (eqSet.has(uidA) || eqSet.has(uidB)) {
-      return { ok: false, reason: 'equipped', message: '装備中のチャームは合成素材にできません' };
+      return { ok: false, reason: 'equipped', message: '装着中のリューズキャップは合成素材にできません' };
     }
 
     const order = ['R', 'SR', 'SSR', 'UR'];
@@ -2529,13 +2529,20 @@
       roundConfig.jamAt !== undefined &&
       elapsed >= roundConfig.jamAt;
 
+    const currentSpeed = computeClockSpeed(roundConfig, elapsed, run, activeEffects);
+    const introClockSec =
+      activeEffects && typeof activeEffects.realElapsed === 'number'
+        ? activeEffects.realElapsed
+        : elapsed;
+    const slowIntroHand = currentSpeed < 0.995 && introClockSec >= 0 && introClockSec < 1.0;
+
     const timeStoneHand = Boolean(run && run.stageTimeStoneActive && !isNakedActive(run));
     const repeaterHand = Boolean(run && run.repeaterNextHand && !isNakedActive(run));
     const blindVeilActive = !peeking && !timeStoneHand && getDemeritLevel(run, 'cur_blind_veil') > 0 && roundConfig.target - elapsed <= 0.85;
 
     const hasAnalogHand = hasPart(run, 'mod_analog_hand');
-    const handBlackedOut = !peeking && !timeStoneHand && !repeaterHand && ((hasAnalogHand && elapsed >= roundConfig.target * 0.7) || (hasAnalogHand && blindVeilActive));
-    const showHand = peeking || timeStoneHand || repeaterHand || (hasAnalogHand && !handBlackedOut);
+    const handBlackedOut = !peeking && !timeStoneHand && !repeaterHand && !slowIntroHand && ((hasAnalogHand && elapsed >= roundConfig.target * 0.7) || (hasAnalogHand && blindVeilActive));
+    const showHand = peeking || timeStoneHand || repeaterHand || slowIntroHand || (hasAnalogHand && !handBlackedOut);
     const showSpeed = peeking || hasPart(run, 'mod_speedometer');
 
     const alertPow = getPartEffectivePower(run, 'mod_countdown_ring');
@@ -2601,6 +2608,8 @@
       isFullyVisible: precision === 'full',
       isBlackout: visibility === 'blackout',
       showHand,
+      slowIntroHand,
+      currentSpeed: round2(currentSpeed),
       handBlackedOut,
       showSpeed,
       approachingAlert,
@@ -3277,10 +3286,265 @@
   }
 
   /**
+   * Computes grouped, summed live totals for all active buffs/debuffs in the current run & stage
+   * so the collapsible Left Buff Drawer can show each buff category's combined total clearly!
+   */
+  function computeActiveBuffSummary(run, roundConfig) {
+    if (!run) return { naked: false, activeCount: 0, categories: [] };
+    const cfg = roundConfig || {
+      round: run.round || 1,
+      target: 3.0,
+      baseSpeed: 1.0,
+      speedMode: 'constant',
+      isTrial: (run.round || 1) % 5 === 0,
+    };
+    const round = cfg.round || run.round || 1;
+    const naked = isNakedActive(run);
+    const syn = getActiveArchetypes(run);
+    const charmBonus = getEffectiveCharmBonus(run);
+    const categories = [];
+
+    // 1. OK Window total
+    const windows = getEffectiveWindows(round, run, false);
+    const earlyDelta = round2(windows.early - windows.base);
+    const lateDelta = round2(windows.late - windows.base);
+    const brakePow = getPartEffectivePower(run, 'ast_shrink_brake');
+    const brakePct = Math.min(80, Math.round(brakePow * 28));
+    const okChanged = Math.abs(earlyDelta) >= 0.005 || Math.abs(lateDelta) >= 0.005 || brakePct > 0;
+    const okTotalText = windows.isSymmetric
+      ? `±${windows.early.toFixed(2)}s`
+      : `-${windows.early.toFixed(2)}/+${windows.late.toFixed(2)}s`;
+    const okDeltaStr = windows.isSymmetric
+      ? `${earlyDelta >= 0 ? '+' : ''}${earlyDelta.toFixed(2)}s`
+      : `早${earlyDelta >= 0 ? '+' : ''}${earlyDelta.toFixed(2)} / 遅${lateDelta >= 0 ? '+' : ''}${lateDelta.toFixed(2)}`;
+    const okDetails = [`基礎±${windows.base.toFixed(2)}s (${okDeltaStr})`];
+    if (brakePct > 0) okDetails.push(`縮小軽減 -${brakePct}%`);
+    categories.push({
+      key: 'okWindow',
+      icon: '📏',
+      label: 'OK範囲',
+      totalText: okTotalText,
+      detail: okDetails.join(' / '),
+      tone: naked ? 'disabled' : earlyDelta < -0.005 && lateDelta < -0.005 ? 'curse' : okChanged ? 'buff' : 'neutral',
+      active: okChanged,
+    });
+
+    // 2. Auto Magnet total
+    const baseMagnet = getMagnetAssist(run, null, false);
+    const nearPinExtra = getPartEffectivePower(run, 'ast_magnet') > 0 ? 0.015 : 0;
+    const alertPow = getPartEffectivePower(run, 'mod_countdown_ring');
+    const alertExtra = alertPow > 0 ? round3(0.04 + (alertPow - 1) * 0.025) : 0;
+    const magDetails = [];
+    if (nearPinExtra > 0) magDetails.push(`ニアピン時 +${nearPinExtra.toFixed(3)}s`);
+    if (alertExtra > 0) magDetails.push(`蒼輪点灯時 +${alertExtra.toFixed(3)}s`);
+    const shakyLv = getDemeritLevel(run, 'cur_shaky_dial');
+    if (shakyLv > 0) magDetails.push(`呪い -${(shakyLv * 0.025).toFixed(3)}s`);
+    categories.push({
+      key: 'magnet',
+      icon: '🧲',
+      label: '自動ズレ補正',
+      totalText: baseMagnet > 0 ? `+${baseMagnet.toFixed(3).replace(/0$/, '')}s` : '±0.00s',
+      detail: magDetails.length ? magDetails.join(' / ') : baseMagnet > 0 ? '常時引き寄せ発動中' : '補正なし',
+      tone: naked ? 'disabled' : baseMagnet > 0 ? 'buff' : shakyLv > 0 ? 'curse' : 'neutral',
+      active: baseMagnet > 0 || alertExtra > 0,
+    });
+
+    // 3. Clock Speed multiplier total
+    const curSpd = computeClockSpeed(cfg, 0.25, run, null);
+    const spdPct = Math.round((curSpd - 1.0) * 100);
+    const spdNotes = [];
+    if (curSpd < 0.995) spdNotes.push('開始1秒針プレビュー有');
+    if (isComplicationActive(run, 'tourbillon')) spdNotes.push('トゥールビヨン変動75%耐性');
+    if (hasPart(run, 'mod_metronome')) spdNotes.push('メトロノーム速度安定');
+    if (run.stageTimeStoneActive && !naked) spdNotes.push('タイムストーン ×0.50');
+    const rustLv = getDemeritLevel(run, 'cur_rust_gear');
+    if (rustLv > 0) spdNotes.push(`錆歯車 +${rustLv * 14}%`);
+    categories.push({
+      key: 'speed',
+      icon: '⏱',
+      label: '時計スピード',
+      totalText: `×${curSpd.toFixed(2)}`,
+      detail: spdNotes.length ? spdNotes.join(' / ') : spdPct === 0 ? '標準速度' : `${spdPct > 0 ? '+' : ''}${spdPct}%`,
+      tone: naked ? 'disabled' : curSpd < 0.995 ? 'buff' : curSpd > 1.01 ? 'warn' : 'neutral',
+      active: Math.abs(curSpd - 1.0) > 0.005 || isComplicationActive(run, 'tourbillon'),
+    });
+
+    // 4. Score Multiplier total (always-on + conditional notes)
+    let passMult = 1.0;
+    const condNotes = [];
+    const evenPow = getPartEffectivePower(run, 'eco_even_pt');
+    if (evenPow > 0 && round <= 4) passMult *= 1.16;
+    if (hasPart(run, 'ast_late_pad') && run.lives <= 2) passMult *= 1.25;
+    if (hasPart(run, 'ast_shrink_brake') && round >= 5) passMult *= 1.16;
+    const repPow = getPartEffectivePower(run, 'eco_repdigit_pt');
+    if (repPow > 0) passMult *= round2(1 + repPow * 0.14);
+    if (getPartEffectivePower(run, 'eco_lucky7_pt') > 0) passMult *= 1.12;
+    const greedPow = getPartEffectivePower(run, 'eco_discount');
+    if (greedPow > 0) passMult *= round2(1 + greedPow * 0.42);
+    if (hasPart(run, 'eco_golden_all')) {
+      const isGold = isGoldPart(run, 'eco_golden_all');
+      passMult *= isGold ? 3.0 : round >= 6 ? 2.0 : 1.65;
+    }
+    if (syn.has('early') && round <= 4) passMult *= 1.15;
+    if (syn.has('mid') && cfg.isTrial) passMult *= 1.25;
+    if (syn.has('late') && (round >= 7 || (run.streak || 0) >= 5)) passMult *= 1.25;
+    if (!naked && (run.goldToggleInstruments || 0) > 0) {
+      passMult *= round2(1 + run.goldToggleInstruments * 0.35);
+    }
+    if (charmBonus.ptPct > 0) passMult *= round2(1 + charmBonus.ptPct / 100);
+    if (run.mode === 'ura' && run.uraGimmick && run.uraGimmick.id === 'downer_param') {
+      passMult *= run.uraGimmick.scoreMult || 0.8;
+    }
+    const taxLv = getDemeritLevel(run, 'cur_tax_debt');
+    if (taxLv > 0) passMult *= Math.max(0.35, round2(1 - taxLv * 0.16));
+    if (isComplicationActive(run, 'perpetual_calendar')) {
+      passMult *= (Data.URA_CONFIG && Data.URA_CONFIG.calendarBaseMult) || 1.1;
+    }
+    if (isComplicationActive(run, 'tourbillon')) {
+      passMult *= (Data.URA_CONFIG && Data.URA_CONFIG.tourbillonBaseMult) || 1.2;
+    }
+    if (run.repeaterNextDouble && !naked) {
+      passMult *= 2.0;
+      condNotes.push('🔔0.22次プレイ×2.0');
+    }
+    passMult = round2(passMult);
+
+    const blindPow = getPartEffectivePower(run, 'eco_blind_master');
+    if (blindPow > 0) condNotes.push(`心眼×${round2(1.38 + (blindPow - 1) * 0.25)}`);
+    if (hasPart(run, 'mod_analog_hand')) condNotes.push('暗転針×1.35');
+    if (hasPart(run, 'mod_tenth_digit')) condNotes.push('暗転コンマ×1.35');
+    if (hasPart(run, 'mod_countdown_ring')) condNotes.push('蒼輪×1.24');
+    if (hasPart(run, 'ast_zero_miracle')) condNotes.push('JUST×1.60');
+    if (syn.has('risk')) condNotes.push('逆境×1.20');
+
+    const nextComboMult = getNextComboMult(run);
+    const drainLv = getDemeritLevel(run, 'cur_combo_drain');
+    const maxComboMult = drainLv >= 2 ? 4 : drainLv === 1 ? 8 : 16;
+    categories.push({
+      key: 'scoreMult',
+      icon: '✨',
+      label: 'スコア倍率',
+      totalText: `×${passMult.toFixed(2)}`,
+      detail: [`次コンボ×${nextComboMult}(最大×${maxComboMult})`, ...condNotes].join(' / '),
+      tone: naked ? 'disabled' : passMult > 1.01 ? 'buff' : passMult < 0.99 ? 'curse' : 'neutral',
+      active: Math.abs(passMult - 1.0) > 0.005 || condNotes.length > 0,
+    });
+
+    // 5. Flat Score & Bonus Balls
+    let flatGuaranteed = 0;
+    const flatNotes = [];
+    if (hasPart(run, 'mod_half_flash')) flatGuaranteed += 14;
+    if (hasPart(run, 'ast_rewind') && run.lives >= 3) flatGuaranteed += 12;
+    const streakEcoPow = getPartEffectivePower(run, 'eco_streak_pt');
+    if (streakEcoPow > 0) {
+      const stPts = Math.round(Math.min(5, Math.max(1, (run.stageCombo || 0) + 1)) * streakEcoPow * 5);
+      flatGuaranteed += stPts;
+      flatNotes.push(`連撃+${stPts}`);
+    }
+    if (hasPart(run, 'ast_early_pad')) flatNotes.push(`早止+${round <= 4 ? 28 : 16}`);
+    const precPow = getPartEffectivePower(run, 'eco_precision_pt');
+    if (precPow > 0) flatNotes.push(`±0.07s:+${precPow * 16}`);
+    if (evenPow > 0) flatNotes.push(`偶数+${evenPow * 14}`);
+    if (repPow > 0) flatNotes.push(`ゾロ目+${repPow * 60}`);
+    const l7Pow = getPartEffectivePower(run, 'eco_lucky7_pt');
+    if (l7Pow > 0) flatNotes.push(`7:+${l7Pow * 50}`);
+    if (charmBonus.justBonusPt > 0) flatNotes.push(`JUST+${Math.round(charmBonus.justBonusPt * 0.5)}`);
+    if (charmBonus.shatekiBallChance > 0) flatNotes.push(`玉+${charmBonus.shatekiBallChance}%`);
+    categories.push({
+      key: 'flatBonus',
+      icon: '🪙',
+      label: '加算＆玉',
+      totalText: flatGuaranteed > 0 ? `+${flatGuaranteed}点` : flatNotes.length ? '条件発動' : '+0点',
+      detail: flatNotes.length ? flatNotes.join(' / ') : flatGuaranteed > 0 ? 'クリア時基礎加算' : '加算効果なし',
+      tone: naked ? 'disabled' : flatGuaranteed > 0 || flatNotes.length ? 'buff' : 'neutral',
+      active: flatGuaranteed > 0 || flatNotes.length > 0,
+    });
+
+    // 6. Visual, Needle & Active Skills
+    const assists = [];
+    if (hasPart(run, 'mod_full_display')) assists.push('全知眼');
+    if (hasPart(run, 'mod_first_second')) {
+      const fp = getPartEffectivePower(run, 'mod_first_second');
+      const sec = round2((1.0 + (fp - 1) * 0.5) * (round <= 4 ? 2 : 1));
+      assists.push(`始動${sec}s`);
+    }
+    if (hasPart(run, 'mod_tenth_digit')) assists.push('コンマ計');
+    if (hasPart(run, 'mod_whole_sec')) assists.push('砂時計');
+    if (hasPart(run, 'mod_analog_hand')) assists.push('紅の秒針');
+    if (run.repeaterNextHand && !naked) assists.push('🔔0.33針表示');
+    if (run.stageTimeStoneActive && !naked) assists.push('⏳針常時表示');
+    if (curSpd < 0.995) assists.push('減速1秒針');
+    if (hasPart(run, 'mod_beat_pulse')) assists.push('心拍ビート');
+    if (hasPart(run, 'mod_half_flash')) assists.push('折返し閃光');
+    if (hasPart(run, 'mod_countdown_ring')) assists.push('警告蒼輪');
+    const peekCfg = getPeekConfig(run);
+    if (peekCfg.unlocked) assists.push(`覗き×${peekCfg.charges}`);
+    const slowCfg = getSlowmoConfig(run);
+    if (slowCfg.unlocked) assists.push(`スロー×${slowCfg.charges}`);
+    if ((run.rewindLeft || 0) > 0 && !naked) assists.push(`巻戻×${run.rewindLeft}`);
+    if (run.stageParadigmActive && !naked) assists.push('🛡ミス得点化');
+    if (run.stageAntiGravityActive && !naked) assists.push('🌀ルーレット');
+    categories.push({
+      key: 'assists',
+      icon: '👁',
+      label: '視界・スキル',
+      totalText: assists.length ? `${assists.length}種発動` : '標準',
+      detail: assists.length ? assists.join(' / ') : '補助計器なし',
+      tone: naked ? 'disabled' : assists.length ? 'buff' : 'neutral',
+      active: assists.length > 0,
+    });
+
+    // 7. Resonance & Active Curses / Gimmick
+    const activeSynNames = (syn.active || []).map(
+      (arch) => `${arch.mana || ''}${arch.resonanceName || arch.name}`
+    );
+    const demeritEntries = Object.entries(run.demeritCards || {}).filter(([, lv]) => lv > 0);
+    if (activeSynNames.length > 0) {
+      categories.push({
+        key: 'resonance',
+        icon: '💠',
+        label: '色共鳴',
+        totalText: `${activeSynNames.length}色発動`,
+        detail: activeSynNames.join(' / '),
+        tone: naked ? 'disabled' : 'buff',
+        active: true,
+      });
+    }
+    if (naked || demeritEntries.length > 0 || (run.mode === 'ura' && run.uraGimmick)) {
+      const notes = [];
+      if (naked) notes.push('ネイキッド：全バフ無効中！');
+      else if (run.mode === 'ura' && run.uraGimmick) notes.push(`${run.uraGimmick.icon}${run.uraGimmick.name}`);
+      for (const [cid, lv] of demeritEntries) {
+        const c = Data.DEMERIT_MAP && Data.DEMERIT_MAP[cid];
+        if (c) notes.push(`${c.name}Lv${lv}`);
+      }
+      categories.push({
+        key: 'curses',
+        icon: naked ? '🚫' : '⛓',
+        label: naked ? 'ギミック' : '呪い・制約',
+        totalText: naked ? '全無効' : `${demeritEntries.length}呪い`,
+        detail: notes.join(' / '),
+        tone: 'curse',
+        active: true,
+      });
+    }
+
+    const activeCount = categories.filter((c) => c.active && c.key !== 'curses').length;
+    return {
+      naked,
+      activeCount,
+      curseCount: demeritEntries.length,
+      categories,
+    };
+  }
+
+  /**
    * Generates 3 shooting shelves with wide open lanes on lower rows (3 items each)
    * so Row 0 (top / 3rd shelf) is cleanly reachable both through gaps AND via high-power lob shots!
+   * Pass `{ includeCharms: false }` in mid-run Bonus Shateki so ONLY cards spawn!
    */
-  function generateShelfLineup(meta, rng = Math.random) {
+  function generateShelfLineup(meta, rng = Math.random, options = {}) {
+    const includeCharms = options.includeCharms !== false;
     const unlockedSet = new Set(meta && meta.unlockedParts ? meta.unlockedParts : getDefaultUnlockedPartIds());
     const unlocked = Data.PARTS.filter((p) => unlockedSet.has(p.id));
 
@@ -3304,7 +3568,7 @@
     const makeRow = (rowIdx, count, preferredRarities, charmSlotIdx) => {
       const items = [];
       for (let i = 0; i < count; i++) {
-        if (i === charmSlotIdx) {
+        if (includeCharms && i === charmSlotIdx) {
           items.push(makeCharmEntry(rowIdx, i));
         } else {
           const part = pickFromRarityPreference(unlocked, preferredRarities, rng);
@@ -3322,9 +3586,9 @@
     };
 
     return [
-      makeRow(0, 4, [['UR', 'SSR'], ['SR'], ['R']], Math.floor(rng() * 4)), // 3rd row (top): 4 high-rarity prizes!
-      makeRow(1, 3, [['SR', 'SSR'], ['R', 'UR']], Math.floor(rng() * 3)), // 2nd row (mid): 3 widely-spaced prizes!
-      makeRow(2, 3, [['R', 'SR'], ['SSR', 'UR']], rng() < 0.5 ? Math.floor(rng() * 3) : -1), // 1st row (bottom): 3 widely-spaced prizes!
+      makeRow(0, 4, [['UR', 'SSR'], ['SR'], ['R']], includeCharms ? Math.floor(rng() * 4) : -1), // 3rd row (top): 4 high-rarity prizes!
+      makeRow(1, 3, [['SR', 'SSR'], ['R', 'UR']], includeCharms ? Math.floor(rng() * 3) : -1), // 2nd row (mid): 3 widely-spaced prizes!
+      makeRow(2, 3, [['R', 'SR'], ['SSR', 'UR']], includeCharms && rng() < 0.5 ? Math.floor(rng() * 3) : -1), // 1st row (bottom): 3 widely-spaced prizes!
     ];
   }
 
@@ -3491,6 +3755,7 @@
     generateRoundConfig,
     computeClockSpeed,
     getClockDisplayState,
+    computeActiveBuffSummary,
     inspectDigits,
     evaluateAttempt,
     ROULETTE_WEDGES,

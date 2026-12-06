@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=28" />
+  <link rel="stylesheet" href="css/style.css?v=29" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -40,7 +40,6 @@
       <div class="hud-actions">
         <button class="icon-btn" id="btn-stats" type="button" title="失敗傾向・統計">📊</button>
         <button class="icon-btn" id="btn-mute" type="button" title="効果音 ON/OFF">🔊</button>
-        <button class="icon-btn" id="btn-guide" type="button" title="遊び方">？</button>
         <button class="icon-btn" id="btn-home" type="button" style="display:none;" title="タイトルへ戻る">↺</button>
       </div>
     </header>
@@ -75,7 +74,7 @@
           </button>
           <div class="title-sub-cta-row">
             <button class="gacha-open-btn" id="btn-open-shateki" type="button">
-              <span>🎯 射的場</span>
+              <span class="btn-emblem-row"><img src="assets/pixel/shateki_emblem.png" alt="" class="px-sprite shateki-emblem-icon" />射的場</span>
               <span class="deck-pill-meta" id="title-shateki-meta">0PT</span>
             </button>
             <button class="deck-open-btn" id="btn-open-deck" type="button">
@@ -91,7 +90,7 @@
         <div class="subpage-bar">
           <button class="secondary-btn subpage-btn" id="btn-shateki-back" type="button">← 戻る</button>
           <div class="subpage-center">
-            <span class="subpage-title" id="shateki-title">🎯 射的場</span>
+            <span class="subpage-title" id="shateki-title"><img src="assets/pixel/shateki_emblem.png" alt="" class="px-sprite shateki-emblem-icon" />射的場</span>
             <span class="deck-m-pill shateki-ball-pill" id="shateki-balls-pill">自動払い</span>
           </div>
           <button class="deck-open-btn subpage-btn" id="btn-shateki-to-deck" type="button">🎒 BOX</button>
@@ -153,12 +152,12 @@
           <button class="secondary-btn subpage-btn" id="btn-deck-back" type="button">← 戻る</button>
           <div class="box-mode-switch" id="box-mode-switch">
             <button class="box-mode-btn is-active" id="btn-box-cards" data-box="cards" type="button">🃏 カード(<span id="box-cards-count">0</span>)</button>
-            <button class="box-mode-btn" id="btn-box-equip" data-box="equip" type="button">💍 装備(<span id="box-equip-count">0</span>)</button>
+            <button class="box-mode-btn" id="btn-box-equip" data-box="equip" type="button">👑 キャップ(<span id="box-equip-count">0</span>)</button>
             <button class="box-mode-btn box-mode-btn--ura" id="btn-box-ura" data-box="ura" type="button" style="display:none;">💎 機構</button>
             <button class="box-mode-btn" id="btn-box-milestones" data-box="milestones" type="button">🏆 実績</button>
           </div>
           <div class="subpage-right-pair">
-            <button class="gacha-open-btn subpage-btn" id="btn-deck-to-shateki" type="button">🎯</button>
+            <button class="gacha-open-btn subpage-btn" id="btn-deck-to-shateki" type="button" title="射的場へ"><img src="assets/pixel/shateki_emblem.png" alt="射的場" class="px-sprite shateki-emblem-icon" /></button>
             <button class="primary-cta subpage-btn" id="btn-deck-start" type="button">▶ 出撃</button>
           </div>
         </div>
@@ -202,31 +201,34 @@
           </div>
         </div>
 
-        <!-- ========== MODE 2: EQUIPMENT BOX (CHARMS & FREE WATCH MOUNT) ========== -->
+        <!-- ========== MODE 2: CROWN CAPS BOX (FLUSH LEFT/RIGHT CROWN MOUNT) ========== -->
         <div class="box-view" id="box-view-equip">
           <div class="panel charm-mount-panel">
             <div class="charm-mount-left">
-              <div class="charm-watch-preview" id="charm-watch-preview" title="縁をタップ・ドラッグして位置移動">
-                <img src="assets/pixel/stopwatch.png" alt="時計" class="px-sprite charm-watch-img" />
-                <div class="charm-watch-ring"></div>
-                <div class="charm-watch-pins" id="charm-watch-pins"></div>
+              <div class="charm-watch-preview" id="charm-watch-preview" title="左・右リューズにキャップを装着">
+                <div class="preview-watch-stack">
+                  <img src="assets/pixel/stopwatch_crown_center.png" alt="" class="px-sprite preview-watch-layer" />
+                  <img src="assets/pixel/stopwatch_crown_left.png" alt="" class="px-sprite preview-watch-layer preview-watch-crown--left" id="preview-crown-left" />
+                  <img src="assets/pixel/stopwatch_crown_right.png" alt="" class="px-sprite preview-watch-layer preview-watch-crown--right" id="preview-crown-right" />
+                  <img src="assets/pixel/stopwatch_body.png" alt="懐中時計" class="px-sprite preview-watch-layer preview-watch-body" />
+                </div>
               </div>
-              <div class="charm-mount-hint" id="charm-mount-hint">縁タップで配置</div>
+              <div class="charm-mount-hint" id="charm-mount-hint">左・右リューズ換装</div>
             </div>
 
             <div class="charm-mount-right">
               <div class="deck-slot-bar-head" style="margin-bottom:2px;">
-                <span class="deck-sec-label">💍 装備中 <strong id="charm-count-badge" style="color:var(--cyan);">0/2</strong></span>
+                <span class="deck-sec-label">👑 リューズキャップ <strong id="charm-count-badge" style="color:var(--cyan);">0/2</strong></span>
               </div>
               <div class="equipped-charms-row" id="equipped-charms-row"></div>
-              <div class="charm-bonus-summary" id="charm-bonus-summary">未装備</div>
+              <div class="charm-bonus-summary" id="charm-bonus-summary">リューズキャップ未装着</div>
             </div>
           </div>
 
           <div class="panel deck-cards-panel">
             <div class="deck-controls-top">
               <div style="display:flex;align-items:center;gap:6px;">
-                <span class="deck-sec-label">📦 装備ボックス</span>
+                <span class="deck-sec-label">📦 キャップ保管庫</span>
                 <button class="rates-btn synth-toggle-btn" id="btn-charm-synth-mode" type="button">⚗️ 合成</button>
               </div>
               <div class="deck-pager-inline">
@@ -243,7 +245,7 @@
                 <span class="synth-mat-chip" id="synth-slot-b">素材2を選択</span>
               </div>
               <div class="synth-action-row">
-                <span class="synth-preview-text" id="synth-preview-text">未装備チャーム2個選択（同レアで確定ランクUP！）</span>
+                <span class="synth-preview-text" id="synth-preview-text">未装着キャップ2個選択（同レアで確定ランクUP！）</span>
                 <button class="primary-cta synth-exec-btn" id="btn-do-synth" type="button" disabled>⚗️ 合成</button>
               </div>
             </div>
@@ -296,6 +298,22 @@
 
       <!-- ==================== PLAY SCREEN (3 CLEAN ZONES, TARGET ABOVE START!) ==================== -->
       <section class="screen" id="screen-play">
+        <!-- COLLAPSIBLE LEFT ACTIVE BUFFS DRAWER (CLOSED BY DEFAULT, TAP TO OPEN!) -->
+        <div class="buff-drawer-wrap" id="buff-drawer-wrap">
+          <button class="buff-drawer-tab" id="btn-buff-drawer" type="button" aria-expanded="false" aria-controls="buff-drawer" title="発動中のバフ合計を表示">
+            <span class="buff-tab-arrow" id="buff-tab-arrow">▸</span>
+            <span class="buff-tab-label">バフ</span>
+            <span class="buff-tab-badge" id="buff-tab-badge">0</span>
+          </button>
+          <aside class="buff-drawer" id="buff-drawer" aria-hidden="true">
+            <div class="buff-drawer-head">
+              <span class="buff-drawer-title">⚙ 発動中バフ合計</span>
+              <button class="icon-btn icon-btn--xs" id="btn-close-buff-drawer" type="button" aria-label="閉じる">✕</button>
+            </div>
+            <div class="buff-drawer-list" id="buff-drawer-list"></div>
+          </aside>
+        </div>
+
         <div class="play-grid">
           <section class="panel chrono-panel" id="chrono-panel">
             <!-- ZONE 1: SLIM STAGE HEADER + GIMMICK NOTICE + POINT QUOTA BAR -->
@@ -314,7 +332,7 @@
 
             <div class="quota-strip" id="quota-strip">
               <div class="quota-top-row">
-                <span class="quota-score-text">🎯 <strong id="quota-current">0</strong> / <span id="quota-target">80</span>点</span>
+                <span class="quota-score-text">⚑ <strong id="quota-current">0</strong> / <span id="quota-target">80</span>点</span>
                 <span class="quota-combo-badge" id="quota-combo-badge">次×1倍</span>
                 <span class="quota-tries-text" id="quota-tries-text">残3/3回 (反映0/5)</span>
               </div>
@@ -342,7 +360,6 @@
                   <button class="dial-crown-hit dial-crown-hit--left" id="btn-crown-left" type="button" title="左リューズ：準備中は1秒テンポ調律 / 計測中はチラ見" aria-label="左リューズ（テンポ調律・チラ見）"></button>
                   <button class="dial-crown-hit dial-crown-hit--right" id="btn-crown-right" type="button" title="右リューズ：準備中はOK範囲確認 / 計測中はスロー・ストップ" aria-label="右リューズ（OK範囲確認・スロー）"></button>
 
-                  <div class="dial-charms-layer" id="dial-charms-layer"></div>
                   <div class="dial-season-bg" id="dial-season-bg" aria-hidden="true"></div>
                   <div class="dial-beat-ring" id="dial-beat-ring"></div>
                   <svg class="dial-svg" viewBox="0 0 260 260" id="dial-svg" aria-hidden="true">
@@ -421,7 +438,7 @@
 
               <div class="stage-clear-bar" id="stage-clear-bar" style="display:none;">
                 <button class="stage-advance-btn" id="btn-stage-advance" type="button">✅ 次ステージへ (4択)</button>
-                <button class="stage-shateki-btn" id="btn-stage-shateki" type="button" style="display:none;">🎯 ボーナス射的</button>
+                <button class="stage-shateki-btn" id="btn-stage-shateki" type="button" style="display:none;"><img src="assets/pixel/shateki_emblem.png" alt="" class="px-sprite shateki-emblem-icon" />ボーナス射的</button>
               </div>
 
               <button class="trigger-btn trigger-btn--start" id="btn-trigger" type="button">
@@ -445,7 +462,7 @@
               <span>⚡ 構築 (<span id="owned-count">0</span>)</span>
               <div style="display:flex;gap:5px;align-items:center;">
                 <button class="rates-btn" id="btn-open-owned" type="button" style="display:none;">一覧</button>
-                <button class="rates-btn" id="btn-play-shateki-peek" type="button" style="display:none;">🎯 ボーナス射的</button>
+                <button class="rates-btn" id="btn-play-shateki-peek" type="button" style="display:none;"><img src="assets/pixel/shateki_emblem.png" alt="" class="px-sprite shateki-emblem-icon shateki-emblem-icon--xs" />ボーナス射的</button>
               </div>
             </div>
 
@@ -481,7 +498,7 @@
 
           <div class="summary-actions">
             <button class="primary-cta" id="btn-new-run" type="button">▶ もう1回</button>
-            <button class="gacha-open-btn" id="btn-summary-shateki" type="button">🎯 射的</button>
+            <button class="gacha-open-btn" id="btn-summary-shateki" type="button"><img src="assets/pixel/shateki_emblem.png" alt="" class="px-sprite shateki-emblem-icon" />射的</button>
             <button class="deck-open-btn" id="btn-summary-deck" type="button">🎒 BOX</button>
             <button class="secondary-btn" id="btn-summary-title" type="button">タイトル</button>
           </div>
@@ -529,8 +546,9 @@
     <div class="modal-card stats-modal-card">
       <div class="modal-head">
         <h2 class="modal-title" id="stats-title">📊 失敗傾向・タイミング統計</h2>
-        <div style="display:flex;gap:5px;align-items:center;">
-          <button class="rates-btn" id="btn-reset-stats" type="button" title="統計データをリセット">🗑 リセット</button>
+        <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
+          <button class="rates-btn" id="btn-reset-stats" type="button" title="統計データをリセット">🗑 統計リセット</button>
+          <button class="rates-btn rates-btn--danger" id="btn-delete-save" type="button" title="全セーブデータを完全削除">⚠️ データ削除</button>
           <button class="icon-btn" id="btn-close-stats" type="button">✕</button>
         </div>
       </div>
@@ -559,7 +577,7 @@
 
       <div class="stats-section">
         <div class="stats-sec-head">
-          <span>🎯 直近24回の着弾分布</span>
+          <span>⚑ 直近24回の着弾分布</span>
           <span class="stats-sec-sub">←早 / 遅→</span>
         </div>
         <div class="stats-scatter-wrap">
@@ -615,37 +633,11 @@
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
 
-  <!-- GUIDE MODAL (ALL DETAILED RULES CONSOLIDATED HERE!) -->
-  <div class="modal-backdrop" id="guide-modal" role="dialog" aria-modal="true" aria-labelledby="guide-title">
-    <div class="modal-card">
-      <div class="modal-head">
-        <h2 class="modal-title" id="guide-title">⏱ 遊び方 ＆ 解放条件</h2>
-        <button class="icon-btn" id="btn-close-guide" type="button">✕</button>
-      </div>
-      <div class="guide-section">
-        <h3>① 10ステージ・ポイントクリア制</h3>
-        <p>各ステージは<strong>残機♥分の回数</strong>ストップでき、上位<strong>5回分</strong>の合計スコアでノルマ達成を目指します！連続成功でポイントが<strong>倍々（×1→×2→×4→×8→×16）</strong>に増加（S1〜7は5連続が最大で6発目は×1倍／STAGE 8〜10は6発目も×16倍で上書きOK）！最終STAGE 10（3,100点＝ビタ止め×5連続相当）を攻略しよう！</p>
-      </div>
-      <div class="guide-section">
-        <h3>② スロットコスト制＆5色共鳴</h3>
-        <p><strong>初期3枠（道中入替可）＋道中3枠＝計6枠</strong>！必要枠数は <strong>R:1 / SR:2 / SSR:3 / UR:4</strong>。URはチャーム枠を1枠使うことで初期から持ち込み可能！同色2枚以上で5色共鳴ボーナス発動！</p>
-      </div>
-      <div class="guide-section" id="guide-bonus-sec" style="display:none;">
-        <h3>③ ボーナス射的 ＆ チャーム合成</h3>
-        <p><strong>「🎯 ボーナス射的」</strong>では、ステージスコアを削って<strong>このラン限定のカードやチャームを即獲得</strong>！撃つたびに必要点が上がるため、まとめ撃ちがお得です。装備BOXでは未装備チャーム2個＋PTで<strong>⚗️ チャーム合成（ランクUP）</strong>ができます。</p>
-      </div>
-      <div class="guide-section" id="guide-ura-sec" style="display:none;">
-        <h3>④ 🌑 裏ステージ・💎 ジェム・⚙️ 三大機構</h3>
-        <p>裏ステージは<strong>全ステージが特殊ギミック戦</strong>！クリア後は4択ではなく<strong>3〜10玉の一括発射・強制射的（メリット＆デメリットカード半々）</strong>になります。2ステージ毎に強力な<strong>💎 ジェム</strong>を入手し時計のジェムスロット（最大3枠）で1プレイ1回発動！さらにギミック戦10回クリアで<strong>⚙️ 三大機構</strong>が解放されます！</p>
-      </div>
-    </div>
-  </div>
-
-  <script defer src="js/data.js?v=28"></script>
-  <script defer src="js/engine.js?v=28"></script>
-  <script defer src="js/audio.js?v=28"></script>
-  <script defer src="js/effects.js?v=28"></script>
-  <script defer src="js/shateki.js?v=28"></script>
-  <script defer src="js/app.js?v=28"></script>
+  <script defer src="js/data.js?v=29"></script>
+  <script defer src="js/engine.js?v=29"></script>
+  <script defer src="js/audio.js?v=29"></script>
+  <script defer src="js/effects.js?v=29"></script>
+  <script defer src="js/shateki.js?v=29"></script>
+  <script defer src="js/app.js?v=29"></script>
 </body>
 </html>

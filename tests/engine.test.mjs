@@ -617,9 +617,10 @@ test('all static DOM IDs referenced in app.js exist in index.html', () => {
   }
 });
 
-test('all generated pixel art sprites exist for slingshot, stopwatch, watch hand, 6 watch hardware options, 28 cards, 8 charms, 5 gems, and 3 grand complications', () => {
+test('all generated pixel art sprites exist for slingshot, shateki emblem, stopwatch, watch hand, 28 cards, 8 crown caps (+16 fitted watch mounts), 5 gems, and 3 grand complications', () => {
   const required = [
     'assets/pixel/slingshot.png',
+    'assets/pixel/shateki_emblem.png',
     'assets/pixel/stopwatch.png',
     'assets/pixel/stopwatch_body.png',
     'assets/pixel/stopwatch_crown_center.png',
@@ -634,6 +635,10 @@ test('all generated pixel art sprites exist for slingshot, stopwatch, watch hand
     'assets/pixel/watch_opts/opt_crown.png',
     ...Data.PARTS.map((p) => `assets/pixel/cards/${p.id}.png`),
     ...Data.CHARM_TEMPLATES.map((c) => `assets/pixel/charms/${c.id}.png`),
+    ...Data.CHARM_TEMPLATES.flatMap((c) => [
+      `assets/pixel/crown_caps/${c.id}_left.png`,
+      `assets/pixel/crown_caps/${c.id}_right.png`,
+    ]),
     ...Data.GEMS.map((g) => `assets/pixel/gems/${g.id}.png`),
     ...Data.GRAND_COMPLICATIONS.map((c) => `assets/pixel/complications/${c.id}.png`),
   ];
@@ -887,4 +892,67 @@ test('Ura mode applies 4 weighted gimmicks, Naked full suppression, 8 Demerit cu
   Engine.recomputeStageScore(run);
   const finS2 = Engine.completeCurrentStage(run, meta, () => 0.2);
   assert.ok(finS2.gemEarned, 'Every 2 Ura stages (S2) awards 1 Gem!');
+});
+
+test('v29 polish: mid-run Shateki excludes crown caps, slow speed shows 1s intro needle, buff summary aggregates cleanly, guide removed, delete-save added, left crown fixed', () => {
+  const meta = Engine.createDefaultMeta();
+
+  // 1) Mid-run Shateki (includeCharms: false) NEVER spawns charms/crown caps!
+  for (let trial = 0; trial < 20; trial++) {
+    const runShelves = Engine.generateShelfLineup(meta, Math.random, { includeCharms: false });
+    const items = runShelves.flat();
+    assert.equal(items.length, 10);
+    assert.equal(items.every((it) => it.kind === 'card'), true, 'Mid-run Shateki must contain cards only');
+  }
+  const metaShelves = Engine.generateShelfLineup(meta, () => 0.2);
+  assert.ok(metaShelves.flat().some((it) => it.kind === 'charm'), 'Title Shateki still spawns crown caps');
+
+  // 2) Slow-speed 1-second intro needle preview
+  const run = Engine.createNewRun(meta);
+  const rc = { round: 1, target: 3.0, splitTarget: 1.5, isTrial: false, baseSpeed: 1.0, speedMode: 'constant', countdown: false };
+
+  // Normal speed (1.0x): NO intro needle
+  const dispNormal = Engine.getClockDisplayState(rc, 0.3, run, { realElapsed: 0.3 });
+  assert.equal(dispNormal.slowIntroHand, false);
+  assert.equal(dispNormal.showHand, false);
+
+  // Slowed speed (< 1.0x via ast_time_slow): shows needle during first 1.0s, hides after 1.0s!
+  run.parts.ast_time_slow = 1;
+  const dispSlowEarly = Engine.getClockDisplayState(rc, 0.4, run, { realElapsed: 0.45 });
+  assert.equal(dispSlowEarly.slowIntroHand, true, 'Slowed clock shows intro needle during first 1.0s');
+  assert.equal(dispSlowEarly.showHand, true);
+  assert.ok(dispSlowEarly.currentSpeed < 0.95);
+
+  const dispSlowAfter = Engine.getClockDisplayState(rc, 1.0, run, { realElapsed: 1.05 });
+  assert.equal(dispSlowAfter.slowIntroHand, false, 'Intro needle hides after 1.0s');
+  assert.equal(dispSlowAfter.showHand, false);
+
+  // 3) computeActiveBuffSummary aggregates grouped totals accurately
+  run.parts.ast_wide_bezel = 2;
+  run.parts.ast_magnet = 1;
+  run.parts.eco_discount = 1;
+  const summary = Engine.computeActiveBuffSummary(run, rc);
+  assert.equal(summary.naked, false);
+  assert.ok(summary.activeCount >= 4, `Expected >=4 active buff categories, got ${summary.activeCount}`);
+  const byKey = Object.fromEntries(summary.categories.map((c) => [c.key, c]));
+  assert.ok(byKey.okWindow.totalText.startsWith('±'));
+  assert.ok(byKey.magnet.totalText.startsWith('+'));
+  assert.ok(byKey.speed.totalText.startsWith('×'));
+  assert.ok(Number(byKey.speed.totalText.slice(1)) < 1.0);
+  assert.ok(Number(byKey.scoreMult.totalText.slice(1)) > 1.3);
+
+  // 4) Structural guards: guide removed, delete-save + buff drawer + flush crown preview added, no phantom left crown click in prepareRound
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+  assert.equal(html.includes('id="btn-guide"'), false, 'Guide button removed');
+  assert.equal(html.includes('id="guide-modal"'), false, 'Guide modal removed');
+  assert.equal(html.includes('id="dial-charms-layer"'), false, 'Chain charms layer removed');
+  assert.equal(html.includes('id="btn-delete-save"'), true, 'Delete save button exists next to stats reset');
+  assert.equal(html.includes('id="buff-drawer"'), true, 'Collapsible left buff drawer exists');
+  assert.equal(html.includes('id="preview-crown-left"'), true, 'Flush left crown preview exists');
+  assert.equal(html.includes('id="preview-crown-right"'), true, 'Flush right crown preview exists');
+
+  const prepMatch = appJs.match(/function prepareRound\([\s\S]*?\n  \}/);
+  assert.ok(prepMatch, 'prepareRound found');
+  assert.equal(prepMatch[0].includes("pulseCrown('left'"), false, 'prepareRound must NOT phantom-click left crown!');
 });

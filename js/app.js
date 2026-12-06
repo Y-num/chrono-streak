@@ -21,12 +21,10 @@
     charmSynthSelection: [],
     msPage: 0,
     selectedCharmSlot: 0,
-    isDraggingWatchCharm: false,
     shatekiShotCount: 1,
-    charmPendulums: [],
-    charmRafId: null,
-    charmLastTs: 0,
-    charmTipTimer: null,
+    buffDrawerOpen: false,
+    deleteSaveArmed: false,
+    deleteSaveTimer: null,
     infoTipTimer: null,
     soundBeatTimer: null,
     ownedPage: 0,
@@ -57,6 +55,7 @@
     activeEffects: {
       peekRemaining: 0,
       slowmoRemaining: 0,
+      realElapsed: 0,
     },
     titleRafId: null,
     toastTimer: null,
@@ -73,7 +72,16 @@
 
   function charmSpriteHtml(charmOrTplId, cls = 'px-icon-sm') {
     const tplId = typeof charmOrTplId === 'string' ? charmOrTplId : charmOrTplId.templateId;
-    return `<img class="px-sprite ${cls}" src="assets/pixel/charms/${tplId}.png" alt="チャーム" loading="lazy" />`;
+    return `<img class="px-sprite ${cls}" src="assets/pixel/charms/${tplId}.png" alt="リューズキャップ" loading="lazy" />`;
+  }
+
+  function shatekiEmblemHtml(cls = 'shateki-emblem-icon') {
+    return `<img class="px-sprite ${cls}" src="assets/pixel/shateki_emblem.png" alt="" />`;
+  }
+
+  function crownCapWatchSpritePath(tplId, side) {
+    if (!tplId) return `assets/pixel/stopwatch_crown_${side}.png`;
+    return `assets/pixel/crown_caps/${tplId}_${side}.png`;
   }
 
   function gemSpriteHtml(gemOrId, cls = 'gem-sprite-sm') {
@@ -267,17 +275,12 @@
     $('title-deck-meta').textContent = `${totalStock + m.charmBox.length}`;
   }
 
-  function renderGuideModal() {
-    $('guide-bonus-sec').style.display = Engine.isBonusShatekiUnlocked(state.meta) ? '' : 'none';
-    $('guide-ura-sec').style.display = Engine.isUraUnlocked(state.meta) ? '' : 'none';
-  }
-
   function switchScreen(name) {
     if (state.screen === 'shateki' && name !== 'shateki') {
       Shateki.stop();
     }
     if (state.screen === 'play' && name !== 'play') {
-      stopCharmPhysics();
+      setBuffDrawerOpen(false);
     }
 
     if (state.screen !== name && (name === 'shateki' || name === 'deck')) {
@@ -310,7 +313,6 @@
       });
     }
     if (name === 'deck') renderBoxScreen();
-    if (name === 'play' && state.charmPendulums.length > 0) startCharmPhysics();
   }
 
   function openShateki(mode = 'meta') {
@@ -373,11 +375,11 @@
     Shateki.setShotCount(state.shatekiShotCount);
 
     $('screen-shateki').classList.toggle('is-run-mode', isRun || isForced);
-    $('shateki-title').textContent = isForced
-      ? '🌑 裏・強制射的 (一括発射！)'
+    $('shateki-title').innerHTML = isForced
+      ? `${shatekiEmblemHtml()}🌑 裏・強制射的 (一括発射！)`
       : isRun
-      ? '⚡ ボーナス射的 (ラン限定)'
-      : '🎯 射的場';
+      ? `${shatekiEmblemHtml()}⚡ ボーナス射的 (カード限定)`
+      : `${shatekiEmblemHtml()}射的場`;
     $('btn-shateki-back').style.display = isForced ? 'none' : 'inline-flex';
     $('btn-shateki-back').textContent = isRun ? '← プレイへ' : '← 戻る';
     $('btn-shateki-to-deck').style.display = isRun || isForced ? 'none' : 'inline-flex';
@@ -400,7 +402,7 @@
         : `🌑 強制射的：全${total}玉を一括発射！（呪いはスリーブ無視！）`;
       $('btn-shateki-forced-next').style.display = readyNext ? 'inline-flex' : 'none';
     } else if (isRun) {
-      $('shateki-balls-pill').textContent = `🎯 削れる ${budget.spendable}点`;
+      $('shateki-balls-pill').textContent = `⚡ 削れる ${budget.spendable}点`;
       $('btn-shateki-run-slots').textContent = `⚡ ${Engine.getRunUsedSlots(state.run)}/${Engine.getRunSlotCapacity(state.run)}枠`;
       const banner = $('shateki-run-banner');
       banner.classList.toggle('is-below-quota', !budget.isQuotaMet);
@@ -524,7 +526,7 @@
       prizeEl.innerHTML = `${charmSpriteHtml(ch, 'px-icon-xs')} <strong style="color:${rar.color};">[${rar.label}] ${ch.name}</strong> <span style="color:#a5f3fc;font-size:10px;">${statsText}</span>`;
       equipBtn.disabled = isEquipped;
       equipBtn.classList.toggle('is-done', isEquipped);
-      equipBtn.textContent = isEquipped ? '✓ 装備済' : canEquip ? '⌚ 装備' : '💍 BOX';
+      equipBtn.textContent = isEquipped ? '✓ 装着済' : canEquip ? '👑 装着' : '👑 BOX';
     } else {
       prizeBar.style.display = 'flex';
       const p = last.part;
@@ -550,7 +552,7 @@
         : eqCnt > 0
         ? '✓ セット済'
         : p.rarity === 'UR' && (m.equippedCharms || []).length >= maxCharms
-        ? '💍1枠空け'
+        ? '👑1枠空け'
         : '枠不足';
     }
   }
@@ -634,7 +636,7 @@
         } else if (res.reason === 'locked') {
           showToast(`🔒 ${res.mode.label}は実績「${res.mode.unlockText}」で解放！`);
         } else {
-          showToast(`🎯 削れるスコア不足（必要 ${res.scoreCost}点 / 現在 ${res.spendable}点）`);
+          showToast(`⚡ 削れるスコア不足（必要 ${res.scoreCost}点 / 現在 ${res.spendable}点）`);
         }
         return false;
       }
@@ -748,16 +750,7 @@
 
   function handleShatekiHitCharm(charmTemplate, rarity, rowIdx) {
     if (state.shatekiMode === 'run' && state.run) {
-      const awarded = Engine.awardInstantRunCharm(state.run, {
-        templateId: charmTemplate.id,
-        rarity,
-        shelfRow: rowIdx,
-      });
-      if (!awarded || !awarded.ok) return;
-      state.lastShatekiPrize = { kind: 'instant_charm', charm: awarded.charm };
-      showToast(`⚡【ラン限定】💍 [${awarded.charm.rarity}] ${awarded.charm.name} 即装着！`);
-      renderShatekiUi();
-      requestAnimationFrame(() => Shateki.resize());
+      // Mid-run Bonus Shateki is cards-only; guard against any stale charm target
       return;
     }
 
@@ -768,7 +761,7 @@
       shelfRow: rowIdx,
     });
     state.lastShatekiPrize = { kind: 'charm', charm };
-    checkLiveShatekiUnlocks(`💍 [${charm.rarity}] ${charm.name} GET！`, prevHits);
+    checkLiveShatekiUnlocks(`👑 [${charm.rarity}] ${charm.name} GET！`, prevHits);
     saveMeta();
     renderShatekiUi();
     requestAnimationFrame(() => Shateki.resize());
@@ -790,7 +783,7 @@
         Audio.playCoin();
         saveMeta();
         renderShatekiUi();
-        showToast(`⌚ ${last.charm.name} を装備！`);
+        showToast(`👑 ${last.charm.name} をリューズに装着！`);
       } else {
         state.boxMode = 'equip';
         state.charmPage = 0;
@@ -806,7 +799,7 @@
     Audio.playCoin();
     saveMeta();
     renderShatekiUi();
-    showToast(eq.usedUrCharmSlot ? `🎒 ${last.part.name} をセット！（💍チャーム1枠使用）` : `🎒 ${last.part.name} をセット！`);
+    showToast(eq.usedUrCharmSlot ? `🎒 ${last.part.name} をセット！（👑キャップ1枠使用）` : `🎒 ${last.part.name} をセット！`);
   }
 
   // ==================== CARD BOX, SLEEVES, EQUIPMENT BOX, URA BOX & MILESTONES ====================
@@ -984,7 +977,7 @@
     const usedSleeves = Engine.getUsedSleeveCounts(meta);
     const hasAnySleeve = unlockedSleeves.guard + unlockedSleeves.gold + unlockedSleeves.gold_guard > 0;
 
-    $('slot-count-badge').textContent = `${usedCost}/${slotLimit}枠${usingUrCharm ? '(💍-1)' : ''}`;
+    $('slot-count-badge').textContent = `${usedCost}/${slotLimit}枠${usingUrCharm ? '(👑-1)' : ''}`;
 
     const sleeveInvEl = $('sleeve-inventory-pills');
     sleeveInvEl.innerHTML = `
@@ -1031,7 +1024,7 @@
       const sleeveLabel = sleeveDef ? sleeveDef.shortName : hasAnySleeve ? '+スリーブ' : 'スリーブ';
       const cost = part ? Engine.getCardSlotCost(part) : 0;
       const emptyLabel = usingUrCharm
-        ? 'URで満枠(💍-1)'
+        ? 'URで満枠(👑-1)'
         : usedCost >= baseCap
         ? `満枠 (${usedCost}/${baseCap}枠)`
         : `空き (残${baseCap - usedCost}枠)`;
@@ -1046,7 +1039,7 @@
                 ${cardSpriteHtml(part, 'px-icon-sm')}
                 <div style="min-width:0;">
                   <div class="slot-card-name">${part.name}</div>
-                  <div class="slot-card-sub">${cost}枠${part.rarity === 'UR' ? '·💍-1' : ''} ${sleeveDef ? sleeveDef.badge : `×${Engine.getStockCount(meta, part.id)}`}</div>
+                  <div class="slot-card-sub">${cost}枠${part.rarity === 'UR' ? '·👑-1' : ''} ${sleeveDef ? sleeveDef.badge : `×${Engine.getStockCount(meta, part.id)}`}</div>
                 </div>
               </div>`
             : `<div class="slot-card-name" style="color:var(--text-muted);">${emptyLabel}</div>`
@@ -1124,7 +1117,7 @@
       $('btn-deck-prev').disabled = true;
       $('btn-deck-next').disabled = true;
       cardsGrid.innerHTML =
-        '<div style="grid-column:1/-1;display:grid;place-items:center;text-align:center;color:var(--text-dim);font-size:12px;">在庫なし — 🎯射的場でカードを集めよう</div>';
+        '<div style="grid-column:1/-1;display:grid;place-items:center;text-align:center;color:var(--text-dim);font-size:12px;">在庫なし — 射的場でカードを集めよう</div>';
       return;
     }
 
@@ -1192,7 +1185,7 @@
             : canEquip
             ? `＋ セット(${cost}枠)`
             : p.rarity === 'UR' && (meta.equippedCharms || []).length >= maxCharms
-            ? '💍1枠空け'
+            ? '👑1枠空け'
             : `枠不足(${cost}枠)`;
 
         card.innerHTML = `
@@ -1244,7 +1237,7 @@
             Audio.playCoin();
             saveMeta();
             if (res.usedUrCharmSlot) {
-              showToast(`🎒 ${p.name} セット！（💍チャーム枠を1枠使用）`);
+              showToast(`🎒 ${p.name} セット！（👑キャップ枠を1枠使用）`);
             }
             renderBoxScreen();
           });
@@ -1270,30 +1263,26 @@
 
     $('charm-count-badge').textContent = `${meta.equippedCharms.length}/${curMaxEq}${usingUrCharm ? ' (UR使用)' : ''}`;
 
-    const pinsEl = $('charm-watch-pins');
-    pinsEl.innerHTML = '';
-    meta.equippedCharms.forEach((eq, idx) => {
-      const ch = byUid.get(eq.uid);
-      if (!ch) return;
-      const rad = ((eq.angleDeg - 90) * Math.PI) / 180;
-      const leftPct = 49.8 + Math.cos(rad) * 37.5;
-      const topPct = 58.8 + Math.sin(rad) * 37.5;
-      const anchor = document.createElement('div');
-      anchor.className = 'preview-charm-anchor';
-      anchor.style.left = `${leftPct.toFixed(1)}%`;
-      anchor.style.top = `${topPct.toFixed(1)}%`;
-      anchor.innerHTML = `
-        <span class="charm-eyelet"></span>
-        <div class="preview-charm-pendulum${idx === state.selectedCharmSlot ? ' is-selected' : ''}">
-          <div class="preview-chain"></div>
-          ${charmSpriteHtml(ch, 'px-icon-sm')}
-        </div>
-      `;
-      pinsEl.appendChild(anchor);
-    });
+    // Swap live left & right crown cap sprites on the preview pocket watch (flush mount, zero tacked-on feel!)
+    const leftEq = meta.equippedCharms[0] ? byUid.get(meta.equippedCharms[0].uid) : null;
+    const rightEq = meta.equippedCharms[1] ? byUid.get(meta.equippedCharms[1].uid) : null;
+    const prevLeft = $('preview-crown-left');
+    const prevRight = $('preview-crown-right');
+    if (prevLeft) {
+      prevLeft.src = crownCapWatchSpritePath(leftEq ? leftEq.templateId : null, 'left');
+      prevLeft.classList.toggle('is-cap-selected', state.selectedCharmSlot === 0 && Boolean(leftEq));
+    }
+    if (prevRight) {
+      prevRight.src = crownCapWatchSpritePath(rightEq ? rightEq.templateId : null, 'right');
+      prevRight.classList.toggle('is-cap-selected', state.selectedCharmSlot === 1 && Boolean(rightEq));
+    }
 
+    const slotSideLabels = ['左リューズ', '右リューズ'];
     const activeEq = meta.equippedCharms[state.selectedCharmSlot];
-    $('charm-mount-hint').textContent = activeEq ? `枠${state.selectedCharmSlot + 1}：${activeEq.angleDeg}°` : '縁タップで配置';
+    const activeCh = activeEq ? byUid.get(activeEq.uid) : null;
+    $('charm-mount-hint').textContent = activeCh
+      ? `${slotSideLabels[state.selectedCharmSlot] || 'リューズ'}：${activeCh.name}`
+      : '左・右リューズに装着';
 
     const eqRow = $('equipped-charms-row');
     eqRow.innerHTML = '';
@@ -1301,6 +1290,7 @@
       const eq = meta.equippedCharms[i];
       const ch = eq ? byUid.get(eq.uid) : null;
       const isUrLocked = i >= curMaxEq && !ch;
+      const sideLabel = slotSideLabels[i] || `枠${i + 1}`;
       const slot = document.createElement('div');
       slot.className = `eq-charm-slot${ch ? ' is-filled' : isUrLocked ? ' is-locked' : ''}${
         i === state.selectedCharmSlot && ch ? ' is-selected' : ''
@@ -1308,7 +1298,7 @@
 
       if (isUrLocked) {
         slot.innerHTML = `
-          <div class="slot-label" style="color:#fb7185;">🔒 枠${i + 1}</div>
+          <div class="slot-label" style="color:#fb7185;">🔒 ${sideLabel}</div>
           <div class="slot-card-name" style="color:#fda4af;">UR初期持込に使用中</div>
         `;
       } else if (ch) {
@@ -1316,7 +1306,7 @@
         slot.style.borderColor = i === state.selectedCharmSlot ? '#ffb800' : rar.color;
         slot.innerHTML = `
           <div class="slot-top-row">
-            <span class="slot-label" style="color:${rar.color};">枠${i + 1}・${eq.angleDeg}°</span>
+            <span class="slot-label" style="color:${rar.color};">${sideLabel}</span>
             <div style="display:flex;gap:3px;align-items:center;">
               <button class="eq-zoom-btn" type="button" title="拡大表示">🔍</button>
               <button class="slot-remove-btn" type="button">✕</button>
@@ -1348,8 +1338,8 @@
         });
       } else {
         slot.innerHTML = `
-          <div class="slot-label">枠${i + 1}</div>
-          <div class="slot-card-name" style="color:var(--text-muted);">空き</div>
+          <div class="slot-label">${sideLabel}</div>
+          <div class="slot-card-name" style="color:var(--text-muted);">標準リューズ</div>
         `;
       }
       eqRow.appendChild(slot);
@@ -1365,7 +1355,7 @@
     if (cb.shatekiBallChance > 0) parts.push(`玉+${cb.shatekiBallChance}%`);
     if (cb.startRewind > 0) parts.push(`水色♥+${cb.startRewind}`);
     if (cb.startLife > 0) parts.push(`♥+${cb.startLife}`);
-    $('charm-bonus-summary').textContent = parts.length > 0 ? `合計：${parts.join(' / ')}` : 'チャーム未装備';
+    $('charm-bonus-summary').textContent = parts.length > 0 ? `合計：${parts.join(' / ')}` : 'リューズキャップ未装着';
 
     // Sync Charm Synthesis UI state
     const eqUidSet = new Set(meta.equippedCharms.map((e) => e.uid));
@@ -1413,7 +1403,7 @@
       $('btn-charm-prev').disabled = true;
       $('btn-charm-next').disabled = true;
       grid.innerHTML =
-        '<div style="grid-column:1/-1;display:grid;place-items:center;text-align:center;color:var(--text-dim);font-size:12px;">装備なし — 🎯射的場でチャームを落とそう</div>';
+        '<div style="grid-column:1/-1;display:grid;place-items:center;text-align:center;color:var(--text-dim);font-size:12px;">保管なし — タイトル射的場でリューズキャップを落とそう</div>';
       return;
     }
 
@@ -1430,7 +1420,7 @@
     const toggleSynthPick = (ch, isEquipped) => {
       if (isEquipped) {
         Audio.playUiClick();
-        showToast('装備中のチャームは外してから合成素材にしてください');
+        showToast('装着中のリューズキャップは外してから合成素材にしてください');
         return;
       }
       Audio.playUiClick();
@@ -1479,9 +1469,9 @@
             state.charmSynthMode
               ? `<button class="dc-btn${isSynthPicked ? ' is-equipped' : ' is-on'}" data-act="synth-pick" type="button" ${
                   isEquipped ? 'disabled' : ''
-                }>${isEquipped ? '装備中' : isSynthPicked ? `✓ 素材${synthIdx + 1}` : '⚗️ 選択'}</button>`
+                }>${isEquipped ? '装着中' : isSynthPicked ? `✓ 素材${synthIdx + 1}` : '⚗️ 選択'}</button>`
               : `<button class="dc-btn${isEquipped ? ' is-equipped' : ' is-on'}" data-act="toggle" type="button">
-                  ${isEquipped ? `✓ 枠${eqIdx + 1}` : '⌚ 装備'}
+                  ${isEquipped ? (eqIdx === 0 ? '✓ 左リューズ' : '✓ 右リューズ') : '👑 装着'}
                 </button>
                 <button class="dc-btn dc-btn--dismantle" data-act="dismantle" type="button" ${isEquipped ? 'disabled' : ''}>♻+${disPt}</button>`
           }
@@ -1568,19 +1558,6 @@
     openCharmCloseup(res.charm, { showBoxActions: true });
   }
 
-  function updateWatchCharmAngleFromEvent(e) {
-    const meta = state.meta;
-    const eq = meta.equippedCharms[state.selectedCharmSlot];
-    if (!eq) return;
-    const rect = $('charm-watch-preview').getBoundingClientRect();
-    const cx = rect.left + rect.width * 0.498;
-    const cy = rect.top + rect.height * 0.588;
-    const deg = (Math.atan2(e.clientY - cy, e.clientX - cx) * 180) / Math.PI + 90;
-    Engine.moveEquippedCharm(meta, eq.uid, deg);
-    saveMeta();
-    renderEquipBoxView();
-  }
-
   function renderMilestonesView() {
     const meta = state.meta;
     const msList = $('milestones-list');
@@ -1614,151 +1591,86 @@
   }
 
   // ==================== CHAINED PENDULUM CHARMS, WATCH EVOLUTION & PIXEL HAND ====================
-  function impulseCharm(idx, deltaVel) {
-    const p = state.charmPendulums[idx];
-    if (!p) return;
-    p.vel = Engine.clamp(p.vel + deltaVel, -920, 920);
-    startCharmPhysics();
-  }
-
-  function impulseAllCharms(baseVel) {
-    state.charmPendulums.forEach((p, idx) => {
-      const dir = idx % 2 === 0 ? 1 : -0.85;
-      p.vel = Engine.clamp(p.vel + baseVel * dir, -820, 820);
-    });
-    if (state.charmPendulums.length > 0 && state.screen === 'play') {
-      startCharmPhysics();
-    }
-  }
-
-  function startCharmPhysics() {
-    if (state.charmRafId || state.screen !== 'play' || state.charmPendulums.length === 0) return;
-    state.charmLastTs = performance.now();
-
-    const step = (now) => {
-      if (state.screen !== 'play' || state.charmPendulums.length === 0) {
-        state.charmRafId = null;
-        return;
-      }
-      const dt = Math.min(0.05, Math.max(0.001, (now - state.charmLastTs) / 1000));
-      state.charmLastTs = now;
-      const t = now * 0.001;
-
-      for (const p of state.charmPendulums) {
-        // Real spring-damper pendulum hanging downward under gravity + gentle ambient micro-sway
-        const targetAng = Math.sin(t * 1.45 + p.restingPhase) * 2.2;
-        const accel = -30 * (p.angle - targetAng) - 2.65 * p.vel;
-        p.vel += accel * dt;
-        p.angle = Engine.clamp(p.angle + p.vel * dt, -68, 68);
-        if (p.el) {
-          p.el.style.transform = `translateX(-50%) rotate(${p.angle.toFixed(2)}deg)`;
-        }
-      }
-
-      state.charmRafId = requestAnimationFrame(step);
-    };
-
-    state.charmRafId = requestAnimationFrame(step);
-  }
-
-  function stopCharmPhysics() {
-    if (state.charmRafId) {
-      cancelAnimationFrame(state.charmRafId);
-      state.charmRafId = null;
-    }
-  }
-
+  // ==================== FLUSH CROWN CAPS ON WATCH (LEFT & RIGHT PUSHERS) ====================
   function renderPlayDialCharms() {
-    const layer = $('dial-charms-layer');
-    if (!layer || !state.run) return;
-    const naked = Engine.isNakedActive(state.run);
-    layer.style.opacity = naked ? '0.28' : '1';
-    layer.style.filter = naked ? 'grayscale(0.95)' : '';
-    const charms = (state.run.charmBonus && state.run.charmBonus.charms) || [];
-    const sig = charms.map((c) => `${c.charm.uid}:${c.angleDeg}`).join('|');
+    const leftImg = $('dial-crown-left');
+    const rightImg = $('dial-crown-right');
+    if (!leftImg || !rightImg || !state.run) return;
 
-    // Keep live pendulum motion intact across stage transitions if same charms are mounted
-    if (layer.dataset.charmSig === sig && state.charmPendulums.length === charms.length) {
-      if (charms.length > 0 && state.screen === 'play') startCharmPhysics();
+    const naked = Engine.isNakedActive(state.run);
+    const charms = (state.run.charmBonus && state.run.charmBonus.charms) || [];
+    const leftCap = charms[0] ? charms[0].charm : null;
+    const rightCap = charms[1] ? charms[1].charm : null;
+
+    const leftSrc = crownCapWatchSpritePath(leftCap ? leftCap.templateId : null, 'left');
+    const rightSrc = crownCapWatchSpritePath(rightCap ? rightCap.templateId : null, 'right');
+
+    if (leftImg.getAttribute('src') !== leftSrc) leftImg.setAttribute('src', leftSrc);
+    if (rightImg.getAttribute('src') !== rightSrc) rightImg.setAttribute('src', rightSrc);
+
+    leftImg.classList.toggle('is-cap-mounted', Boolean(leftCap));
+    rightImg.classList.toggle('is-cap-mounted', Boolean(rightCap));
+    leftImg.classList.toggle('is-cap-naked', Boolean(leftCap) && naked);
+    rightImg.classList.toggle('is-cap-naked', Boolean(rightCap) && naked);
+
+    const leftHit = $('btn-crown-left');
+    const rightHit = $('btn-crown-right');
+    if (leftHit) {
+      leftHit.title = leftCap
+        ? `左リューズ【${leftCap.name}】：準備中は1秒テンポ調律 / 計測中はチラ見`
+        : '左リューズ：準備中は1秒テンポ調律 / 計測中はチラ見';
+    }
+    if (rightHit) {
+      rightHit.title = rightCap
+        ? `右リューズ【${rightCap.name}】：準備中はOK範囲確認 / 計測中はスロー・ストップ`
+        : '右リューズ：準備中はOK範囲確認 / 計測中はスロー・ストップ';
+    }
+  }
+
+  // ==================== COLLAPSIBLE LEFT ACTIVE BUFFS DRAWER ====================
+  function setBuffDrawerOpen(open) {
+    state.buffDrawerOpen = Boolean(open);
+    const wrap = $('buff-drawer-wrap');
+    const btn = $('btn-buff-drawer');
+    const drawer = $('buff-drawer');
+    const arrow = $('buff-tab-arrow');
+    if (wrap) wrap.classList.toggle('is-open', state.buffDrawerOpen);
+    if (btn) btn.setAttribute('aria-expanded', state.buffDrawerOpen ? 'true' : 'false');
+    if (drawer) drawer.setAttribute('aria-hidden', state.buffDrawerOpen ? 'false' : 'true');
+    if (arrow) arrow.textContent = state.buffDrawerOpen ? '◂' : '▸';
+    if (state.buffDrawerOpen) renderBuffDrawer();
+  }
+
+  function renderBuffDrawer() {
+    const listEl = $('buff-drawer-list');
+    const badgeEl = $('buff-tab-badge');
+    const tabBtn = $('btn-buff-drawer');
+    if (!listEl || !badgeEl) return;
+    if (!state.run) {
+      listEl.innerHTML = '';
+      badgeEl.textContent = '0';
       return;
     }
-    layer.dataset.charmSig = sig;
-    layer.innerHTML = '';
-    state.charmPendulums = [];
 
-    charms.forEach(({ charm, angleDeg }, idx) => {
-      const rar = Data.RARITY[charm.rarity];
-      const rad = ((angleDeg - 90) * Math.PI) / 180;
-      const leftPct = 49.8 + Math.cos(rad) * 43.5;
-      const topPct = 58.8 + Math.sin(rad) * 43.5;
-
-      const anchor = document.createElement('div');
-      anchor.className = 'dial-charm-anchor';
-      anchor.style.left = `${leftPct.toFixed(1)}%`;
-      anchor.style.top = `${topPct.toFixed(1)}%`;
-      anchor.innerHTML = `
-        <span class="charm-eyelet"></span>
-        <div class="charm-pendulum" title="タップで揺れる！">
-          <div class="charm-chain-links">
-            <span class="chain-link"></span>
-            <span class="chain-link"></span>
-            <span class="chain-link"></span>
-          </div>
-          <img class="px-sprite dial-charm-sprite" style="filter:drop-shadow(0 0 6px ${rar.color}) drop-shadow(0 3px 0 #05070d);" src="assets/pixel/charms/${charm.templateId}.png" alt="${charm.name}" />
-        </div>
-      `;
-
-      const pendEl = anchor.querySelector('.charm-pendulum');
-      const pendState = {
-        el: pendEl,
-        angle: idx % 2 === 0 ? 6 : -6,
-        vel: idx % 2 === 0 ? 90 : -90,
-        restingPhase: idx * 2.1,
-        lastDir: idx % 2 === 0 ? 1 : -1,
-      };
-      state.charmPendulums.push(pendState);
-
-      const showCharmTip = (e) => {
-        const tt = $('floating-tooltip');
-        $('tt-name').textContent = charm.isInstant ? `⚡💍 ${charm.name}` : `💍 ${charm.name}`;
-        $('tt-rarity').textContent = charm.isInstant ? `${rar.label}·ラン限定` : rar.label;
-        $('tt-rarity').style.color = rar.color;
-        $('tt-desc').textContent = charm.stats.map(Engine.formatCharmStat).join(' ／ ');
-        tt.classList.add('is-visible');
-        moveTooltip(e);
-      };
-
-      pendEl.addEventListener('mouseenter', showCharmTip);
-      pendEl.addEventListener('mousemove', moveTooltip);
-      pendEl.addEventListener('mouseleave', hideTooltip);
-      pendEl.addEventListener('pointerdown', (e) => {
-        e.stopPropagation();
-        e.preventDefault();
-        const rect = pendEl.getBoundingClientRect();
-        const relX = e.clientX - (rect.left + rect.width / 2);
-        let dir;
-        if (Math.abs(relX) > 4) {
-          dir = relX < 0 ? 1 : -1;
-        } else {
-          pendState.lastDir = -pendState.lastDir;
-          dir = pendState.lastDir;
-        }
-        impulseCharm(idx, dir * 520);
-        Audio.playCharmClink();
-        FX.burst(rect.left + rect.width / 2, rect.top + rect.height * 0.72, rar.color, 10, 125);
-        showCharmTip(e);
-        clearTimeout(state.charmTipTimer);
-        state.charmTipTimer = setTimeout(hideTooltip, 1800);
-      });
-
-      layer.appendChild(anchor);
-    });
-
-    if (charms.length > 0 && state.screen === 'play') {
-      startCharmPhysics();
-    } else {
-      stopCharmPhysics();
+    const summary = Engine.computeActiveBuffSummary(state.run, state.roundConfig);
+    badgeEl.textContent = summary.naked ? '無' : String(summary.activeCount);
+    if (tabBtn) {
+      tabBtn.classList.toggle('is-naked', summary.naked);
+      tabBtn.classList.toggle('has-curses', !summary.naked && summary.curseCount > 0);
     }
+
+    listEl.innerHTML = summary.categories
+      .map(
+        (cat) => `
+        <div class="buff-row buff-row--${cat.tone}">
+          <div class="buff-row-top">
+            <span class="buff-row-name">${cat.icon} ${cat.label}</span>
+            <strong class="buff-row-val">${cat.totalText}</strong>
+          </div>
+          <div class="buff-row-detail">${cat.detail}</div>
+        </div>`
+      )
+      .join('');
   }
 
   function renderWatchAppearance() {
@@ -2073,11 +1985,17 @@
         }
       }
       setPixelHandTransform(handEl, 0);
+      handEl.classList.remove('is-slow-intro');
       sweepEl.setAttribute('d', '');
+      const startSpeed = Engine.computeClockSpeed(rc, 0, run, null);
       const hasHandReady =
         Engine.hasPart(run, 'mod_analog_hand') ||
+        startSpeed < 0.995 ||
         (!Engine.isNakedActive(run) && (run.stageTimeStoneActive || run.repeaterNextHand));
       handEl.style.opacity = hasHandReady ? '1' : '0';
+      if (startSpeed < 0.995 && !Engine.hasPart(run, 'mod_analog_hand')) {
+        handEl.classList.add('is-slow-intro');
+      }
       sweepEl.style.opacity = '0';
       return;
     }
@@ -2087,11 +2005,20 @@
 
     if (display.approachingAlert) frameEl.classList.add('is-approaching');
 
+    const isOnlySlowIntro =
+      display.slowIntroHand &&
+      !display.peeking &&
+      !Engine.hasPart(run, 'mod_analog_hand') &&
+      !(run.stageTimeStoneActive && !Engine.isNakedActive(run)) &&
+      !(run.repeaterNextHand && !Engine.isNakedActive(run));
+    handEl.classList.toggle('is-slow-intro', isOnlySlowIntro);
+
     if (display.showHand) {
       handEl.style.opacity = '1';
-      sweepEl.style.opacity = '0.9';
+      sweepEl.style.opacity = isOnlySlowIntro ? '0.68' : '0.9';
       setPixelHandTransform(handEl, angle);
       sweepEl.setAttribute('d', describeArc(130, 130, 114, 0, angle));
+      if (isOnlySlowIntro) sweepEl.setAttribute('stroke', '#7dd3fc');
     } else if (display.visibility === 'full' || display.visibility === 'tenth') {
       handEl.style.opacity = '0';
       sweepEl.style.opacity = '0.55';
@@ -2128,6 +2055,9 @@
       } else if (display.approachingAlert) {
         modeTag.textContent = 'もうすぐ!';
         modeTag.style.color = '#ffb800';
+      } else if (isOnlySlowIntro) {
+        modeTag.textContent = `⏱ 減速×${display.currentSpeed.toFixed(2)}`;
+        modeTag.style.color = '#7dd3fc';
       } else {
         modeTag.textContent = '● 計測中';
         modeTag.style.color = '';
@@ -2340,7 +2270,7 @@
         name: '🪙 保有ポイント',
         tag: `${pt} PT`,
         tagColor: '#ffb800',
-        desc: `タイトル射的場でパチンコを撃つと自動で消費されます（${priceText}）。装備BOXのチャーム合成にも使用します。`,
+        desc: `タイトル射的場でパチンコを撃つと自動で消費されます（${priceText}）。キャップ保管庫の合成にも使用します。`,
       };
     });
 
@@ -2374,7 +2304,7 @@
           tag: shattered ? 'ミニッツリピーター0.44' : '裏ステージ常時発動',
           tagColor: shattered ? '#00e68a' : g.color || '#f43f5e',
           desc: shattered
-            ? `ミニッツリピーター「0.44」の効果により、このステージのネイキッドは無効化されました！全カード・ジェム・チャーム・三大機構が通常通り発動します。`
+            ? `ミニッツリピーター「0.44」の効果により、このステージのネイキッドは無効化されました！全カード・ジェム・リューズキャップ・三大機構が通常通り発動します。`
             : `${g.desc}\n（裏ステージは全10面がギミック戦！2面クリア毎にジェム入手・クリア後は強制射的！）`,
         };
       }
@@ -2444,7 +2374,7 @@
     state.hasTriggeredApproachBeep = false;
     state.lastHalfTickIdx = 0;
     state.lastWholeSecIdx = 0;
-    state.activeEffects = { peekRemaining: 0, slowmoRemaining: 0 };
+    state.activeEffects = { peekRemaining: 0, slowmoRemaining: 0, realElapsed: 0 };
 
     const peekCfg = Engine.getPeekConfig(run);
     const slowCfg = Engine.getSlowmoConfig(run);
@@ -2465,9 +2395,6 @@
     }
 
     renderPlayUi(preserveLastReadout);
-    if (state.screen === 'play') {
-      pulseCrown('left', 150);
-    }
   }
 
   function renderQuotaStrip() {
@@ -2500,6 +2427,7 @@
     renderWatchAppearance();
     renderComplicationsDial();
     renderPlayDialCharms();
+    renderBuffDrawer();
     updateDialZones();
     if (!preserveLastReadout) updateDialVisual(0, false);
     renderControls();
@@ -2647,11 +2575,13 @@
     clearBar.style.display = showClearBar ? 'grid' : 'none';
     clearBar.classList.toggle('is-single', !bonusUnlocked);
     if (showClearBar) {
-      $('btn-stage-advance').textContent = run.mode === 'ura' ? '🎯 強制射的へ進む' : '✅ 次ステージへ (4択)';
+      $('btn-stage-advance').innerHTML = run.mode === 'ura'
+        ? `${shatekiEmblemHtml('shateki-emblem-icon shateki-emblem-icon--xs')}強制射的へ進む`
+        : '✅ 次ステージへ (4択)';
       const shBtn = $('btn-stage-shateki');
       shBtn.style.display = bonusUnlocked ? '' : 'none';
       if (bonusUnlocked) {
-        shBtn.textContent = `🎯 ボーナス射的 (${budget.spendable}点)`;
+        shBtn.innerHTML = `${shatekiEmblemHtml('shateki-emblem-icon shateki-emblem-icon--xs')}ボーナス射的 (${budget.spendable}点)`;
         shBtn.disabled = budget.spendable < budget.minShotCost;
       }
     }
@@ -2661,7 +2591,9 @@
     if (bonusUnlocked) {
       const canShootDock = state.phase === 'ready' && budget.spendable >= budget.minShotCost;
       dockShatekiBtn.classList.toggle('is-affordable', canShootDock);
-      dockShatekiBtn.textContent = canShootDock ? `🎯 ボーナス(${budget.spendable})` : '🎯 ボーナス射的';
+      dockShatekiBtn.innerHTML = canShootDock
+        ? `${shatekiEmblemHtml('shateki-emblem-icon shateki-emblem-icon--xs')}ボーナス(${budget.spendable})`
+        : `${shatekiEmblemHtml('shateki-emblem-icon shateki-emblem-icon--xs')}ボーナス射的`;
       dockShatekiBtn.disabled = state.phase === 'running';
     }
 
@@ -2938,7 +2870,7 @@
                  <div class="closeup-sub-fx${part.hasConstraint ? ' is-warn' : ''}">${part.subEffect(effLv)}</div>
                  <div class="closeup-desc-note">${part.desc(effLv)}</div>
                  <div class="closeup-desc-note" style="color:#a5f3fc;">📦 必要スロット：${cost}枠（初期3枠[道中入替可]＋道中3枠＝計6枠／LvUPは0枠）${
-                   part.rarity === 'UR' ? ' ※URはチャーム枠を1枠消費で初期持込OK！' : ''
+                   part.rarity === 'UR' ? ' ※URはリューズキャップ枠を1枠消費で初期持込OK！' : ''
                  }</div>
                  <div class="closeup-desc-note" style="color:${arch.accent};">${arch.mana} 共鳴(${arch.resonanceThreshold}枚〜)：${arch.resonanceDesc}</div>
                  ${part.flavor ? `<div class="closeup-flavor">${part.flavor}</div>` : ''}`
@@ -2973,13 +2905,13 @@
       eqBtn.disabled = stockCnt === 0 || (stockCnt <= equippedCnt && equippedCnt > 0) || equippedCnt >= part.maxLv;
       eqBtn.textContent =
         stockCnt === 0
-          ? '🎯 射的場で入手'
+          ? '射的場で入手'
           : equippedCnt > 0 && stockCnt <= equippedCnt
           ? `✓ セット済(${equippedCnt})`
           : canEquip
           ? `🎒 初期枠にセット (${cost}枠)`
           : part.rarity === 'UR' && (meta.equippedCharms || []).length >= maxCharms
-          ? '💍 チャーム1枠空けてセット'
+          ? '👑 キャップ1枠空けてセット'
           : `枠不足 (${cost}枠必要)`;
       eqBtn.addEventListener('click', () => {
         const res = Engine.equipStockCardToDeck(meta, part.id);
@@ -2991,7 +2923,7 @@
         saveMeta();
         renderBoxScreen();
         closeCloseupModal();
-        showToast(res.usedUrCharmSlot ? `🎒 ${part.name} セット！（💍チャーム1枠使用）` : `🎒 ${part.name} をセット！`);
+        showToast(res.usedUrCharmSlot ? `🎒 ${part.name} セット！（👑キャップ1枠使用）` : `🎒 ${part.name} をセット！`);
       });
       actions.appendChild(eqBtn);
 
@@ -3038,28 +2970,29 @@
     const eqIdx = meta.equippedCharms.findIndex((e) => e.uid === charm.uid);
     const isEquipped = eqIdx !== -1;
     const isInstant = Boolean(charm.isInstant);
+    const sideName = eqIdx === 0 ? '左リューズ' : '右リューズ';
     const angleText = isInstant
       ? '⚡ このトライ限定で即装着中（終了時リセット）'
       : isEquipped
-      ? `枠${eqIdx + 1}・${meta.equippedCharms[eqIdx].angleDeg}° に装着中`
-      : '未装備（装備BOX保管）';
+      ? `${sideName}に装着中`
+      : '未装着（保管庫）';
     const disPt = Data.CHARM_DISMANTLE_PT[charm.rarity] || 10;
 
     const host = $('closeup-card-host');
     host.innerHTML = `
       <div class="collect-card collect-card--${charm.rarity} closeup-card" style="--mtg-pinline:${rar.color};">
         <div class="mtg-head">
-          <span class="mtg-name">${isInstant ? '⚡💍' : '💍'} ${charm.name}</span>
+          <span class="mtg-name">${isInstant ? '⚡👑' : '👑'} ${charm.name}</span>
           <span class="mtg-mana" style="color:${rar.color};">${rar.label} ${rar.stars}</span>
         </div>
         <div class="closeup-art" style="border-color:${rar.color};">
           <span class="closeup-corner-badge" style="border-color:${rar.color};color:${rar.color};">${
-            isInstant ? '⚡ ラン限定・即装着' : isEquipped ? `⌚ 装備中(枠${eqIdx + 1})` : '📦 所持品'
+            isInstant ? '⚡ ラン限定・即装着' : isEquipped ? `👑 ${sideName}装着中` : '📦 所持品'
           }</span>
           ${charmSpriteHtml(charm, 'px-icon-lg')}
         </div>
         <div class="mtg-type-line">
-          <span>チェーン式ウォッチチャーム</span>
+          <span>懐中時計リューズキャップ</span>
           <span style="color:#a5f3fc;">${angleText}</span>
         </div>
         <div class="closeup-rules">
@@ -3072,7 +3005,7 @@
               .join('')}
           </div>
           ${tpl && tpl.flavor ? `<div class="closeup-flavor">「${tpl.flavor}」</div>` : ''}
-          <div class="closeup-desc-note">装備中は時計の縁にチェーンでぶら下がり、ステージ中にタップすると揺れます！</div>
+          <div class="closeup-desc-note">装着中は懐中時計の左・右リューズが専用キャップに換装され、プッシュ動作と連動して沈み込みます！</div>
         </div>
       </div>
     `;
@@ -3084,7 +3017,7 @@
       const toggleBtn = document.createElement('button');
       toggleBtn.type = 'button';
       toggleBtn.className = isEquipped ? 'secondary-btn' : 'primary-cta';
-      toggleBtn.textContent = isEquipped ? '✕ 装備を外す' : '⌚ 時計に装備';
+      toggleBtn.textContent = isEquipped ? '✕ リューズから外す' : '👑 リューズに装着';
       toggleBtn.addEventListener('click', () => {
         if (isEquipped) {
           Audio.playUiClick();
@@ -3095,7 +3028,7 @@
         } else {
           const res = Engine.equipCharm(meta, charm.uid);
           if (!res.ok) {
-            showToast(res.message || '装備できません');
+            showToast(res.message || '装着できません');
             return;
           }
           Audio.playCoin();
@@ -3103,7 +3036,7 @@
           saveMeta();
           renderBoxScreen();
           closeCloseupModal();
-          showToast(`⌚ ${charm.name} を装備！`);
+          showToast(`👑 ${charm.name} を装着！`);
         }
       });
       actions.appendChild(toggleBtn);
@@ -3573,7 +3506,6 @@
       }
       Audio.playUiClick();
       pulseCrown('left', 170, 'is-glow-cyan');
-      impulseAllCharms(140);
       return;
     }
     if (state.phase === 'ready') {
@@ -3582,7 +3514,6 @@
       pulseCrown('left', 190, 'is-glow-cyan');
       Audio.playMetronome(true);
       triggerBeatRing('is-pulse');
-      impulseAllCharms(160);
       showToast('🎵 1秒テンポ調律：カチッ…（1.00秒）…カチッ');
       state.tempoTuneTimer = setTimeout(() => {
         state.tempoTuneTimer = null;
@@ -3590,7 +3521,6 @@
           pulseCrown('left', 190, 'is-glow-cyan');
           Audio.playMetronome(true);
           triggerBeatRing('is-pulse');
-          impulseAllCharms(-160);
         }
       }, 1000);
     }
@@ -3608,11 +3538,10 @@
       return;
     }
     if (state.phase === 'ready') {
-      // Pre-start OK-zone optical scan flash & tactile charm kick!
+      // Pre-start OK-zone optical scan flash!
       pulseCrown('right', 260, 'is-glow-amber');
       Audio.playCharmClink();
       triggerBeatRing('is-half-flash');
-      impulseAllCharms(-260);
       const frameEl = $('dial-frame');
       if (frameEl) {
         frameEl.classList.add('is-zone-scan');
@@ -3640,7 +3569,6 @@
     state.activeEffects.peekRemaining = Math.max(state.activeEffects.peekRemaining, cfg.duration);
     Audio.playSkill('peek');
     syncSkillCrownLocks();
-    impulseAllCharms(240);
     const rect = $('dial-frame').getBoundingClientRect();
     FX.ring(rect.left + rect.width / 2, rect.top + rect.height / 2, '#00e5ff', 140);
     renderControls();
@@ -3654,7 +3582,6 @@
     state.activeEffects.slowmoRemaining = Math.max(state.activeEffects.slowmoRemaining, cfg.duration);
     Audio.playSkill('slowmo');
     syncSkillCrownLocks();
-    impulseAllCharms(-240);
     const rect = $('dial-frame').getBoundingClientRect();
     FX.ring(rect.left + rect.width / 2, rect.top + rect.height / 2, '#a78bfa', 140);
     renderControls();
@@ -3672,6 +3599,7 @@
     cancelTempoTune();
     state.phase = 'running';
     state.elapsed = 0;
+    state.activeEffects.realElapsed = 0;
     state.lastFrameTs = performance.now();
     state.lastHalfTickIdx = 0;
     state.lastWholeSecIdx = 0;
@@ -3698,7 +3626,6 @@
       FX.ring(startRect.left + startRect.width / 2, startRect.top + startRect.height / 2, '#00e5ff', 105);
     }
 
-    impulseAllCharms(210);
     updateDialVisual(0, false);
     renderControls();
 
@@ -3722,6 +3649,7 @@
       if (state.activeEffects.slowmoRemaining > 0) {
         state.activeEffects.slowmoRemaining = Math.max(0, state.activeEffects.slowmoRemaining - dt);
       }
+      state.activeEffects.realElapsed = (state.activeEffects.realElapsed || 0) + dt;
 
       const speed = Engine.computeClockSpeed(state.roundConfig, state.elapsed, state.run, state.activeEffects);
       state.elapsed += dt * speed;
@@ -3893,7 +3821,6 @@
       updateDialVisual(res.effectiveTime, true);
     }
 
-    impulseAllCharms(-210);
     applyAttemptResult(res);
   }
 
@@ -3997,22 +3924,18 @@
 
       if (stageRes.gainedLife) {
         setTimeout(() => Audio.playOneUp(), 140);
-        impulseAllCharms(420);
         FX.burst(cx, cy, '#ff4d6d', 36, 320);
         FX.spawnFloatText($('chrono-panel'), '♥ 1UP!', '#ff4d6d', true);
       } else if (stageRes.outcome === 'victory') {
         setTimeout(() => Audio.playOneUp(), 140);
-        impulseAllCharms(520);
         FX.burst(cx, cy, '#ffb800', 60, 380);
         FX.shake($('app-shell'), 'heavy');
         FX.spawnFloatText($('chrono-panel'), '🏆 全10ステージ制覇!', '#ffb800', true);
       } else if (res.grade === 'JUST') {
-        impulseAllCharms(460);
         FX.burst(cx, cy, '#ffb800', 46, 350);
         FX.shake($('app-shell'), 'heavy');
         FX.spawnFloatText($('chrono-panel'), `+${res.stagePointsEarned}点 (×${res.comboDoublingMult})`, '#ffb800', true);
       } else if (res.grade === 'PERFECT') {
-        impulseAllCharms(260);
         FX.burst(cx, cy, '#00e5ff', 28, 280);
         FX.spawnFloatText($('chrono-panel'), `+${res.stagePointsEarned}点 (×${res.comboDoublingMult})`, '#00e5ff', false);
       } else {
@@ -4053,6 +3976,7 @@
       renderTopHud();
       renderRoundBanner();
       renderComplicationsDial();
+      renderBuffDrawer();
       if (res.repeaterProc) {
         renderWatchAppearance();
         renderPlayDialCharms();
@@ -4112,7 +4036,6 @@
       if (stageRes.outcome === 'rewind') {
         Audio.playRewind();
         pulseCrown('left', 340, 'is-glow-cyan');
-        impulseAllCharms(-340);
         FX.burst(cx, cy, '#00e5ff', 28, 250);
         FX.shake($('chrono-panel'), 'light');
         FX.spawnFloatText($('chrono-panel'), '🩵 やり直し!', '#00e5ff', false);
@@ -4121,6 +4044,7 @@
         renderTopHud();
         renderQuotaStrip();
         renderWatchAppearance();
+        renderBuffDrawer();
         renderOwnedParts($('parts-grid'), ['ast_rewind']);
         renderControls();
 
@@ -4131,7 +4055,6 @@
         }, 700);
       } else if (stageRes.outcome === 'miss_continue' || stageRes.outcome === 'quota_met_final') {
         Audio.playLifeLost();
-        impulseAllCharms(-360);
         FX.burst(cx, cy, '#ff3355', 22, 220);
         FX.shake($('chrono-panel'), 'light');
         const alreadyCleared = stageRes.stageScore >= stageRes.stageQuota;
@@ -4148,6 +4071,7 @@
         renderTopHud();
         renderQuotaStrip();
         renderComplicationsDial();
+        renderBuffDrawer();
         renderControls();
 
         setTimeout(() => {
@@ -4185,7 +4109,6 @@
       } else {
         state.phase = 'over';
         Audio.playGrade('MISS');
-        impulseAllCharms(-460);
         FX.burst(cx, cy, '#ff3355', 34, 250);
         FX.shake($('app-shell'), 'heavy');
         bEl.innerHTML = `<span class="b-chip b-chip--skill">💔 ノルマ未達 (${stageRes.stageScore}/${stageRes.stageQuota}点)</span>`;
@@ -4285,7 +4208,7 @@
     const goalsEl = $('summary-next-goals');
     if (nextGoals.length > 0) {
       const g = nextGoals[0];
-      goalsEl.innerHTML = `<div class="next-goal-item">🎯 次：<strong>${g.conditionText}</strong> → ${g.rewardText}</div>`;
+      goalsEl.innerHTML = `<div class="next-goal-item">⚑ 次：<strong>${g.conditionText}</strong> → ${g.rewardText}</div>`;
     } else {
       goalsEl.innerHTML = '<div class="next-goals-title">👑 全アンロック達成！</div>';
     }
@@ -4296,7 +4219,9 @@
       (meta.freeTickets || 0) > 0 ||
       (meta.points || 0) >= Data.SHATEKI_CONFIG.ballSingleCost;
     shatekiBtn.classList.toggle('is-ready', canPlayShateki);
-    shatekiBtn.textContent = (meta.balls || 0) > 0 ? `🎯 射的(${meta.balls}玉)` : `🎯 射的(${meta.points}PT)`;
+    shatekiBtn.innerHTML = (meta.balls || 0) > 0
+      ? `${shatekiEmblemHtml()}射的(${meta.balls}玉)`
+      : `${shatekiEmblemHtml()}射的(${meta.points}PT)`;
 
     const carried = meta.starterDeck.length;
     const consumed = getConsumedDeckCount(meta);
@@ -4307,7 +4232,65 @@
   }
 
   // ==================== MISS & TIMING ANALYTICS MODAL ====================
+  function disarmDeleteSave() {
+    state.deleteSaveArmed = false;
+    clearTimeout(state.deleteSaveTimer);
+    state.deleteSaveTimer = null;
+    const btn = $('btn-delete-save');
+    if (btn) {
+      btn.classList.remove('is-armed');
+      btn.textContent = '⚠️ データ削除';
+    }
+  }
+
+  function handleDeleteSaveClick() {
+    const btn = $('btn-delete-save');
+    if (!state.deleteSaveArmed) {
+      state.deleteSaveArmed = true;
+      Audio.playUiClick();
+      if (btn) {
+        btn.classList.add('is-armed');
+        btn.textContent = '⚠️ もう一度押すと削除';
+      }
+      showToast('⚠️ もう一度押すと全セーブデータ（カード・PT・実績・キャップ）が完全削除されます！');
+      clearTimeout(state.deleteSaveTimer);
+      state.deleteSaveTimer = setTimeout(disarmDeleteSave, 5000);
+      return;
+    }
+
+    disarmDeleteSave();
+    cancelStopwatchLoop();
+    closeSwapModal();
+    closeCloseupModal();
+    $('stage-choice-modal').classList.remove('is-open');
+    $('owned-modal').classList.remove('is-open');
+    $('stats-modal').classList.remove('is-open');
+
+    try {
+      for (const k of [META_KEY, 'chrono_streak_meta_v4', 'chrono_streak_meta_v3', 'chrono_streak_meta_v2']) {
+        localStorage.removeItem(k);
+      }
+    } catch (_) {}
+
+    state.meta = Engine.createDefaultMeta();
+    state.run = null;
+    state.roundConfig = null;
+    state.phase = 'ready';
+    state.lastShatekiPrize = null;
+    state.charmSynthMode = false;
+    state.charmSynthSelection = [];
+    state.shatekiShotCount = 1;
+    setBuffDrawerOpen(false);
+    saveMeta();
+    Audio.playUiClick();
+    switchScreen('title');
+    renderTopHud();
+    renderTitleScreen();
+    showToast('⚠️ 全セーブデータを完全削除し、初期化しました');
+  }
+
   function openStatsModal() {
+    disarmDeleteSave();
     renderStatsModal();
     $('stats-modal').classList.add('is-open');
   }
@@ -4507,25 +4490,33 @@
     });
 
     const watchPreview = $('charm-watch-preview');
-    watchPreview.addEventListener('pointerdown', (e) => {
-      if (!state.meta.equippedCharms.length) return;
-      e.preventDefault();
-      state.isDraggingWatchCharm = true;
-      try {
-        watchPreview.setPointerCapture(e.pointerId);
-      } catch (_) {}
-      updateWatchCharmAngleFromEvent(e);
+    watchPreview.addEventListener('click', (e) => {
+      const meta = state.meta;
+      if (!meta || !meta.equippedCharms.length) return;
+      const rect = watchPreview.getBoundingClientRect();
+      const clickedRight = e.clientX > rect.left + rect.width * 0.5;
+      const targetIdx = clickedRight && meta.equippedCharms[1] ? 1 : 0;
       Audio.playUiClick();
+      state.selectedCharmSlot = targetIdx;
+      renderEquipBoxView();
     });
-    watchPreview.addEventListener('pointermove', (e) => {
-      if (!state.isDraggingWatchCharm) return;
-      updateWatchCharmAngleFromEvent(e);
+
+    $('btn-buff-drawer').addEventListener('click', (e) => {
+      e.stopPropagation();
+      Audio.playUiClick();
+      setBuffDrawerOpen(!state.buffDrawerOpen);
     });
-    watchPreview.addEventListener('pointerup', () => {
-      state.isDraggingWatchCharm = false;
+    $('btn-close-buff-drawer').addEventListener('click', (e) => {
+      e.stopPropagation();
+      Audio.playUiClick();
+      setBuffDrawerOpen(false);
     });
-    watchPreview.addEventListener('pointercancel', () => {
-      state.isDraggingWatchCharm = false;
+    document.addEventListener('pointerdown', (e) => {
+      if (!state.buffDrawerOpen) return;
+      const wrap = $('buff-drawer-wrap');
+      if (wrap && !wrap.contains(e.target)) {
+        setBuffDrawerOpen(false);
+      }
     });
 
     $('btn-open-deck').addEventListener('click', () => {
@@ -4694,30 +4685,29 @@
       Audio.playUiClick();
       openStatsModal();
     });
-    $('btn-close-stats').addEventListener('click', () => $('stats-modal').classList.remove('is-open'));
+    $('btn-close-stats').addEventListener('click', () => {
+      disarmDeleteSave();
+      $('stats-modal').classList.remove('is-open');
+    });
     $('stats-modal').addEventListener('click', (e) => {
-      if (e.target === $('stats-modal')) $('stats-modal').classList.remove('is-open');
+      if (e.target === $('stats-modal')) {
+        disarmDeleteSave();
+        $('stats-modal').classList.remove('is-open');
+      }
     });
     $('btn-reset-stats').addEventListener('click', () => {
+      disarmDeleteSave();
       Engine.resetAnalytics(state.meta);
       saveMeta();
       Audio.playUiClick();
       renderStatsModal();
       showToast('🗑 統計データをリセットしました');
     });
+    $('btn-delete-save').addEventListener('click', handleDeleteSaveClick);
 
     $('btn-mute').addEventListener('click', () => {
       Audio.toggleMute();
       updateMuteButton();
-    });
-    $('btn-guide').addEventListener('click', () => {
-      Audio.playUiClick();
-      renderGuideModal();
-      $('guide-modal').classList.add('is-open');
-    });
-    $('btn-close-guide').addEventListener('click', () => $('guide-modal').classList.remove('is-open'));
-    $('guide-modal').addEventListener('click', (e) => {
-      if (e.target === $('guide-modal')) $('guide-modal').classList.remove('is-open');
     });
 
     window.addEventListener('resize', () => {
@@ -4743,11 +4733,10 @@
         return;
       }
       if ($('stats-modal').classList.contains('is-open')) {
-        if (e.code === 'Escape') $('stats-modal').classList.remove('is-open');
-        return;
-      }
-      if ($('guide-modal').classList.contains('is-open')) {
-        if (e.code === 'Escape') $('guide-modal').classList.remove('is-open');
+        if (e.code === 'Escape') {
+          disarmDeleteSave();
+          $('stats-modal').classList.remove('is-open');
+        }
         return;
       }
       if ($('owned-modal').classList.contains('is-open')) {

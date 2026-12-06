@@ -205,7 +205,7 @@
       const lineup =
         this.mode === 'ura_forced'
           ? Engine.generateUraForcedShelfLineup(meta)
-          : Engine.generateShelfLineup(meta);
+          : Engine.generateShelfLineup(meta, Math.random, { includeCharms: this.mode !== 'run' });
       this.rows = lineup.map((items, rowIdx) => ({
         rowIdx,
         dir: rowIdx === 1 ? 1 : -1,
@@ -252,7 +252,10 @@
 
       this.resize();
       const unlockedCount = meta && meta.unlockedParts ? meta.unlockedParts.length : 0;
-      if (!this.rows.length || unlockedCount !== this.lastUnlockedCount) {
+      const hasDisallowedCharm =
+        this.mode === 'run' &&
+        this.rows.some((r) => (r.items || []).some((it) => it.kind === 'charm'));
+      if (!this.rows.length || unlockedCount !== this.lastUnlockedCount || hasDisallowedCharm) {
         this.lastUnlockedCount = unlockedCount;
         this.refreshShelves(meta);
       } else {
@@ -463,7 +466,7 @@
       const lineup =
         this.mode === 'ura_forced'
           ? Engine.generateUraForcedShelfLineup(meta)
-          : Engine.generateShelfLineup(meta);
+          : Engine.generateShelfLineup(meta, Math.random, { includeCharms: this.mode !== 'run' });
       const rowItems = lineup[rowIdx] || lineup[2];
       const chosen = rowItems[Math.floor(Math.random() * rowItems.length)];
       this._preloadItemSprite(chosen);
@@ -911,21 +914,20 @@
         ctx.lineWidth = 2;
         ctx.strokeRect(2, 2, w - 4, h - 5);
 
-        // Top charm badge
+        // Top crown-cap badge
         ctx.fillStyle = rar.color;
         ctx.fillRect(2, 2, w - 4, 12);
         ctx.fillStyle = '#090b10';
         ctx.font = 'bold 8px DotGothic16, monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(`💍${rar.label}チャーム`, w * 0.5, 8.5, w - 6);
+        ctx.fillText(`👑${rar.label}キャップ`, w * 0.5, 8.5, w - 6);
 
-        // Gently swaying pixel charm sprite
+        // Crisp upright pixel crown cap sprite (no tacky dangle sway!)
         const sp = this._getSprite(`assets/pixel/charms/${item.charmTemplate.id}.png`);
         const artSize = Math.max(24, Math.min(w - 8, h - 24));
         ctx.save();
         ctx.translate(w * 0.5, 14);
-        ctx.rotate(sway);
         if (sp && sp.complete && sp.naturalWidth > 0) {
           ctx.drawImage(sp, Math.round(-artSize * 0.5), 2, artSize, artSize);
         } else {
@@ -935,12 +937,12 @@
         }
         ctx.restore();
 
-        // Bottom sparkle label
+        // Bottom label
         ctx.fillStyle = 'rgba(11, 8, 22, 0.9)';
         ctx.fillRect(3, h - 14, w - 6, 11);
         ctx.fillStyle = '#fde68a';
         ctx.font = '8px DotGothic16, monospace';
-        ctx.fillText('ランダム装備', w * 0.5, h - 8.5, w - 8);
+        ctx.fillText('リューズ装飾', w * 0.5, h - 8.5, w - 8);
       } else if (item.part) {
         // MTG-style 5-Color Trading Card target on wooden stand!
         const part = item.part;
