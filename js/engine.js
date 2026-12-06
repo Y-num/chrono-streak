@@ -1628,6 +1628,7 @@
     run.stageScore = 0;
     run.stageBonusShotsTaken = 0;
     run.stageCleared = false;
+    run.stageQuotaBanked = false;
     run.stageParadigmActive = false;
     run.stageTimeStoneActive = false;
     run.stageAntiGravityActive = false;
@@ -1663,7 +1664,7 @@
   function completeCurrentStage(run, meta = null, rng = Math.random) {
     if (!run) return { ok: false, reason: 'no_run' };
     recomputeStageScore(run);
-    if (run.stageScore < run.stageQuota) {
+    if (run.stageScore < run.stageQuota && !run.stageQuotaBanked) {
       return { ok: false, reason: 'below_quota', stageScore: run.stageScore, stageQuota: run.stageQuota };
     }
     const maxStages = run.maxStages || Data.SHATEKI_CONFIG.maxStages || 10;
@@ -1777,7 +1778,7 @@
     return Math.max(floor, Math.round(((quota || 90) * ratio) / 10) * 10);
   }
 
-  function getRunShatekiBudget(run) {
+  function getRunShatekiBudget(run, meta = null) {
     const midCfg = Data.SHATEKI_CONFIG.midRunShateki || { refreshCost: 60, refreshQuotaRatio: 0.45 };
     if (!run) {
       const base1 = getBonusBaseCostForQuota(90, 1);
@@ -1788,6 +1789,7 @@
         surplus: 0,
         spendable: 0,
         isQuotaMet: false,
+        stageQuotaBanked: false,
         canRiskBelowQuota: false,
         volleysTaken: 0,
         volleyMult: 1,
@@ -1800,22 +1802,26 @@
     const quota = run.stageQuota || getStageQuota(run.round || 1);
     const triesLeft = Math.max(0, (run.stageTriesTotal || run.lives || 3) - (run.stageTriesUsed || 0));
     const surplus = Math.max(0, currentScore - quota);
-    const isQuotaMet = currentScore >= quota;
-    const spendable = triesLeft > 0 ? currentScore : surplus;
+    const stageQuotaBanked = Boolean(run.stageQuotaBanked);
+    const isQuotaMet = currentScore >= quota || stageQuotaBanked;
+    // Once all tries are spent with quota cleared (stageQuotaBanked), ALL earned stage score can be spent on Bonus Shateki!
+    const spendable = triesLeft > 0 || stageQuotaBanked ? currentScore : surplus;
     const volleysTaken = Math.max(0, Math.floor(run.stageBonusShotsTaken || 0));
     const volleyMult = getBonusShatekiVolleyMult(volleysTaken);
     const uraCostMult =
       run.mode === 'ura' ? ((Data.URA_CONFIG && Data.URA_CONFIG.uraBonusCostMult) || 1.45) : 1;
     const base1 = getBonusBaseCostForQuota(quota, 1);
-    const gamblerMult = run.gamblerDiscount ? 0.8 : 1;
+    const gamblerMult =
+      run.gamblerDiscount || hasUnlockedFeature(meta, 'gambler_discount') ? 0.8 : 1;
     const minShotCost = Math.max(20, Math.round((base1 * volleyMult * uraCostMult * gamblerMult) / 10) * 10);
     const rawRefresh = Math.max(
       midCfg.refreshCost || 60,
       Math.round((quota * (midCfg.refreshQuotaRatio || 0.45) * uraCostMult) / 10) * 10
     );
-    const refreshCost = run.shatekiHalfRefresh
-      ? Math.max(20, Math.round((rawRefresh * 0.5) / 10) * 10)
-      : rawRefresh;
+    const refreshCost =
+      run.shatekiHalfRefresh || hasUnlockedFeature(meta, 'shateki_half_refresh')
+        ? Math.max(20, Math.round((rawRefresh * 0.5) / 10) * 10)
+        : rawRefresh;
     return {
       currentScore,
       quota,
@@ -1823,7 +1829,8 @@
       surplus,
       spendable,
       isQuotaMet,
-      canRiskBelowQuota: triesLeft > 0,
+      stageQuotaBanked,
+      canRiskBelowQuota: triesLeft > 0 && !stageQuotaBanked,
       volleysTaken,
       volleyMult,
       refreshCost,
@@ -1835,7 +1842,7 @@
     const mode = getSpreadMode(count);
     const bonusUnlocked = isBonusShatekiUnlocked(meta);
     const unlocked = bonusUnlocked && isSpreadModeUnlocked(meta, mode.count);
-    const budget = getRunShatekiBudget(run);
+    const budget = getRunShatekiBudget(run, meta);
     const baseCost = getBonusBaseCostForQuota(budget.quota, mode.count);
     const uraCostMult =
       run && run.mode === 'ura' ? ((Data.URA_CONFIG && Data.URA_CONFIG.uraBonusCostMult) || 1.45) : 1;
@@ -1843,7 +1850,7 @@
     const scoreCost = Math.max(20, Math.round((baseCost * budget.volleyMult * uraCostMult * gamblerMult) / 10) * 10);
     const canAfford = unlocked && budget.spendable >= scoreCost;
     const afterScore = Math.max(0, budget.currentScore - scoreCost);
-    const wouldDropBelowQuota = canAfford && afterScore < budget.quota;
+    const wouldDropBelowQuota = canAfford && !budget.stageQuotaBanked && afterScore < budget.quota;
     return {
       mode,
       count: mode.count,
@@ -1885,7 +1892,7 @@
     recomputeStageScore(run);
     run.midShatekiShots = (run.midShatekiShots || 0) + info.count;
 
-    const droppedBelowQuota = run.stageScore < run.stageQuota;
+    const droppedBelowQuota = !run.stageQuotaBanked && run.stageScore < run.stageQuota;
     if (meta) {
       meta.totalShotsFired = (meta.totalShotsFired || 0) + info.count;
       if (!meta.funStats) meta.funStats = createDefaultFunStats();
@@ -1903,7 +1910,7 @@
       volleyNum: run.stageBonusShotsTaken,
       stageScore: run.stageScore,
       stageQuota: run.stageQuota,
-      isQuotaMet: run.stageScore >= run.stageQuota,
+      isQuotaMet: run.stageScore >= run.stageQuota || Boolean(run.stageQuotaBanked),
       droppedBelowQuota,
       mode: info.mode,
     };
@@ -2145,6 +2152,7 @@
       stageScore: 0,
       stageBonusShotsTaken: 0,
       stageCleared: false,
+      stageQuotaBanked: false,
       uraGimmick: null,
       nakedNeutralized: false,
       nakedNeutralizedReason: null,
@@ -2251,7 +2259,7 @@
   function applyStageAttempt(run, res, meta = null) {
     const maxScored = Data.SHATEKI_CONFIG.maxScoredStopsPerStage || 5;
     const maxStages = run.maxStages || Data.SHATEKI_CONFIG.maxStages || 10;
-    const budgetBefore = getRunShatekiBudget(run);
+    const budgetBefore = getRunShatekiBudget(run, meta);
     const minShotCost = budgetBefore.minShotCost;
     const bonusOpen = !meta || isBonusShatekiUnlocked(meta);
 
@@ -2337,8 +2345,9 @@
           };
         }
 
-        // 0 tries left, quota met: if Bonus Shateki unlocked & surplus affords a shot, allow spending surplus before advancing!
-        if (bonusOpen && run.stageScore - run.stageQuota >= minShotCost) {
+        // 0 tries left, quota met: lock in stage clear so player can freely spend ALL remaining stage points on Bonus Shateki before advancing!
+        run.stageQuotaBanked = true;
+        if (bonusOpen && run.stageScore >= minShotCost) {
           return {
             outcome: 'quota_met_final',
             gainedLife,
@@ -2406,13 +2415,14 @@
     const scoredCount = Math.min(maxScored, (run.stageHitScores || []).length);
 
     if (stageTriesLeft <= 0) {
-      // If quota was ALREADY met before this bonus farming try missed, you STILL clear the stage!
+      // If quota was ALREADY met before this bonus farming try missed, lock in clear & allow spending all points on Bonus Shateki!
       if (run.stageScore >= run.stageQuota) {
         if (run.round >= maxStages) {
           const fin = completeCurrentStage(run, meta);
           return { ...fin, gainedLife: false, scoredCount };
         }
-        if (bonusOpen && run.stageScore - run.stageQuota >= minShotCost) {
+        run.stageQuotaBanked = true;
+        if (bonusOpen && run.stageScore >= minShotCost) {
           return {
             outcome: 'quota_met_final',
             gainedLife: false,

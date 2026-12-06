@@ -377,6 +377,7 @@
   }
 
   function openShateki(mode = 'meta') {
+    clearPendingPhaseTimer();
     const isForced = mode === 'ura_forced' && Boolean(state.run) && state.run.mode === 'ura' && state.phase !== 'over';
     const isRun = !isForced && mode === 'run' && Boolean(state.run) && state.phase !== 'over';
     if (isRun && !Engine.isBonusShatekiUnlocked(state.meta)) {
@@ -453,7 +454,7 @@
     $('shateki-shop-row').style.display = isForced ? 'none' : 'flex';
     $('shateki-forced-bar').style.display = isForced ? 'flex' : 'none';
 
-    const budget = isRun ? Engine.getRunShatekiBudget(state.run) : null;
+    const budget = isRun ? Engine.getRunShatekiBudget(state.run, m) : null;
     if (isForced) {
       const left = Math.max(0, state.run.forcedShatekiBallsLeft || 0);
       const total = Math.max(left, state.run.forcedShatekiTotalBalls || left);
@@ -472,10 +473,12 @@
       const banner = $('shateki-run-banner');
       banner.classList.toggle('is-below-quota', !budget.isQuotaMet);
       const volleyTag = `第${budget.volleysTaken + 1}射目${budget.volleyMult > 1 ? `(×${budget.volleyMult})` : ''}`;
-      $('shateki-run-banner-text').textContent = budget.isQuotaMet
+      $('shateki-run-banner-text').textContent = budget.stageQuotaBanked
+        ? `✅ ${volleyTag}・クリア確定済！所持${budget.spendable}点でボーナス射的OK`
+        : budget.isQuotaMet
         ? `✅ ${volleyTag}・カード限定｜ノルマ済 (${budget.currentScore}/${budget.quota}点)`
         : `⚠️ ${volleyTag}・カード限定｜ノルマ未満 (${budget.currentScore}/${budget.quota}点)`;
-      $('shateki-run-tries').textContent = `残${budget.triesLeft}回`;
+      $('shateki-run-tries').textContent = budget.stageQuotaBanked ? '残0回(確定)' : `残${budget.triesLeft}回`;
     } else {
       $('shateki-balls-pill').textContent = (m.balls || 0) > 0 ? `⚪ 無料×${m.balls}` : '🪙 自動払い';
     }
@@ -3174,7 +3177,41 @@
   }
 
   // ==================== RUN & STAGE FLOW ====================
+  function clearPendingPhaseTimer() {
+    if (state.pendingPhaseTimer) {
+      clearTimeout(state.pendingPhaseTimer);
+      state.pendingPhaseTimer = null;
+    }
+  }
+
+  function schedulePhaseTimer(fn, delayMs) {
+    clearPendingPhaseTimer();
+    state.pendingPhaseTimer = setTimeout(() => {
+      state.pendingPhaseTimer = null;
+      fn();
+    }, delayMs);
+  }
+
+  function clearPlayReadoutUi() {
+    const badge = $('dial-grade-badge');
+    if (badge) {
+      badge.classList.remove('is-shown');
+      badge.textContent = '';
+    }
+    const sub = $('dial-subreadout');
+    if (sub) {
+      sub.classList.remove('is-running-dots');
+      sub.textContent = '';
+      sub.style.color = '';
+    }
+    const needle = $('pbar-needle');
+    if (needle) needle.classList.remove('is-visible');
+    const chips = $('breakdown-chips');
+    if (chips) chips.innerHTML = '';
+  }
+
   function startNewRun() {
+    clearPendingPhaseTimer();
     cancelStopwatchLoop();
     $('stage-choice-modal').classList.remove('is-open');
     $('swap-modal').classList.remove('is-open');
@@ -3182,10 +3219,7 @@
     state.run = Engine.createNewRun(state.meta, { consumeDeck: true });
     saveMeta();
 
-    $('dial-grade-badge').classList.remove('is-shown');
-    $('dial-subreadout').textContent = '';
-    $('pbar-needle').classList.remove('is-visible');
-    $('breakdown-chips').innerHTML = '';
+    clearPlayReadoutUi();
 
     Audio.playStart();
     switchScreen('play');
@@ -3193,6 +3227,7 @@
   }
 
   function prepareRound(roundNum, preserveLastReadout = false, { resetStage = true, dropWatch = null } = {}) {
+    clearPendingPhaseTimer();
     const run = state.run;
     if (resetStage) {
       Engine.initStageState(run, roundNum);
@@ -3228,13 +3263,11 @@
       }
     }
 
-    if (!preserveLastReadout) {
-      $('dial-grade-badge').classList.remove('is-shown');
-      $('dial-subreadout').textContent = '';
-      $('pbar-needle').classList.remove('is-visible');
-      $('breakdown-chips').innerHTML = '';
+    const shouldClearReadout = !preserveLastReadout || resetStage || (run.stageTriesUsed || 0) === 0;
+    if (shouldClearReadout) {
+      clearPlayReadoutUi();
     }
-    renderPlayUi(preserveLastReadout);
+    renderPlayUi(!shouldClearReadout);
     if (state.screen === 'play' && (dropWatch || resetStage)) {
       triggerWatchDropSwing('play', { light: dropWatch !== 'full' });
     }
@@ -3255,7 +3288,7 @@
     $('quota-current').textContent = String(score);
     $('quota-target').textContent = String(quota);
     $('quota-bar-fill').style.width = `${pct}%`;
-    $('quota-strip').classList.toggle('is-cleared', score >= quota);
+    $('quota-strip').classList.toggle('is-cleared', score >= quota || Boolean(run.stageQuotaBanked));
 
     const comboEl = $('quota-combo-badge');
     comboEl.textContent = `次×${nextMult}倍`;
@@ -3265,6 +3298,9 @@
   }
 
   function renderPlayUi(preserveLastReadout = false) {
+    const freshStage = Boolean(state.run && (state.run.stageTriesUsed || 0) === 0 && state.phase === 'ready');
+    const keepReadout = Boolean(preserveLastReadout) && !freshStage;
+    if (!keepReadout) clearPlayReadoutUi();
     renderTopHud();
     renderRoundBanner();
     renderWatchAppearance();
@@ -3272,7 +3308,7 @@
     renderPlayDialCharms();
     renderBuffDrawer();
     updateDialZones();
-    if (!preserveLastReadout) updateDialVisual(0, false);
+    if (!keepReadout) updateDialVisual(0, false);
     renderControls();
     renderOwnedParts($('parts-grid'), []);
   }
@@ -3379,6 +3415,7 @@
   }
 
   function advanceClearedStage() {
+    clearPendingPhaseTimer();
     if (state.phase !== 'ready' || !state.run) return;
     const fin = Engine.completeCurrentStage(state.run, state.meta);
     if (!fin.ok) {
@@ -3429,7 +3466,7 @@
     const run = state.run;
     if (!run) return;
 
-    const budget = Engine.getRunShatekiBudget(run);
+    const budget = Engine.getRunShatekiBudget(run, state.meta);
     const bonusUnlocked = Engine.isBonusShatekiUnlocked(state.meta);
     const maxStages = run.maxStages || 10;
     const showClearBar = state.phase === 'ready' && budget.isQuotaMet && run.round < maxStages;
@@ -4051,6 +4088,8 @@
 
   // ==================== VAMPIRE SURVIVORS 4-CHOICE & SLOT SWAP MODAL ====================
   function openStageChoiceModal(lastResult, gainedLife = false) {
+    clearPendingPhaseTimer();
+    clearPlayReadoutUi();
     const cfg = Data.SHATEKI_CONFIG;
     const choices = Engine.rollStageChoices(state.run, state.meta, cfg.stageChoiceCount);
     if (choices.length === 0) {
@@ -4499,10 +4538,8 @@
     state.hasTriggeredHalfFlash = false;
     state.hasTriggeredApproachBeep = false;
 
-    $('dial-grade-badge').classList.remove('is-shown');
-    $('dial-subreadout').textContent = '';
-    $('pbar-needle').classList.remove('is-visible');
-    $('breakdown-chips').innerHTML = '';
+    clearPendingPhaseTimer();
+    clearPlayReadoutUi();
 
     Audio.playStart();
     const frameEl = $('dial-frame');
@@ -4841,7 +4878,7 @@
       } else if (stageRes.outcome === 'quota_met_continue') {
         chips.push(`<span class="b-chip b-chip--grade">✅ ノルマ達成！続行・ボーナス射的・次へOK</span>`);
       } else if (stageRes.outcome === 'quota_met_final') {
-        chips.push(`<span class="b-chip b-chip--grade">✅ ノルマ達成！余剰点でボーナス射的OK</span>`);
+        chips.push(`<span class="b-chip b-chip--grade">✅ ノルマ達成！所持${stageRes.stageScore}点でボーナス射的OK</span>`);
       } else if (stageRes.outcome === 'game_over') {
         chips.push(`<span class="b-chip b-chip--skill">💔 ノルマ未達 (${stageRes.stageScore}/${stageRes.stageQuota})</span>`);
       }
@@ -4876,11 +4913,11 @@
 
       if (stageRes.outcome === 'victory') {
         state.phase = 'over';
-        setTimeout(() => {
+        schedulePhaseTimer(() => {
           showSummary(res, { victory: true });
         }, 950);
       } else if (stageRes.outcome === 'stage_clear') {
-        setTimeout(() => {
+        schedulePhaseTimer(() => {
           if (state.screen === 'play' && state.phase === 'cooldown') {
             if (run.mode === 'ura') {
               openShateki('ura_forced');
@@ -4897,7 +4934,7 @@
         stageRes.outcome === 'quota_met_continue' ||
         stageRes.outcome === 'quota_met_final'
       ) {
-        setTimeout(() => {
+        schedulePhaseTimer(() => {
           if (state.screen === 'play' && state.phase === 'cooldown') {
             prepareRound(run.round, true, { resetStage: false });
           }
@@ -4905,7 +4942,7 @@
       } else {
         state.phase = 'over';
         Audio.playGrade('MISS');
-        setTimeout(() => {
+        schedulePhaseTimer(() => {
           showSummary(res, { victory: false });
         }, 880);
       }
@@ -4938,7 +4975,7 @@
         renderOwnedParts($('parts-grid'), ['ast_rewind']);
         renderControls();
 
-        setTimeout(() => {
+        schedulePhaseTimer(() => {
           if (state.screen === 'play' && state.phase === 'cooldown') {
             prepareRound(run.round, true, { resetStage: false });
           }
@@ -4947,7 +4984,7 @@
         Audio.playLifeLost();
         FX.burst(cx, cy, '#ff3355', 22, 220);
         FX.shake($('chrono-panel'), 'light');
-        const alreadyCleared = stageRes.stageScore >= stageRes.stageQuota;
+        const alreadyCleared = stageRes.stageScore >= stageRes.stageQuota || Boolean(run.stageQuotaBanked);
         FX.spawnFloatText(
           $('chrono-panel'),
           alreadyCleared ? '0点 (ノルマ済!)' : '0点・倍々リセット',
@@ -4955,7 +4992,7 @@
           false
         );
         bEl.innerHTML = alreadyCleared
-          ? `<span class="b-chip b-chip--grade">✅ ノルマ済！余剰点でボーナス射的 or 次へ</span>`
+          ? `<span class="b-chip b-chip--grade">✅ ノルマ済！所持${stageRes.stageScore}点でボーナス射的 or 次へ</span>`
           : `<span class="b-chip b-chip--skill">💔 0点・倍々リセット ／ 残${stageRes.stageTriesLeft}回</span>`;
 
         renderTopHud();
@@ -4964,7 +5001,7 @@
         renderBuffDrawer();
         renderControls();
 
-        setTimeout(() => {
+        schedulePhaseTimer(() => {
           if (state.screen === 'play' && state.phase === 'cooldown') {
             prepareRound(run.round, true, { resetStage: false });
           }
@@ -4976,7 +5013,7 @@
         renderRoundBanner();
         renderComplicationsDial();
         renderControls();
-        setTimeout(() => {
+        schedulePhaseTimer(() => {
           if (state.screen === 'play' && state.phase === 'cooldown') {
             if (run.mode === 'ura') {
               openShateki('ura_forced');
@@ -5015,6 +5052,7 @@
 
   // ==================== SUMMARY & RESULT UNLOCKS ====================
   function showSummary(lastAttempt, { victory = false } = {}) {
+    clearPendingPhaseTimer();
     cancelStopwatchLoop();
     closeSwapModal();
     $('stage-choice-modal').classList.remove('is-open');

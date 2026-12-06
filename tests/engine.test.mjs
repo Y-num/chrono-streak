@@ -1462,3 +1462,58 @@ test('v44: starter card cooldowns trigger ONLY on STAGE 10 clear (not on failure
   assert.equal(legacyCharm.stats.some((s) => s.type === 'cooldownReduce'), false, 'Removed cooldownReduce stat stripped cleanly on load');
   assert.equal(legacyCharm.stats.some((s) => s.type === 'ptPct'), true, 'Valid charm stats preserved on load');
 });
+
+test('v46: farming to 0 tries with quota met banks clear so Bonus Shateki stays playable with all stage points (on HIT or MISS), and fresh stages always clear readout UI', () => {
+  const meta = Engine.createDefaultMeta();
+  meta.bestStreak = 3; // Unlock Bonus Shateki
+  meta.nextRunConditionId = 'calm';
+
+  // 1) Stage 3 (quota=300, 1-ball=570): reach 750 pts on final try (triesLeft=0) -> surplus 450 < 570, yet total 750 >= 570!
+  const runHit = Engine.createNewRun(meta, { consumeDeck: false });
+  Engine.initStageState(runHit, 3);
+  runHit.stageTriesTotal = 4;
+  runHit.stageTriesUsed = 3; // 1 try left
+  runHit.stageHitScores = [650];
+  Engine.recomputeStageScore(runHit);
+  const rc3 = { round: 3, target: 3.0, baseSpeed: 1.0, speedMode: 'constant', isTrial: false };
+  const evHit = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc3, run: runHit }); // +100 -> 750 pts
+  const resHit = Engine.applyStageAttempt(runHit, evHit, meta);
+  assert.equal(resHit.outcome, 'quota_met_final', '0 tries left with quota met & stageScore >= 1-ball pauses for Bonus Shateki');
+  assert.equal(runHit.stageQuotaBanked, true);
+
+  const bud = Engine.getRunShatekiBudget(runHit, meta);
+  assert.equal(bud.triesLeft, 0);
+  assert.equal(bud.stageQuotaBanked, true);
+  assert.equal(bud.spendable, 750, 'All 750 earned points stay spendable at 0 tries once quota is cleared');
+  assert.equal(bud.isQuotaMet, true);
+
+  // Shoot 1-ball Bonus Shateki (570 pts -> remaining 180 < 300 quota), still clears cleanly!
+  const shot = Engine.payAndConsumeRunShatekiShot(runHit, meta, 1);
+  assert.equal(shot.ok, true, 'Bonus Shateki succeeds even at 0 tries left');
+  assert.equal(shot.droppedBelowQuota, false, 'Banked stage clear is never revoked by post-clear Bonus Shateki');
+  assert.equal(shot.isQuotaMet, true);
+  assert.equal(runHit.stageScore, 750 - 570);
+  const adv = Engine.completeCurrentStage(runHit, meta);
+  assert.equal(adv.ok, true, 'Player can advance to Stage 4 cleanly after spending points at 0 tries');
+
+  // 2) Same when the final farming try is a MISS (0 pts added, already had 650/300): STILL pauses for Bonus Shateki!
+  const runMiss = Engine.createNewRun(meta, { consumeDeck: false });
+  Engine.initStageState(runMiss, 3);
+  runMiss.stageTriesTotal = 4;
+  runMiss.stageTriesUsed = 3;
+  runMiss.stageHitScores = [650];
+  Engine.recomputeStageScore(runMiss);
+  const evMiss = Engine.evaluateAttempt({ rawElapsed: 0.4, roundConfig: rc3, run: runMiss });
+  assert.equal(evMiss.success, false);
+  const resMiss = Engine.applyStageAttempt(runMiss, evMiss, meta);
+  assert.equal(resMiss.outcome, 'quota_met_final', 'Missing final farming try still lets player shoot Bonus Shateki with banked score');
+  assert.equal(runMiss.stageQuotaBanked, true);
+  assert.equal(Engine.payAndConsumeRunShatekiShot(runMiss, meta, 1).ok, true);
+  assert.equal(Engine.completeCurrentStage(runMiss, meta).ok, true);
+
+  // 3) Structural check: app.js clears readout UI on fresh stages (stageTriesUsed === 0) & tracks phase timers
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+  assert.equal(appJs.includes('function clearPlayReadoutUi()'), true);
+  assert.equal(appJs.includes('function clearPendingPhaseTimer()'), true);
+  assert.equal(appJs.includes('(state.run.stageTriesUsed || 0) === 0 && state.phase === \'ready\''), true);
+});
