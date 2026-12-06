@@ -14,10 +14,10 @@ const ROOT = path.resolve(__dirname, '..');
 const Data = globalThis.ChronoData;
 const Engine = globalThis.ChronoEngine;
 
-test('all 28 MTG cards have valid 5-color archetypes, typeLine, flavor, statBadge, and are reachable', () => {
-  assert.equal(Data.PARTS.length, 28);
-  assert.equal(Data.PARTS[0].cardNo, '01/28');
-  assert.equal(Data.PARTS[27].cardNo, '28/28');
+test('all 40 MTG cards have valid 5-color archetypes, typeLine, flavor, statBadge, and are reachable', () => {
+  assert.equal(Data.PARTS.length, 40);
+  assert.equal(Data.PARTS[0].cardNo, '01/40');
+  assert.equal(Data.PARTS[39].cardNo, '40/40');
 
   const archCounts = { early: 0, mid: 0, late: 0, precision: 0, risk: 0 };
   for (const p of Data.PARTS) {
@@ -28,14 +28,14 @@ test('all 28 MTG cards have valid 5-color archetypes, typeLine, flavor, statBadg
     archCounts[p.archetype]++;
   }
   for (const [k, cnt] of Object.entries(archCounts)) {
-    assert.ok(cnt >= 5, `Archetype ${k} should have >=5 cards (got ${cnt})`);
+    assert.ok(cnt >= 7, `Archetype ${k} should have >=7 cards (got ${cnt})`);
   }
 
   const reachable = new Set(Data.PARTS.filter((p) => p.defaultUnlocked).map((p) => p.id));
   for (const ms of Data.UNLOCK_MILESTONES) {
     for (const pid of ms.unlockParts || []) reachable.add(pid);
   }
-  assert.equal(reachable.size, 28);
+  assert.equal(reachable.size, 40);
 });
 
 test('display & needle rules: mod_whole_sec at 1.00s, mod_tenth_digit at 0.55s, mod_analog_hand full needle (3-slot SSR cost), mod_full_display 1.40x & -0.08s', () => {
@@ -618,7 +618,7 @@ test('all static DOM IDs referenced in app.js exist in index.html', () => {
   }
 });
 
-test('all generated pixel art sprites exist for slingshot, shateki emblem, stopwatch, watch hand, 28 cards, 8 crown caps (+16 fitted watch mounts), 5 gems, and 3 grand complications', () => {
+test('all generated pixel art sprites exist for slingshot, shateki emblem, stopwatch, watch hand, 40 cards, 8 crown caps (+16 fitted watch mounts), 5 gems, and 3 grand complications', () => {
   const required = [
     'assets/pixel/slingshot.png',
     'assets/pixel/shateki_emblem.png',
@@ -816,10 +816,12 @@ test('Ura mode applies 4 weighted gimmicks, Naked full suppression, 8 Demerit cu
   assert.ok(Data.URA_GIMMICK_MAP.downer_param.weight > Data.URA_GIMMICK_MAP.naked.weight * 2);
 
   // Big Point raises quota by ×1.4 inside initStageState!
-  Engine.initStageState(run, 1, () => 0.5); // rolls downer_param (weight 38..74)
+  run.uraGimmick = null;
+  Engine.initStageState(run, 1, () => 0.65); // rolls downer_param (weight 44..86)
   assert.equal(run.uraGimmick.id, 'downer_param');
   const qBase = run.stageQuota;
-  Engine.initStageState(run, 1, () => 0.1); // rolls big_point (weight 0..38)
+  run.uraGimmick = null;
+  Engine.initStageState(run, 1, () => 0.1); // rolls big_point (weight 0..44)
   assert.equal(run.uraGimmick.id, 'big_point');
   const qBig = run.stageQuota;
   assert.ok(qBig > qBase * 1.35, `Big Point (${qBig}) raises clear quota by ×1.4 over base (${qBase})`);
@@ -1070,4 +1072,176 @@ test('v37: milestones grant cards & permanent features instead of small PT, and 
   assert.equal(html.includes('id="btn-box-ura"'), false, 'Old split ura tab removed');
   assert.equal(html.includes('id="title-start-sub"'), true, 'Stylish antique title plaque subtitle exists');
   assert.equal(html.includes('id="title-start-label">✦ 刻を刻む ✦<'), true, 'Stylish antique title plaque label set');
+});
+
+test('v38: 12 conditional base-score cards (+ and -), rare Crazy Time with live speed display, Ura Bonus Shateki 1.45x cost, deduped Shateki shelves, and Rewards Modal', () => {
+  const newCardIds = [
+    'eco_early_sniper',
+    'eco_late_gambler',
+    'eco_odd_pulse',
+    'eco_first_strike',
+    'eco_last_stand_base',
+    'eco_mid_sweetspot',
+    'eco_zero_digit_base',
+    'eco_glass_cannon',
+    'eco_high_target_hunter',
+    'eco_combo_anvil',
+    'eco_dark_foundry',
+    'eco_chronos_ledger',
+  ];
+  for (const id of newCardIds) {
+    assert.ok(Data.PART_MAP[id], `New card ${id} exists in PART_MAP`);
+  }
+
+  // 1) Test conditional +base / -base scoring for early/late/odd/zero/glass_cannon/dark_foundry/chronos_ledger
+  const baseRc = { round: 2, target: 3.0, splitTarget: 1.5, isTrial: false, baseSpeed: 1.0, speedMode: 'constant', countdown: false };
+  const makeRunWith = (cardId) => {
+    const r = Engine.createNewRun();
+    r.parts[cardId] = 1;
+    return r;
+  };
+  const evalStop = (rc, rawElapsed, run, opts = {}) =>
+    Engine.evaluateAttempt({ rawElapsed, roundConfig: rc, run, wasBlinded: true, rng: () => 0.5, ...opts });
+
+  // eco_early_sniper: early (< target) -> +28 base, late (> target) -> -14 base
+  const runBaseline = Engine.createNewRun();
+  const baseEarly = evalStop(baseRc, 2.91, runBaseline);
+  const sniperEarly = evalStop(baseRc, 2.91, makeRunWith('eco_early_sniper'));
+  const sniperLate = evalStop(baseRc, 3.09, makeRunWith('eco_early_sniper'));
+  assert.ok(sniperEarly.stagePointsEarned > baseEarly.stagePointsEarned, 'eco_early_sniper boosts early stop');
+  assert.ok(sniperLate.stagePointsEarned < baseEarly.stagePointsEarned, 'eco_early_sniper penalizes late stop');
+
+  // eco_late_gambler: late -> +32 base, early -> -14 base
+  const gamblerLate = evalStop(baseRc, 3.09, makeRunWith('eco_late_gambler'));
+  const gamblerEarly = evalStop(baseRc, 2.91, makeRunWith('eco_late_gambler'));
+  assert.ok(gamblerLate.stagePointsEarned > baseEarly.stagePointsEarned, 'eco_late_gambler boosts late stop');
+  assert.ok(gamblerEarly.stagePointsEarned < baseEarly.stagePointsEarned, 'eco_late_gambler penalizes early stop');
+
+  // eco_odd_pulse: odd centisecond (2.91 -> 1 odd) boosts, even (2.92 -> 2 even) reduces
+  const oddHit = evalStop(baseRc, 2.91, makeRunWith('eco_odd_pulse'));
+  const evenHit = evalStop(baseRc, 2.92, makeRunWith('eco_odd_pulse'));
+  assert.ok(oddHit.stagePointsEarned > evenHit.stagePointsEarned, 'eco_odd_pulse rewards odd centisecond vs even');
+
+  // eco_first_strike: try 1 boosts, try 4 reduces
+  const runFirst = makeRunWith('eco_first_strike');
+  runFirst.stageTriesUsed = 0;
+  const firstTry = evalStop(baseRc, 2.91, runFirst);
+  runFirst.stageTriesUsed = 3;
+  const fourthTry = evalStop(baseRc, 2.91, runFirst);
+  assert.ok(firstTry.stagePointsEarned > baseEarly.stagePointsEarned, 'eco_first_strike boosts 1st try');
+  assert.ok(fourthTry.stagePointsEarned < baseEarly.stagePointsEarned, 'eco_first_strike penalizes 4th try');
+
+  // eco_last_stand_base: last remaining try boosts, full tries reduces
+  const runLast = makeRunWith('eco_last_stand_base');
+  runLast.stageTriesTotal = 3;
+  runLast.stageTriesUsed = 2;
+  const lastHit = evalStop(baseRc, 2.91, runLast);
+  runLast.stageTriesUsed = 0;
+  const fullTriesHit = evalStop(baseRc, 2.91, runLast);
+  assert.ok(lastHit.stagePointsEarned > baseEarly.stagePointsEarned, 'eco_last_stand_base boosts final try');
+  assert.ok(fullTriesHit.stagePointsEarned < baseEarly.stagePointsEarned, 'eco_last_stand_base penalizes early try');
+
+  // eco_mid_sweetspot: mid stage (round 4) boosts (+45), S1 with target<=2.50 reduces (-12)
+  const midRc = { ...baseRc, round: 4, target: 3.0 };
+  const earlyShortRc = { ...baseRc, round: 1, target: 2.0 };
+  const midStageRes = evalStop(midRc, 2.91, makeRunWith('eco_mid_sweetspot'));
+  const s1StageRes = evalStop(earlyShortRc, 1.91, makeRunWith('eco_mid_sweetspot'));
+  const s1BaseRes = evalStop(earlyShortRc, 1.91, runBaseline);
+  assert.ok(midStageRes.stagePointsEarned > baseEarly.stagePointsEarned, 'eco_mid_sweetspot boosts S4-S7');
+  assert.ok(s1StageRes.stagePointsEarned < s1BaseRes.stagePointsEarned, 'eco_mid_sweetspot penalizes S1-S3 short targets');
+
+  // eco_zero_digit_base: 0 in digits (3.01 has 0) boosts vs no-zero (2.91)
+  const zeroHit = evalStop(baseRc, 3.01, makeRunWith('eco_zero_digit_base'));
+  const noZeroHit = evalStop(baseRc, 2.91, makeRunWith('eco_zero_digit_base'));
+  assert.ok(zeroHit.stagePointsEarned > noZeroHit.stagePointsEarned, 'eco_zero_digit_base rewards 0 digit vs non-zero');
+
+  // eco_glass_cannon: ±0.06s boosts (+65), outside ±0.12s reduces (-24)
+  const gcTight = evalStop(baseRc, 2.95, makeRunWith('eco_glass_cannon'));
+  const gcLoose = evalStop(baseRc, 2.75, makeRunWith('eco_glass_cannon'));
+  const baseLoose = evalStop(baseRc, 2.75, runBaseline);
+  assert.ok(gcTight.stagePointsEarned > baseEarly.stagePointsEarned, 'eco_glass_cannon heavily boosts ±0.06s');
+  assert.ok(gcLoose.stagePointsEarned < baseLoose.stagePointsEarned, 'eco_glass_cannon penalizes loose ±0.12s+ stops');
+
+  // eco_high_target_hunter: >= 3.20s target boosts (+85), < 2.60s target reduces (-25)
+  const highRc = { ...baseRc, target: 4.5 };
+  const lowRc = { ...baseRc, target: 2.0 };
+  const highHunter = evalStop(highRc, 4.41, makeRunWith('eco_high_target_hunter'));
+  const lowHunter = evalStop(lowRc, 1.91, makeRunWith('eco_high_target_hunter'));
+  assert.ok(highHunter.stagePointsEarned > lowHunter.stagePointsEarned, 'eco_high_target_hunter rewards >=3.20s targets');
+
+  // eco_combo_anvil: stageCombo >= 2 (nextStageCombo >= 3) boosts (+75) vs stageCombo 0 (nextStageCombo === 1) reduces (-18)
+  const runCombo = makeRunWith('eco_combo_anvil');
+  runCombo.stageCombo = 2;
+  const comboHigh = evalStop(baseRc, 2.91, runCombo);
+  runCombo.stageCombo = 0;
+  const comboZero = evalStop(baseRc, 2.91, runCombo);
+  assert.ok(comboHigh.stagePointsEarned > comboZero.stagePointsEarned, 'eco_combo_anvil rewards 3+ stage combo');
+  assert.ok(comboZero.stagePointsEarned < baseEarly.stagePointsEarned, 'eco_combo_anvil penalizes cold combo 1');
+
+  // eco_dark_foundry: blind run (wasBlinded=true) boosts (+90); visible display (wasBlinded=false) reduces (-30)
+  const runDarkFoundry = makeRunWith('eco_dark_foundry');
+  const blindRes = evalStop(baseRc, 2.91, runDarkFoundry, { wasBlinded: true });
+  const litRes = evalStop(baseRc, 2.91, runDarkFoundry, { wasBlinded: false });
+  assert.ok(blindRes.stagePointsEarned > baseEarly.stagePointsEarned, 'eco_dark_foundry boosts blind stop');
+  assert.ok(litRes.stagePointsEarned < baseEarly.stagePointsEarned, 'eco_dark_foundry penalizes visible stop');
+
+  // eco_chronos_ledger: tight ±0.05s + high digitSum boosts heavily vs loose ±0.15s penalty (-35)
+  const ledgerTight = evalStop(baseRc, 2.99, makeRunWith('eco_chronos_ledger'));
+  const ledgerLoose = evalStop(baseRc, 2.85, makeRunWith('eco_chronos_ledger'));
+  assert.ok(ledgerTight.stagePointsEarned > ledgerLoose.stagePointsEarned, 'eco_chronos_ledger rewards high digitSum + tight stop');
+  assert.ok(ledgerLoose.breakdown.some((b) => b.label === '帳簿減'), 'eco_chronos_ledger applies -35 penalty over ±0.11s');
+
+  // 2) Crazy Time has low weight (<=6) and NEVER repeats consecutively!
+  assert.ok(Data.URA_GIMMICK_MAP.crazy_time.weight <= 6, 'Crazy Time weight reduced to rare <=6');
+  for (let i = 0; i < 20; i++) {
+    const rolled = Engine.rollUraGimmick('crazy_time', () => i / 20);
+    assert.notEqual(rolled.id, 'crazy_time', 'Crazy Time never repeats two stages in a row');
+  }
+
+  // 3) Live clock speed display enabled automatically during Crazy Time even without mod_speedometer
+  const metaUra = Engine.createDefaultMeta();
+  metaUra.uraUnlocked = true;
+  Engine.setSelectedMode(metaUra, 'ura');
+  const runCrazy = Engine.createNewRun(metaUra);
+  runCrazy.uraGimmick = Data.URA_GIMMICK_MAP.crazy_time;
+  const crazyDisp = Engine.getClockDisplayState(baseRc, 1.2, runCrazy, { realElapsed: 1.2 });
+  assert.equal(crazyDisp.showSpeed, true, 'Crazy Time always exposes live clock speed multiplier');
+
+  // 4) Ura Bonus Shateki costs ~1.45x higher than Normal mode for the same quota
+  const runNorm = Engine.createNewRun();
+  const runUra = Engine.createNewRun(metaUra);
+  runNorm.stageQuota = 400;
+  runNorm.stageScore = 1000;
+  runUra.stageQuota = 400;
+  runUra.stageScore = 1000;
+  const normBudget = Engine.getRunShatekiBudget(runNorm);
+  const uraBudget = Engine.getRunShatekiBudget(runUra);
+  assert.ok(uraBudget.minShotCost > normBudget.minShotCost * 1.35, `Ura Bonus cost (${uraBudget.minShotCost}) is ~1.45x Normal (${normBudget.minShotCost})`);
+  assert.ok(uraBudget.refreshCost > normBudget.refreshCost * 1.35, `Ura Refresh cost (${uraBudget.refreshCost}) is ~1.45x Normal (${normBudget.refreshCost})`);
+  assert.ok(
+    Engine.getRunShatekiShotCost(runUra, metaUra, 5).scoreCost >
+      Engine.getRunShatekiShotCost(runNorm, metaUra, 5).scoreCost * 1.35,
+    'Ura 5-ball Bonus cost is ~1.45x Normal'
+  );
+
+  // 5) Shateki shelf avoids duplicate card IDs across the 10 targets when pool is unlocked
+  const fullMeta = Engine.createDefaultMeta();
+  for (const p of Data.PARTS) {
+    if (!fullMeta.unlockedParts.includes(p.id)) fullMeta.unlockedParts.push(p.id);
+  }
+  const shelves = Engine.generateShelfLineup(fullMeta, () => 0.37, { includeCharms: false });
+  const cardTargets = shelves.flat().filter((t) => t.kind === 'card');
+  const uniqueCardIds = new Set(cardTargets.map((t) => t.part.id));
+  assert.equal(uniqueCardIds.size, cardTargets.length, 'No duplicate cards appear on the same Shateki shelf');
+
+  // 6) Structural checks: Rewards modal, Buff Drawer anchored inside .dial-stage-slot, faster Shateki speeds
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const shatekiJs = fs.readFileSync(path.join(ROOT, 'js/shateki.js'), 'utf8');
+  assert.equal(html.includes('id="shateki-reward-modal"'), true, 'Shateki Rewards modal exists');
+  assert.equal(html.includes('id="btn-shateki-open-rewards"'), true, 'Shateki Rewards open button exists');
+  const dialSlotIdx = html.indexOf('class="dial-stage-slot"');
+  const buffWrapIdx = html.indexOf('id="buff-drawer-wrap"');
+  const dialDropIdx = html.indexOf('id="dial-drop-shell"');
+  assert.ok(dialSlotIdx > 0 && buffWrapIdx > dialSlotIdx && buffWrapIdx < dialDropIdx, 'Buff drawer sits inside .dial-stage-slot beside watch');
+  assert.equal(shatekiJs.includes('minSpd: 96, maxSpd: 186'), true, 'Shateki top shelf speed boosted significantly');
 });

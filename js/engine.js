@@ -1399,11 +1399,14 @@
   function rollUraGimmick(prevGimmickId = null, rng = Math.random) {
     const list = Data.URA_GIMMICKS || [];
     if (!list.length) return null;
-    // Slight anti-repeat preference so stages feel varied while preserving high/low frequencies
-    const pool = list.map((g) => ({
-      g,
-      w: g.id === prevGimmickId ? g.weight * 0.45 : g.weight,
-    }));
+    // Prevent rare high-difficulty gimmicks (crazy_time / naked) from ever rolling twice in a row!
+    const pool = list.map((g) => {
+      let w = g.weight;
+      if (g.id === prevGimmickId) {
+        w = g.id === 'crazy_time' || g.id === 'naked' ? 0 : g.weight * 0.45;
+      }
+      return { g, w };
+    });
     const total = pool.reduce((s, x) => s + x.w, 0);
     let r = rng() * total;
     for (const item of pool) {
@@ -1609,12 +1612,14 @@
     const spendable = triesLeft > 0 ? currentScore : surplus;
     const volleysTaken = Math.max(0, Math.floor(run.stageBonusShotsTaken || 0));
     const volleyMult = getBonusShatekiVolleyMult(volleysTaken);
+    const uraCostMult =
+      run.mode === 'ura' ? ((Data.URA_CONFIG && Data.URA_CONFIG.uraBonusCostMult) || 1.45) : 1;
     const base1 = getBonusBaseCostForQuota(quota, 1);
     const gamblerMult = run.gamblerDiscount ? 0.8 : 1;
-    const minShotCost = Math.max(20, Math.round((base1 * volleyMult * gamblerMult) / 10) * 10);
+    const minShotCost = Math.max(20, Math.round((base1 * volleyMult * uraCostMult * gamblerMult) / 10) * 10);
     const rawRefresh = Math.max(
       midCfg.refreshCost || 60,
-      Math.round((quota * (midCfg.refreshQuotaRatio || 0.45)) / 10) * 10
+      Math.round((quota * (midCfg.refreshQuotaRatio || 0.45) * uraCostMult) / 10) * 10
     );
     const refreshCost = run.shatekiHalfRefresh
       ? Math.max(20, Math.round((rawRefresh * 0.5) / 10) * 10)
@@ -1640,8 +1645,10 @@
     const unlocked = bonusUnlocked && isSpreadModeUnlocked(meta, mode.count);
     const budget = getRunShatekiBudget(run);
     const baseCost = getBonusBaseCostForQuota(budget.quota, mode.count);
+    const uraCostMult =
+      run && run.mode === 'ura' ? ((Data.URA_CONFIG && Data.URA_CONFIG.uraBonusCostMult) || 1.45) : 1;
     const gamblerMult = (run && run.gamblerDiscount) || hasUnlockedFeature(meta, 'gambler_discount') ? 0.8 : 1;
-    const scoreCost = Math.max(20, Math.round((baseCost * budget.volleyMult * gamblerMult) / 10) * 10);
+    const scoreCost = Math.max(20, Math.round((baseCost * budget.volleyMult * uraCostMult * gamblerMult) / 10) * 10);
     const canAfford = unlocked && budget.spendable >= scoreCost;
     const afterScore = Math.max(0, budget.currentScore - scoreCost);
     const wouldDropBelowQuota = canAfford && afterScore < budget.quota;
@@ -2368,6 +2375,7 @@
 
       if (hasPart(run, 'mod_half_flash')) flat += r >= 5 && r <= 10 ? 0.04 : 0.025; // 🔵【中盤】折り返しの閃光
       if (hasPart(run, 'mod_metronome')) flat += 0.03; // 🔵【中盤】調律メトロノーム
+      if (hasPart(run, 'eco_high_target_hunter')) flat += 0.02; // 🔵SSR 長針の支配者
       if (hasPart(run, 'ast_shrink_brake') && r >= 5) flat += 0.04; // 🟣【覚醒】停滞の楔
       if (hasPart(run, 'eco_golden_all')) flat += 0.045; // 🟣UR 終焉の黄金王冠
       if (hasPart(run, 'eco_blind_master') && !hasPart(run, 'mod_full_display')) flat += 0.03; // 🔴【心眼】
@@ -2592,7 +2600,12 @@
     const hasAnalogHand = hasPart(run, 'mod_analog_hand');
     const handBlackedOut = !peeking && !timeStoneHand && !repeaterHand && !slowIntroHand && ((hasAnalogHand && elapsed >= roundConfig.target * 0.7) || (hasAnalogHand && blindVeilActive));
     const showHand = peeking || timeStoneHand || repeaterHand || slowIntroHand || (hasAnalogHand && !handBlackedOut);
-    const showSpeed = peeking || hasPart(run, 'mod_speedometer');
+    const isCrazyTime = Boolean(run && run.mode === 'ura' && run.uraGimmick && run.uraGimmick.id === 'crazy_time');
+    const speedVaries =
+      isCrazyTime ||
+      (roundConfig.speedMode && roundConfig.speedMode !== 'constant') ||
+      Math.abs(currentSpeed - 1.0) > 0.01;
+    const showSpeed = peeking || hasPart(run, 'mod_speedometer') || speedVaries;
 
     const alertPow = getPartEffectivePower(run, 'mod_countdown_ring');
     const trialAlertBonus = roundConfig.isTrial ? 0.25 : 0;
@@ -2675,10 +2688,26 @@
     const isHalfFrac = fracStr === '50';
     const isEvenLast = Number(fracStr[1]) % 2 === 0;
     let sevenCount = 0;
+    let zeroCount = 0;
+    let digitSum = 0;
     for (const ch of formatted) {
       if (ch === '7') sevenCount++;
+      if (ch === '0') zeroCount++;
+      if (ch >= '0' && ch <= '9') digitSum += Number(ch);
     }
-    return { formatted, wholeStr, fracStr, isRepdigit, isZeroFrac, isHalfFrac, isEvenLast, sevenCount };
+    return {
+      formatted,
+      wholeStr,
+      fracStr,
+      isRepdigit,
+      isZeroFrac,
+      isHalfFrac,
+      isEvenLast,
+      isOddLast: !isEvenLast,
+      sevenCount,
+      zeroCount,
+      digitSum,
+    };
   }
 
   // ==================== SCORING WITH 5-COLOR BUILD SYNERGIES & MTG EFFECTS ====================
@@ -2876,6 +2905,178 @@
         }
         triggeredParts.push('eco_lucky7_pt');
       }
+
+      // ==================== V38 CONDITIONAL BASE-SCORE (+ / -) CARDS ====================
+      const tryIndex = (run.stageTriesUsed || 0) + 1;
+      const triesRemainingBefore = Math.max(1, (run.stageTriesTotal || run.lives || 3) - (run.stageTriesUsed || 0));
+
+      // 1) 🟢R 先制の刻印 (早止め+28/Lv, 遅止め-14)
+      const earlySniperPow = getPartEffectivePower(run, 'eco_early_sniper');
+      if (earlySniperPow > 0) {
+        if (rawDelta <= -0.005) {
+          const v = earlySniperPow * 28;
+          subtotal += v;
+          breakdown.push({ label: '先制', value: `+${v}`, type: 'relic' });
+          triggeredParts.push('eco_early_sniper');
+        } else if (rawDelta >= 0.005) {
+          subtotal -= 14;
+          breakdown.push({ label: '先制遅', value: '-14', type: 'skill' });
+        }
+      }
+
+      // 2) 🟣R 残響の賭け (遅止め+32/Lv, 早止め-14)
+      const lateGamblePow = getPartEffectivePower(run, 'eco_late_gambler');
+      if (lateGamblePow > 0) {
+        if (rawDelta >= 0.005) {
+          const v = lateGamblePow * 32;
+          subtotal += v;
+          breakdown.push({ label: '残響', value: `+${v}`, type: 'relic' });
+          triggeredParts.push('eco_late_gambler');
+        } else if (rawDelta <= -0.005) {
+          subtotal -= 14;
+          breakdown.push({ label: '残響早', value: '-14', type: 'skill' });
+        }
+      }
+
+      // 3) 🟡R 奇数の拍動 (末尾奇数+24/Lv, 偶数-10)
+      const oddPow = getPartEffectivePower(run, 'eco_odd_pulse');
+      if (oddPow > 0) {
+        if (digits.isOddLast) {
+          const v = oddPow * 24;
+          subtotal += v;
+          breakdown.push({ label: '奇数', value: `+${v}`, type: 'relic' });
+          triggeredParts.push('eco_odd_pulse');
+        } else {
+          subtotal -= 10;
+          breakdown.push({ label: '偶数減', value: '-10', type: 'skill' });
+        }
+      }
+
+      // 4) 🟢R 初撃の閃き (1〜2投目+36/Lv, 4投目以降-15)
+      const firstStrikePow = getPartEffectivePower(run, 'eco_first_strike');
+      if (firstStrikePow > 0) {
+        if (tryIndex <= 2) {
+          const v = firstStrikePow * 36;
+          subtotal += v;
+          breakdown.push({ label: '初撃', value: `+${v}`, type: 'relic' });
+          triggeredParts.push('eco_first_strike');
+        } else if (tryIndex >= 4) {
+          subtotal -= 15;
+          breakdown.push({ label: '息切れ', value: '-15', type: 'skill' });
+        }
+      }
+
+      // 5) 🔵SR 中盤の職人芸 (S4..7 or target>=3.00 -> +45/Lv, S1..3 & target<=2.50 -> -12)
+      const midSweetPow = getPartEffectivePower(run, 'eco_mid_sweetspot');
+      if (midSweetPow > 0) {
+        if ((roundConfig.round >= 4 && roundConfig.round <= 7) || roundConfig.target >= 3.0) {
+          const v = midSweetPow * 45;
+          subtotal += v;
+          breakdown.push({ label: '職人', value: `+${v}`, type: 'relic' });
+          triggeredParts.push('eco_mid_sweetspot');
+        } else if (roundConfig.round <= 3 && roundConfig.target <= 2.5) {
+          subtotal -= 12;
+          breakdown.push({ label: '序盤減', value: '-12', type: 'skill' });
+        }
+      }
+
+      // 6) 🟡SR 零の刻印 (0の数×32/Lv, 0無し-12)
+      const zeroDigPow = getPartEffectivePower(run, 'eco_zero_digit_base');
+      if (zeroDigPow > 0) {
+        if (digits.zeroCount > 0) {
+          const v = digits.zeroCount * zeroDigPow * 32;
+          subtotal += v;
+          breakdown.push({ label: `零×${digits.zeroCount}`, value: `+${v}`, type: 'relic' });
+          triggeredParts.push('eco_zero_digit_base');
+        } else {
+          subtotal -= 12;
+          breakdown.push({ label: '零無', value: '-12', type: 'skill' });
+        }
+      }
+
+      // 7) 🟣SR 背水の礎 (残2回以下 or 赤♥2以下 -> +55/Lv, 余裕時-12)
+      const lastStandPow = getPartEffectivePower(run, 'eco_last_stand_base');
+      if (lastStandPow > 0) {
+        if (triesRemainingBefore <= 2 || run.lives <= 2) {
+          const v = lastStandPow * 55;
+          subtotal += v;
+          breakdown.push({ label: '背水', value: `+${v}`, type: 'relic' });
+          triggeredParts.push('eco_last_stand_base');
+        } else {
+          subtotal -= 12;
+          breakdown.push({ label: '余裕減', value: '-12', type: 'skill' });
+        }
+      }
+
+      // 8) 🔴SR 硝子の大砲 (±0.06s以内 +65/Lv, ±0.12s超 -24)
+      const glassPow = getPartEffectivePower(run, 'eco_glass_cannon');
+      if (glassPow > 0) {
+        if (absDelta <= 0.06) {
+          const v = glassPow * 65;
+          subtotal += v;
+          breakdown.push({ label: '硝子砲', value: `+${v}`, type: 'relic' });
+          triggeredParts.push('eco_glass_cannon');
+        } else if (absDelta > 0.12) {
+          subtotal -= 24;
+          breakdown.push({ label: '硝子砕', value: '-24', type: 'skill' });
+        }
+      }
+
+      // 9) 🔵SSR 長針の支配者 (target>=3.20 -> +85/Lv, target<2.60 -> -25)
+      const highTgtPow = getPartEffectivePower(run, 'eco_high_target_hunter');
+      if (highTgtPow > 0) {
+        if (roundConfig.target >= 3.2) {
+          const v = highTgtPow * 85;
+          subtotal += v;
+          breakdown.push({ label: '長針', value: `+${v}`, type: 'relic' });
+          triggeredParts.push('eco_high_target_hunter');
+        } else if (roundConfig.target < 2.6) {
+          subtotal -= 25;
+          breakdown.push({ label: '短計測', value: '-25', type: 'skill' });
+        }
+      }
+
+      // 10) 🟣SSR 連撃の鍛冶炉 (ステージ3連続目以降 +75/Lv, コンボ0時 -18)
+      const anvilPow = getPartEffectivePower(run, 'eco_combo_anvil');
+      if (anvilPow > 0) {
+        if (nextStageCombo >= 3) {
+          const v = anvilPow * 75;
+          subtotal += v;
+          breakdown.push({ label: '鍛冶炉', value: `+${v}`, type: 'relic' });
+          triggeredParts.push('eco_combo_anvil');
+        } else if (nextStageCombo === 1) {
+          subtotal -= 18;
+          breakdown.push({ label: '冷炉', value: '-18', type: 'skill' });
+        }
+      }
+
+      // 11) 🔴SSR 闇の鋳造炉 (非表示 +90/Lv, 表示中 -30)
+      const darkFoundryPow = getPartEffectivePower(run, 'eco_dark_foundry');
+      if (darkFoundryPow > 0) {
+        if (wasBlinded) {
+          const v = darkFoundryPow * 90;
+          subtotal += v;
+          breakdown.push({ label: '闇鋳造', value: `+${v}`, type: 'relic' });
+          triggeredParts.push('eco_dark_foundry');
+        } else {
+          subtotal -= 30;
+          breakdown.push({ label: '光減', value: '-30', type: 'skill' });
+        }
+      }
+
+      // 12) 🟡UR クロノスの出納帳 (桁和×7 + 精密±0.05sで+60, セーフ±0.11s超で-35)
+      if (hasPart(run, 'eco_chronos_ledger')) {
+        const sumBonus = digits.digitSum * 7 + (absDelta <= 0.05 ? 60 : 0);
+        subtotal += sumBonus;
+        breakdown.push({ label: '出納帳', value: `+${sumBonus}`, type: 'relic' });
+        if (absDelta > 0.11) {
+          subtotal -= 35;
+          breakdown.push({ label: '帳簿減', value: '-35', type: 'skill' });
+        }
+        triggeredParts.push('eco_chronos_ledger');
+      }
+
+      subtotal = Math.max(5, subtotal);
 
       let mult = 1.0;
 
@@ -3494,6 +3695,18 @@
     const precPow = getPartEffectivePower(run, 'eco_precision_pt');
     if (precPow > 0) flatNotes.push(`±0.07s:+${precPow * 16}`);
     if (evenPow > 0) flatNotes.push(`偶数+${evenPow * 14}`);
+    if (getPartEffectivePower(run, 'eco_early_sniper') > 0) flatNotes.push(`早止+${getPartEffectivePower(run, 'eco_early_sniper') * 28}/遅-14`);
+    if (getPartEffectivePower(run, 'eco_late_gambler') > 0) flatNotes.push(`遅止+${getPartEffectivePower(run, 'eco_late_gambler') * 32}/早-14`);
+    if (getPartEffectivePower(run, 'eco_odd_pulse') > 0) flatNotes.push(`奇数+${getPartEffectivePower(run, 'eco_odd_pulse') * 24}/偶-10`);
+    if (getPartEffectivePower(run, 'eco_first_strike') > 0) flatNotes.push(`初撃+${getPartEffectivePower(run, 'eco_first_strike') * 36}`);
+    if (getPartEffectivePower(run, 'eco_mid_sweetspot') > 0) flatNotes.push(`中盤+${getPartEffectivePower(run, 'eco_mid_sweetspot') * 45}`);
+    if (getPartEffectivePower(run, 'eco_zero_digit_base') > 0) flatNotes.push(`零毎+${getPartEffectivePower(run, 'eco_zero_digit_base') * 32}`);
+    if (getPartEffectivePower(run, 'eco_last_stand_base') > 0) flatNotes.push(`背水+${getPartEffectivePower(run, 'eco_last_stand_base') * 55}`);
+    if (getPartEffectivePower(run, 'eco_glass_cannon') > 0) flatNotes.push(`硝子+${getPartEffectivePower(run, 'eco_glass_cannon') * 65}/粗-24`);
+    if (getPartEffectivePower(run, 'eco_high_target_hunter') > 0) flatNotes.push(`長針+${getPartEffectivePower(run, 'eco_high_target_hunter') * 85}`);
+    if (getPartEffectivePower(run, 'eco_combo_anvil') > 0) flatNotes.push(`3連+${getPartEffectivePower(run, 'eco_combo_anvil') * 75}`);
+    if (getPartEffectivePower(run, 'eco_dark_foundry') > 0) flatNotes.push(`闇+${getPartEffectivePower(run, 'eco_dark_foundry') * 90}/明-30`);
+    if (hasPart(run, 'eco_chronos_ledger')) flatNotes.push('桁和×7/粗-35');
     if (repPow > 0) flatNotes.push(`ゾロ目+${repPow * 60}`);
     const l7Pow = getPartEffectivePower(run, 'eco_lucky7_pt');
     if (l7Pow > 0) flatNotes.push(`7:+${l7Pow * 50}`);
@@ -3600,7 +3813,7 @@
     return arr;
   }
 
-  function makeShatekiTargetForTier({ tier, unlocked, rowIdx, slotIdx, rng, includeCharms, preferCharm = false }) {
+  function makeShatekiTargetForTier({ tier, unlocked, rowIdx, slotIdx, rng, includeCharms, preferCharm = false, usedCardIds = null }) {
     if (tier === 'DUD') {
       return {
         uid: `dud_${rowIdx}_${slotIdx}_${Math.floor(rng() * 99999)}`,
@@ -3628,7 +3841,9 @@
 
     let part;
     if (exactCards.length > 0) {
-      part = exactCards[Math.floor(rng() * exactCards.length)];
+      const fresh = usedCardIds ? exactCards.filter((p) => !usedCardIds.has(p.id)) : exactCards;
+      const pool = fresh.length > 0 ? fresh : exactCards;
+      part = pool[Math.floor(rng() * pool.length)];
     } else {
       const fallbackOrder =
         tier === 'UR'
@@ -3636,8 +3851,10 @@
           : tier === 'SSR'
           ? [['SR'], ['R']]
           : [['R'], ['SR']];
-      part = pickFromRarityPreference(unlocked, fallbackOrder, rng);
+      const freshUnlocked = usedCardIds ? unlocked.filter((p) => !usedCardIds.has(p.id)) : unlocked;
+      part = pickFromRarityPreference(freshUnlocked.length > 0 ? freshUnlocked : unlocked, fallbackOrder, rng);
     }
+    if (usedCardIds && part) usedCardIds.add(part.id);
 
     return {
       uid: `cd_${rowIdx}_${slotIdx}_${Math.floor(rng() * 99999)}`,
@@ -3652,15 +3869,13 @@
   /**
    * Generates 3 shooting shelves (4 + 3 + 3 = 10 targets total) strictly obeying:
    *   ハズレ(DUD) 3 : R 3 : SR 2 : SSR 1 : UR 1
-   * - Row 0 (top / 3rd shelf, 4 slots): UR ×1, SSR ×1, SR ×1, DUD ×1
-   * - Row 1 (mid / 2nd shelf, 3 slots): SR ×1, R ×1, DUD ×1
-   * - Row 2 (bot / 1st shelf, 3 slots): R ×2, DUD ×1
-   * Pass `{ includeCharms: false }` in mid-run Bonus Shateki so ZERO crown caps spawn!
+   * - Avoids repeating the same card ID across all 3 shelves whenever distinct cards exist!
    */
   function generateShelfLineup(meta, rng = Math.random, options = {}) {
     const includeCharms = options.includeCharms !== false;
     const unlockedSet = new Set(meta && meta.unlockedParts ? meta.unlockedParts : getDefaultUnlockedPartIds());
     const unlocked = Data.PARTS.filter((p) => unlockedSet.has(p.id));
+    const usedCardIds = new Set();
 
     const rowTierSpecs = [
       shuffleWithRng(['UR', 'SSR', 'SR', 'DUD'], rng),
@@ -3669,14 +3884,12 @@
     ];
 
     return rowTierSpecs.map((tiers, rowIdx) => {
-      // On Title Shateki, turn 1 non-dud slot on Row 0 (and optionally 1 on Row 1) into a Crown Cap of that EXACT same rarity!
       let charmSlotIdx = -1;
       if (includeCharms) {
         const prizeIndices = tiers
           .map((t, idx) => (t !== 'DUD' ? idx : -1))
           .filter((idx) => idx !== -1);
         if (rowIdx === 0 && prizeIndices.length > 0) {
-          // If 0 UR cards are unlocked, the UR slot naturally becomes a UR Crown Cap; otherwise pick 1 prize slot randomly
           const urIdx = tiers.indexOf('UR');
           const hasUrCard = unlocked.some((p) => p.rarity === 'UR');
           charmSlotIdx = !hasUrCard && urIdx !== -1 ? urIdx : prizeIndices[Math.floor(rng() * prizeIndices.length)];
@@ -3694,6 +3907,7 @@
           rng,
           includeCharms,
           preferCharm: slotIdx === charmSlotIdx,
+          usedCardIds,
         })
       );
     });

@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=37" />
+  <link rel="stylesheet" href="css/style.css?v=38" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -208,7 +208,10 @@
         <div class="panel shateki-controls-bar">
           <div class="shateki-prize-bar" id="shateki-prize-bar" style="display:none;">
             <div class="shateki-prize-info" id="shateki-last-prize"></div>
-            <button class="oc-equip-btn shateki-quick-equip" id="btn-shateki-quick-equip" type="button">セット</button>
+            <div style="display:flex;gap:4px;align-items:center;flex-shrink:0;">
+              <button class="rates-btn" id="btn-shateki-open-rewards" type="button" style="display:none;">🎁 獲得(0)</button>
+              <button class="oc-equip-btn shateki-quick-equip" id="btn-shateki-quick-equip" type="button">セット</button>
+            </div>
           </div>
 
           <div class="shateki-shop-row" id="shateki-shop-row">
@@ -326,7 +329,7 @@
               <div class="deck-controls-top">
                 <div class="deck-tabs" id="deck-tabs">
                   <button class="deck-tab is-active" data-tab="stock" type="button">在庫</button>
-                  <button class="deck-tab" data-tab="all" type="button">全28</button>
+                  <button class="deck-tab" data-tab="all" type="button">全40</button>
                   <button class="deck-tab" data-tab="early" type="button">🟢初動</button>
                   <button class="deck-tab" data-tab="mid" type="button">🔵中盤</button>
                   <button class="deck-tab" data-tab="late" type="button">🟣終盤</button>
@@ -407,22 +410,6 @@
 
       <!-- ==================== PLAY SCREEN (3 CLEAN ZONES, TARGET ABOVE START!) ==================== -->
       <section class="screen" id="screen-play">
-        <!-- COLLAPSIBLE LEFT ACTIVE BUFFS DRAWER (CLOSED BY DEFAULT, TAP TO OPEN!) -->
-        <div class="buff-drawer-wrap" id="buff-drawer-wrap">
-          <button class="buff-drawer-tab" id="btn-buff-drawer" type="button" aria-expanded="false" aria-controls="buff-drawer" title="発動中のバフ合計を表示">
-            <span class="buff-tab-arrow" id="buff-tab-arrow">▸</span>
-            <span class="buff-tab-label">バフ</span>
-            <span class="buff-tab-badge" id="buff-tab-badge">0</span>
-          </button>
-          <aside class="buff-drawer" id="buff-drawer" aria-hidden="true">
-            <div class="buff-drawer-head">
-              <span class="buff-drawer-title">⚙ 発動中バフ合計</span>
-              <button class="icon-btn icon-btn--xs" id="btn-close-buff-drawer" type="button" aria-label="閉じる">✕</button>
-            </div>
-            <div class="buff-drawer-list" id="buff-drawer-list"></div>
-          </aside>
-        </div>
-
         <div class="play-grid">
           <section class="panel chrono-panel" id="chrono-panel">
             <!-- ZONE 1: SLIM STAGE HEADER + GIMMICK NOTICE + POINT QUOTA BAR -->
@@ -453,6 +440,22 @@
             <!-- ZONE 2: CLEAN PIXEL STOPWATCH + 3 INTERACTIVE CROWNS (ZERO OVERLAP!) -->
             <div class="dial-arena">
               <div class="dial-stage-slot">
+                <!-- COLLAPSIBLE LEFT ACTIVE BUFFS DRAWER (ANCHORED BESIDE WATCH FLANK — ZERO OVERLAP!) -->
+                <div class="buff-drawer-wrap" id="buff-drawer-wrap">
+                  <button class="buff-drawer-tab" id="btn-buff-drawer" type="button" aria-expanded="false" aria-controls="buff-drawer" title="発動中のバフ合計を表示">
+                    <span class="buff-tab-arrow" id="buff-tab-arrow">▸</span>
+                    <span class="buff-tab-label">バフ</span>
+                    <span class="buff-tab-badge" id="buff-tab-badge">0</span>
+                  </button>
+                  <aside class="buff-drawer" id="buff-drawer" aria-hidden="true">
+                    <div class="buff-drawer-head">
+                      <span class="buff-drawer-title">⚙ 発動中バフ合計</span>
+                      <button class="icon-btn icon-btn--xs" id="btn-close-buff-drawer" type="button" aria-label="閉じる">✕</button>
+                    </div>
+                    <div class="buff-drawer-list" id="buff-drawer-list"></div>
+                  </aside>
+                </div>
+
                 <div class="watch-drop-shell watch-drop-shell--play" id="dial-drop-shell">
                   <div class="watch-drop-chain" id="dial-drop-chain" aria-hidden="true">
                     <span class="watch-chain-links"></span>
@@ -730,6 +733,21 @@
     </div>
   </div>
 
+  <!-- SHATEKI SESSION REWARDS RESULT MODAL -->
+  <div class="modal-backdrop" id="shateki-reward-modal" role="dialog" aria-modal="true" aria-labelledby="shateki-reward-title">
+    <div class="modal-card shateki-reward-card">
+      <div class="modal-head">
+        <h2 class="modal-title" id="shateki-reward-title">🎁 射的 獲得リザルト</h2>
+        <button class="icon-btn" id="btn-close-shateki-reward" type="button">✕</button>
+      </div>
+      <div class="shateki-reward-summary" id="shateki-reward-summary">獲得 0件</div>
+      <div class="shateki-reward-list" id="shateki-reward-list"></div>
+      <div class="closeup-actions">
+        <button class="primary-cta" id="btn-shateki-reward-ok" type="button">✓ 確認して閉じる</button>
+      </div>
+    </div>
+  </div>
+
   <!-- CLOSE-UP CARD & CHARM INSPECTOR MODAL -->
   <div class="modal-backdrop closeup-backdrop" id="closeup-modal" role="dialog" aria-modal="true" aria-label="詳細プレビュー">
     <div class="closeup-shell">
@@ -750,11 +768,11 @@
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
 
-  <script defer src="js/data.js?v=37"></script>
-  <script defer src="js/engine.js?v=37"></script>
-  <script defer src="js/audio.js?v=37"></script>
-  <script defer src="js/effects.js?v=37"></script>
-  <script defer src="js/shateki.js?v=37"></script>
-  <script defer src="js/app.js?v=37"></script>
+  <script defer src="js/data.js?v=38"></script>
+  <script defer src="js/engine.js?v=38"></script>
+  <script defer src="js/audio.js?v=38"></script>
+  <script defer src="js/effects.js?v=38"></script>
+  <script defer src="js/shateki.js?v=38"></script>
+  <script defer src="js/app.js?v=38"></script>
 </body>
 </html>

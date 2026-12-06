@@ -7749,3 +7749,443 @@ body::after {
     min-height: 36px;
   }
 }
+
+
+/* ==========================================================================
+   V38: ZERO-OVERLAP MOBILE PLAY SCREEN, LIVE SPEED BADGE & SHATEKI REWARDS MODAL
+   ========================================================================== */
+
+/* 1. Never slice icons or text with clip-path on Play Screen strips */
+.quota-strip,
+.target-above-trigger,
+.gimmick-banner,
+.shateki-run-banner {
+  clip-path: none !important;
+  border-radius: 3px;
+}
+
+/* 2. Stage Header + Live Clock Speed Multiplier Pill (Crazy Time / Variable Speed) */
+.round-badge-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.speed-chip {
+  margin-left: auto;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  background: linear-gradient(180deg, #1b2836 0%, #0e1620 100%);
+  border: 2px solid #56b4d3;
+  color: #cffafe;
+  text-shadow: 1px 1px 0 #090604;
+  box-shadow: 0 2px 0 #090604;
+  white-space: nowrap;
+}
+
+.speed-chip.is-speed-fast {
+  background: linear-gradient(180deg, #422011 0%, #241008 100%);
+  border-color: #f59e0b;
+  color: #fde68a;
+}
+
+.speed-chip.is-speed-slow {
+  background: linear-gradient(180deg, #122d3a 0%, #091820 100%);
+  border-color: #38bdf8;
+  color: #bae6fd;
+}
+
+.speed-chip.is-speed-crazy {
+  background: linear-gradient(180deg, #521324 0%, #270710 100%);
+  border-color: #fb7185;
+  color: #ffe4e6;
+  animation: crazySpeedPulse 0.85s ease-in-out infinite alternate;
+}
+
+@keyframes crazySpeedPulse {
+  0% { box-shadow: 0 2px 0 #090604, 0 0 4px rgba(251, 113, 133, 0.35); }
+  100% { box-shadow: 0 2px 0 #090604, 0 0 11px rgba(251, 113, 133, 0.8); }
+}
+
+/* 3. Anchor Left Buff Drawer Strictly Beside the Round Watch Flank (ZERO Overlap!) */
+.chrono-panel {
+  z-index: 12;
+}
+
+.build-panel {
+  z-index: 2;
+}
+
+.dial-stage-slot {
+  position: relative;
+  flex: 1 1 0;
+  min-height: clamp(144px, 24dvh, 248px);
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+  padding: 2px 0;
+  overflow: visible;
+}
+
+.watch-drop-shell--play {
+  width: min(84cqw, 96cqh, 244px);
+  height: min(84cqw, 96cqh, 244px);
+}
+
+.dial-stage-slot .buff-drawer-wrap {
+  position: absolute;
+  left: -7px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 45;
+}
+
+.dial-stage-slot .buff-drawer-wrap.is-open {
+  z-index: 95;
+}
+
+.dial-stage-slot .buff-drawer {
+  max-height: min(46dvh, 330px);
+}
+
+/* 4. Strictly cqw-Scaled Watch Inner Readout (Never Overlaps Golden Bezel!) */
+.dial-center-readout {
+  top: 58.8% !important;
+  width: 44cqw !important;
+  height: auto !important;
+  gap: 0px !important;
+}
+
+.dial-mode-tag {
+  font-size: clamp(6px, 3.8cqw, 10px) !important;
+  line-height: 1.05 !important;
+  white-space: nowrap;
+}
+
+.dial-digits {
+  font-size: clamp(10px, 8.2cqw, 20px) !important;
+  line-height: 1.08 !important;
+  white-space: nowrap;
+}
+
+.dial-subreadout {
+  font-size: clamp(6px, 3.9cqw, 10px) !important;
+  line-height: 1.05 !important;
+  min-height: 0 !important;
+  white-space: nowrap;
+}
+
+/* 5. Clean Wrapping Breakdown Chips (Never Clipped Horizontally!) */
+.result-line-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.result-line {
+  width: 100%;
+  min-height: 18px;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center;
+  justify-content: center;
+  gap: 3px 4px !important;
+  overflow: visible !important;
+}
+
+.b-chip {
+  font-size: 9px !important;
+  padding: 1px 5px !important;
+  line-height: 1.25;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Mobile Play Screen Vertical Economy so Watch stays Big & Uncrowded */
+@media (max-width: 880px) {
+  #screen-play .play-grid {
+    gap: 4px !important;
+  }
+  #screen-play .chrono-panel,
+  #screen-play .build-panel {
+    border-width: 5px !important;
+    border-image-width: 11px !important;
+  }
+  #screen-play .chrono-panel {
+    padding: 4px 6px !important;
+    gap: 3px !important;
+  }
+  #screen-play .build-panel {
+    padding: 4px 6px !important;
+    gap: 3px !important;
+  }
+  #screen-play .round-banner {
+    padding: 3px 6px !important;
+  }
+  #screen-play .gimmick-banner {
+    padding: 3px 6px !important;
+    gap: 5px !important;
+  }
+  #screen-play .gimmick-banner-tag {
+    font-size: 9.5px !important;
+    padding: 1px 5px !important;
+  }
+  #screen-play .gimmick-banner-desc {
+    font-size: 9.5px !important;
+    line-height: 1.22 !important;
+  }
+  #screen-play .quota-strip {
+    padding: 3px 6px !important;
+    gap: 3px !important;
+  }
+  #screen-play .quota-top-row {
+    font-size: 10px !important;
+  }
+  #screen-play .dial-arena {
+    gap: 3px !important;
+  }
+  #screen-play .dial-stage-slot {
+    min-height: clamp(114px, 18dvh, 180px);
+  }
+  #screen-play .dial-stage-slot .buff-drawer-wrap {
+    left: -5px;
+  }
+  #screen-play .buff-drawer-tab {
+    width: 22px;
+    padding: 6px 2px;
+    gap: 2px;
+  }
+  #screen-play .buff-tab-label {
+    font-size: 9px;
+  }
+  #screen-play .buff-tab-badge {
+    font-size: 8px;
+    min-width: 14px;
+    padding: 0 2px;
+  }
+  #screen-play .precision-bar {
+    height: 10px !important;
+  }
+  #screen-play .target-above-trigger {
+    padding: 3px 7px !important;
+  }
+  #screen-play .target-time {
+    font-size: 15px !important;
+  }
+  #screen-play .window-value {
+    font-size: 11px !important;
+  }
+  #screen-play .controls-deck {
+    gap: 3px !important;
+  }
+  #screen-play .trigger-btn {
+    height: clamp(38px, 5.6dvh, 46px) !important;
+    font-size: 14px !important;
+  }
+  #screen-play .active-tools-row .tool-btn {
+    padding: 3px 5px !important;
+  }
+  #screen-play .resonance-strip {
+    margin-bottom: 1px !important;
+  }
+  #screen-play .res-badge {
+    font-size: 9px !important;
+    padding: 1px 5px !important;
+  }
+  #screen-play .speed-chip {
+    font-size: 9px;
+    padding: 1px 5px;
+  }
+}
+
+/* 6. Shateki Session Rewards Result Modal */
+.shateki-reward-card {
+  width: min(94vw, 440px);
+  max-height: 86dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px !important;
+}
+
+.shateki-reward-summary {
+  padding: 5px 8px;
+  background: linear-gradient(180deg, #271d14 0%, #17110b 100%);
+  border: 2px solid #b58d4d;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fde68a;
+  text-align: center;
+  text-shadow: 1px 1px 0 #090604;
+}
+
+.shateki-reward-list {
+  flex: 1 1 auto;
+  min-height: 90px;
+  max-height: 52dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 2px;
+}
+
+.shateki-reward-empty {
+  padding: 20px 10px;
+  text-align: center;
+  font-size: 11.5px;
+  color: #c5b08e;
+  background: rgba(15, 11, 8, 0.72);
+  border: 1px dashed #6b5230;
+  border-radius: 3px;
+}
+
+.shateki-reward-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: linear-gradient(180deg, #281e15 0%, #17110c 100%);
+  border: 2px solid #9e783d;
+  border-radius: 3px;
+  box-shadow: 0 2px 0 #090604;
+  cursor: pointer;
+  transition: filter 0.1s ease, border-color 0.1s ease;
+}
+
+.shateki-reward-item:hover {
+  filter: brightness(1.08);
+  border-color: #e8b959;
+}
+
+.shateki-reward-item.is-demerit {
+  background: linear-gradient(180deg, #3b131c 0%, #1d080d 100%);
+  border-color: #d94b5b;
+  cursor: default;
+}
+
+.sr-icon {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  background: #100b08;
+  border: 1.5px solid #6b5230;
+  border-radius: 3px;
+  font-size: 18px;
+}
+
+.shateki-reward-item.is-demerit .sr-icon {
+  border-color: #b9384a;
+}
+
+.sr-icon img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+
+.sr-info {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sr-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.sr-badge {
+  flex-shrink: 0;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: 2px;
+  line-height: 1.15;
+}
+
+.sr-badge--curse {
+  background: #e11d48;
+  color: #fff1f2;
+}
+
+.sr-name {
+  font-size: 11.5px;
+  color: #fff6df;
+  text-shadow: 1px 1px 0 #090604;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sr-desc {
+  font-size: 10px;
+  color: #d6c09d;
+  line-height: 1.28;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.shateki-reward-item.is-demerit .sr-desc {
+  color: #fecdd3;
+}
+
+.sr-tag {
+  flex-shrink: 0;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  background: #120c08;
+  border: 1px solid #9e783d;
+  border-radius: 2px;
+  color: #fde68a;
+  white-space: nowrap;
+}
+
+.sr-tag--curse {
+  border-color: #fb7185;
+  color: #fecdd3;
+  background: #2b0710;
+}
+
+.sr-act-btn {
+  flex-shrink: 0;
+  padding: 3px 7px !important;
+  font-size: 10px !important;
+  white-space: nowrap;
+}
+
+#btn-shateki-open-rewards {
+  font-size: 10px !important;
+  padding: 2px 6px !important;
+  white-space: nowrap;
+}

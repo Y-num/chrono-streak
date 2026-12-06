@@ -41,6 +41,9 @@
     pendingSwapPartId: null,
     pendingSwapDiscards: new Set(),
     lastShatekiPrize: null,
+    shatekiSessionLoot: [],
+    shatekiSessionDuds: 0,
+    shatekiRewardExitDest: null,
     elapsed: 0,
     lastFrameTs: 0,
     rafId: null,
@@ -363,6 +366,10 @@
     state.shatekiMode = isForced ? 'ura_forced' : isRun ? 'run' : 'meta';
     state.forcedShatekiInFlight = false;
     state.lastShatekiPrize = null;
+    state.shatekiSessionLoot = [];
+    state.shatekiSessionDuds = 0;
+    state.shatekiRewardExitDest = null;
+    $('shateki-reward-modal').classList.remove('is-open');
     if (isForced) {
       const burstCount = Math.max(1, state.run.forcedShatekiBallsLeft || state.run.forcedShatekiTotalBalls || 3);
       state.shatekiShotCount = burstCount;
@@ -512,7 +519,13 @@
     const prizeBar = $('shateki-prize-bar');
     const prizeEl = $('shateki-last-prize');
     const equipBtn = $('btn-shateki-quick-equip');
+    const rewardBtn = $('btn-shateki-open-rewards');
     const last = state.lastShatekiPrize;
+    const lootTotal = state.shatekiSessionLoot.length;
+    if (rewardBtn) {
+      rewardBtn.style.display = lootTotal > 0 ? 'inline-flex' : 'none';
+      rewardBtn.textContent = `🎁 獲得(${lootTotal})`;
+    }
 
     if (!last) {
       prizeBar.style.display = 'none';
@@ -742,13 +755,15 @@
       const awarded = Engine.awardInstantRunCard(state.run, part.id);
       if (!awarded || !awarded.ok) return;
       syncMidRunSkillCharges();
-      state.lastShatekiPrize = { kind: 'instant_card', part, ...awarded };
+      const entry = { kind: 'instant_card', part, ...awarded };
+      state.lastShatekiPrize = entry;
+      state.shatekiSessionLoot.push(entry);
       if (awarded.status === 'equipped') {
         showToast(`⚡【ラン限定】${part.name} 即装備！(Lv.${awarded.newLv})`);
       } else if (awarded.status === 'max_bonus') {
         showToast(`💎 ${part.name} MAX還元！+${awarded.refundScore}点 ＆ 水色♥+1`);
       } else {
-        showToast(`🔄 ${part.name} (${awarded.neededSlots}枠) は枠超過！「入替装備」で交換できます`);
+        showToast(`🔄 ${part.name} (${awarded.neededSlots}枠) は枠超過！「報酬画面」から入替できます`);
       }
       renderShatekiUi();
       requestAnimationFrame(() => Shateki.resize());
@@ -758,7 +773,9 @@
     const prevHits = state.meta.totalShatekiHits || 0;
     const awarded = Engine.awardShatekiPrize(state.meta, part.id);
     if (!awarded) return;
-    state.lastShatekiPrize = { kind: 'card', part };
+    const entry = { kind: 'card', part, newStock: awarded.newStock };
+    state.lastShatekiPrize = entry;
+    state.shatekiSessionLoot.push(entry);
     checkLiveShatekiUnlocks(`🃏 ${part.name} GET（在庫×${awarded.newStock}）`, prevHits);
     saveMeta();
     renderShatekiUi();
@@ -769,7 +786,9 @@
     if (!state.run || !curse) return;
     const awarded = Engine.awardDemeritRunCard(state.run, curse.id);
     if (!awarded || !awarded.ok) return;
-    state.lastShatekiPrize = { kind: 'demerit', curse: awarded.curse, newLv: awarded.newLv };
+    const entry = { kind: 'demerit', curse: awarded.curse, newLv: awarded.newLv };
+    state.lastShatekiPrize = entry;
+    state.shatekiSessionLoot.push(entry);
     showToast(`💀【呪い強制取得】${awarded.curse.name} (Lv.${awarded.newLv})：${awarded.curse.shortDesc}`);
     renderShatekiUi();
     requestAnimationFrame(() => Shateki.resize());
@@ -779,6 +798,7 @@
     state.forcedShatekiInFlight = false;
     if (state.screen === 'shateki' && state.shatekiMode === 'ura_forced') {
       renderShatekiUi();
+      openShatekiRewardModal('ura_next');
     }
   }
 
@@ -787,12 +807,14 @@
     if ((state.run.forcedShatekiBallsLeft || 0) > 0 || state.forcedShatekiInFlight) return;
     Audio.playCoin();
     state.run.pendingInstantCards = [];
+    $('shateki-reward-modal').classList.remove('is-open');
     closeSwapModal();
     switchScreen('play');
     prepareRound(state.run.round + 1, false, { resetStage: true });
   }
 
   function handleShatekiHitDud() {
+    state.shatekiSessionDuds += 1;
     state.lastShatekiPrize = { kind: 'dud' };
     renderShatekiUi();
   }
@@ -809,11 +831,187 @@
       rarity,
       shelfRow: rowIdx,
     });
-    state.lastShatekiPrize = { kind: 'charm', charm };
+    const entry = { kind: 'charm', charm };
+    state.lastShatekiPrize = entry;
+    state.shatekiSessionLoot.push(entry);
     checkLiveShatekiUnlocks(`👑 [${charm.rarity}] ${charm.name} GET！`, prevHits);
     saveMeta();
     renderShatekiUi();
     requestAnimationFrame(() => Shateki.resize());
+  }
+
+  // ==================== SHATEKI SESSION REWARDS RESULT MODAL ====================
+  function openShatekiRewardModal(exitDest = null) {
+    state.shatekiRewardExitDest = exitDest;
+    renderShatekiRewardModal();
+    $('shateki-reward-modal').classList.add('is-open');
+  }
+
+  function closeShatekiRewardModal(executeExit = false) {
+    $('shateki-reward-modal').classList.remove('is-open');
+    const dest = state.shatekiRewardExitDest;
+    state.shatekiRewardExitDest = null;
+    if (!executeExit || !dest) return;
+
+    state.shatekiSessionLoot = [];
+    state.shatekiSessionDuds = 0;
+
+    if (dest === 'ura_next') {
+      handleForcedShatekiNext();
+    } else if (dest === 'deck') {
+      state.boxMode = 'loadout';
+      state.invTab = state.lastShatekiPrize && state.lastShatekiPrize.kind === 'charm' ? 'caps' : 'cards';
+      state.deckTab = Engine.getTotalStockCount(state.meta) > 0 ? 'stock' : 'all';
+      state.deckPage = 0;
+      state.charmPage = 0;
+      switchScreen('deck');
+    } else if (dest === 'back') {
+      const back = state.shatekiMode === 'run' && state.run && state.phase !== 'over' ? 'play' : 'title';
+      switchScreen(back);
+      if (back === 'play') renderPlayUi(true);
+    }
+  }
+
+  function renderShatekiRewardModal() {
+    const loot = state.shatekiSessionLoot || [];
+    const duds = state.shatekiSessionDuds || 0;
+    const isForced = state.shatekiMode === 'ura_forced';
+    const isRun = state.shatekiMode === 'run';
+
+    $('shateki-reward-title').textContent = isForced
+      ? '🌑 裏・強制射的 獲得リザルト'
+      : isRun
+      ? '⚡ ボーナス射的 獲得リザルト'
+      : '🎁 射的 獲得リザルト';
+
+    const meritCount = loot.filter((x) => x.kind !== 'demerit').length;
+    const curseCount = loot.filter((x) => x.kind === 'demerit').length;
+    const sumParts = [`獲得 ${meritCount}件`];
+    if (curseCount > 0) sumParts.push(`💀 呪い ${curseCount}件`);
+    if (duds > 0) sumParts.push(`✕ ハズレ ${duds}回`);
+    $('shateki-reward-summary').textContent = sumParts.join(' ／ ');
+
+    const okBtn = $('btn-shateki-reward-ok');
+    if (state.shatekiRewardExitDest === 'ura_next') {
+      okBtn.textContent = '▶ 次ステージへ進む';
+    } else if (state.shatekiRewardExitDest === 'deck') {
+      okBtn.textContent = '⚙ 装備画面へ進む';
+    } else if (state.shatekiRewardExitDest === 'back') {
+      okBtn.textContent = isRun ? '✓ 確認してプレイへ戻る' : '✓ 確認して戻る';
+    } else {
+      okBtn.textContent = '✓ 確認して閉じる';
+    }
+
+    const listEl = $('shateki-reward-list');
+    listEl.innerHTML = '';
+
+    if (loot.length === 0) {
+      listEl.innerHTML = `<div class="shateki-reward-empty">${
+        duds > 0 ? `ハズレ ${duds}回… 今回は景品なし！` : 'まだ獲得した景品はありません'
+      }</div>`;
+      return;
+    }
+
+    const m = state.meta;
+    for (const item of loot) {
+      const row = document.createElement('div');
+      if (item.kind === 'demerit' && item.curse) {
+        row.className = 'shateki-reward-item is-demerit';
+        row.innerHTML = `
+          <div class="sr-icon">${item.curse.icon || '💀'}</div>
+          <div class="sr-info">
+            <div class="sr-head">
+              <span class="sr-badge sr-badge--curse">呪い</span>
+              <strong class="sr-name">${item.curse.name} Lv.${item.newLv}</strong>
+            </div>
+            <div class="sr-desc">${item.curse.shortDesc}</div>
+          </div>
+          <span class="sr-tag sr-tag--curse">強制取得</span>
+        `;
+      } else if (item.kind === 'charm' && item.charm) {
+        const ch = item.charm;
+        const rar = Data.RARITY[ch.rarity];
+        const isEq = (m.equippedCharms || []).some((e) => e.uid === ch.uid);
+        row.className = `shateki-reward-item`;
+        row.style.borderColor = rar.color;
+        row.innerHTML = `
+          <div class="sr-icon">${charmSpriteHtml(ch, 'px-icon-sm')}</div>
+          <div class="sr-info">
+            <div class="sr-head">
+              <span class="sr-badge" style="background:${rar.color};color:#090604;">${rar.label}</span>
+              <strong class="sr-name">${ch.name}</strong>
+            </div>
+            <div class="sr-desc">${ch.stats.map(Engine.formatCharmStat).join(' / ')}</div>
+          </div>
+          <button class="rates-btn sr-act-btn" type="button" ${isEq ? 'disabled' : ''}>${isEq ? '✓装着済' : '👑装着'}</button>
+        `;
+        row.addEventListener('click', (e) => {
+          if (e.target.closest('button')) return;
+          openCharmCloseup(ch, { showBoxActions: false });
+        });
+        const btn = row.querySelector('.sr-act-btn');
+        if (btn && !isEq) {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const res = Engine.equipCharm(m, ch.uid);
+            if (!res.ok) {
+              showToast(res.message || '装着できません');
+              return;
+            }
+            Audio.playCoin();
+            saveMeta();
+            showToast(`👑 ${ch.name} を装着！`);
+            renderShatekiRewardModal();
+            renderShatekiUi();
+          });
+        }
+      } else if (item.part) {
+        const p = item.part;
+        const rar = Data.RARITY[p.rarity];
+        const cost = Engine.getCardSlotCost(p);
+        row.className = 'shateki-reward-item';
+        row.style.borderColor = rar.color;
+
+        let actionHtml = '';
+        if (item.kind === 'instant_card') {
+          if (item.status === 'needs_swap') {
+            actionHtml = '<button class="rates-btn sr-act-btn" type="button">🔄入替</button>';
+          } else if (item.status === 'max_bonus') {
+            actionHtml = `<span class="sr-tag">💎+${item.refundScore}点</span>`;
+          } else {
+            actionHtml = `<span class="sr-tag">⚡Lv.${item.newLv}</span>`;
+          }
+        } else {
+          const stockCnt = Engine.getStockCount(m, p.id);
+          const eqCnt = Engine.getEquippedCountInDeck(m, p.id);
+          actionHtml = `<span class="sr-tag">在庫×${stockCnt}${eqCnt > 0 ? `(装${eqCnt})` : ''}</span>`;
+        }
+
+        row.innerHTML = `
+          <div class="sr-icon">${cardSpriteHtml(p, 'px-icon-sm')}</div>
+          <div class="sr-info">
+            <div class="sr-head">
+              <span class="sr-badge" style="background:${rar.color};color:#090604;">${rar.label}·${cost}枠</span>
+              <strong class="sr-name">${p.name}</strong>
+            </div>
+            <div class="sr-desc">${p.shortDesc}</div>
+          </div>
+          ${actionHtml}
+        `;
+        row.addEventListener('click', (e) => {
+          if (e.target.closest('button')) return;
+          openCardCloseup(p, { lv: item.newLv || 1, displayLv: item.newLv || 1, showDeckAction: false });
+        });
+        const swapBtn = row.querySelector('.sr-act-btn');
+        if (swapBtn) {
+          swapBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openSwapModal(p.id, 'run_shateki');
+          });
+        }
+      }
+      listEl.appendChild(row);
+    }
   }
 
   function handleShatekiQuickEquip() {
@@ -2985,12 +3183,25 @@
     renderOwnedParts($('parts-grid'), []);
   }
 
+  function updateClockSpeedPill(spd, isCrazy, show) {
+    const pill = $('clock-speed-pill');
+    const txt = $('clock-speed-text');
+    if (!pill || !txt) return;
+    pill.style.display = show ? 'inline-flex' : 'none';
+    if (!show) return;
+    txt.textContent = isCrazy ? `変動 ×${spd.toFixed(2)}` : `×${spd.toFixed(2)}`;
+    pill.classList.toggle('is-speed-fast', spd > 1.08);
+    pill.classList.toggle('is-speed-slow', spd < 0.94);
+    pill.classList.toggle('is-speed-crazy', Boolean(isCrazy));
+  }
+
   function renderRoundBanner() {
     const run = state.run;
     const rc = state.roundConfig;
     if (!run || !rc) return;
 
     const isUra = run.mode === 'ura';
+    const isCrazy = Boolean(isUra && run.uraGimmick && run.uraGimmick.id === 'crazy_time');
     $('screen-play').classList.toggle('is-ura-run', isUra);
 
     const win = Engine.getEffectiveWindows(rc.round, run);
@@ -3006,52 +3217,53 @@
     const gDesc = $('gimmick-banner-desc');
     gBanner.classList.remove('is-ura', 'is-trial', 'is-neutralized');
 
+    // Keep #trial-chip hidden whenever #gimmick-banner displays the full gimmick explanation (no duplicate clutter!)
+    $('trial-chip').style.display = 'none';
+
     if (isUra && run.uraGimmick) {
       const g = run.uraGimmick;
       const shattered = g.id === 'naked' && run.nakedNeutralized;
-      $('trial-chip').style.display = 'inline-flex';
-      $('trial-chip').textContent = shattered ? `🔔 ${g.name}無効化!` : `${g.icon} ${g.name}`;
 
       gBanner.style.display = 'flex';
       if (shattered) {
         gBanner.classList.add('is-neutralized');
         gTag.textContent = '🔔 ネイキッド無効化！';
-        gDesc.textContent = 'ミニッツリピーター0.44が発動し、全カード・ジェム・機構が復活中！';
+        gDesc.textContent = 'ミニッツリピーター0.44発動！全カード・ジェム・機構が復活中';
       } else {
         gBanner.classList.add('is-ura');
         gTag.textContent = `${g.icon} ${g.name}`;
-        let desc = g.desc;
-        if (g.id === 'crazy_time' && Engine.isComplicationActive(run, 'tourbillon')) {
-          desc = '時計速度が暴走！（⚙トゥールビヨンで変動75%軽減中）';
+        let desc = g.shortDesc || g.desc;
+        if (g.id === 'crazy_time') {
+          desc = Engine.isComplicationActive(run, 'tourbillon')
+            ? '速度変動（⚙トゥールビヨン75%軽減中・右上倍率表示）'
+            : '速度0.45〜2.15×変動（右上に現在倍率を常時表示）';
         }
         gDesc.textContent = desc;
       }
     } else if (rc.isTrial && rc.trial) {
-      $('trial-chip').style.display = 'inline-flex';
-      $('trial-chip').textContent = `⚡ ${rc.trial.label}`;
-
       const trialDescMap = {
-        fast_beat: '時計が1.28倍速で進行！クリアで恒久PT+20＆無料玉券+1',
-        reverse_count: '残り時間のカウントダウン逆算！クリアで恒久PT+20＆無料玉券+1',
-        ramp_accel: '時間経過で徐々に加速！クリアで恒久PT+20＆無料玉券+1',
-        lcd_jam: '後半45%で表示にノイズ妨害！クリアで恒久PT+20＆無料玉券+1',
-        wave_pulse: '時計速度が波のように揺らぐ！クリアで恒久PT+20＆無料玉券+1',
+        fast_beat: '1.28倍速進行！クリアでPT+20＆無料券',
+        reverse_count: '残り時間カウントダウン逆算！',
+        ramp_accel: '経過で徐々に加速！',
+        lcd_jam: '後半45%でノイズ妨害！',
+        wave_pulse: '時計速度が波状に変動！',
       };
       gBanner.style.display = 'flex';
       gBanner.classList.add('is-trial');
-      gTag.textContent = `⚡ ギミック戦【${rc.trial.label}】`;
-      gDesc.textContent = trialDescMap[rc.trial.id] || '特殊ルールステージ！クリアで恒久PT+20＆無料玉券+1';
+      gTag.textContent = `⚡ ${rc.trial.label}`;
+      gDesc.textContent = trialDescMap[rc.trial.id] || '特殊ルールステージ！';
     } else {
-      $('trial-chip').style.display = 'none';
       gBanner.style.display = 'none';
     }
 
-    const showSpeed = Engine.hasPart(run, 'mod_speedometer') || state.activeEffects.peekRemaining > 0;
-    $('clock-speed-pill').style.display = showSpeed ? 'inline-flex' : 'none';
-    if (showSpeed) {
-      const spd = Engine.computeClockSpeed(rc, state.elapsed, run, state.activeEffects);
-      $('clock-speed-text').textContent = `${spd.toFixed(2)}倍`;
-    }
+    const spd = Engine.computeClockSpeed(rc, state.elapsed, run, state.activeEffects);
+    const showSpeed =
+      isCrazy ||
+      (rc.speedMode && rc.speedMode !== 'constant') ||
+      Math.abs(spd - 1.0) > 0.01 ||
+      Engine.hasPart(run, 'mod_speedometer') ||
+      state.activeEffects.peekRemaining > 0;
+    updateClockSpeedPill(spd, isCrazy, showSpeed);
 
     $('target-time').textContent = rc.countdown
       ? `${rc.target.toFixed(2)}秒(逆)`
@@ -4213,12 +4425,8 @@
         state.activeEffects
       );
 
-      if (display.showSpeed) {
-        $('clock-speed-pill').style.display = 'inline-flex';
-        $('clock-speed-text').textContent = `${speed.toFixed(2)}倍`;
-      } else {
-        $('clock-speed-pill').style.display = 'none';
-      }
+      const isCrazyLive = Boolean(state.run && state.run.mode === 'ura' && state.run.uraGimmick && state.run.uraGimmick.id === 'crazy_time');
+      updateClockSpeedPill(speed, isCrazyLive, display.showSpeed);
 
       if (display.visibility === 'jammed' && !state.hasTriggeredJamSfx) {
         state.hasTriggeredJamSfx = true;
@@ -4512,9 +4720,13 @@
         chips.push(`<span class="b-chip b-chip--skill">💔 ノルマ未達 (${stageRes.stageScore}/${stageRes.stageQuota})</span>`);
       }
       if (res.repeaterProc) chips.push(`<span class="b-chip b-chip--relic">${res.repeaterProc.label}</span>`);
-      if (res.paradigmSaved) chips.push(`<span class="b-chip b-chip--relic">🛡️ パラダイム得点化</span>`);
-      if (stageRes.gemEarned) chips.push(`<span class="b-chip b-chip--relic">💎 ${stageRes.gemEarned.name} GET!</span>`);
-      if (res.magnetApplied > 0) chips.push(`<span class="b-chip b-chip--relic">🧲補正 ${res.magnetApplied.toFixed(2)}s</span>`);
+      if (res.paradigmSaved) chips.push(`<span class="b-chip b-chip--relic">🛡️ パラダイム</span>`);
+      if (stageRes.gemEarned) chips.push(`<span class="b-chip b-chip--relic">💎 ${stageRes.gemEarned.name}</span>`);
+      if (res.magnetApplied > 0) chips.push(`<span class="b-chip b-chip--relic">🧲${res.magnetApplied.toFixed(2)}s</span>`);
+      for (const bd of (res.breakdown || []).slice(0, 3)) {
+        if (bd.label === '🛡️パラダイム' || bd.label === '🔔0.22倍増') continue;
+        chips.push(`<span class="b-chip b-chip--${bd.type || 'relic'}">${bd.label}${bd.value}</span>`);
+      }
       const synNow = Engine.getActiveArchetypes(run);
       if (synNow.active.length > 0) {
         const a0 = synNow.active[0];
@@ -5000,6 +5212,10 @@
     });
     $('btn-shateki-to-deck').addEventListener('click', () => {
       Audio.playUiClick();
+      if (state.shatekiSessionLoot.length > 0 || state.shatekiSessionDuds > 0) {
+        openShatekiRewardModal('deck');
+        return;
+      }
       state.boxMode = 'loadout';
       state.invTab = state.lastShatekiPrize && state.lastShatekiPrize.kind === 'charm' ? 'caps' : 'cards';
       state.deckTab = Engine.getTotalStockCount(state.meta) > 0 ? 'stock' : 'all';
@@ -5009,9 +5225,30 @@
     });
     $('btn-shateki-back').addEventListener('click', () => {
       Audio.playUiClick();
+      if (state.shatekiSessionLoot.length > 0 || state.shatekiSessionDuds > 0) {
+        openShatekiRewardModal('back');
+        return;
+      }
       const back = state.shatekiMode === 'run' && state.run && state.phase !== 'over' ? 'play' : 'title';
       switchScreen(back);
       if (back === 'play') renderPlayUi(true);
+    });
+    $('btn-shateki-open-rewards').addEventListener('click', () => {
+      Audio.playUiClick();
+      openShatekiRewardModal(null);
+    });
+    $('btn-close-shateki-reward').addEventListener('click', () => {
+      Audio.playUiClick();
+      closeShatekiRewardModal(state.shatekiRewardExitDest === 'ura_next');
+    });
+    $('btn-shateki-reward-ok').addEventListener('click', () => {
+      Audio.playCoin();
+      closeShatekiRewardModal(true);
+    });
+    $('shateki-reward-modal').addEventListener('click', (e) => {
+      if (e.target === $('shateki-reward-modal')) {
+        closeShatekiRewardModal(state.shatekiRewardExitDest === 'ura_next');
+      }
     });
 
     $('btn-spread-1').addEventListener('click', () => selectShatekiSpread(1));
@@ -5292,6 +5529,10 @@
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
 
+      if ($('shateki-reward-modal').classList.contains('is-open')) {
+        if (e.code === 'Escape') closeShatekiRewardModal(state.shatekiRewardExitDest === 'ura_next');
+        return;
+      }
       if ($('closeup-modal').classList.contains('is-open')) {
         if (e.code === 'Escape') closeCloseupModal();
         return;

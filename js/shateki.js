@@ -157,13 +157,14 @@
       if (!this.rows.length) return;
       const L = this._getLayout();
       const specs = [
-        // Row 0 (3rd shelf - Top): calm speed & crisp targets, reachable via open lanes OR golden piercing shot!
-        { dir: -1, scaleH: 0.9, speedRatio: 0.095, minSpd: 26, maxSpd: 68, gapMult: 1.82, label: '3列目 SSR+' },
-        // Row 1 (2nd shelf - Mid): calm wide-spaced targets
-        { dir: 1, scaleH: 0.92, speedRatio: 0.075, minSpd: 22, maxSpd: 56, gapMult: 2.3, label: '2列目 SR+' },
-        // Row 2 (1st shelf - Bottom): gentle wide-spaced targets
-        { dir: -1, scaleH: 0.95, speedRatio: 0.055, minSpd: 16, maxSpd: 42, gapMult: 2.35, label: '1列目 R+' },
+        // Row 0 (3rd shelf - Top): brisk high-skill target rail!
+        { dir: -1, scaleH: 0.9, speedRatio: 0.28, minSpd: 96, maxSpd: 186, gapMult: 1.82, label: '3列目 SSR+' },
+        // Row 1 (2nd shelf - Mid): lively moving targets
+        { dir: 1, scaleH: 0.92, speedRatio: 0.21, minSpd: 74, maxSpd: 142, gapMult: 2.3, label: '2列目 SR+' },
+        // Row 2 (1st shelf - Bottom): steady brisk pace
+        { dir: -1, scaleH: 0.95, speedRatio: 0.16, minSpd: 56, maxSpd: 108, gapMult: 2.35, label: '1列目 R+' },
       ];
+      const forcedBoost = this.mode === 'ura_forced' ? 1.22 : 1.0;
 
       this.rows.forEach((row, idx) => {
         const s = specs[idx];
@@ -175,7 +176,7 @@
         const trackLen = spacing * count;
 
         row.dir = s.dir;
-        row.speed = clamp(L.W * s.speedRatio, s.minSpd, s.maxSpd);
+        row.speed = clamp(L.W * s.speedRatio, s.minSpd, s.maxSpd) * forcedBoost;
         row.cardW = cardW;
         row.cardH = cardH;
         row.shelfY = shelfY;
