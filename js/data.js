@@ -845,6 +845,253 @@
     },
   ];
 
+  // ==================== URA (SHADOW) MODE, GIMMICKS, DEMERIT CARDS, GEMS & GRAND COMPLICATIONS ====================
+  const URA_CONFIG = {
+    quotaBaseMult: 1.25,
+    forcedShatekiMinBalls: 3,
+    forcedShatekiMaxBalls: 10,
+    gemDropEveryStages: 2,
+    maxGemSlots: 3,
+    gemSlotCosts: [100, 250, 450],
+    gimmickClearsForComplications: 10,
+    tourbillonSpeedDamping: 0.75,
+    tourbillonBaseMult: 1.2,
+    calendarBaseMult: 1.1,
+    paradigmMissBaseScore: 30,
+  };
+
+  const URA_GIMMICKS = [
+    {
+      id: 'big_point',
+      name: 'ビッグポイント',
+      icon: '📈',
+      frequency: 'high',
+      weight: 38,
+      quotaMult: 1.4,
+      color: '#fb923c',
+      shortDesc: 'クリア必要得点 ×1.4倍',
+      desc: '通常よりクリア目標スコアが 1.4倍 に引き上がる！',
+    },
+    {
+      id: 'downer_param',
+      name: 'ダウナーパラメータ',
+      icon: '📉',
+      frequency: 'high',
+      weight: 36,
+      scoreMult: 0.8,
+      color: '#a78bfa',
+      shortDesc: '基礎スコア倍率 ×0.8倍',
+      desc: 'このステージ中は基礎スコア倍率が 0.8倍 に低下する！',
+    },
+    {
+      id: 'crazy_time',
+      name: 'クレイジータイム',
+      icon: '🌀',
+      frequency: 'low',
+      weight: 14,
+      color: '#f43f5e',
+      shortDesc: '時計速度が激しく狂う（超高難度）',
+      desc: '時計スピードが 0.45倍〜2.15倍 で不規則に暴走！トゥールビヨンで大幅軽減可能。',
+    },
+    {
+      id: 'naked',
+      name: 'ネイキッド',
+      icon: '🚫',
+      frequency: 'low',
+      weight: 12,
+      color: '#e2e8f0',
+      shortDesc: 'カード・ジェム・チャーム・三大機構 すべて無効！',
+      desc: 'メリット／デメリットカード・ジェム・チャーム・三大機構がすべて無効化される超高難度戦！（ミニッツリピーター0.44で無効化可能）',
+    },
+  ];
+  const URA_GIMMICK_MAP = Object.fromEntries(URA_GIMMICKS.map((g) => [g.id, g]));
+
+  // Demerit / Curse Cards (appear 50/50 with Merit cards in Ura Forced Shateki; bypass sleeves & slots!)
+  const DEMERIT_CARDS = [
+    {
+      id: 'cur_heavy_hand',
+      isDemerit: true,
+      rarity: 'CURSE',
+      maxLv: 3,
+      icon: '⛓️',
+      name: '鉛の秒針',
+      tag: '呪い・範囲縮小',
+      desc: (lv) => `【デメリット】OK範囲が常時 -${(lv * 0.035).toFixed(3).replace(/0$/, '')}秒 狭まる。`,
+      shortDesc: 'OK範囲 -0.035秒/Lv',
+      flavor: '「重き鉛が、わずかな猶予すら押し潰す。」',
+    },
+    {
+      id: 'cur_tax_debt',
+      isDemerit: true,
+      rarity: 'CURSE',
+      maxLv: 3,
+      icon: '💸',
+      name: '時の重税',
+      tag: '呪い・得点減',
+      desc: (lv) => `【デメリット】全獲得スコアが -${lv * 16}% 低下する。`,
+      shortDesc: '獲得スコア -16%/Lv',
+      flavor: '「刻まれた時間の対価は、容赦なく徴収される。」',
+    },
+    {
+      id: 'cur_rust_gear',
+      isDemerit: true,
+      rarity: 'CURSE',
+      maxLv: 3,
+      icon: '⚙️',
+      name: '錆びた歯車',
+      tag: '呪い・加速',
+      desc: (lv) => `【デメリット】時計スピードが常時 +${lv * 14}% 速くなる。`,
+      shortDesc: '時計スピード +14%/Lv',
+      flavor: '「噛み合わぬ歯車が、焦燥の拍動を早める。」',
+    },
+    {
+      id: 'cur_shaky_dial',
+      isDemerit: true,
+      rarity: 'CURSE',
+      maxLv: 2,
+      icon: '🌫️',
+      name: '歪みの磁場',
+      tag: '呪い・補正減',
+      desc: (lv) => `【デメリット】自動ズレ補正が -${(lv * 0.025).toFixed(3).replace(/0$/, '')}秒 弱まる。`,
+      shortDesc: '自動ズレ補正 -0.025秒/Lv',
+      flavor: '「狂った磁場が、針を中央から遠ざける。」',
+    },
+    {
+      id: 'cur_fragile_heart',
+      isDemerit: true,
+      rarity: 'CURSE',
+      maxLv: 2,
+      icon: '💔',
+      name: 'ひび割れハート',
+      tag: '呪い・残機上限',
+      desc: (lv) => `【デメリット】残機上限が -${lv}♥ 減少（最低3♥）。`,
+      shortDesc: '残機上限 -1♥/Lv',
+      flavor: '「ガラスの心臓は、もう多くを抱えられない。」',
+    },
+    {
+      id: 'cur_greedy_quota',
+      isDemerit: true,
+      rarity: 'CURSE',
+      maxLv: 3,
+      icon: '🧱',
+      name: '膨張ノルマ',
+      tag: '呪い・ノルマ増',
+      desc: (lv) => `【デメリット】次ステージ以降の目標ノルマが +${lv * 15}% 増加する。`,
+      shortDesc: 'ステージノルマ +15%/Lv',
+      flavor: '「越えるべき壁は、影の中で静かに高くなる。」',
+    },
+    {
+      id: 'cur_combo_drain',
+      isDemerit: true,
+      rarity: 'CURSE',
+      maxLv: 2,
+      icon: '⛓️',
+      name: '連撃の枷',
+      tag: '呪い・倍率制限',
+      desc: (lv) => `【デメリット】倍々コンボの最大倍率が ${lv >= 2 ? '×4倍' : '×8倍'} までに制限される。`,
+      shortDesc: '最大倍々コンボ低下',
+      flavor: '「鎖に繋がれた連撃は、頂点へ届かない。」',
+    },
+    {
+      id: 'cur_blind_veil',
+      isDemerit: true,
+      rarity: 'CURSE',
+      maxLv: 1,
+      icon: '🌑',
+      name: '濃霧の帳',
+      tag: '呪い・強制暗転',
+      desc: () => '【デメリット】目標の残り0.85秒で表示系・針カードも強制暗転する（タイムストーンは除く）。',
+      shortDesc: '残り0.85秒で強制暗転',
+      flavor: '「深淵の霧が、最後の一瞬を黒く塗り潰す。」',
+    },
+  ];
+  const DEMERIT_MAP = Object.fromEntries(DEMERIT_CARDS.map((c) => [c.id, c]));
+
+  // Powerful Single-Use-Per-Run Gems (earned every 2 Ura stages; up to 3 slotted into the watch!)
+  const GEMS = [
+    {
+      id: 'gem_point',
+      icon: '💎',
+      name: 'ポイントストーン',
+      color: '#ffb800',
+      shortDesc: '即座に +1,000点 入手',
+      desc: '発動すると、即座に現在のステージスコアに +1,000点 を加算する！（1プレイ1回）',
+    },
+    {
+      id: 'gem_antigravity',
+      icon: '🌀',
+      name: 'アンチグラビティストーン',
+      color: '#38bdf8',
+      shortDesc: '時計がルーレットに変身！',
+      desc: '時計の計測から解放され、文字盤が高速ルーレットに変身！ストップで止めた目がそのまま結果になる！（1プレイ1回）',
+    },
+    {
+      id: 'gem_paradigm',
+      icon: '🛡️',
+      name: 'パラダイムストーン',
+      color: '#4ade80',
+      shortDesc: 'ステージ中ミスしても得点化！',
+      desc: 'このステージ中は失敗（ミス）しても最低保証スコアが入り、倍々コンボも途切れない！（1プレイ1回）',
+    },
+    {
+      id: 'gem_max',
+      icon: '❤️',
+      name: 'マックスストーン',
+      color: '#fb7185',
+      shortDesc: '残機♥を上限まで全回復！',
+      desc: '赤♥残機とこのステージの残りストップ回数を上限（MAX）まで全回復する！（1プレイ1回）',
+    },
+    {
+      id: 'gem_time',
+      icon: '⏳',
+      name: 'タイムストーン',
+      color: '#c084fc',
+      shortDesc: 'ステージ中 速度半分＆針表示！',
+      desc: 'このステージ中は時計スピードが半分（0.5倍速）になり、消灯しないドット絵の針が表示される！（1プレイ1回）',
+    },
+  ];
+  const GEM_MAP = Object.fromEntries(GEMS.map((g) => [g.id, g]));
+
+  // Grand Complications (三大機構 — unlocked by clearing 10 gimmick stages!)
+  const GRAND_COMPLICATIONS = [
+    {
+      id: 'minute_repeater',
+      icon: '🔔',
+      name: 'ミニッツリピーター',
+      color: '#fbbf24',
+      toggleable: true,
+      shortDesc: '差分ゾロ目（0.11/0.22/0.33/0.44）で特殊発動',
+      desc: '成功時の目標との差分がゾロ目だと特殊発動！ 0.11:残機+1回復 / 0.22:次ストップ得点2倍 / 0.33:次ストップ針表示 / 0.44:ネイキッド無効化！',
+    },
+    {
+      id: 'perpetual_calendar',
+      icon: '🌙',
+      name: 'パーペチュアルカレンダー',
+      color: '#60a5fa',
+      toggleable: true,
+      shortDesc: '時計に四季＆夜景ムーンフェイズ・ONで基礎×1.1倍',
+      desc: '時計内にステージ＆プレイ回数を表示し、進行で四季（春→夏→秋→冬→S9〜10は夜景ムーンフェイズ）が移ろう！ON時は基礎スコア倍率 1.1倍！',
+    },
+    {
+      id: 'tourbillon',
+      icon: '⚙️',
+      name: 'トゥールビヨン',
+      color: '#f472b6',
+      toggleable: true,
+      shortDesc: '裏速度ギミック耐性＆基礎×1.2倍',
+      desc: '裏ステージの時計速度ギミック（クレイジータイム等）の変動幅を75%カット！さらに基礎スコア倍率 1.2倍！',
+    },
+  ];
+  const GRAND_COMPLICATION_MAP = Object.fromEntries(GRAND_COMPLICATIONS.map((c) => [c.id, c]));
+
+  const CALENDAR_SEASONS = [
+    { id: 'spring', stages: [1, 2], icon: '🌸', name: '春', accent: '#f9a8d4' },
+    { id: 'summer', stages: [3, 4], icon: '🌻', name: '夏', accent: '#38bdf8' },
+    { id: 'autumn', stages: [5, 6], icon: '🍁', name: '秋', accent: '#fb923c' },
+    { id: 'winter', stages: [7, 8], icon: '❄️', name: '冬', accent: '#bae6fd' },
+    { id: 'moon', stages: [9, 10], icon: '🌕', name: '夜景・月齢', accent: '#fde047' },
+  ];
+
   // ==================== CLEAR-RESULT & PERSISTENT BEST UNLOCK MILESTONES ====================
   const bestStreakOf = (run, meta) =>
     Math.max(
@@ -864,6 +1111,7 @@
     },
     {
       id: 'u_bonus_shateki',
+      secret: true,
       title: '🎪 ボーナス射的解禁！',
       conditionText: '2連続クリア or 累計3ステージクリア',
       rewardText: '⚡ ボーナス射的（スコア消費・ラン限定）解放 ＋ 30PT',
@@ -883,6 +1131,7 @@
     },
     {
       id: 'u_spread_3',
+      secret: true,
       title: '✨ 散弾デビュー（3玉）',
       conditionText: '射的3回命中 or 3連続クリア',
       rewardText: '✨ 射的「3発ばら撒き」解放！',
@@ -917,6 +1166,7 @@
     },
     {
       id: 'u_spread_5',
+      secret: true,
       title: '🔥 連射の達人（5玉）',
       conditionText: '射的8回命中 or 5連続クリア',
       rewardText: '🔥 射的「5発ばら撒き」解放！',
@@ -950,6 +1200,7 @@
     },
     {
       id: 'u_spread_10',
+      secret: true,
       title: '💥 弾幕パチンカー（10玉）',
       conditionText: '射的18回命中 or 8連続クリア',
       rewardText: '💥 射的「10発ばら撒き」解放！',
@@ -1019,6 +1270,39 @@
       check: (run, meta) =>
         Boolean(run && run.victory) || bestStreakOf(run, meta) >= 10,
     },
+    {
+      id: 'u_ura_unlock',
+      secret: true,
+      title: '🌑 封印解除：裏ステージ＆ジェム解放！',
+      conditionText: '表 STAGE 10 をクリア',
+      rewardText: '🌑 裏ステージ ＆ 💎 ジェムスロット解放 ＋ ⚙️ 三大機構実績追加！',
+      unlockFeature: 'ura_mode',
+      check: (run, meta) =>
+        Boolean(meta && meta.uraUnlocked) ||
+        Boolean(run && run.victory) ||
+        bestStreakOf(run, meta) >= 10,
+    },
+    {
+      id: 'u_grand_complications',
+      requiresUra: true,
+      title: '⚙️ 三大機構・完全解放',
+      conditionText: 'ギミックステージを累計10回クリア',
+      rewardText: '🔔ミニッツリピーター ＆ 🌙パーペチュアルカレンダー ＆ ⚙️トゥールビヨン 解放！',
+      unlockFeature: 'grand_complications',
+      check: (_run, meta) => ((meta && meta.gimmickClears) || 0) >= 10,
+    },
+    {
+      id: 'u_ura_clear',
+      secret: true,
+      requiresUra: true,
+      title: '👑 深淵の時の支配者（裏10制覇）',
+      conditionText: '裏ステージ STAGE 10 をクリア',
+      rewardText: '🎁 +500PT（真のクロノマスター！）',
+      bonusPt: 500,
+      check: (run, meta) =>
+        Boolean(run && run.mode === 'ura' && run.victory) ||
+        ((meta && meta.uraBestStage) || 0) >= 10,
+    },
     // ==================== 面白系・やり込み実績 ====================
     {
       id: 'u_funny_early_bird',
@@ -1054,6 +1338,7 @@
     },
     {
       id: 'u_funny_gambler',
+      secret: true,
       title: '💸 借金ギャンブラー',
       conditionText: 'ボーナス射的でノルマ未満まで削る',
       rewardText: '🎁 +50PT（度胸賞！）',
@@ -1062,6 +1347,7 @@
     },
     {
       id: 'u_funny_all_in',
+      secret: true,
       title: '🎰 射的屋の上客',
       conditionText: '1ステージでボーナス射的を3回以上撃つ',
       rewardText: '🎁 +80PT（毎度あり！）',
@@ -1123,6 +1409,16 @@
     PARTS,
     PART_MAP,
     TRIALS,
+    URA_CONFIG,
+    URA_GIMMICKS,
+    URA_GIMMICK_MAP,
+    DEMERIT_CARDS,
+    DEMERIT_MAP,
+    GEMS,
+    GEM_MAP,
+    GRAND_COMPLICATIONS,
+    GRAND_COMPLICATION_MAP,
+    CALENDAR_SEASONS,
     UNLOCK_MILESTONES,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

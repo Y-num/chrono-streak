@@ -641,3 +641,244 @@ test('all generated pixel art sprites exist for slingshot, stopwatch, watch hand
     assert.ok(fs.statSync(full).size > 400);
   }
 });
+
+test('secret unlocks hide Bonus Shateki, 3/5/10 spread, Ura mode, and Grand Complications until unlocked', () => {
+  const meta = Engine.createDefaultMeta();
+  const visibleFresh = Engine.getVisibleMilestones(meta).map((m) => m.id);
+
+  assert.equal(Engine.isUraUnlocked(meta), false);
+  assert.equal(Engine.areGrandComplicationsUnlocked(meta), false);
+  assert.equal(visibleFresh.includes('u_bonus_shateki'), false, 'Bonus Shateki milestone hidden before unlock');
+  assert.equal(visibleFresh.includes('u_spread_3'), false, '3-ball spread hidden before unlock');
+  assert.equal(visibleFresh.includes('u_spread_5'), false, '5-ball spread hidden before unlock');
+  assert.equal(visibleFresh.includes('u_spread_10'), false, '10-ball spread hidden before unlock');
+  assert.equal(visibleFresh.includes('u_ura_unlock'), false, 'Ura unlock hidden before clearing S10');
+  assert.equal(visibleFresh.includes('u_grand_complications'), false, 'Grand Complications hidden before Ura unlock');
+  assert.equal(Engine.setSelectedMode(meta, 'ura'), 'normal', 'Cannot select Ura mode while locked');
+
+  // Clearing Normal STAGE 10 unlocks Ura Mode and reveals Grand Complications milestone!
+  const run = Engine.createNewRun(meta);
+  Engine.initStageState(run, 10);
+  run.stageHitScores = [3500];
+  Engine.recomputeStageScore(run);
+  const fin = Engine.completeCurrentStage(run, meta);
+  assert.equal(fin.isVictory, true);
+  const newly = Engine.evaluateUnlocks(run, meta);
+  assert.ok(newly.some((m) => m.id === 'u_ura_unlock'), 'S10 clear unlocks Ura mode');
+  assert.equal(Engine.isUraUnlocked(meta), true);
+  assert.equal(Engine.setSelectedMode(meta, 'ura'), 'ura');
+
+  const visibleAfterUra = Engine.getVisibleMilestones(meta).map((m) => m.id);
+  assert.ok(visibleAfterUra.includes('u_ura_unlock'), 'Unlocked Ura milestone now visible');
+  assert.ok(visibleAfterUra.includes('u_grand_complications'), 'Grand Complications goal now visible after Ura unlock');
+  assert.equal(visibleAfterUra.includes('u_ura_clear'), false, 'Ura S10 clear stays secret until achieved');
+});
+
+test('Grand Complications unlock after 10 gimmick clears and power Minute Repeater, Perpetual Calendar, and Tourbillon', () => {
+  const meta = Engine.createDefaultMeta();
+  meta.uraUnlocked = true;
+  meta.gimmickClears = 9;
+  assert.equal(Engine.areGrandComplicationsUnlocked(meta), false);
+
+  meta.gimmickClears = 10;
+  const unlocked = Engine.evaluateUnlocks(null, meta);
+  assert.ok(unlocked.some((m) => m.id === 'u_grand_complications'));
+  assert.equal(Engine.areGrandComplicationsUnlocked(meta), true);
+
+  // Perpetual Calendar seasons S1-2 spring, S3-4 summer, S5-6 autumn, S7-8 winter, S9-10 moon phase
+  assert.equal(Engine.getCalendarSeason(1).id, 'spring');
+  assert.equal(Engine.getCalendarSeason(4).id, 'summer');
+  assert.equal(Engine.getCalendarSeason(6).id, 'autumn');
+  assert.equal(Engine.getCalendarSeason(8).id, 'winter');
+  assert.equal(Engine.getCalendarSeason(9).id, 'moon');
+  assert.equal(Engine.getCalendarSeason(10).id, 'moon');
+
+  // Toggle Perpetual Calendar OFF vs ON -> affects ×1.1 base multiplier!
+  Engine.setSelectedMode(meta, 'normal');
+  meta.complicationsEnabled = { minute_repeater: true, perpetual_calendar: true, tourbillon: false };
+  const runCalOn = Engine.createNewRun(meta);
+  const rc1 = { round: 1, target: 3.0, splitTarget: 1.5, isTrial: false, baseSpeed: 1.0, speedMode: 'constant', countdown: false };
+  const evalCalOn = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc1, run: runCalOn, wasBlinded: true });
+
+  const tog = Engine.toggleComplication(meta, 'perpetual_calendar');
+  assert.equal(tog.ok, true);
+  assert.equal(tog.enabled, false);
+  const runCalOff = Engine.createNewRun(meta);
+  const evalCalOff = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc1, run: runCalOff, wasBlinded: true });
+  assert.equal(evalCalOn.stagePointsEarned, Math.round(evalCalOff.stagePointsEarned * 1.1));
+
+  // Tourbillon: 75% damping on Crazy Time speed distortion + ×1.2 base multiplier!
+  Engine.setSelectedMode(meta, 'ura');
+  meta.complicationsEnabled = { minute_repeater: false, perpetual_calendar: false, tourbillon: false };
+  const runNoTour = Engine.createNewRun(meta);
+  runNoTour.uraGimmick = Data.URA_GIMMICK_MAP.crazy_time;
+  const spdNoTour = Engine.computeClockSpeed(rc1, 0.5, runNoTour, {});
+
+  meta.complicationsEnabled = { minute_repeater: false, perpetual_calendar: false, tourbillon: true };
+  const runTour = Engine.createNewRun(meta);
+  runTour.uraGimmick = Data.URA_GIMMICK_MAP.crazy_time;
+  const spdTour = Engine.computeClockSpeed(rc1, 0.5, runTour, {});
+  assert.ok(Math.abs(spdTour - 1.0) < Math.abs(spdNoTour - 1.0) * 0.35, 'Tourbillon damps Crazy Time speed swings by 75%');
+
+  const evalNoTour = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc1, run: runNoTour, wasBlinded: true });
+  const evalTour = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc1, run: runTour, wasBlinded: true });
+  assert.equal(evalTour.stagePointsEarned, Math.round(evalNoTour.stagePointsEarned * 1.2));
+
+  // Minute Repeater: 0.11 (+1♥), 0.22 (next 2×), 0.33 (next hand), 0.44 (neutralizes Naked!)
+  meta.complicationsEnabled = { minute_repeater: true, perpetual_calendar: false, tourbillon: false };
+  const runRep = Engine.createNewRun(meta);
+  runRep.uraGimmick = Data.URA_GIMMICK_MAP.big_point;
+  runRep.lives = 3;
+
+  // 0.11 -> +1♥ recovery!
+  const res11 = Engine.evaluateAttempt({ rawElapsed: 3.11, roundConfig: rc1, run: runRep, wasBlinded: true });
+  assert.equal(res11.repeaterProc && res11.repeaterProc.code, '0.11');
+  Engine.applyStageAttempt(runRep, res11, meta);
+  assert.equal(runRep.lives, 4, '0.11 recovers +1♥');
+
+  // 0.22 -> next play 2× score!
+  const res22 = Engine.evaluateAttempt({ rawElapsed: 3.22, roundConfig: rc1, run: runRep, wasBlinded: true });
+  assert.equal(res22.repeaterProc && res22.repeaterProc.code, '0.22');
+  Engine.applyStageAttempt(runRep, res22, meta);
+  assert.equal(runRep.repeaterNextDouble, true);
+  const resAfter22 = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc1, run: runRep, wasBlinded: true });
+  assert.equal(resAfter22.consumedRepeaterDouble, true);
+  assert.ok(resAfter22.breakdown.some((b) => b.label.includes('0.22')));
+
+  // 0.33 -> next play shows watch hand!
+  const res33 = Engine.evaluateAttempt({ rawElapsed: 3.33, roundConfig: rc1, run: runRep, wasBlinded: true });
+  assert.equal(res33.repeaterProc && res33.repeaterProc.code, '0.33');
+  Engine.applyStageAttempt(runRep, res33, meta);
+  assert.equal(runRep.repeaterNextHand, true);
+  const disp33 = Engine.getClockDisplayState(rc1, 2.5, runRep, {});
+  assert.equal(disp33.showHand, true, '0.33 displays pixel watch hand on next play');
+
+  // 0.44 -> neutralizes Naked gimmick live!
+  runRep.uraGimmick = Data.URA_GIMMICK_MAP.naked;
+  runRep.nakedNeutralized = false;
+  assert.equal(Engine.isNakedActive(runRep), true);
+  const res44 = Engine.evaluateAttempt({ rawElapsed: 3.44, roundConfig: rc1, run: runRep, wasBlinded: true });
+  assert.equal(res44.repeaterProc && res44.repeaterProc.code, '0.44');
+  Engine.applyStageAttempt(runRep, res44, meta);
+  assert.equal(runRep.nakedNeutralized, true);
+  assert.equal(Engine.isNakedActive(runRep), false, '0.44 shatters Naked gimmick live!');
+});
+
+test('Ura mode applies 4 weighted gimmicks, Naked full suppression, 8 Demerit curses, 5 Gems, and 50/50 Forced Shateki', () => {
+  const meta = Engine.createDefaultMeta();
+  meta.uraUnlocked = true;
+  meta.complicationsUnlocked = true;
+  meta.points = 1000;
+  Engine.setSelectedMode(meta, 'ura');
+
+  // Drill all 3 Gem slots (100 + 250 + 450 = 800 PT)
+  assert.equal(Engine.unlockGemSlot(meta).slots, 1);
+  assert.equal(Engine.unlockGemSlot(meta).slots, 2);
+  assert.equal(Engine.unlockGemSlot(meta).slots, 3);
+  assert.equal(Engine.unlockGemSlot(meta).reason, 'max_slots');
+  assert.equal(meta.points, 200);
+
+  // Award & equip 3 different Gems
+  Engine.awardGem(meta, 'gem_point');
+  Engine.awardGem(meta, 'gem_paradigm');
+  Engine.awardGem(meta, 'gem_time');
+  assert.equal(Engine.equipGem(meta, 'gem_point').ok, true);
+  assert.equal(Engine.equipGem(meta, 'gem_paradigm').ok, true);
+  assert.equal(Engine.equipGem(meta, 'gem_time').ok, true);
+
+  // Also equip a strong charm to verify Naked disables it
+  const ch = Engine.awardShatekiCharm(meta, { rarity: 'UR', templateId: 'charm_star', shelfRow: 0, rng: () => 0.1 });
+  Engine.equipCharm(meta, ch.uid);
+
+  const run = Engine.createNewRun(meta);
+  assert.equal(run.mode, 'ura');
+  assert.equal(run.gems.length, 3);
+  assert.ok(Data.URA_GIMMICK_MAP[run.uraGimmick.id], 'Every Ura stage rolls one of the 4 Ura gimmicks');
+
+  // High-frequency vs low-frequency gimmick weights
+  assert.ok(Data.URA_GIMMICK_MAP.big_point.weight > Data.URA_GIMMICK_MAP.crazy_time.weight * 2);
+  assert.ok(Data.URA_GIMMICK_MAP.downer_param.weight > Data.URA_GIMMICK_MAP.naked.weight * 2);
+
+  // Big Point raises quota by ×1.4 inside initStageState!
+  Engine.initStageState(run, 1, () => 0.5); // rolls downer_param (weight 38..74)
+  assert.equal(run.uraGimmick.id, 'downer_param');
+  const qBase = run.stageQuota;
+  Engine.initStageState(run, 1, () => 0.1); // rolls big_point (weight 0..38)
+  assert.equal(run.uraGimmick.id, 'big_point');
+  const qBig = run.stageQuota;
+  assert.ok(qBig > qBase * 1.35, `Big Point (${qBig}) raises clear quota by ×1.4 over base (${qBase})`);
+
+  // Demerit cards bypass sleeves & slots!
+  run.parts.ast_wide_bezel = 1;
+  const curseRes = Engine.awardDemeritRunCard(run, 'cur_heavy_hand');
+  assert.equal(curseRes.ok, true);
+  assert.equal(Engine.getDemeritLevel(run, 'cur_heavy_hand'), 1);
+
+  // Naked disables merit cards, demerit cards, charms, complications, and blocks Gems!
+  run.uraGimmick = Data.URA_GIMMICK_MAP.naked;
+  run.nakedNeutralized = false;
+  assert.equal(Engine.getPartLevel(run, 'ast_wide_bezel'), 0);
+  assert.equal(Engine.getDemeritLevel(run, 'cur_heavy_hand'), 0);
+  assert.equal(Engine.getEffectiveCharmBonus(run).ptPct, 0);
+  assert.equal(Engine.isComplicationActive(run, 'tourbillon'), false);
+  assert.equal(Engine.activateRunGem(run, 0, meta).reason, 'naked_blocked');
+
+  // Switch out of Naked -> Gems work once per run!
+  run.uraGimmick = Data.URA_GIMMICK_MAP.downer_param;
+  const rc1 = { round: 1, target: 3.0, splitTarget: 1.5, isTrial: false, baseSpeed: 1.0, speedMode: 'constant', countdown: false };
+
+  // 1) Point Stone: +1000 stage score immediately, cannot be used twice!
+  const gp = Engine.activateRunGem(run, 0, meta);
+  assert.equal(gp.ok, true);
+  assert.ok(run.stageScore >= 1000);
+  assert.equal(Engine.activateRunGem(run, 0, meta).reason, 'already_used');
+
+  // 2) Paradigm Stone: miss turns into points and preserves combo!
+  assert.equal(Engine.activateRunGem(run, 1, meta).ok, true);
+  const missRes = Engine.evaluateAttempt({ rawElapsed: 1.2, roundConfig: rc1, run, wasBlinded: true });
+  assert.equal(missRes.success, true, 'Paradigm Stone turns a miss into a scoring hit!');
+  assert.equal(missRes.paradigmSaved, true);
+  assert.ok(missRes.stagePointsEarned > 0);
+
+  // 3) Time Stone: halves speed & shows non-blackout pixel hand!
+  const spdBeforeTime = Engine.computeClockSpeed(rc1, 1.0, run, {});
+  assert.equal(Engine.activateRunGem(run, 2, meta).ok, true);
+  const spdAfterTime = Engine.computeClockSpeed(rc1, 1.0, run, {});
+  assert.ok(Math.abs(spdAfterTime - spdBeforeTime * 0.5) < 0.02, 'Time Stone halves clock speed');
+  assert.equal(Engine.getClockDisplayState(rc1, 2.8, run, {}).showHand, true, 'Time Stone shows watch hand');
+
+  // 4) Max Stone & Anti-Gravity Roulette Stone
+  run.gems.push({ id: 'gem_max', used: false }, { id: 'gem_antigravity', used: false });
+  run.lives = 1;
+  run.stageTriesUsed = 2;
+  assert.equal(Engine.activateRunGem(run, 3, meta).ok, true);
+  assert.equal(run.lives, Engine.getMaxLivesForRun(run), 'Max Stone restores red hearts to MAX');
+  assert.equal(run.stageTriesUsed, 0, 'Max Stone restores remaining stage tries');
+
+  assert.equal(Engine.activateRunGem(run, 4, meta).ok, true);
+  assert.equal(run.stageAntiGravityActive, true);
+  const jackpotRoulette = Engine.evaluateAntiGravityRoulette({ wedgeIndex: 4, roundConfig: rc1, run });
+  assert.equal(jackpotRoulette.success, true);
+  assert.equal(jackpotRoulette.grade, 'JUST');
+  assert.ok(jackpotRoulette.stagePointsEarned >= 100);
+
+  // Forced Shateki on Ura stage clear (3-10 balls) + 50/50 Merit/Demerit shelves + 2-stage Gem drop!
+  const finS1 = Engine.completeCurrentStage(run, meta, () => 0.5);
+  assert.equal(finS1.ok, true);
+  assert.equal(finS1.forcedShatekiBalls >= 3 && finS1.forcedShatekiBalls <= 10, true);
+  assert.equal(finS1.gemEarned, null, 'S1 does not drop gem (every 2 stages)');
+  assert.equal(Engine.consumeForcedShatekiBall(run, 1).ok, true);
+
+  const shelves = Engine.generateUraForcedShelfLineup(meta);
+  const flat = shelves.flat();
+  assert.equal(flat.length, 10);
+  assert.equal(flat.filter((x) => x.kind === 'card').length, 5, 'Exactly 5 merit targets');
+  assert.equal(flat.filter((x) => x.kind === 'demerit').length, 5, 'Exactly 5 demerit targets');
+
+  // S2 clear drops a Gem!
+  Engine.initStageState(run, 2, () => 0.5);
+  run.stageHitScores = [run.stageQuota + 50];
+  Engine.recomputeStageScore(run);
+  const finS2 = Engine.completeCurrentStage(run, meta, () => 0.2);
+  assert.ok(finS2.gemEarned, 'Every 2 Ura stages (S2) awards 1 Gem!');
+});

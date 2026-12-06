@@ -61,6 +61,9 @@
   }
 
   function getActiveArchetypes(run) {
+    if (isNakedActive(run)) {
+      return { counts: { early: 0, mid: 0, late: 0, precision: 0, risk: 0 }, active: [], has: () => false };
+    }
     const counts = getArchetypeCounts(run && run.parts);
     const active = [];
     for (const arch of Data.ARCHETYPE_LIST) {
@@ -377,9 +380,184 @@
       totalJust: 0,
       bestErrorMs: null,
       totalRuns: 0,
+      uraUnlocked: false,
+      selectedMode: 'normal',
+      uraBestStage: 0,
+      gimmickClears: 0,
+      complicationsUnlocked: false,
+      complicationsEnabled: {
+        minute_repeater: true,
+        perpetual_calendar: true,
+        tourbillon: true,
+      },
+      gemSlotsUnlocked: 0,
+      gemStock: {},
+      equippedGems: [],
       analytics: createDefaultAnalytics(),
       funStats: createDefaultFunStats(),
     };
+  }
+
+  function isUraUnlocked(meta) {
+    if (!meta) return false;
+    if (meta.uraUnlocked) return true;
+    if (Array.isArray(meta.unlockedMilestones) && (meta.unlockedMilestones.includes('u_ura_unlock') || meta.unlockedMilestones.includes('u_streak_12'))) {
+      return true;
+    }
+    return (meta.bestStreak || 0) >= 10;
+  }
+
+  function areGrandComplicationsUnlocked(meta) {
+    if (!meta) return false;
+    if (meta.complicationsUnlocked) return true;
+    if (Array.isArray(meta.unlockedMilestones) && meta.unlockedMilestones.includes('u_grand_complications')) return true;
+    const req = (Data.URA_CONFIG && Data.URA_CONFIG.gimmickClearsForComplications) || 10;
+    return (meta.gimmickClears || 0) >= req;
+  }
+
+  function getVisibleMilestones(meta) {
+    const unlocked = new Set((meta && meta.unlockedMilestones) || []);
+    const uraOpen = isUraUnlocked(meta);
+    return Data.UNLOCK_MILESTONES.filter((m) => {
+      if (unlocked.has(m.id)) return true;
+      if (m.secret) return false;
+      if (m.requiresUra && !uraOpen) return false;
+      return true;
+    });
+  }
+
+  function getCalendarSeason(stageNum) {
+    const s = clamp(Number(stageNum) || 1, 1, 10);
+    const list = Data.CALENDAR_SEASONS || [];
+    return list.find((it) => it.stages.includes(s)) || list[0] || { id: 'spring', icon: '🌸', name: '春', accent: '#f9a8d4' };
+  }
+
+  function isNakedActive(run) {
+    return Boolean(run && run.mode === 'ura' && run.uraGimmick && run.uraGimmick.id === 'naked' && !run.nakedNeutralized);
+  }
+
+  function isComplicationActive(runOrMeta, compId) {
+    if (!runOrMeta || !compId) return false;
+    // Detect Run object vs Meta object
+    if (Object.prototype.hasOwnProperty.call(runOrMeta, 'round')) {
+      if (isNakedActive(runOrMeta)) return false;
+      return Boolean(runOrMeta.complications && runOrMeta.complications[compId]);
+    }
+    if (!areGrandComplicationsUnlocked(runOrMeta)) return false;
+    return Boolean(runOrMeta.complicationsEnabled && runOrMeta.complicationsEnabled[compId]);
+  }
+
+  function getDemeritLevel(run, demeritId) {
+    if (!run || !run.demerits || isNakedActive(run)) return 0;
+    return Math.max(0, Math.floor(run.demerits[demeritId] || 0));
+  }
+
+  function getMaxLivesForRun(run) {
+    const baseMax = Data.SHATEKI_CONFIG.maxLives || 6;
+    const fragileLv = getDemeritLevel(run, 'cur_fragile_heart');
+    return Math.max(3, baseMax - fragileLv);
+  }
+
+  function syncEquippedGems(meta) {
+    if (!meta) return [];
+    const maxSlots = clamp(Math.floor(Number(meta.gemSlotsUnlocked) || 0), 0, (Data.URA_CONFIG && Data.URA_CONFIG.maxGemSlots) || 3);
+    meta.gemSlotsUnlocked = maxSlots;
+    if (!meta.gemStock || typeof meta.gemStock !== 'object') meta.gemStock = {};
+    const usedCounts = {};
+    const clean = [];
+    for (const gid of Array.isArray(meta.equippedGems) ? meta.equippedGems : []) {
+      if (clean.length >= maxSlots) break;
+      if (!Data.GEM_MAP || !Data.GEM_MAP[gid]) continue;
+      const owned = Math.max(0, Math.floor(meta.gemStock[gid] || 0));
+      const used = usedCounts[gid] || 0;
+      if (used >= owned) continue;
+      usedCounts[gid] = used + 1;
+      clean.push(gid);
+    }
+    meta.equippedGems = clean;
+    return clean;
+  }
+
+  function getNextGemSlotCost(meta) {
+    const cur = (meta && meta.gemSlotsUnlocked) || 0;
+    const costs = (Data.URA_CONFIG && Data.URA_CONFIG.gemSlotCosts) || [100, 250, 450];
+    return cur < costs.length ? costs[cur] : null;
+  }
+
+  function unlockGemSlot(meta) {
+    if (!meta || !isUraUnlocked(meta)) {
+      return { ok: false, reason: 'ura_locked', message: '裏ステージ解放後にジェムスロットを開放できます' };
+    }
+    const cost = getNextGemSlotCost(meta);
+    if (cost === null) {
+      return { ok: false, reason: 'max_slots', message: 'ジェムスロットは最大（3枠）です' };
+    }
+    if ((meta.points || 0) < cost) {
+      return { ok: false, reason: 'insufficient_points', cost, message: `PT不足（必要 ${cost}PT）` };
+    }
+    meta.points -= cost;
+    meta.gemSlotsUnlocked = (meta.gemSlotsUnlocked || 0) + 1;
+    syncEquippedGems(meta);
+    return { ok: true, slots: meta.gemSlotsUnlocked, costPaid: cost };
+  }
+
+  function awardGem(meta, gemId = null, rng = Math.random) {
+    if (!meta) return null;
+    const pool = Data.GEMS || [];
+    const gem = (gemId && Data.GEM_MAP && Data.GEM_MAP[gemId]) || pool[Math.floor(rng() * pool.length)];
+    if (!gem) return null;
+    if (!meta.gemStock || typeof meta.gemStock !== 'object') meta.gemStock = {};
+    meta.gemStock[gem.id] = (meta.gemStock[gem.id] || 0) + 1;
+    return { gem, count: meta.gemStock[gem.id] };
+  }
+
+  function equipGem(meta, gemId) {
+    if (!meta || !Data.GEM_MAP || !Data.GEM_MAP[gemId]) return { ok: false, reason: 'invalid' };
+    syncEquippedGems(meta);
+    if (meta.gemSlotsUnlocked <= 0) {
+      return { ok: false, reason: 'no_slots', message: 'まず時計にジェムスロットを開けてください' };
+    }
+    if (meta.equippedGems.length >= meta.gemSlotsUnlocked) {
+      return { ok: false, reason: 'slots_full', message: `ジェム枠が満杯です（${meta.gemSlotsUnlocked}枠）` };
+    }
+    const owned = Math.max(0, Math.floor((meta.gemStock && meta.gemStock[gemId]) || 0));
+    const equippedSame = meta.equippedGems.filter((id) => id === gemId).length;
+    if (equippedSame >= owned) {
+      return { ok: false, reason: 'no_stock', message: '在庫がありません' };
+    }
+    meta.equippedGems.push(gemId);
+    return { ok: true, gemId, equippedGems: [...meta.equippedGems] };
+  }
+
+  function unequipGem(meta, slotIdx) {
+    if (!meta || !Array.isArray(meta.equippedGems)) return false;
+    if (slotIdx < 0 || slotIdx >= meta.equippedGems.length) return false;
+    meta.equippedGems.splice(slotIdx, 1);
+    return true;
+  }
+
+  function toggleComplication(meta, compId) {
+    if (!meta || !Data.GRAND_COMPLICATION_MAP || !Data.GRAND_COMPLICATION_MAP[compId]) {
+      return { ok: false, reason: 'invalid' };
+    }
+    if (!areGrandComplicationsUnlocked(meta)) {
+      return { ok: false, reason: 'locked', message: 'ギミック戦を累計10回クリアして三大機構を解放しよう' };
+    }
+    if (!meta.complicationsEnabled || typeof meta.complicationsEnabled !== 'object') {
+      meta.complicationsEnabled = { minute_repeater: true, perpetual_calendar: true, tourbillon: true };
+    }
+    meta.complicationsEnabled[compId] = !meta.complicationsEnabled[compId];
+    return { ok: true, compId, enabled: meta.complicationsEnabled[compId] };
+  }
+
+  function setSelectedMode(meta, mode) {
+    if (!meta) return 'normal';
+    if (mode === 'ura' && isUraUnlocked(meta)) {
+      meta.selectedMode = 'ura';
+    } else {
+      meta.selectedMode = 'normal';
+    }
+    return meta.selectedMode;
   }
 
   function getCardSlotCost(partOrId) {
@@ -428,20 +606,22 @@
       .reduce((sum, v) => sum + (Number(v) || 0), 0);
   }
 
-  function getComboDoublingMult(round, comboStepIndex) {
+  function getComboDoublingMult(round, comboStepIndex, run = null) {
     const step = Math.max(0, Math.floor(Number(comboStepIndex) || 0));
-    // STAGE 8..10: 6th+ consecutive hit stays at x16 (allows replacing 1st x1 hit via top-5 scoring!)
-    // STAGE 1..7: 5 consecutive hits (x1..x16 = max x31 total) is the cap; 6th hit resets to x1!
+    const drainLv = run ? getDemeritLevel(run, 'cur_combo_drain') : 0;
+    const maxExp = Math.max(2, 4 - drainLv); // Normally 4 (x16); curse Lv1 -> 3 (x8), Lv2 -> 2 (x4)
+    // STAGE 8..10: 6th+ consecutive hit stays at maxExp (allows replacing 1st x1 hit via top-5 scoring!)
+    // STAGE 1..7: 5 consecutive hits is the cap; 6th hit resets to x1!
     if ((Number(round) || 1) >= 8) {
-      return Math.pow(2, Math.min(4, step));
+      return Math.pow(2, Math.min(maxExp, step));
     }
-    return Math.pow(2, step % 5);
+    return Math.pow(2, Math.min(maxExp, step % 5));
   }
 
   function getNextComboMult(run) {
     const combo = (run && run.stageCombo) || 0;
     const round = (run && run.round) || 1;
-    return getComboDoublingMult(round, combo);
+    return getComboDoublingMult(round, combo, run);
   }
 
   function getRunSlotCapacity(run) {
@@ -693,6 +873,22 @@
       deckSlots = raw.starterDeck.map((pid) => ({ partId: pid, sleeve: null }));
     }
 
+    const gemStock = {};
+    if (raw.gemStock && typeof raw.gemStock === 'object') {
+      for (const [gid, cnt] of Object.entries(raw.gemStock)) {
+        if (Data.GEM_MAP && Data.GEM_MAP[gid] && Number(cnt) > 0) {
+          gemStock[gid] = Math.floor(Number(cnt));
+        }
+      }
+    }
+
+    const compRaw = raw.complicationsEnabled && typeof raw.complicationsEnabled === 'object' ? raw.complicationsEnabled : {};
+    const complicationsEnabled = {
+      minute_repeater: compRaw.minute_repeater !== undefined ? Boolean(compRaw.minute_repeater) : true,
+      perpetual_calendar: compRaw.perpetual_calendar !== undefined ? Boolean(compRaw.perpetual_calendar) : true,
+      tourbillon: compRaw.tourbillon !== undefined ? Boolean(compRaw.tourbillon) : true,
+    };
+
     const meta = {
       points: Math.max(0, Math.floor(Number(raw.points) || 0)),
       balls: Math.max(0, Math.floor(Number(raw.balls) || 0)),
@@ -710,14 +906,25 @@
       totalJust: Number(raw.totalJust) || 0,
       bestErrorMs: raw.bestErrorMs === null || raw.bestErrorMs === undefined ? null : Number(raw.bestErrorMs),
       totalRuns: Number(raw.totalRuns) || 0,
+      uraUnlocked: Boolean(raw.uraUnlocked) || unlockedMilestones.includes('u_ura_unlock') || (Number(raw.bestStreak) || 0) >= 10,
+      selectedMode: raw.selectedMode === 'ura' ? 'ura' : 'normal',
+      uraBestStage: Math.max(0, Math.floor(Number(raw.uraBestStage) || 0)),
+      gimmickClears: Math.max(0, Math.floor(Number(raw.gimmickClears) || 0)),
+      complicationsUnlocked: Boolean(raw.complicationsUnlocked) || unlockedMilestones.includes('u_grand_complications'),
+      complicationsEnabled,
+      gemSlotsUnlocked: clamp(Math.floor(Number(raw.gemSlotsUnlocked) || 0), 0, (Data.URA_CONFIG && Data.URA_CONFIG.maxGemSlots) || 3),
+      gemStock,
+      equippedGems: Array.isArray(raw.equippedGems) ? [...raw.equippedGems] : [],
       analytics: normalizeAnalytics(raw.analytics),
       funStats: normalizeFunStats(raw.funStats),
     };
 
     // Retroactively grant any milestones already earned by bestStreak / totalJust / bestErrorMs!
     evaluateUnlocks(null, meta);
+    if (!isUraUnlocked(meta)) meta.selectedMode = 'normal';
     syncStarterDeckWithStock(meta);
     syncEquippedCharms(meta);
+    syncEquippedGems(meta);
     return meta;
   }
 
@@ -1143,40 +1350,89 @@
           }
         }
         if (m.bonusPt) meta.points = (meta.points || 0) + m.bonusPt;
+        if (m.unlockFeature === 'ura_mode') meta.uraUnlocked = true;
+        if (m.unlockFeature === 'grand_complications') meta.complicationsUnlocked = true;
         newlyUnlocked.push(m);
       }
     }
     syncStarterDeckWithStock(meta);
+    syncEquippedGems(meta);
     return newlyUnlocked;
+  }
+
+  function rollUraGimmick(prevGimmickId = null, rng = Math.random) {
+    const list = Data.URA_GIMMICKS || [];
+    if (!list.length) return null;
+    // Slight anti-repeat preference so stages feel varied while preserving high/low frequencies
+    const pool = list.map((g) => ({
+      g,
+      w: g.id === prevGimmickId ? g.weight * 0.45 : g.weight,
+    }));
+    const total = pool.reduce((s, x) => s + x.w, 0);
+    let r = rng() * total;
+    for (const item of pool) {
+      r -= item.w;
+      if (r <= 0) return item.g;
+    }
+    return pool[pool.length - 1].g;
   }
 
   function recomputeStageScore(run) {
     if (!run) return 0;
     const maxScored = Data.SHATEKI_CONFIG.maxScoredStopsPerStage || 5;
-    run.stageRawScore = computeTopScoredSum(run.stageHitScores || [], maxScored);
+    const hitSum = computeTopScoredSum(run.stageHitScores || [], maxScored);
+    const gemBonus = Math.max(0, Math.floor(run.stageGemBonusScore || 0));
+    run.stageRawScore = hitSum + gemBonus;
     run.stageSpentScore = Math.max(0, Math.floor(run.stageSpentScore || 0));
     run.stageScore = Math.max(0, run.stageRawScore - run.stageSpentScore);
     return run.stageScore;
   }
 
-  function initStageState(run, stageNum = 1) {
+  function initStageState(run, stageNum = 1, rng = Math.random) {
     if (!run) return run;
     const clampedStage = clamp(Number(stageNum) || 1, 1, Data.SHATEKI_CONFIG.maxStages || 10);
     run.round = clampedStage;
-    run.stageQuota = getStageQuota(clampedStage);
     run.stageTriesTotal = Math.max(1, run.lives || Data.SHATEKI_CONFIG.initialLives || 3);
     run.stageTriesUsed = 0;
     run.stageCombo = 0;
     run.stageHitScores = [];
+    run.stageGemBonusScore = 0;
     run.stageRawScore = 0;
     run.stageSpentScore = 0;
     run.stageScore = 0;
     run.stageBonusShotsTaken = 0;
     run.stageCleared = false;
+    run.stageParadigmActive = false;
+    run.stageTimeStoneActive = false;
+    run.stageAntiGravityActive = false;
+    run.nakedNeutralized = false;
+    run.nakedNeutralizedReason = null;
+
+    if (run.mode === 'ura') {
+      const prevId = run.uraGimmick ? run.uraGimmick.id : null;
+      run.uraGimmick = rollUraGimmick(prevId, rng);
+      if (run.uraGimmick && run.uraGimmick.id === 'naked' && run.repeaterNakedShield) {
+        run.nakedNeutralized = true;
+        run.nakedNeutralizedReason = 'repeater_044_shield';
+        run.repeaterNakedShield = false;
+      }
+      let q = getStageQuota(clampedStage) * ((Data.URA_CONFIG && Data.URA_CONFIG.quotaBaseMult) || 1.25);
+      if (run.uraGimmick && run.uraGimmick.id === 'big_point') {
+        q *= run.uraGimmick.quotaMult || 1.4;
+      }
+      const greedyLv = getDemeritLevel(run, 'cur_greedy_quota');
+      if (greedyLv > 0) {
+        q *= 1 + greedyLv * 0.15;
+      }
+      run.stageQuota = Math.round(q / 10) * 10;
+    } else {
+      run.uraGimmick = null;
+      run.stageQuota = getStageQuota(clampedStage);
+    }
     return run;
   }
 
-  function completeCurrentStage(run, meta = null) {
+  function completeCurrentStage(run, meta = null, rng = Math.random) {
     if (!run) return { ok: false, reason: 'no_run' };
     recomputeStageScore(run);
     if (run.stageScore < run.stageQuota) {
@@ -1185,6 +1441,11 @@
     const maxStages = run.maxStages || Data.SHATEKI_CONFIG.maxStages || 10;
     const remainingTries = Math.max(0, run.stageTriesTotal - run.stageTriesUsed);
     const isVictory = run.round >= maxStages;
+    const isUra = run.mode === 'ura';
+    const isGimmickStage = isUra || (run.round > 0 && run.round % 5 === 0);
+    let gemEarned = null;
+    let gemAutoEquipped = false;
+    let forcedShatekiBalls = 0;
 
     if (!run.stageCleared) {
       run.stageCleared = true;
@@ -1196,33 +1457,69 @@
       if (meta) {
         if (!meta.funStats) meta.funStats = createDefaultFunStats();
         meta.funStats.totalStagesCleared = (meta.funStats.totalStagesCleared || 0) + 1;
+        if (isGimmickStage) {
+          meta.gimmickClears = (meta.gimmickClears || 0) + 1;
+        }
+        if (isUra) {
+          meta.uraBestStage = Math.max(meta.uraBestStage || 0, run.round);
+        }
         if (remainingTries === 0 && run.stageScore - run.stageQuota <= 10) {
           meta.funStats.clutchClears = (meta.funStats.clutchClears || 0) + 1;
         }
         if ((run.carriedIn || []).length === 0 && run.stagesCleared >= 3) {
           meta.funStats.nakedStage3 = (meta.funStats.nakedStage3 || 0) + 1;
         }
+
+        // Ura Mode: earn 1 powerful Gem every 2 stages cleared (S2, S4, S6, S8, S10)!
+        const dropEvery = (Data.URA_CONFIG && Data.URA_CONFIG.gemDropEveryStages) || 2;
+        if (isUra && run.round % dropEvery === 0) {
+          const aw = awardGem(meta, null, rng);
+          if (aw) {
+            gemEarned = aw.gem;
+            run.lastGemEarned = aw.gem;
+            // If player has an open gem slot in this run, auto-slot it so they can use it immediately!
+            const maxSlots = meta.gemSlotsUnlocked || 0;
+            if (Array.isArray(run.gems) && run.gems.length < maxSlots) {
+              run.gems.push({ id: aw.gem.id, used: false });
+              gemAutoEquipped = true;
+            }
+          }
+        }
+      }
+
+      // Ura Mode: instead of 4-choice card draft, force 3..10 balls mandatory Shateki after clearing stages 1..9!
+      if (isUra && !isVictory) {
+        const minB = (Data.URA_CONFIG && Data.URA_CONFIG.forcedShatekiMinBalls) || 3;
+        const maxB = (Data.URA_CONFIG && Data.URA_CONFIG.forcedShatekiMaxBalls) || 10;
+        forcedShatekiBalls = randInt(minB, maxB, rng);
+        run.forcedShatekiTotalBalls = forcedShatekiBalls;
+        run.forcedShatekiBallsLeft = forcedShatekiBalls;
       }
     }
 
     const isTrialStage = run.round > 0 && run.round % 5 === 0;
     const shatekiPtEarned = Math.round(
-      4 +
+      (4 +
         run.round * 2 +
         remainingTries * 2 +
         Math.min(15, Math.floor((run.stageScore || 0) / 150)) +
         (isTrialStage ? 20 : 0) +
-        (isVictory ? 120 : 0)
+        (isVictory ? 120 : 0)) *
+        (isUra ? 1.5 : 1)
     );
     return {
       ok: true,
       outcome: isVictory ? 'victory' : 'stage_clear',
       isVictory,
+      isUra,
       shatekiPtEarned,
       remainingTries,
       stageScore: run.stageScore,
       stageQuota: run.stageQuota,
       stageTriesLeft: remainingTries,
+      gemEarned,
+      gemAutoEquipped,
+      forcedShatekiBalls,
     };
   }
 
@@ -1463,7 +1760,7 @@
   }
 
   // ==================== RUN START ====================
-  function createNewRun(meta = null, { consumeDeck = true } = {}) {
+  function createNewRun(meta = null, { consumeDeck = true, mode = null, rng = Math.random } = {}) {
     const parts = {};
     const goldParts = {};
     let rewindCharges = 0;
@@ -1474,9 +1771,15 @@
     let goldToggleInstruments = 0;
     let urCharmPledged = false;
 
+    const runMode =
+      mode === 'ura' || (mode === null && meta && meta.selectedMode === 'ura' && isUraUnlocked(meta))
+        ? 'ura'
+        : 'normal';
+
     if (meta) {
       syncStarterDeckWithStock(meta);
       syncEquippedCharms(meta);
+      syncEquippedGems(meta);
       urCharmPledged = isStarterUsingUrCharmSlot(meta);
       for (const slot of meta.deckSlots) {
         const pid = slot.partId;
@@ -1518,7 +1821,20 @@
       (urCharmPledged ? (Data.SHATEKI_CONFIG.baseStarterSlots || 3) + 1 : Data.SHATEKI_CONFIG.baseStarterSlots || 3) +
       (Data.SHATEKI_CONFIG.runBonusSlots || 3);
 
+    const compsUnlocked = areGrandComplicationsUnlocked(meta);
+    const complications = {
+      minute_repeater: compsUnlocked && Boolean(meta && meta.complicationsEnabled && meta.complicationsEnabled.minute_repeater),
+      perpetual_calendar: compsUnlocked && Boolean(meta && meta.complicationsEnabled && meta.complicationsEnabled.perpetual_calendar),
+      tourbillon: compsUnlocked && Boolean(meta && meta.complicationsEnabled && meta.complicationsEnabled.tourbillon),
+    };
+
+    const gems =
+      meta && isUraUnlocked(meta) && Array.isArray(meta.equippedGems)
+        ? meta.equippedGems.slice(0, meta.gemSlotsUnlocked || 0).map((gid) => ({ id: gid, used: false }))
+        : [];
+
     const run = {
+      mode: runMode,
       round: 1,
       maxStages: Data.SHATEKI_CONFIG.maxStages || 10,
       victory: false,
@@ -1528,13 +1844,17 @@
       streak: 0,
       maxStreak: 0,
       stagesCleared: 0,
+      totalStopsInRun: 0,
       runPointsEarned: 0,
       totalScoreEarned: 0,
       rewindCharges,
       parts,
+      demerits: {},
       goldParts,
       goldToggleInstruments,
       charmBonus,
+      complications,
+      gems,
       carriedIn,
       initialPartIds,
       instantPartIds: [],
@@ -1553,11 +1873,24 @@
       stageTriesUsed: 0,
       stageCombo: 0,
       stageHitScores: [],
+      stageGemBonusScore: 0,
       stageRawScore: 0,
       stageSpentScore: 0,
       stageScore: 0,
       stageBonusShotsTaken: 0,
       stageCleared: false,
+      uraGimmick: null,
+      nakedNeutralized: false,
+      nakedNeutralizedReason: null,
+      repeaterNextDouble: false,
+      repeaterNextHand: false,
+      repeaterNakedShield: false,
+      stageParadigmActive: false,
+      stageTimeStoneActive: false,
+      stageAntiGravityActive: false,
+      forcedShatekiTotalBalls: 0,
+      forcedShatekiBallsLeft: 0,
+      lastGemEarned: null,
       stats: {
         attempts: 0,
         totalAbsError: 0,
@@ -1570,7 +1903,82 @@
         maxBlindStreak: 0,
       },
     };
-    return initStageState(run, 1);
+    return initStageState(run, 1, rng);
+  }
+
+  function awardDemeritRunCard(run, demeritId) {
+    const curse = Data.DEMERIT_MAP && Data.DEMERIT_MAP[demeritId];
+    if (!run || !curse) return { ok: false, reason: 'invalid' };
+    if (!run.demerits) run.demerits = {};
+    const prevLv = run.demerits[demeritId] || 0;
+    const newLv = Math.min(curse.maxLv || 3, prevLv + 1);
+    run.demerits[demeritId] = newLv;
+    // Bypasses sleeves & slot capacity! If fragile heart, enforce reduced cap right away
+    if (demeritId === 'cur_fragile_heart') {
+      const cap = getMaxLivesForRun(run);
+      run.lives = Math.min(run.lives, cap);
+    }
+    return { ok: true, curse, prevLv, newLv };
+  }
+
+  function consumeForcedShatekiBall(run, count = 1) {
+    if (!run || run.mode !== 'ura') return { ok: false, reason: 'not_ura' };
+    const left = Math.max(0, Math.floor(run.forcedShatekiBallsLeft || 0));
+    if (left <= 0) return { ok: false, reason: 'done', ballsLeft: 0 };
+    const used = Math.min(left, Math.max(1, Math.floor(count || 1)));
+    run.forcedShatekiBallsLeft = left - used;
+    return { ok: true, used, ballsLeft: run.forcedShatekiBallsLeft };
+  }
+
+  function activateRunGem(run, gemSlotIdx, meta = null) {
+    if (!run || !Array.isArray(run.gems)) return { ok: false, reason: 'no_run' };
+    if (isNakedActive(run)) {
+      return { ok: false, reason: 'naked_blocked', message: '🚫 ネイキッド中はジェムを使用できません！' };
+    }
+    const slot = run.gems[gemSlotIdx];
+    if (!slot) return { ok: false, reason: 'not_found' };
+    if (slot.used) return { ok: false, reason: 'already_used', message: 'このジェムは今ランで使用済みです' };
+    const gem = Data.GEM_MAP && Data.GEM_MAP[slot.id];
+    if (!gem) return { ok: false, reason: 'invalid' };
+
+    slot.used = true;
+    let message = `${gem.icon} ${gem.name} 発動！`;
+    let triggeredStageClear = false;
+    let clearResult = null;
+
+    if (gem.id === 'gem_point') {
+      run.stageGemBonusScore = (run.stageGemBonusScore || 0) + 1000;
+      recomputeStageScore(run);
+      message = '💎 ポイントストーン発動！ステージスコア +1,000点！';
+      if (run.stageScore >= run.stageQuota && run.round >= (run.maxStages || 10)) {
+        clearResult = completeCurrentStage(run, meta);
+        triggeredStageClear = Boolean(clearResult && clearResult.ok);
+      }
+    } else if (gem.id === 'gem_antigravity') {
+      run.stageAntiGravityActive = true;
+      message = '🌀 アンチグラビティ発動！時計がルーレットに変身！';
+    } else if (gem.id === 'gem_paradigm') {
+      run.stageParadigmActive = true;
+      message = '🛡️ パラダイム発動！このステージ中は失敗してもポイント化＆連撃維持！';
+    } else if (gem.id === 'gem_max') {
+      const cap = getMaxLivesForRun(run);
+      run.lives = cap;
+      run.stageTriesTotal = Math.max(run.stageTriesTotal || cap, cap);
+      run.stageTriesUsed = 0;
+      message = `❤️ マックスストーン発動！残機♥＆残り回数がMAX（${cap}）まで全回復！`;
+    } else if (gem.id === 'gem_time') {
+      run.stageTimeStoneActive = true;
+      message = '⏳ タイムストーン発動！ステージ中 速度半分＆消えない針表示！';
+    }
+
+    return {
+      ok: true,
+      gem,
+      slotIndex: gemSlotIdx,
+      message,
+      triggeredStageClear,
+      clearResult,
+    };
   }
 
   function applyStageAttempt(run, res, meta = null) {
@@ -1579,6 +1987,37 @@
     const budgetBefore = getRunShatekiBudget(run);
     const minShotCost = budgetBefore.minShotCost;
     const bonusOpen = !meta || isBonusShatekiUnlocked(meta);
+
+    run.totalStopsInRun = (run.totalStopsInRun || 0) + 1;
+    // Consume one-play Minute Repeater buffs that were active on this attempt
+    if (res.consumedRepeaterDouble) run.repeaterNextDouble = false;
+    if (res.consumedRepeaterHand) run.repeaterNextHand = false;
+
+    // Apply Minute Repeater 0.11 / 0.22 / 0.33 / 0.44 trigger!
+    let repeaterLifeRecovered = false;
+    if (res.repeaterProc) {
+      const code = res.repeaterProc.code;
+      const capLives = getMaxLivesForRun(run);
+      if (code === '0.11') {
+        if (run.lives < capLives) {
+          run.lives += 1;
+          run.stats.livesGained = (run.stats.livesGained || 0) + 1;
+        }
+        run.stageTriesTotal = Math.min(capLives + 2, (run.stageTriesTotal || run.lives) + 1);
+        repeaterLifeRecovered = true;
+      } else if (code === '0.22') {
+        run.repeaterNextDouble = true;
+      } else if (code === '0.33') {
+        run.repeaterNextHand = true;
+      } else if (code === '0.44') {
+        if (run.mode === 'ura' && run.uraGimmick && run.uraGimmick.id === 'naked' && !run.nakedNeutralized) {
+          run.nakedNeutralized = true;
+          run.nakedNeutralizedReason = 'repeater_044_live';
+        } else {
+          run.repeaterNakedShield = true;
+        }
+      }
+    }
 
     if (res.success) {
       run.stageTriesUsed = (run.stageTriesUsed || 0) + 1;
@@ -1589,13 +2028,14 @@
       recomputeStageScore(run);
       run.totalScoreEarned = (run.totalScoreEarned || 0) + stopPts;
 
-      // Every 3 consecutive hits grants +1♥ (which also expands max tries!)
+      // Every streakForExtraLife consecutive hits grants +1♥ (up to getMaxLivesForRun)!
       run.lifeStreak = (run.lifeStreak || 0) + 1;
-      let gainedLife = false;
-      const req = Data.SHATEKI_CONFIG.streakForExtraLife || 3;
+      let gainedLife = repeaterLifeRecovered;
+      const req = Data.SHATEKI_CONFIG.streakForExtraLife || 4;
+      const maxLivesCap = getMaxLivesForRun(run);
       if (run.lifeStreak >= req) {
         run.lifeStreak = 0;
-        if (run.lives < Data.SHATEKI_CONFIG.maxLives) {
+        if (run.lives < maxLivesCap) {
           run.lives += 1;
           run.stageTriesTotal = Math.max(run.stageTriesTotal, run.lives);
           run.stats.livesGained = (run.stats.livesGained || 0) + 1;
@@ -1780,8 +2220,15 @@
   }
 
   function getPartLevel(run, partId) {
-    if (!run || !run.parts) return 0;
+    if (!run || !run.parts || isNakedActive(run)) return 0;
     return run.parts[partId] || 0;
+  }
+
+  function getEffectiveCharmBonus(run) {
+    if (!run || !run.charmBonus || isNakedActive(run)) {
+      return { safeWindowSec: 0, magnetSec: 0, ptPct: 0, slowPct: 0, justBonusPt: 0, shatekiBallChance: 0, startRewind: 0, startLife: 0 };
+    }
+    return run.charmBonus;
   }
 
   function getPartEffectivePower(run, partId) {
@@ -1796,6 +2243,7 @@
   }
 
   function isGoldPart(run, partId) {
+    if (isNakedActive(run)) return false;
     return Boolean(run && run.goldParts && run.goldParts[partId] > 0);
   }
 
@@ -1816,8 +2264,9 @@
 
     const syn = getActiveArchetypes(run);
     const synMag = syn.has('precision') ? 0.015 : 0;
-    const charmMag = (run && run.charmBonus && run.charmBonus.magnetSec) || 0;
-    return round3(partMag + synMag + charmMag);
+    const charmMag = getEffectiveCharmBonus(run).magnetSec || 0;
+    const shakyPenalty = getDemeritLevel(run, 'cur_shaky_dial') * 0.025;
+    return Math.max(0, round3(partMag + synMag + charmMag - shakyPenalty));
   }
 
   function getPeekConfig(run) {
@@ -1889,12 +2338,13 @@
       if (syn.has('late') && (r >= 7 || (run && run.streak >= 5))) flat += 0.035;
       if (syn.has('risk') && !hasPart(run, 'mod_full_display')) flat += 0.02;
 
-      const charmSafe = (run && run.charmBonus && run.charmBonus.safeWindowSec) || 0;
-      const goldInstSafe = ((run && run.goldToggleInstruments) || 0) * 0.035;
+      const charmSafe = getEffectiveCharmBonus(run).safeWindowSec || 0;
+      const goldInstSafe = isNakedActive(run) ? 0 : ((run && run.goldToggleInstruments) || 0) * 0.035;
+      const heavyCurse = getDemeritLevel(run, 'cur_heavy_hand') * 0.035;
 
       return {
-        early: Math.max(0.02, round2(b + flat + earlyExtra + charmSafe + goldInstSafe)),
-        late: Math.max(0.02, round2(b + flat + lateExtra + charmSafe + goldInstSafe)),
+        early: Math.max(0.02, round2(b + flat + earlyExtra + charmSafe + goldInstSafe - heavyCurse)),
+        late: Math.max(0.02, round2(b + flat + lateExtra + charmSafe + goldInstSafe - heavyCurse)),
       };
     };
 
@@ -1983,9 +2433,22 @@
       speed = 1.0 + Math.sin(elapsed * 3.8) * roundConfig.waveAmp;
     }
 
+    // 🌑 Ura Gimmick: Crazy Time (wild chaotic speed swings 0.45x..2.15x!)
+    const isCrazyTime = Boolean(run && run.mode === 'ura' && run.uraGimmick && run.uraGimmick.id === 'crazy_time');
+    if (isCrazyTime) {
+      const chaotic = 0.58 * Math.sin(elapsed * 3.1 + (roundConfig.round || 1)) + 0.38 * Math.cos(elapsed * 5.7);
+      speed = clamp(speed + chaotic, 0.45, 2.15);
+    }
+
+    // ⚙️ Grand Complication: Tourbillon resists Ura & trial clock speed distortion by 75%!
+    if (isComplicationActive(run, 'tourbillon') && Math.abs(speed - 1.0) > 0.001) {
+      const damp = (Data.URA_CONFIG && Data.URA_CONFIG.tourbillonSpeedDamping) || 0.75;
+      speed = 1.0 + (speed - 1.0) * (1 - damp);
+    }
+
     // 🔵 調律のメトロノーム completely neutralizes Stage 5..10 trial speed gimmicks (and dampens 60% elsewhere)!
     if (hasPart(run, 'mod_metronome')) {
-      if (roundConfig.round >= 5 && roundConfig.round <= 10) {
+      if (roundConfig.round >= 5 && roundConfig.round <= 10 && !isCrazyTime) {
         speed = 1.0;
       } else {
         speed = 1.0 + (speed - 1.0) * 0.4;
@@ -2002,10 +2465,16 @@
       speed *= 1.4;
     }
 
+    // ⛓️ Demerit: Rust Gear (+14% speed per level)
+    const rustLv = getDemeritLevel(run, 'cur_rust_gear');
+    if (rustLv > 0) {
+      speed *= 1 + rustLv * 0.14;
+    }
+
     // 🟣 重力の魔導 (ast_time_slow) scales powerfully with consecutive streak!
     const slowPow = getPartEffectivePower(run, 'ast_time_slow');
     const streakSlow = slowPow > 0 && run ? (run.streak || 0) * 2.5 : 0;
-    const charmSlowPct = (run && run.charmBonus && run.charmBonus.slowPct) || 0;
+    const charmSlowPct = getEffectiveCharmBonus(run).slowPct || 0;
     const totalSlowPct = Math.min(65, slowPow * 12 + streakSlow + charmSlowPct);
     if (totalSlowPct > 0) {
       speed *= 1 - totalSlowPct / 100;
@@ -2014,6 +2483,12 @@
     if (activeEffects && activeEffects.slowmoRemaining > 0) {
       speed *= 0.35;
     }
+
+    // ⏳ Gem: Time Stone halves clock speed for the entire stage!
+    if (run && run.stageTimeStoneActive && !isNakedActive(run)) {
+      speed *= 0.5;
+    }
+
     return clamp(speed, 0.22, 2.5);
   }
 
@@ -2053,9 +2528,13 @@
       roundConfig.jamAt !== undefined &&
       elapsed >= roundConfig.jamAt;
 
+    const timeStoneHand = Boolean(run && run.stageTimeStoneActive && !isNakedActive(run));
+    const repeaterHand = Boolean(run && run.repeaterNextHand && !isNakedActive(run));
+    const blindVeilActive = !peeking && !timeStoneHand && getDemeritLevel(run, 'cur_blind_veil') > 0 && roundConfig.target - elapsed <= 0.85;
+
     const hasAnalogHand = hasPart(run, 'mod_analog_hand');
-    const handBlackedOut = !peeking && hasAnalogHand && elapsed >= roundConfig.target * 0.7;
-    const showHand = peeking || (hasAnalogHand && !handBlackedOut);
+    const handBlackedOut = !peeking && !timeStoneHand && !repeaterHand && ((hasAnalogHand && elapsed >= roundConfig.target * 0.7) || (hasAnalogHand && blindVeilActive));
+    const showHand = peeking || timeStoneHand || repeaterHand || (hasAnalogHand && !handBlackedOut);
     const showSpeed = peeking || hasPart(run, 'mod_speedometer');
 
     const alertPow = getPartEffectivePower(run, 'mod_countdown_ring');
@@ -2082,6 +2561,9 @@
     if (peeking) {
       precision = 'full';
       visibility = 'peek';
+    } else if (blindVeilActive) {
+      precision = 'blackout';
+      visibility = 'blackout';
     } else if (!jammed) {
       if (hasPart(run, 'mod_full_display')) {
         precision = 'full';
@@ -2177,6 +2659,7 @@
 
     let inWindow = !timedOut && delta >= -windows.early - 0.0001 && delta <= windows.late + 0.0001;
     let zeroMiracle = false;
+    let paradigmSaved = false;
     if (
       !timedOut &&
       (digits.isZeroFrac || digits.isHalfFrac || rawDigits.isZeroFrac || rawDigits.isHalfFrac) &&
@@ -2187,13 +2670,46 @@
       triggeredParts.push('ast_zero_miracle');
     }
 
+    // 🛡️ Gem: Paradigm Stone turns ANY miss during this stage into points & preserves combo!
+    if (!inWindow && run && run.stageParadigmActive && !isNakedActive(run)) {
+      inWindow = true;
+      paradigmSaved = true;
+    }
+
     let grade = 'MISS';
     if (inWindow) {
-      if (absDelta <= 0.005 || zeroMiracle) grade = 'JUST';
+      if (paradigmSaved) grade = 'SAFE';
+      else if (absDelta <= 0.005 || zeroMiracle) grade = 'JUST';
       else if (absDelta <= 0.045) grade = 'PERFECT';
       else if (absDelta <= 0.11) grade = 'GREAT';
       else grade = 'SAFE';
     }
+
+    // 🔔 Grand Complication: Minute Repeater (0.11 / 0.22 / 0.33 / 0.44 delta repdigits!)
+    let repeaterProc = null;
+    const ownsRepeater = Boolean(run && run.complications && run.complications.minute_repeater);
+    const repeaterActive = isComplicationActive(run, 'minute_repeater');
+    const effCenti = Math.round(absDelta * 100);
+    const rawCenti = Math.round(Math.abs(rawDelta) * 100);
+    const pickRepeaterCode = (c) => (c === 11 ? '0.11' : c === 22 ? '0.22' : c === 33 ? '0.33' : c === 44 ? '0.44' : null);
+    const matchedCode = !timedOut ? pickRepeaterCode(effCenti) || pickRepeaterCode(rawCenti) : null;
+    if (matchedCode) {
+      // 0.44 can shatter Naked even during a Naked stage if player owns Minute Repeater!
+      if (matchedCode === '0.44' && ownsRepeater && (inWindow || isNakedActive(run))) {
+        repeaterProc = { code: '0.44', label: '🔔 0.44 ネイキッド無効化!' };
+      } else if (repeaterActive && inWindow) {
+        const labels = {
+          '0.11': '🔔 0.11 残機+1回復!',
+          '0.22': '🔔 0.22 次プレイ得点2倍!',
+          '0.33': '🔔 0.33 次プレイ針表示!',
+          '0.44': '🔔 0.44 ネイキッド無効化!',
+        };
+        repeaterProc = { code: matchedCode, label: labels[matchedCode] };
+      }
+    }
+
+    const consumedRepeaterDouble = Boolean(run && run.repeaterNextDouble && !isNakedActive(run));
+    const consumedRepeaterHand = Boolean(run && run.repeaterNextHand && !isNakedActive(run));
 
     let pointsEarned = 0;
     let stagePointsEarned = 0;
@@ -2206,9 +2722,15 @@
 
     if (inWindow) {
       const syn = getActiveArchetypes(run);
-      const gradeScoreMap = Data.SHATEKI_CONFIG.baseGradeScore || { JUST: 100, PERFECT: 50, GREAT: 28, SAFE: 15 };
-      let subtotal = gradeScoreMap[grade] || 15;
-      comboDoublingMult = getComboDoublingMult(roundConfig.round, nextStageCombo - 1);
+      const gradeScoreMap = Data.SHATEKI_CONFIG.baseGradeScore || { JUST: 100, PERFECT: 75, GREAT: 50, SAFE: 30 };
+      let subtotal = paradigmSaved
+        ? (Data.URA_CONFIG && Data.URA_CONFIG.paradigmMissBaseScore) || 30
+        : gradeScoreMap[grade] || 30;
+      comboDoublingMult = getComboDoublingMult(roundConfig.round, nextStageCombo - 1, run);
+
+      if (paradigmSaved) {
+        breakdown.push({ label: '🛡️パラダイム', value: 'ミス得点化', type: 'skill' });
+      }
 
       // 🟡UR 零秒の奇跡 (.00/.50 miracle +100 base & +2 balls!)
       if (zeroMiracle) {
@@ -2218,7 +2740,7 @@
       }
 
       // Charm JUST bonus
-      const charmJust = (run && run.charmBonus && run.charmBonus.justBonusPt) || 0;
+      const charmJust = getEffectiveCharmBonus(run).justBonusPt || 0;
       if (grade === 'JUST' && charmJust > 0) subtotal += Math.round(charmJust * 0.5);
 
       // 🟢 初動 cards
@@ -2376,20 +2898,47 @@
       if (syn.has('risk') && wasBlinded) mult *= 1.2;
 
       // Gold Sleeve bonus on maxLv:1 instrument cards
-      if ((run.goldToggleInstruments || 0) > 0) {
+      if (!isNakedActive(run) && (run.goldToggleInstruments || 0) > 0) {
         mult *= round2(1 + run.goldToggleInstruments * 0.35);
       }
 
       // Charm PT% bonus
-      const charmPtPct = (run && run.charmBonus && run.charmBonus.ptPct) || 0;
+      const charmPtPct = getEffectiveCharmBonus(run).ptPct || 0;
       if (charmPtPct > 0) mult *= round2(1 + charmPtPct / 100);
+
+      // 🌑 Ura Gimmick: Downer Parameter (base multiplier x0.8)
+      if (run && run.mode === 'ura' && run.uraGimmick && run.uraGimmick.id === 'downer_param') {
+        mult *= run.uraGimmick.scoreMult || 0.8;
+      }
+
+      // 💸 Demerit: Time Tax (-16%/Lv)
+      const taxLv = getDemeritLevel(run, 'cur_tax_debt');
+      if (taxLv > 0) {
+        mult *= Math.max(0.35, round2(1 - taxLv * 0.16));
+      }
+
+      // 🌙 Grand Complication: Perpetual Calendar ON -> base x1.1
+      if (isComplicationActive(run, 'perpetual_calendar')) {
+        mult *= (Data.URA_CONFIG && Data.URA_CONFIG.calendarBaseMult) || 1.1;
+      }
+
+      // ⚙️ Grand Complication: Tourbillon ON -> base x1.2
+      if (isComplicationActive(run, 'tourbillon')) {
+        mult *= (Data.URA_CONFIG && Data.URA_CONFIG.tourbillonBaseMult) || 1.2;
+      }
+
+      // 🔔 Minute Repeater 0.22 pending 2x score boost!
+      if (consumedRepeaterDouble) {
+        mult *= 2.0;
+        breakdown.push({ label: '🔔0.22倍増', value: '×2.0', type: 'relic' });
+      }
 
       // Trial gimmick stages award bonus Meta PT & Free Ticket (do NOT inflate stage clear score!)
       if (roundConfig.isTrial && roundConfig.trial) {
         freeTicketsEarned += 1;
       }
 
-      const ballChance = (run && run.charmBonus && run.charmBonus.shatekiBallChance) || 0;
+      const ballChance = getEffectiveCharmBonus(run).shatekiBallChance || 0;
       if (ballChance > 0 && rng() * 100 < ballChance) bonusBallsEarned += 1;
 
       stagePointsEarned = Math.max(1, Math.round(subtotal * mult * comboDoublingMult));
@@ -2401,6 +2950,10 @@
       grade,
       timedOut,
       zeroMiracle,
+      paradigmSaved,
+      repeaterProc,
+      consumedRepeaterDouble,
+      consumedRepeaterHand,
       wasBlinded,
       rawElapsed: round2(rawElapsed),
       effectiveTime,
@@ -2417,6 +2970,91 @@
       freeTicketsEarned,
       bonusBallsEarned,
       triggeredParts: Array.from(new Set(triggeredParts)),
+      breakdown,
+    };
+  }
+
+  // ==================== ANTI-GRAVITY ROULETTE STONE EVALUATOR ====================
+  const ROULETTE_WEDGES = [
+    { id: 'just', label: 'JUST!', grade: 'JUST', scoreMult: 1.0, color: '#ffb800' },
+    { id: 'great1', label: 'GREAT', grade: 'GREAT', scoreMult: 1.0, color: '#00e68a' },
+    { id: 'perf1', label: 'PERF', grade: 'PERFECT', scoreMult: 1.0, color: '#00e5ff' },
+    { id: 'safe', label: 'SAFE', grade: 'SAFE', scoreMult: 1.0, color: '#4ade80' },
+    { id: 'jackpot', label: '×2 JUST', grade: 'JUST', scoreMult: 2.0, color: '#f472b6' },
+    { id: 'great2', label: 'GREAT', grade: 'GREAT', scoreMult: 1.0, color: '#00e68a' },
+    { id: 'miss', label: 'MISS', grade: 'MISS', scoreMult: 0, color: '#ff3355' },
+    { id: 'perf2', label: 'PERF', grade: 'PERFECT', scoreMult: 1.0, color: '#00e5ff' },
+  ];
+
+  function evaluateAntiGravityRoulette({ wedgeIndex = 0, roundConfig, run, rng = Math.random }) {
+    const idx = ((Math.floor(Number(wedgeIndex) || 0) % ROULETTE_WEDGES.length) + ROULETTE_WEDGES.length) % ROULETTE_WEDGES.length;
+    const wedge = ROULETTE_WEDGES[idx];
+    const target = (roundConfig && roundConfig.target) || 3.0;
+    const windows = getEffectiveWindows((roundConfig && roundConfig.round) || 1, run, false);
+    const paradigmSaved = wedge.grade === 'MISS' && Boolean(run && run.stageParadigmActive && !isNakedActive(run));
+    const inWindow = wedge.grade !== 'MISS' || paradigmSaved;
+    const grade = paradigmSaved ? 'SAFE' : wedge.grade;
+    const nextStreak = inWindow ? run.streak + 1 : 0;
+    const nextStageCombo = inWindow ? (run.stageCombo || 0) + 1 : 0;
+    const consumedRepeaterDouble = Boolean(run && run.repeaterNextDouble && !isNakedActive(run));
+    const consumedRepeaterHand = Boolean(run && run.repeaterNextHand && !isNakedActive(run));
+
+    let stagePointsEarned = 0;
+    let comboDoublingMult = 1;
+    let bonusBallsEarned = 0;
+    const breakdown = [{ label: '🌀ルーレット', value: wedge.label, type: 'skill' }];
+
+    if (inWindow) {
+      const gradeScoreMap = Data.SHATEKI_CONFIG.baseGradeScore || { JUST: 100, PERFECT: 75, GREAT: 50, SAFE: 30 };
+      let subtotal = paradigmSaved ? 30 : gradeScoreMap[grade] || 30;
+      comboDoublingMult = getComboDoublingMult((roundConfig && roundConfig.round) || 1, nextStageCombo - 1, run);
+      let mult = paradigmSaved ? 1.0 : wedge.scoreMult || 1.0;
+
+      const charmPtPct = getEffectiveCharmBonus(run).ptPct || 0;
+      if (charmPtPct > 0) mult *= round2(1 + charmPtPct / 100);
+      if (run && run.mode === 'ura' && run.uraGimmick && run.uraGimmick.id === 'downer_param') {
+        mult *= run.uraGimmick.scoreMult || 0.8;
+      }
+      const taxLv = getDemeritLevel(run, 'cur_tax_debt');
+      if (taxLv > 0) mult *= Math.max(0.35, round2(1 - taxLv * 0.16));
+      if (isComplicationActive(run, 'perpetual_calendar')) mult *= 1.1;
+      if (isComplicationActive(run, 'tourbillon')) mult *= 1.2;
+      if (consumedRepeaterDouble) mult *= 2.0;
+
+      const ballChance = getEffectiveCharmBonus(run).shatekiBallChance || 0;
+      if (ballChance > 0 && rng() * 100 < ballChance) bonusBallsEarned += 1;
+
+      stagePointsEarned = Math.max(1, Math.round(subtotal * mult * comboDoublingMult));
+    }
+
+    return {
+      success: inWindow,
+      grade,
+      isRoulette: true,
+      rouletteWedge: wedge,
+      rouletteIndex: idx,
+      timedOut: false,
+      zeroMiracle: false,
+      paradigmSaved,
+      repeaterProc: null,
+      consumedRepeaterDouble,
+      consumedRepeaterHand,
+      wasBlinded: false,
+      rawElapsed: target,
+      effectiveTime: target,
+      delta: 0,
+      absDelta: 0,
+      magnetApplied: 0,
+      digits: inspectDigits(target),
+      windows,
+      nextStreak,
+      nextStageCombo,
+      comboDoublingMult,
+      stagePointsEarned,
+      pointsEarned: stagePointsEarned,
+      freeTicketsEarned: 0,
+      bonusBallsEarned,
+      triggeredParts: [],
       breakdown,
     };
   }
@@ -2689,6 +3327,61 @@
     ];
   }
 
+  /**
+   * Ura Mode Forced Shateki shelf lineup:
+   * Exactly 50% Merit Cards (5 targets) and 50% Demerit Curse Cards (5 targets) mixed across 3 shelves!
+   */
+  function generateUraForcedShelfLineup(meta, rng = Math.random) {
+    const unlockedSet = new Set(meta && meta.unlockedParts ? meta.unlockedParts : getDefaultUnlockedPartIds());
+    const unlocked = Data.PARTS.filter((p) => unlockedSet.has(p.id));
+    const demerits = Data.DEMERIT_CARDS || [];
+
+    const entries = [];
+    // 5 Merit Cards (biased toward useful/high rarity for strategic risk-reward)
+    for (let i = 0; i < 5; i++) {
+      const pref = i < 2 ? [['UR', 'SSR'], ['SR'], ['R']] : [['SR', 'SSR'], ['R', 'UR']];
+      const part = pickFromRarityPreference(unlocked, pref, rng);
+      entries.push({
+        uid: `um_${i}_${Math.floor(rng() * 99999)}`,
+        kind: 'card',
+        part,
+        rarity: part.rarity,
+        alive: true,
+      });
+    }
+    // 5 Demerit Curse Cards!
+    for (let i = 0; i < 5; i++) {
+      const curse = demerits[Math.floor(rng() * demerits.length)];
+      entries.push({
+        uid: `uc_${i}_${Math.floor(rng() * 99999)}`,
+        kind: 'demerit',
+        curse,
+        rarity: 'CURSE',
+        alive: true,
+      });
+    }
+
+    // Fisher-Yates shuffle so merit & demerit targets are interspersed 50/50!
+    for (let i = entries.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [entries[i], entries[j]] = [entries[j], entries[i]];
+    }
+
+    const rowCounts = [4, 3, 3];
+    const shelves = [];
+    let cursor = 0;
+    for (let r = 0; r < rowCounts.length; r++) {
+      const row = [];
+      for (let c = 0; c < rowCounts[r]; c++) {
+        const it = entries[cursor++];
+        it.row = r;
+        row.push(it);
+      }
+      shelves.push(row);
+    }
+    return shelves;
+  }
+
   root.ChronoEngine = {
     clamp,
     round2,
@@ -2707,6 +3400,22 @@
     createDefaultFunStats,
     normalizeFunStats,
     createDefaultMeta,
+    isUraUnlocked,
+    areGrandComplicationsUnlocked,
+    getVisibleMilestones,
+    getCalendarSeason,
+    isNakedActive,
+    isComplicationActive,
+    getDemeritLevel,
+    getMaxLivesForRun,
+    syncEquippedGems,
+    getNextGemSlotCost,
+    unlockGemSlot,
+    awardGem,
+    equipGem,
+    unequipGem,
+    toggleComplication,
+    setSelectedMode,
     normalizeMeta,
     getCardSlotCost,
     isStarterUsingUrCharmSlot,
@@ -2749,6 +3458,7 @@
     computeEquippedCharmBonuses,
     getUnlockConditionForPart,
     evaluateUnlocks,
+    rollUraGimmick,
     recomputeStageScore,
     initStageState,
     completeCurrentStage,
@@ -2761,10 +3471,14 @@
     awardInstantRunCard,
     awardInstantRunCharm,
     createNewRun,
+    awardDemeritRunCard,
+    consumeForcedShatekiBall,
+    activateRunGem,
     applyStageAttempt,
     applyLifeOnClear,
     applyLifeOnMiss,
     getPartLevel,
+    getEffectiveCharmBonus,
     getPartEffectivePower,
     hasPart,
     isGoldPart,
@@ -2778,6 +3492,8 @@
     getClockDisplayState,
     inspectDigits,
     evaluateAttempt,
+    ROULETTE_WEDGES,
+    evaluateAntiGravityRoulette,
     rollStageChoices,
     applyStageChoice,
     removeRunPart,
@@ -2791,5 +3507,6 @@
     consumeShootingBall,
     awardShatekiPrize,
     generateShelfLineup,
+    generateUraForcedShelfLineup,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

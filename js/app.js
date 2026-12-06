@@ -13,7 +13,7 @@
     screen: 'title',
     prevScreen: 'title',
     meta: null,
-    boxMode: 'cards', // 'cards' | 'equip' | 'milestones'
+    boxMode: 'cards', // 'cards' | 'equip' | 'ura' | 'milestones'
     deckTab: 'stock',
     deckPage: 0,
     charmPage: 0,
@@ -34,7 +34,10 @@
     roundConfig: null,
     phase: 'ready', // 'ready' | 'running' | 'cooldown' | 'choosing' | 'over'
     stageChoices: [],
-    shatekiMode: 'meta', // 'meta' | 'run'
+    shatekiMode: 'meta', // 'meta' | 'run' | 'ura_forced'
+    forcedShatekiInFlight: false,
+    rouletteAngle: 22.5,
+    rouletteBuilt: false,
     swapContext: 'stage_choice', // 'stage_choice' | 'run_shateki'
     pendingSwapPartId: null,
     pendingSwapDiscards: new Set(),
@@ -222,7 +225,23 @@
     $('rec-init-lives').textContent = `♥${initLives}`;
     $('rec-deck-status').textContent = `${usedSlots}/${slotLimit}枠`;
 
-    $('title-start-label').textContent = carried > 0 ? `▶ スタート (${usedSlots}枠持込)` : '▶ スタート';
+    const uraUnlocked = Engine.isUraUnlocked(m);
+    if (!uraUnlocked && m.selectedMode === 'ura') {
+      Engine.setSelectedMode(m, 'normal');
+    }
+    const isUra = uraUnlocked && m.selectedMode === 'ura';
+    $('title-mode-switch').style.display = uraUnlocked ? 'grid' : 'none';
+    $('btn-mode-normal').classList.toggle('is-active', !isUra);
+    $('btn-mode-ura').classList.toggle('is-active', isUra);
+    $('screen-title').classList.toggle('is-ura-mode', isUra);
+
+    $('title-start-label').textContent = isUra
+      ? carried > 0
+        ? `🌑 裏ステージ (${usedSlots}枠持込)`
+        : '🌑 裏ステージ挑戦'
+      : carried > 0
+      ? `▶ スタート (${usedSlots}枠持込)`
+      : '▶ スタート';
 
     const shatekiBtn = $('btn-open-shateki');
     const canShootOrBuy =
@@ -234,6 +253,11 @@
       (m.balls || 0) > 0 ? `${m.balls}玉` : m.freeTickets > 0 ? `券×${m.freeTickets}` : `${m.points}PT`;
 
     $('title-deck-meta').textContent = `${totalStock + m.charmBox.length}`;
+  }
+
+  function renderGuideModal() {
+    $('guide-bonus-sec').style.display = Engine.isBonusShatekiUnlocked(state.meta) ? '' : 'none';
+    $('guide-ura-sec').style.display = Engine.isUraUnlocked(state.meta) ? '' : 'none';
   }
 
   function switchScreen(name) {
@@ -278,15 +302,20 @@
   }
 
   function openShateki(mode = 'meta') {
-    const isRun = mode === 'run' && Boolean(state.run) && state.phase !== 'over';
+    const isForced = mode === 'ura_forced' && Boolean(state.run) && state.run.mode === 'ura' && state.phase !== 'over';
+    const isRun = !isForced && mode === 'run' && Boolean(state.run) && state.phase !== 'over';
     if (isRun && !Engine.isBonusShatekiUnlocked(state.meta)) {
       Audio.playUiClick();
-      showToast('🔒 ボーナス射的は実績「2連続クリア or 累計3ステージクリア」で解放！');
+      showToast('🔒 ボーナス射的は実績で解放されます！');
       return;
     }
-    state.shatekiMode = isRun ? 'run' : 'meta';
+    state.shatekiMode = isForced ? 'ura_forced' : isRun ? 'run' : 'meta';
+    state.forcedShatekiInFlight = false;
     state.lastShatekiPrize = null;
-    if (isRun && state.run.pendingInstantCards && state.run.pendingInstantCards.length > 0) {
+    if (isForced) {
+      state.shatekiShotCount = 1;
+      state.phase = 'choosing';
+    } else if (isRun && state.run.pendingInstantCards && state.run.pendingInstantCards.length > 0) {
       const pid = state.run.pendingInstantCards[0];
       const part = Data.PART_MAP[pid];
       if (part) {
@@ -295,6 +324,10 @@
     }
     Shateki.setMode(state.shatekiMode);
     switchScreen('shateki');
+    if (isForced && state.run) {
+      const balls = state.run.forcedShatekiBallsLeft || 0;
+      showToast(`🌑 裏・強制射的！全${balls}玉を撃ち切ろう（メリット＆呪いが半々！）`);
+    }
   }
 
   function syncMidRunSkillCharges() {
@@ -309,27 +342,45 @@
     }
   }
 
-  // ==================== PULL-BACK PACHINKO SHATEKI SCREEN (META + MID-RUN INSTANT) ====================
+  // ==================== PULL-BACK PACHINKO SHATEKI SCREEN (META + MID-RUN + URA FORCED) ====================
   function renderShatekiUi() {
     const m = state.meta;
     const cfg = Data.SHATEKI_CONFIG;
-    const isRun = state.shatekiMode === 'run' && Boolean(state.run);
+    const isForced = state.shatekiMode === 'ura_forced' && Boolean(state.run);
+    const isRun = !isForced && state.shatekiMode === 'run' && Boolean(state.run);
     renderTopHud();
 
-    if (!Engine.isSpreadModeUnlocked(m, state.shatekiShotCount)) {
+    if (isForced || !Engine.isSpreadModeUnlocked(m, state.shatekiShotCount)) {
       state.shatekiShotCount = 1;
     }
     Shateki.setShotCount(state.shatekiShotCount);
 
-    $('screen-shateki').classList.toggle('is-run-mode', isRun);
-    $('shateki-title').textContent = isRun ? '⚡ ボーナス射的 (ラン限定)' : '🎯 射的場';
+    $('screen-shateki').classList.toggle('is-run-mode', isRun || isForced);
+    $('shateki-title').textContent = isForced
+      ? '🌑 裏・強制射的 (メリット＆呪い)'
+      : isRun
+      ? '⚡ ボーナス射的 (ラン限定)'
+      : '🎯 射的場';
+    $('btn-shateki-back').style.display = isForced ? 'none' : 'inline-flex';
     $('btn-shateki-back').textContent = isRun ? '← プレイへ' : '← 戻る';
-    $('btn-shateki-to-deck').style.display = isRun ? 'none' : 'inline-flex';
-    $('btn-shateki-run-slots').style.display = isRun ? 'inline-flex' : 'none';
+    $('btn-shateki-to-deck').style.display = isRun || isForced ? 'none' : 'inline-flex';
+    $('btn-shateki-run-slots').style.display = isRun || isForced ? 'inline-flex' : 'none';
     $('shateki-run-banner').style.display = isRun ? 'flex' : 'none';
+    $('shateki-shop-row').style.display = isForced ? 'none' : 'flex';
+    $('shateki-forced-bar').style.display = isForced ? 'flex' : 'none';
 
     const budget = isRun ? Engine.getRunShatekiBudget(state.run) : null;
-    if (isRun) {
+    if (isForced) {
+      const left = Math.max(0, state.run.forcedShatekiBallsLeft || 0);
+      const total = Math.max(left, state.run.forcedShatekiTotalBalls || left);
+      const readyNext = left === 0 && !state.forcedShatekiInFlight;
+      $('shateki-balls-pill').textContent = `🌑 強制残 ${left}/${total}玉`;
+      $('btn-shateki-run-slots').textContent = `⚡ ${Engine.getRunUsedSlots(state.run)}/${Engine.getRunSlotCapacity(state.run)}枠`;
+      $('shateki-forced-status').textContent = readyNext
+        ? '✅ 全弾発射完了！次の裏ステージへ進もう'
+        : `🌑 強制射的：残${left}/${total}玉（呪いはスリーブ無視で強制取得！）`;
+      $('btn-shateki-forced-next').style.display = readyNext ? 'inline-flex' : 'none';
+    } else if (isRun) {
       $('shateki-balls-pill').textContent = `🎯 削れる ${budget.spendable}点`;
       $('btn-shateki-run-slots').textContent = `⚡ ${Engine.getRunUsedSlots(state.run)}/${Engine.getRunSlotCapacity(state.run)}枠`;
       const banner = $('shateki-run-banner');
@@ -351,48 +402,52 @@
       { count: 10, btn: $('btn-spread-10'), titleEl: $('spread-title-10'), costEl: $('spread-cost-10') },
     ];
 
-    for (const item of spreadBtns) {
-      const info = isRun
-        ? Engine.getRunShatekiShotCost(state.run, m, item.count)
-        : Engine.getShotAutoPayCost(m, item.count);
-      const isActive = info.unlocked && state.shatekiShotCount === item.count;
-      item.btn.classList.toggle('is-active', isActive);
-      item.btn.classList.toggle('is-locked', !info.unlocked);
-      item.btn.classList.toggle('is-cant-afford', info.unlocked && !info.canAfford);
+    if (!isForced) {
+      for (const item of spreadBtns) {
+        const info = isRun
+          ? Engine.getRunShatekiShotCost(state.run, m, item.count)
+          : Engine.getShotAutoPayCost(m, item.count);
+        // Hide locked 3/5/10 spread modes completely until unlocked!
+        if (item.count > 1) {
+          item.btn.style.display = info.unlocked ? '' : 'none';
+        }
+        const isActive = info.unlocked && state.shatekiShotCount === item.count;
+        item.btn.classList.toggle('is-active', isActive);
+        item.btn.classList.toggle('is-locked', !info.unlocked);
+        item.btn.classList.toggle('is-cant-afford', info.unlocked && !info.canAfford);
 
-      if (!info.unlocked) {
-        if (item.titleEl) item.titleEl.textContent = `🔒 ${item.count}発`;
-        item.costEl.textContent = `${info.mode.unlockHits}回/${info.mode.unlockStreak}連`;
-        item.costEl.style.color = '#94a3b8';
-      } else {
-        if (item.titleEl) item.titleEl.textContent = spreadIcons[item.count];
-        if (isRun) {
-          item.costEl.textContent = `-${info.scoreCost}点`;
-          item.costEl.style.color = info.canAfford ? (info.wouldDropBelowQuota ? '#fb923c' : '#fde047') : '#fda4af';
-        } else if (info.ptCost === 0) {
-          item.costEl.textContent = '無料!';
-          item.costEl.style.color = '#86efac';
-        } else if (info.freeBallsUsed > 0) {
-          item.costEl.textContent = `${info.ptCost}PT`;
-          item.costEl.style.color = '#00e5ff';
-        } else {
-          item.costEl.textContent = `${info.ptCost}PT`;
-          item.costEl.style.color = info.canAfford ? '#ffb800' : '#fda4af';
+        if (info.unlocked) {
+          if (item.titleEl) item.titleEl.textContent = spreadIcons[item.count];
+          if (isRun) {
+            item.costEl.textContent = `-${info.scoreCost}点`;
+            item.costEl.style.color = info.canAfford ? (info.wouldDropBelowQuota ? '#fb923c' : '#fde047') : '#fda4af';
+          } else if (info.ptCost === 0) {
+            item.costEl.textContent = '無料!';
+            item.costEl.style.color = '#86efac';
+          } else if (info.freeBallsUsed > 0) {
+            item.costEl.textContent = `${info.ptCost}PT`;
+            item.costEl.style.color = '#00e5ff';
+          } else {
+            item.costEl.textContent = `${info.ptCost}PT`;
+            item.costEl.style.color = info.canAfford ? '#ffb800' : '#fda4af';
+          }
         }
       }
     }
 
     const ticketBtn = $('btn-redeem-ticket');
-    if (!isRun && (m.freeTickets || 0) > 0) {
+    if (!isRun && !isForced && (m.freeTickets || 0) > 0) {
       ticketBtn.style.display = 'flex';
       $('shateki-ticket-count').textContent = String(m.freeTickets);
     } else {
       ticketBtn.style.display = 'none';
     }
 
-    const canRefresh = isRun ? budget.spendable >= budget.refreshCost : (m.points || 0) >= cfg.refreshShelfCost;
-    $('shateki-refresh-price').textContent = isRun ? `${budget.refreshCost}点` : `${cfg.refreshShelfCost}PT`;
-    $('btn-refresh-shelves').disabled = !canRefresh;
+    if (!isForced) {
+      const canRefresh = isRun ? budget.spendable >= budget.refreshCost : (m.points || 0) >= cfg.refreshShelfCost;
+      $('shateki-refresh-price').textContent = isRun ? `${budget.refreshCost}点` : `${cfg.refreshShelfCost}PT`;
+      $('btn-refresh-shelves').disabled = !canRefresh;
+    }
 
     // Show prize bar ONLY after hitting something so booth has maximum height & zero idle clutter!
     const prizeBar = $('shateki-prize-bar');
@@ -402,6 +457,13 @@
 
     if (!last) {
       prizeBar.style.display = 'none';
+    } else if (last.kind === 'demerit') {
+      prizeBar.style.display = 'flex';
+      const cu = last.curse;
+      prizeEl.innerHTML = `<span style="font-size:15px;">${cu.icon}</span> <strong style="color:#fda4af;">💀【呪い強制取得】${cu.name} Lv.${last.newLv}</strong> <span style="color:#fecdd3;font-size:10px;">${cu.shortDesc}</span>`;
+      equipBtn.disabled = true;
+      equipBtn.classList.add('is-done');
+      equipBtn.textContent = '💀 強制取得';
     } else if (last.kind === 'instant_charm') {
       prizeBar.style.display = 'flex';
       const ch = last.charm;
@@ -497,7 +559,7 @@
   }
 
   function handleRedeemTicket() {
-    if (state.shatekiMode === 'run') return;
+    if (state.shatekiMode === 'run' || state.shatekiMode === 'ura_forced') return;
     const res = Engine.redeemFreeBallTicket(state.meta);
     if (!res.ok) return;
     Audio.playModuleUnlock();
@@ -507,6 +569,7 @@
   }
 
   function handleRefreshShelves() {
+    if (state.shatekiMode === 'ura_forced') return;
     if (state.shatekiMode === 'run' && state.run) {
       const res = Engine.refreshRunShatekiShelves(state.run);
       if (!res.ok) {
@@ -532,6 +595,17 @@
   }
 
   function handleShatekiFireShot(count) {
+    if (state.shatekiMode === 'ura_forced' && state.run) {
+      const res = Engine.consumeForcedShatekiBall(state.run, 1);
+      if (!res.ok) {
+        Audio.playUiClick();
+        return false;
+      }
+      state.forcedShatekiInFlight = true;
+      renderShatekiUi();
+      return true;
+    }
+
     if (state.shatekiMode === 'run' && state.run) {
       const res = Engine.payAndConsumeRunShatekiShot(state.run, state.meta, count);
       if (!res.ok) {
@@ -599,7 +673,7 @@
   }
 
   function handleShatekiHitCard(part) {
-    if (state.shatekiMode === 'run' && state.run) {
+    if ((state.shatekiMode === 'run' || state.shatekiMode === 'ura_forced') && state.run) {
       const awarded = Engine.awardInstantRunCard(state.run, part.id);
       if (!awarded || !awarded.ok) return;
       syncMidRunSkillCharges();
@@ -624,6 +698,33 @@
     saveMeta();
     renderShatekiUi();
     requestAnimationFrame(() => Shateki.resize());
+  }
+
+  function handleShatekiHitDemerit(curse) {
+    if (!state.run || !curse) return;
+    const awarded = Engine.awardDemeritRunCard(state.run, curse.id);
+    if (!awarded || !awarded.ok) return;
+    state.lastShatekiPrize = { kind: 'demerit', curse: awarded.curse, newLv: awarded.newLv };
+    showToast(`💀【呪い強制取得】${awarded.curse.name} (Lv.${awarded.newLv})：${awarded.curse.shortDesc}`);
+    renderShatekiUi();
+    requestAnimationFrame(() => Shateki.resize());
+  }
+
+  function handleForcedBallsSettled() {
+    state.forcedShatekiInFlight = false;
+    if (state.screen === 'shateki' && state.shatekiMode === 'ura_forced') {
+      renderShatekiUi();
+    }
+  }
+
+  function handleForcedShatekiNext() {
+    if (!state.run || state.shatekiMode !== 'ura_forced') return;
+    if ((state.run.forcedShatekiBallsLeft || 0) > 0 || state.forcedShatekiInFlight) return;
+    Audio.playCoin();
+    state.run.pendingInstantCards = [];
+    closeSwapModal();
+    switchScreen('play');
+    prepareRound(state.run.round + 1, false, { resetStage: true });
   }
 
   function handleShatekiHitCharm(charmTemplate, rarity, rowIdx) {
@@ -656,7 +757,7 @@
 
   function handleShatekiQuickEquip() {
     const last = state.lastShatekiPrize;
-    if (!last) return;
+    if (!last || last.kind === 'demerit') return;
     if (last.kind === 'instant_card') {
       if (last.status === 'needs_swap') {
         openSwapModal(last.part.id, 'run_shateki');
@@ -689,12 +790,19 @@
     showToast(eq.usedUrCharmSlot ? `🎒 ${last.part.name} をセット！（💍チャーム1枠使用）` : `🎒 ${last.part.name} をセット！`);
   }
 
-  // ==================== CARD BOX, SLEEVES, EQUIPMENT BOX & MILESTONES ====================
+  // ==================== CARD BOX, SLEEVES, EQUIPMENT BOX, URA BOX & MILESTONES ====================
   function renderBoxScreen() {
     const meta = state.meta;
     Engine.syncStarterDeckWithStock(meta);
     Engine.syncEquippedCharms(meta);
+    Engine.syncEquippedGems(meta);
     renderTopHud();
+
+    const uraOpen = Engine.isUraUnlocked(meta);
+    $('btn-box-ura').style.display = uraOpen ? '' : 'none';
+    if (!uraOpen && state.boxMode === 'ura') {
+      state.boxMode = 'cards';
+    }
 
     $('box-cards-count').textContent = String(Engine.getTotalStockCount(meta));
     $('box-equip-count').textContent = String(meta.charmBox.length);
@@ -708,7 +816,140 @@
 
     if (state.boxMode === 'cards') renderCardBoxView();
     else if (state.boxMode === 'equip') renderEquipBoxView();
+    else if (state.boxMode === 'ura') renderUraBoxView();
     else renderMilestonesView();
+  }
+
+  function renderUraBoxView() {
+    const meta = state.meta;
+    Engine.syncEquippedGems(meta);
+    const maxSlots = (Data.URA_CONFIG && Data.URA_CONFIG.maxGemSlots) || 3;
+    const unlockedSlots = meta.gemSlotsUnlocked || 0;
+    const nextCost = Engine.getNextGemSlotCost(meta);
+
+    $('gem-slot-badge').textContent = `${unlockedSlots}/${maxSlots}枠`;
+    const drillBtn = $('btn-unlock-gem-slot');
+    if (nextCost === null) {
+      drillBtn.textContent = '✓ 最大(3枠)開放済';
+      drillBtn.disabled = true;
+    } else {
+      drillBtn.textContent = `🔧 スロット開孔 (${nextCost}PT)`;
+      drillBtn.disabled = (meta.points || 0) < nextCost;
+    }
+
+    const eqRow = $('equipped-gems-row');
+    eqRow.innerHTML = '';
+    for (let i = 0; i < maxSlots; i++) {
+      const box = document.createElement('button');
+      box.type = 'button';
+      if (i >= unlockedSlots) {
+        box.className = 'gem-slot-box is-locked';
+        box.disabled = true;
+        box.innerHTML = `<span>🔒 枠${i + 1}</span><span>未開孔</span>`;
+      } else {
+        const gid = meta.equippedGems[i];
+        const gem = gid ? Data.GEM_MAP[gid] : null;
+        if (gem) {
+          box.className = 'gem-slot-box is-filled';
+          box.style.borderColor = gem.color;
+          box.innerHTML = `<span style="font-size:15px;">${gem.icon}</span><strong style="font-size:9.5px;">${gem.name}</strong><span style="font-size:8.5px;color:#fda4af;">タップで外す</span>`;
+          box.addEventListener('click', () => {
+            Audio.playUiClick();
+            Engine.unequipGem(meta, i);
+            saveMeta();
+            renderBoxScreen();
+          });
+          bindTooltipTrigger(box, () => ({
+            name: `${gem.icon} ${gem.name}`,
+            tag: `スロット${i + 1}装備中`,
+            tagColor: gem.color,
+            desc: `${gem.desc}\n（1ランにつき1度だけ使用可能）`,
+          }));
+        } else {
+          box.className = 'gem-slot-box is-open';
+          box.innerHTML = `<span>💎 枠${i + 1}</span><span style="font-size:9px;color:#94a3b8;">空き</span>`;
+        }
+      }
+      eqRow.appendChild(box);
+    }
+
+    const stockGrid = $('gem-stock-grid');
+    stockGrid.innerHTML = '';
+    for (const gem of Data.GEMS || []) {
+      const owned = Math.max(0, Math.floor((meta.gemStock && meta.gemStock[gem.id]) || 0));
+      const eqCnt = (meta.equippedGems || []).filter((id) => id === gem.id).length;
+      const avail = owned - eqCnt;
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `gem-stock-card${owned > 0 ? ' is-owned' : ' is-empty'}`;
+      if (owned > 0) card.style.borderColor = gem.color;
+      card.innerHTML = `
+        <span style="font-size:17px;">${gem.icon}</span>
+        <span style="font-weight:700;line-height:1.2;">${gem.shortName || gem.name}</span>
+        <span style="font-family:var(--mono);font-size:9px;color:${avail > 0 ? '#86efac' : '#94a3b8'};">×${owned}${eqCnt > 0 ? ` (装${eqCnt})` : ''}</span>
+      `;
+      card.addEventListener('click', () => {
+        if (owned <= 0) {
+          Audio.playUiClick();
+          showToast(`${gem.icon} ${gem.name}：${gem.desc}（裏ステージ2面クリア毎に入手！）`);
+          return;
+        }
+        const res = Engine.equipGem(meta, gem.id);
+        if (!res.ok) {
+          Audio.playUiClick();
+          showToast(res.message || '装備できません');
+          return;
+        }
+        Audio.playCoin();
+        saveMeta();
+        showToast(`${gem.icon} ${gem.name} を時計に装着！`);
+        renderBoxScreen();
+      });
+      bindTooltipTrigger(card, () => ({
+        name: `${gem.icon} ${gem.name}`,
+        tag: owned > 0 ? `所持 ×${owned}` : '裏ステージ2面毎に入手',
+        tagColor: gem.color,
+        desc: `${gem.desc}\n（時計のジェムスロットに装着すると1ランにつき1回発動可能）`,
+      }));
+      stockGrid.appendChild(card);
+    }
+
+    const compOpen = Engine.areGrandComplicationsUnlocked(meta);
+    const reqClears = (Data.URA_CONFIG && Data.URA_CONFIG.gimmickClearsForComplications) || 10;
+    $('complications-progress-badge').textContent = compOpen
+      ? '✓ 三大機構 解放済！'
+      : `ギミック ${meta.gimmickClears || 0}/${reqClears}`;
+
+    const compList = $('complications-list');
+    compList.innerHTML = '';
+    for (const c of Data.GRAND_COMPLICATIONS || []) {
+      const enabled = compOpen && Boolean(meta.complicationsEnabled && meta.complicationsEnabled[c.id]);
+      const row = document.createElement('div');
+      row.className = `comp-row${compOpen ? ' is-unlocked' : ''}`;
+      row.innerHTML = `
+        <div class="comp-row-info">
+          <div class="comp-row-title">${c.icon} ${c.name}</div>
+          <div class="comp-row-desc">${
+            compOpen ? c.desc : `🔒 ギミック戦を累計${reqClears}回クリアで解放（現在 ${meta.gimmickClears || 0}/${reqClears}）`
+          }</div>
+        </div>
+        <button class="comp-toggle-btn${enabled ? ' is-on' : ''}" type="button" ${compOpen ? '' : 'disabled'}>
+          ${compOpen ? (enabled ? 'ON' : 'OFF') : '🔒'}
+        </button>
+      `;
+      const togBtn = row.querySelector('.comp-toggle-btn');
+      if (compOpen && togBtn) {
+        togBtn.addEventListener('click', () => {
+          const res = Engine.toggleComplication(meta, c.id);
+          if (!res.ok) return;
+          Audio.playCoin();
+          saveMeta();
+          showToast(`${c.icon} ${c.name}：${res.enabled ? 'ON' : 'OFF'}`);
+          renderUraBoxView();
+        });
+      }
+      compList.appendChild(row);
+    }
   }
 
   function renderCardBoxView() {
@@ -1321,12 +1562,14 @@
   function renderMilestonesView() {
     const meta = state.meta;
     const msList = $('milestones-list');
-    $('ms-progress-badge').textContent = `${meta.unlockedMilestones.length}/${Data.UNLOCK_MILESTONES.length}`;
+    const visible = Engine.getVisibleMilestones(meta);
+    const doneVisible = visible.filter((m) => meta.unlockedMilestones.includes(m.id)).length;
+    $('ms-progress-badge').textContent = `${doneVisible}/${visible.length}`;
     const isMobile = window.innerWidth <= 880;
     const pageSize = isMobile ? 4 : 6;
-    const totalPages = Math.max(1, Math.ceil(Data.UNLOCK_MILESTONES.length / pageSize));
+    const totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
     state.msPage = Engine.clamp(state.msPage, 0, totalPages - 1);
-    const slice = Data.UNLOCK_MILESTONES.slice(state.msPage * pageSize, (state.msPage + 1) * pageSize);
+    const slice = visible.slice(state.msPage * pageSize, (state.msPage + 1) * pageSize);
 
     msList.innerHTML = '';
     for (const ms of slice) {
@@ -1406,6 +1649,9 @@
   function renderPlayDialCharms() {
     const layer = $('dial-charms-layer');
     if (!layer || !state.run) return;
+    const naked = Engine.isNakedActive(state.run);
+    layer.style.opacity = naked ? '0.28' : '1';
+    layer.style.filter = naked ? 'grayscale(0.95)' : '';
     const charms = (state.run.charmBonus && state.run.charmBonus.charms) || [];
     const sig = charms.map((c) => `${c.charm.uid}:${c.angleDeg}`).join('|');
 
@@ -1595,6 +1841,162 @@
     $('dial-half-marker').setAttribute('cy', halfPos.y.toFixed(1));
   }
 
+  function buildRouletteSvg() {
+    if (state.rouletteBuilt) return;
+    const svg = $('dial-roulette-wheel');
+    if (!svg) return;
+    const wedges = Engine.ROULETTE_WEDGES || [];
+    const n = wedges.length;
+    if (n === 0) return;
+    const step = 360 / n;
+    const cx = 100;
+    const cy = 100;
+    const r = 96;
+    svg.innerHTML = '';
+
+    for (let i = 0; i < n; i++) {
+      const w = wedges[i];
+      const a0 = i * step;
+      const a1 = (i + 1) * step;
+      const p0 = polarToCartesian(cx, cy, r, a0);
+      const p1 = polarToCartesian(cx, cy, r, a1);
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', `M ${cx} ${cy} L ${p0.x.toFixed(2)} ${p0.y.toFixed(2)} A ${r} ${r} 0 0 1 ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} Z`);
+      path.setAttribute('fill', w.color);
+      path.setAttribute('fill-opacity', w.grade === 'MISS' ? '0.92' : '0.84');
+      path.setAttribute('stroke', '#090b10');
+      path.setAttribute('stroke-width', '2.5');
+      svg.appendChild(path);
+
+      const midAngle = a0 + step * 0.5;
+      const tp = polarToCartesian(cx, cy, r * 0.65, midAngle);
+      const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      txt.setAttribute('x', tp.x.toFixed(1));
+      txt.setAttribute('y', tp.y.toFixed(1));
+      txt.setAttribute('text-anchor', 'middle');
+      txt.setAttribute('dominant-baseline', 'middle');
+      txt.setAttribute('fill', '#090b10');
+      txt.setAttribute('font-size', '11');
+      txt.setAttribute('font-weight', '700');
+      txt.setAttribute('font-family', 'DotGothic16, monospace');
+      txt.setAttribute('transform', `rotate(${midAngle.toFixed(1)} ${tp.x.toFixed(1)} ${tp.y.toFixed(1)})`);
+      txt.textContent = w.label;
+      svg.appendChild(txt);
+    }
+
+    const hub = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    hub.setAttribute('cx', String(cx));
+    hub.setAttribute('cy', String(cy));
+    hub.setAttribute('r', '18');
+    hub.setAttribute('fill', '#0e1324');
+    hub.setAttribute('stroke', '#ffb800');
+    hub.setAttribute('stroke-width', '3');
+    svg.appendChild(hub);
+    state.rouletteBuilt = true;
+  }
+
+  function renderComplicationsDial() {
+    const run = state.run;
+    const seasonBg = $('dial-season-bg');
+    const calWin = $('dial-calendar-win');
+    const tourCage = $('dial-tourbillon-cage');
+    const rouletteLayer = $('dial-roulette-layer');
+    if (!run || !seasonBg || !calWin || !tourCage || !rouletteLayer) return;
+
+    const calOn = Engine.isComplicationActive(run, 'perpetual_calendar');
+    seasonBg.classList.remove('is-active', 'season-spring', 'season-summer', 'season-autumn', 'season-winter', 'season-moon');
+    if (calOn) {
+      const season = Engine.getCalendarSeason(run.round);
+      seasonBg.classList.add('is-active', `season-${season.id}`);
+      calWin.style.display = 'block';
+      calWin.textContent = `${season.icon}${season.name} S${run.round} · #${(run.totalStopsInRun || 0) + 1}`;
+    } else {
+      calWin.style.display = 'none';
+    }
+
+    const tourOn = Engine.isComplicationActive(run, 'tourbillon');
+    tourCage.style.display = tourOn ? 'flex' : 'none';
+
+    const rouletteOn = Boolean(run.stageAntiGravityActive && !Engine.isNakedActive(run));
+    rouletteLayer.style.display = rouletteOn ? 'block' : 'none';
+    if (rouletteOn) {
+      buildRouletteSvg();
+      $('dial-roulette-wheel').style.transform = `rotate(${state.rouletteAngle.toFixed(1)}deg)`;
+    }
+  }
+
+  function renderPlayGemBar() {
+    const bar = $('play-gem-bar');
+    const run = state.run;
+    if (!bar || !run) return;
+    const gems = Array.isArray(run.gems) ? run.gems : [];
+    if (gems.length === 0) {
+      bar.style.display = 'none';
+      bar.innerHTML = '';
+      return;
+    }
+    const naked = Engine.isNakedActive(run);
+    bar.style.display = 'flex';
+    bar.innerHTML = '';
+    gems.forEach((slot, idx) => {
+      const gem = Data.GEM_MAP && Data.GEM_MAP[slot.id];
+      if (!gem) return;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `play-gem-btn${slot.used ? ' is-used' : naked ? ' is-blocked' : ''}`;
+      if (!slot.used && !naked) btn.style.borderColor = gem.color;
+      btn.disabled = slot.used || state.phase !== 'ready';
+      btn.innerHTML = `<span>${gem.icon}</span><span>${gem.shortName || gem.name}</span>`;
+      btn.title = `${gem.name}：${gem.desc}`;
+      btn.addEventListener('click', () => handleActivateGem(idx));
+      bar.appendChild(btn);
+    });
+  }
+
+  function handleActivateGem(idx) {
+    if (state.phase !== 'ready' || !state.run) return;
+    const res = Engine.activateRunGem(state.run, idx, state.meta);
+    if (!res.ok) {
+      Audio.playUiClick();
+      showToast(res.message || '今は使用できません');
+      return;
+    }
+    Audio.playModuleUnlock();
+    const rect = $('dial-frame').getBoundingClientRect();
+    if (rect.width > 0) {
+      FX.burst(rect.left + rect.width / 2, rect.top + rect.height / 2, res.gem.color || '#c084fc', 34, 280);
+    }
+    showToast(res.message);
+
+    if (res.gem.id === 'gem_antigravity') {
+      state.rouletteAngle = 22.5;
+      buildRouletteSvg();
+    }
+
+    if (res.triggeredStageClear && res.clearResult) {
+      const fin = res.clearResult;
+      const run = state.run;
+      const meta = state.meta;
+      if (fin.shatekiPtEarned > 0) {
+        run.runPointsEarned += fin.shatekiPtEarned;
+        meta.points += fin.shatekiPtEarned;
+      }
+      if (run.maxStreak > (meta.bestStreak || 0)) meta.bestStreak = run.maxStreak;
+      const midUnlocked = Engine.evaluateUnlocks(run, meta);
+      if (midUnlocked.length > 0) {
+        if (!Array.isArray(run.runUnlockedMilestones)) run.runUnlockedMilestones = [];
+        for (const ms of midUnlocked) run.runUnlockedMilestones.push(ms);
+      }
+      saveMeta();
+      renderTopHud();
+      state.phase = 'over';
+      showSummary({ effectiveTime: state.roundConfig ? state.roundConfig.target : 3.0 }, { victory: true });
+      return;
+    }
+
+    renderPlayUi(true);
+  }
+
   function updateDialZones() {
     if (!state.roundConfig || !state.run) return;
     const target = state.roundConfig.target;
@@ -1671,6 +2073,15 @@
       if (subEl.classList.contains('is-running-dots')) {
         subEl.classList.remove('is-running-dots');
         subEl.textContent = '';
+      }
+      if (run.stageAntiGravityActive && !Engine.isNakedActive(run)) {
+        digitsEl.textContent = 'SPIN';
+        modeTag.textContent = '🌀 ルーレット';
+        modeTag.style.color = '#38bdf8';
+        handEl.style.opacity = '0';
+        sweepEl.style.opacity = '0';
+        sweepEl.setAttribute('d', '');
+        return;
       }
       const hasAnyLcd =
         Engine.hasPart(run, 'mod_full_display') ||
@@ -1904,7 +2315,7 @@
       const lives = run ? run.lives : 0;
       const rew = run ? run.rewindCharges || 0 : 0;
       const req = Data.SHATEKI_CONFIG.streakForExtraLife || 7;
-      const maxLives = Data.SHATEKI_CONFIG.maxLives || 6;
+      const maxLives = run ? Engine.getMaxLivesForRun(run) : Data.SHATEKI_CONFIG.maxLives || 6;
       const filled = run ? Math.min(req, run.lifeStreak || 0) : 0;
       const remain = Math.max(1, req - filled);
       return {
@@ -1982,6 +2393,18 @@
     });
 
     bindTooltipTrigger($('trial-chip'), () => {
+      if (state.run && state.run.mode === 'ura' && state.run.uraGimmick) {
+        const g = state.run.uraGimmick;
+        const shattered = g.id === 'naked' && state.run.nakedNeutralized;
+        return {
+          name: shattered ? `🔔 ${g.name}（無効化済！）` : `${g.icon} 裏ギミック：${g.name}`,
+          tag: shattered ? 'ミニッツリピーター0.44' : '裏ステージ常時発動',
+          tagColor: shattered ? '#00e68a' : g.color || '#f43f5e',
+          desc: shattered
+            ? `ミニッツリピーター「0.44」の効果により、このステージのネイキッドは無効化されました！全カード・ジェム・チャーム・三大機構が通常通り発動します。`
+            : `${g.desc}\n（裏ステージは全10面がギミック戦！2面クリア毎にジェム入手・クリア後は強制射的！）`,
+        };
+      }
       const tr = state.roundConfig && state.roundConfig.trial;
       return {
         name: tr ? `⚡ ギミック戦：${tr.label}` : '⚡ ギミック戦',
@@ -2056,8 +2479,16 @@
     state.slowmoChargesLeft = slowCfg.charges;
 
     state.roundConfig = Engine.generateRoundConfig(roundNum, run);
-    if (resetStage && state.roundConfig.isTrial && state.roundConfig.trial) {
-      showToast(`⚡ ギミック戦：${state.roundConfig.trial.label}（クリアで恒久PT+20＆無料券！）`);
+    if (resetStage) {
+      if (run.mode === 'ura' && run.uraGimmick) {
+        if (run.uraGimmick.id === 'naked' && run.nakedNeutralized) {
+          showToast('🔔 ミニッツリピーター0.44発動！ネイキッドを無効化した！');
+        } else {
+          showToast(`${run.uraGimmick.icon} 裏ギミック：${run.uraGimmick.name}（${run.uraGimmick.desc}）`);
+        }
+      } else if (state.roundConfig.isTrial && state.roundConfig.trial) {
+        showToast(`⚡ ギミック戦：${state.roundConfig.trial.label}（クリアで恒久PT+20＆無料券！）`);
+      }
     }
 
     renderPlayUi(preserveLastReadout);
@@ -2094,6 +2525,7 @@
     renderTopHud();
     renderRoundBanner();
     renderWatchAppearance();
+    renderComplicationsDial();
     renderPlayDialCharms();
     updateDialZones();
     if (!preserveLastReadout) updateDialVisual(0, false);
@@ -2106,15 +2538,23 @@
     const rc = state.roundConfig;
     if (!run || !rc) return;
 
+    const isUra = run.mode === 'ura';
+    $('screen-play').classList.toggle('is-ura-run', isUra);
+
     const win = Engine.getEffectiveWindows(rc.round, run);
     const low = Math.max(0, rc.target - win.early).toFixed(2);
     const high = (rc.target + win.late).toFixed(2);
 
     const banner = $('round-banner');
-    banner.classList.toggle('is-trial', rc.isTrial);
+    banner.classList.toggle('is-trial', rc.isTrial || isUra);
 
-    $('round-chip').textContent = `STAGE ${rc.round}/${run.maxStages || 10}`;
-    if (rc.isTrial && rc.trial) {
+    $('round-chip').textContent = isUra ? `🌑 裏 S${rc.round}/${run.maxStages || 10}` : `STAGE ${rc.round}/${run.maxStages || 10}`;
+    if (isUra && run.uraGimmick) {
+      const g = run.uraGimmick;
+      const shattered = g.id === 'naked' && run.nakedNeutralized;
+      $('trial-chip').style.display = 'inline-flex';
+      $('trial-chip').textContent = shattered ? `🔔 ${g.name}無効化!` : `${g.icon} ${g.name}`;
+    } else if (rc.isTrial && rc.trial) {
       $('trial-chip').style.display = 'inline-flex';
       $('trial-chip').textContent = `⚡ ${rc.trial.label}`;
     } else {
@@ -2166,9 +2606,18 @@
     saveMeta();
     renderTopHud();
 
+    if (fin.gemEarned) {
+      showToast(`💎 ジェム入手：${fin.gemEarned.icon} ${fin.gemEarned.name}！${fin.gemAutoEquipped ? '（時計に自動装着！）' : ''}`);
+    }
+
     if (fin.isVictory) {
       state.phase = 'over';
       showSummary({ effectiveTime: state.roundConfig ? state.roundConfig.target : 3.0 }, { victory: true });
+      return;
+    }
+
+    if (run.mode === 'ura') {
+      openShateki('ura_forced');
       return;
     }
 
@@ -2186,30 +2635,29 @@
     const bonusUnlocked = Engine.isBonusShatekiUnlocked(state.meta);
     const maxStages = run.maxStages || 10;
     const showClearBar = state.phase === 'ready' && budget.isQuotaMet && run.round < maxStages;
+    const isRoulette = Boolean(run.stageAntiGravityActive && !Engine.isNakedActive(run));
 
     const clearBar = $('stage-clear-bar');
     clearBar.style.display = showClearBar ? 'grid' : 'none';
+    clearBar.classList.toggle('is-single', !bonusUnlocked);
     if (showClearBar) {
-      $('btn-stage-advance').textContent = `✅ 次ステージへ (4択)`;
+      $('btn-stage-advance').textContent = run.mode === 'ura' ? '🎯 強制射的へ進む' : '✅ 次ステージへ (4択)';
       const shBtn = $('btn-stage-shateki');
-      if (!bonusUnlocked) {
-        shBtn.textContent = '🔒 ボーナス射的';
-        shBtn.disabled = false;
-      } else {
+      shBtn.style.display = bonusUnlocked ? '' : 'none';
+      if (bonusUnlocked) {
         shBtn.textContent = `🎯 ボーナス射的 (${budget.spendable}点)`;
         shBtn.disabled = budget.spendable < budget.minShotCost;
       }
     }
 
     const dockShatekiBtn = $('btn-play-shateki-peek');
-    const canShootDock = bonusUnlocked && state.phase === 'ready' && budget.spendable >= budget.minShotCost;
-    dockShatekiBtn.classList.toggle('is-affordable', canShootDock);
-    dockShatekiBtn.textContent = !bonusUnlocked
-      ? '🔒 ボーナス射的'
-      : canShootDock
-      ? `🎯 ボーナス(${budget.spendable})`
-      : '🎯 ボーナス射的';
-    dockShatekiBtn.disabled = state.phase === 'running';
+    dockShatekiBtn.style.display = bonusUnlocked ? '' : 'none';
+    if (bonusUnlocked) {
+      const canShootDock = state.phase === 'ready' && budget.spendable >= budget.minShotCost;
+      dockShatekiBtn.classList.toggle('is-affordable', canShootDock);
+      dockShatekiBtn.textContent = canShootDock ? `🎯 ボーナス(${budget.spendable})` : '🎯 ボーナス射的';
+      dockShatekiBtn.disabled = state.phase === 'running';
+    }
 
     const trig = $('btn-trigger');
     const trigLabel = $('btn-trigger-label');
@@ -2217,7 +2665,7 @@
     if (state.phase === 'running') {
       trig.style.display = 'flex';
       trig.classList.add('trigger-btn--stop');
-      trigLabel.textContent = '■ ストップ！';
+      trigLabel.textContent = isRoulette ? '■ ルーレット停止！' : '■ ストップ！';
       trig.disabled = false;
     } else if (state.phase === 'ready') {
       if (budget.isQuotaMet && budget.triesLeft <= 0) {
@@ -2225,7 +2673,9 @@
       } else {
         trig.style.display = 'flex';
         trig.classList.add('trigger-btn--start');
-        trigLabel.textContent = budget.isQuotaMet
+        trigLabel.textContent = isRoulette
+          ? '🌀 ルーレット回転！'
+          : budget.isQuotaMet
           ? `▶ 続けて稼ぐ (残${budget.triesLeft}回)`
           : '▶ スタート';
         trig.disabled = false;
@@ -2236,6 +2686,8 @@
       trigLabel.textContent = '…';
       trig.disabled = true;
     }
+
+    renderPlayGemBar();
 
     // Hide skill row completely unless at least one active skill is unlocked!
     const peekCfg = Engine.getPeekConfig(run);
@@ -2262,34 +2714,62 @@
     const run = state.run;
     if (!targetEl || !run) return;
     const entries = Object.entries(run.parts).filter(([, lv]) => lv > 0);
+    const demeritEntries = Object.entries(run.demerits || {}).filter(([, lv]) => lv > 0);
+    const naked = Engine.isNakedActive(run);
     if (targetEl.id === 'parts-grid') {
-      $('owned-count').textContent = `${Engine.getRunUsedSlots(run)}/${Engine.getRunSlotCapacity(run)}枠`;
-      $('btn-open-owned').style.display = entries.length > 0 ? 'inline-block' : 'none';
+      $('owned-count').textContent = `${Engine.getRunUsedSlots(run)}/${Engine.getRunSlotCapacity(run)}枠${
+        demeritEntries.length > 0 ? `・💀${demeritEntries.length}` : ''
+      }`;
+      $('btn-open-owned').style.display = entries.length + demeritEntries.length > 0 ? 'inline-block' : 'none';
       const syn = Engine.getActiveArchetypes(run);
       renderResonanceBadges($('play-resonance-bar'), syn.active);
     }
-    if (entries.length === 0) {
-      targetEl.innerHTML = '<div class="parts-empty">クリアで4択カード追加（計6枠）</div>';
+    if (entries.length === 0 && demeritEntries.length === 0) {
+      targetEl.innerHTML =
+        run.mode === 'ura'
+          ? '<div class="parts-empty">裏クリアで強制射的（メリット＆呪い）</div>'
+          : '<div class="parts-empty">クリアで4択カード追加（計6枠）</div>';
       return;
     }
 
     targetEl.innerHTML = '';
     const isMobile = window.innerWidth <= 880;
     const maxVisible = isMobile ? 7 : 14;
-    for (const [id, lv] of entries.slice(0, maxVisible)) {
+    let shown = 0;
+
+    for (const [id, lv] of demeritEntries) {
+      if (shown >= maxVisible) break;
+      const curse = Data.DEMERIT_MAP && Data.DEMERIT_MAP[id];
+      if (!curse) continue;
+      const chip = document.createElement('div');
+      chip.className = 'part-chip is-demerit';
+      chip.innerHTML = `<span>${curse.icon}</span><span>${curse.name}</span><span class="part-lv">${lv}</span>`;
+      bindTooltipTrigger(chip, () => ({
+        name: `${curse.icon} 【デメリット呪い】${curse.name} (Lv.${lv})`,
+        tag: naked ? 'ネイキッド中無効' : 'スリーブ無視・強制取得',
+        tagColor: '#f43f5e',
+        desc: `${curse.desc(lv)}${naked ? '\n※現在はネイキッド発動中のため無効化されています' : ''}`,
+      }));
+      targetEl.appendChild(chip);
+      shown++;
+    }
+
+    for (const [id, lv] of entries) {
+      if (shown >= maxVisible) break;
       const part = Data.PART_MAP[id];
       if (!part) continue;
       const rar = Data.RARITY[part.rarity];
       const cost = Engine.getCardSlotCost(part);
       const isGold = Engine.isGoldPart(run, id);
-      const effPow = Engine.getPartEffectivePower(run, id);
+      const effPow = naked ? lv : Engine.getPartEffectivePower(run, id);
       const chip = document.createElement('div');
       chip.className = `part-chip${isGold ? ' part-chip--gold' : ''}${procIds.includes(id) ? ' part-chip--proc' : ''}`;
       chip.style.borderColor = rar.color;
+      if (naked) chip.style.opacity = '0.45';
       chip.innerHTML = `${cardSpriteHtml(part, 'px-icon-xs')}<span>${part.name}</span><span class="slot-cost-pip">${cost}枠</span><span class="part-lv">${lv}</span>${
         isGold ? '<span class="gold-x5-tag">×5</span>' : ''
       }`;
-      const extra = `${cost}枠${isGold ? ' ／ ✨ ゴールド効果×5' : ''}`;
+      const extra = `${cost}枠${isGold ? ' ／ ✨ ゴールド効果×5' : ''}${naked ? ' ／ 🚫 ネイキッド中無効' : ''}`;
       chip.addEventListener('mouseenter', (e) => showTooltip(part, effPow, e, extra));
       chip.addEventListener('mousemove', (e) => moveTooltip(e));
       chip.addEventListener('mouseleave', hideTooltip);
@@ -2298,11 +2778,13 @@
         openCardCloseup(part, { lv: effPow, displayLv: lv, isGold });
       });
       targetEl.appendChild(chip);
+      shown++;
     }
-    if (entries.length > maxVisible) {
+    const totalAll = entries.length + demeritEntries.length;
+    if (totalAll > shown) {
       const more = document.createElement('span');
       more.className = 'part-chip';
-      more.textContent = `+${entries.length - maxVisible}`;
+      more.textContent = `+${totalAll - shown}`;
       more.addEventListener('click', openOwnedModal);
       targetEl.appendChild(more);
     }
@@ -2316,7 +2798,13 @@
 
   function renderOwnedModal() {
     if (!state.run) return;
-    const entries = Object.entries(state.run.parts).filter(([, lv]) => lv > 0);
+    const partRows = Object.entries(state.run.parts)
+      .filter(([, lv]) => lv > 0)
+      .map(([id, lv]) => ({ kind: 'part', id, lv }));
+    const demeritRows = Object.entries(state.run.demerits || {})
+      .filter(([, lv]) => lv > 0)
+      .map(([id, lv]) => ({ kind: 'demerit', id, lv }));
+    const entries = [...demeritRows, ...partRows];
     const pageSize = 5;
     const totalPages = Math.max(1, Math.ceil(entries.length / pageSize));
     state.ownedPage = Engine.clamp(state.ownedPage, 0, totalPages - 1);
@@ -2329,7 +2817,22 @@
     const slice = entries.slice(state.ownedPage * pageSize, (state.ownedPage + 1) * pageSize);
     const listEl = $('owned-modal-list');
     listEl.innerHTML = slice
-      .map(([id, lv]) => {
+      .map((entry) => {
+        if (entry.kind === 'demerit') {
+          const cu = Data.DEMERIT_MAP && Data.DEMERIT_MAP[entry.id];
+          if (!cu) return '';
+          return `<div class="rate-item" style="border-color:#f43f5e;background:#250712;">
+            <div class="rate-item-row">
+              <span style="font-size:20px;width:28px;text-align:center;">${cu.icon}</span>
+              <div class="rate-item-left">
+                <strong style="color:#fecdd3;">${cu.name} <span style="color:#f43f5e;font-family:var(--mono);font-size:10px;">[デメリット呪い]</span></strong>
+                <span class="rate-item-sub" style="color:#fda4af;">${cu.desc(entry.lv)}</span>
+              </div>
+            </div>
+            <span style="font-family:var(--mono);font-size:11px;color:#fb7185;white-space:nowrap;">Lv.${entry.lv}</span>
+          </div>`;
+        }
+        const { id, lv } = entry;
         const p = Data.PART_MAP[id];
         if (!p) return '';
         const rar = Data.RARITY[p.rarity];
@@ -2339,7 +2842,7 @@
         const originCls = isInst ? ' is-instant' : isInit ? ' is-init' : '';
         const originTxt = isInst ? '射的' : isInit ? '初期' : '道中';
         const isGold = Engine.isGoldPart(state.run, id);
-        const effPow = Engine.getPartEffectivePower(state.run, id);
+        const effPow = Engine.getPartEffectivePower(state.run, id) || lv;
         return `<div class="rate-item is-interactive" data-part-id="${id}" data-lv="${lv}">
           <div class="rate-item-row">
             ${cardSpriteHtml(p, 'px-icon-sm')}
@@ -3198,6 +3701,18 @@
       const dt = Math.min(0.05, Math.max(0, (now - state.lastFrameTs) / 1000));
       state.lastFrameTs = now;
 
+      // 🌀 Anti-Gravity Stone: dial turns into a live spinning roulette wheel!
+      if (state.run && state.run.stageAntiGravityActive && !Engine.isNakedActive(state.run)) {
+        state.rouletteAngle = (state.rouletteAngle + dt * 540) % 360;
+        const wheel = $('dial-roulette-wheel');
+        if (wheel) wheel.style.transform = `rotate(${state.rouletteAngle.toFixed(1)}deg)`;
+        $('dial-digits').textContent = 'SPIN!';
+        $('dial-mode-tag').textContent = '🌀 ルーレット';
+        $('dial-mode-tag').style.color = '#38bdf8';
+        state.rafId = requestAnimationFrame(loop);
+        return;
+      }
+
       if (state.activeEffects.peekRemaining > 0) {
         state.activeEffects.peekRemaining = Math.max(0, state.activeEffects.peekRemaining - dt);
       }
@@ -3315,9 +3830,12 @@
   function stopStopwatch(timedOut = false) {
     if (state.phase !== 'running') return;
 
+    const isRoulette = Boolean(state.run && state.run.stageAntiGravityActive && !Engine.isNakedActive(state.run));
     const now = performance.now();
     const dt = timedOut ? 0 : Math.min(0.05, Math.max(0, (now - state.lastFrameTs) / 1000));
-    const speed = Engine.computeClockSpeed(state.roundConfig, state.elapsed, state.run, state.activeEffects);
+    const speed = isRoulette
+      ? 1.0
+      : Engine.computeClockSpeed(state.roundConfig, state.elapsed, state.run, state.activeEffects);
     const exactElapsed = timedOut ? state.roundConfig.timeoutAt : state.elapsed + dt * speed;
 
     cancelStopwatchLoop();
@@ -3332,27 +3850,46 @@
     pulseCrown('right', 240, 'is-glow-amber');
     $('dial-subreadout').classList.remove('is-running-dots');
 
-    const displayAtStop = Engine.getClockDisplayState(
-      state.roundConfig,
-      exactElapsed,
-      state.run,
-      state.activeEffects
-    );
+    let res;
+    if (isRoulette) {
+      const wheel = $('dial-roulette-wheel');
+      if (wheel) wheel.style.transform = `rotate(${state.rouletteAngle.toFixed(1)}deg)`;
+      const nWedges = (Engine.ROULETTE_WEDGES && Engine.ROULETTE_WEDGES.length) || 8;
+      const stepDeg = 360 / nWedges;
+      const topTheta = (360 - (state.rouletteAngle % 360)) % 360;
+      const wedgeIndex = Math.floor(topTheta / stepDeg) % nWedges;
+      res = Engine.evaluateAntiGravityRoulette({
+        wedgeIndex,
+        roundConfig: state.roundConfig,
+        run: state.run,
+      });
+      state.elapsed = res.effectiveTime;
+      $('dial-digits').textContent = res.rouletteWedge ? res.rouletteWedge.label : res.grade;
+      $('dial-mode-tag').textContent = '🌀 確定';
+    } else {
+      const displayAtStop = Engine.getClockDisplayState(
+        state.roundConfig,
+        exactElapsed,
+        state.run,
+        state.activeEffects
+      );
 
-    const res = Engine.evaluateAttempt({
-      rawElapsed: exactElapsed,
-      roundConfig: state.roundConfig,
-      run: state.run,
-      wasBlinded: !displayAtStop.isFullyVisible,
-      wasBlackout: displayAtStop.isBlackout,
-      wasApproachingAlert: displayAtStop.approachingAlert,
-      wasSlowmo: state.activeEffects.slowmoRemaining > 0,
-      speedAtStop: speed,
-      timedOut,
-    });
+      res = Engine.evaluateAttempt({
+        rawElapsed: exactElapsed,
+        roundConfig: state.roundConfig,
+        run: state.run,
+        wasBlinded: !displayAtStop.isFullyVisible,
+        wasBlackout: displayAtStop.isBlackout,
+        wasApproachingAlert: displayAtStop.approachingAlert,
+        wasSlowmo: state.activeEffects.slowmoRemaining > 0,
+        speedAtStop: speed,
+        timedOut,
+      });
 
-    state.elapsed = res.effectiveTime;
-    updateDialVisual(res.effectiveTime, true);
+      state.elapsed = res.effectiveTime;
+      updateDialVisual(res.effectiveTime, true);
+    }
+
     impulseAllCharms(-210);
     applyAttemptResult(res);
   }
@@ -3406,6 +3943,18 @@
     bEl.innerHTML = '';
 
     const stageRes = Engine.applyStageAttempt(run, res, meta);
+
+    if (res.repeaterProc) {
+      Audio.playSecondChime(3);
+      showToast(res.repeaterProc.label);
+    }
+    if (stageRes.gemEarned) {
+      showToast(
+        `💎 ジェム入手：${stageRes.gemEarned.icon} ${stageRes.gemEarned.name}！${
+          stageRes.gemAutoEquipped ? '（時計に自動装着！）' : ''
+        }`
+      );
+    }
 
     if (res.success) {
       meta.freeTickets += res.freeTicketsEarned;
@@ -3477,6 +4026,9 @@
       } else if (stageRes.outcome === 'game_over') {
         chips.push(`<span class="b-chip b-chip--skill">💔 ノルマ未達 (${stageRes.stageScore}/${stageRes.stageQuota})</span>`);
       }
+      if (res.repeaterProc) chips.push(`<span class="b-chip b-chip--relic">${res.repeaterProc.label}</span>`);
+      if (res.paradigmSaved) chips.push(`<span class="b-chip b-chip--relic">🛡️ パラダイム得点化</span>`);
+      if (stageRes.gemEarned) chips.push(`<span class="b-chip b-chip--relic">💎 ${stageRes.gemEarned.name} GET!</span>`);
       if (res.magnetApplied > 0) chips.push(`<span class="b-chip b-chip--relic">🧲補正 ${res.magnetApplied.toFixed(2)}s</span>`);
       const synNow = Engine.getActiveArchetypes(run);
       if (synNow.active.length > 0) {
@@ -3489,7 +4041,12 @@
       bEl.innerHTML = chips.join('');
 
       renderTopHud();
-      renderQuotaStrip();
+      renderRoundBanner();
+      renderComplicationsDial();
+      if (res.repeaterProc) {
+        renderWatchAppearance();
+        renderPlayDialCharms();
+      }
       renderOwnedParts($('parts-grid'), res.triggeredParts);
       renderControls();
 
@@ -3501,10 +4058,14 @@
       } else if (stageRes.outcome === 'stage_clear') {
         setTimeout(() => {
           if (state.screen === 'play' && state.phase === 'cooldown') {
-            openStageChoiceModal(
-              { ...res, shatekiPtEarned: stageRes.shatekiPtEarned, stageScore: stageRes.stageScore, stageQuota: stageRes.stageQuota },
-              stageRes.gainedLife
-            );
+            if (run.mode === 'ura') {
+              openShateki('ura_forced');
+            } else {
+              openStageChoiceModal(
+                { ...res, shatekiPtEarned: stageRes.shatekiPtEarned, stageScore: stageRes.stageScore, stageQuota: stageRes.stageQuota },
+                stageRes.gainedLife
+              );
+            }
           }
         }, 680);
       } else if (
@@ -3576,6 +4137,7 @@
 
         renderTopHud();
         renderQuotaStrip();
+        renderComplicationsDial();
         renderControls();
 
         setTimeout(() => {
@@ -3587,14 +4149,19 @@
         Audio.playCoin();
         bEl.innerHTML = `<span class="b-chip b-chip--grade">✅ ノルマ済でCLEAR! +${stageRes.shatekiPtEarned}PT</span>`;
         renderTopHud();
-        renderQuotaStrip();
+        renderRoundBanner();
+        renderComplicationsDial();
         renderControls();
         setTimeout(() => {
           if (state.screen === 'play' && state.phase === 'cooldown') {
-            openStageChoiceModal(
-              { ...res, shatekiPtEarned: stageRes.shatekiPtEarned, stageScore: stageRes.stageScore, stageQuota: stageRes.stageQuota },
-              false
-            );
+            if (run.mode === 'ura') {
+              openShateki('ura_forced');
+            } else {
+              openStageChoiceModal(
+                { ...res, shatekiPtEarned: stageRes.shatekiPtEarned, stageScore: stageRes.stageScore, stageQuota: stageRes.stageQuota },
+                false
+              );
+            }
           }
         }, 720);
       } else if (stageRes.outcome === 'victory') {
@@ -3644,14 +4211,14 @@
 
     if (victory || run.victory) {
       Audio.playOneUp();
-      $('summary-kicker').textContent = '🏆 CONGRATULATIONS!';
-      $('summary-kicker').style.color = '#ffb800';
-      $('summary-title').textContent = '全10ステージ完全制覇！';
-      $('summary-sub').textContent = `STAGE 10 CLEAR (${run.stageScore}/${run.stageQuota}点) ／ 累計 ${run.totalScoreEarned || 0}点`;
+      $('summary-kicker').textContent = run.mode === 'ura' ? '🌑 SHADOW MASTER!' : '🏆 CONGRATULATIONS!';
+      $('summary-kicker').style.color = run.mode === 'ura' ? '#fda4af' : '#ffb800';
+      $('summary-title').textContent = run.mode === 'ura' ? '裏ステージ全10面完全制覇！' : '全10ステージ完全制覇！';
+      $('summary-sub').textContent = `${run.mode === 'ura' ? '裏 ' : ''}STAGE 10 CLEAR (${run.stageScore}/${run.stageQuota}点) ／ 累計 ${run.totalScoreEarned || 0}点`;
     } else {
       $('summary-kicker').textContent = isNewRecord ? '🏆 自己ベスト更新！' : 'GAME OVER';
       $('summary-kicker').style.color = isNewRecord ? '#ffb800' : '#ff3355';
-      $('summary-title').textContent = `STAGE ${run.round}/${run.maxStages || 10} で終了`;
+      $('summary-title').textContent = `${run.mode === 'ura' ? '🌑 裏 ' : ''}STAGE ${run.round}/${run.maxStages || 10} で終了`;
       $('summary-sub').textContent = `スコア ${run.stageScore || 0}/${run.stageQuota || 100}点（目標 ${state.roundConfig.target.toFixed(
         2
       )}秒 → ${Engine.formatTime(lastAttempt.effectiveTime)}秒）`;
@@ -3702,7 +4269,9 @@
       $('summary-tendency-text').textContent = '📊 失敗傾向・タイミング統計を見る';
     }
 
-    const nextGoals = Data.UNLOCK_MILESTONES.filter((m) => !meta.unlockedMilestones.includes(m.id)).slice(0, 1);
+    const nextGoals = Engine.getVisibleMilestones(meta)
+      .filter((m) => !meta.unlockedMilestones.includes(m.id))
+      .slice(0, 1);
     const goalsEl = $('summary-next-goals');
     if (nextGoals.length > 0) {
       const g = nextGoals[0];
@@ -3825,6 +4394,33 @@
     bindHudTooltips();
     $('btn-start-run').addEventListener('click', startNewRun);
 
+    $('btn-mode-normal').addEventListener('click', () => {
+      Audio.playCoin();
+      Engine.setSelectedMode(state.meta, 'normal');
+      saveMeta();
+      renderTitleScreen();
+    });
+    $('btn-mode-ura').addEventListener('click', () => {
+      if (!Engine.isUraUnlocked(state.meta)) return;
+      Audio.playCoin();
+      Engine.setSelectedMode(state.meta, 'ura');
+      saveMeta();
+      renderTitleScreen();
+    });
+    $('btn-unlock-gem-slot').addEventListener('click', () => {
+      const res = Engine.unlockGemSlot(state.meta);
+      if (!res.ok) {
+        Audio.playUiClick();
+        showToast(res.message || 'スロットを開けられません');
+        return;
+      }
+      Audio.playModuleUnlock();
+      saveMeta();
+      showToast(`💎 ジェムスロット ${res.slots}枠目を開孔！（-${res.costPaid}PT）`);
+      renderBoxScreen();
+    });
+    $('btn-shateki-forced-next').addEventListener('click', handleForcedShatekiNext);
+
     $('btn-open-shateki').addEventListener('click', () => {
       Audio.playUiClick();
       openShateki('meta');
@@ -3880,9 +4476,11 @@
     $('shateki-last-prize').addEventListener('click', () => {
       const last = state.lastShatekiPrize;
       if (!last) return;
-      if (last.kind === 'charm' || last.kind === 'instant_charm') {
+      if (last.kind === 'demerit') {
+        showToast(`${last.curse.icon} ${last.curse.name}：${last.curse.desc(last.newLv)}`);
+      } else if (last.kind === 'charm' || last.kind === 'instant_charm') {
         openCharmCloseup(last.charm, { showBoxActions: false });
-      } else {
+      } else if (last.part) {
         openCardCloseup(last.part, { lv: last.newLv || 1, displayLv: last.newLv || 1, showDeckAction: false });
       }
     });
@@ -4104,6 +4702,7 @@
     });
     $('btn-guide').addEventListener('click', () => {
       Audio.playUiClick();
+      renderGuideModal();
       $('guide-modal').classList.add('is-open');
     });
     $('btn-close-guide').addEventListener('click', () => $('guide-modal').classList.remove('is-open'));
@@ -4184,16 +4783,24 @@
     FX.init($('fx-canvas'));
     Shateki.init($('shateki-canvas'), {
       getMeta: () => state.meta,
-      getShotCostInfo: (count) =>
-        state.shatekiMode === 'run' && state.run
+      getShotCostInfo: (count) => {
+        if (state.shatekiMode === 'ura_forced' && state.run) {
+          const left = Math.max(0, state.run.forcedShatekiBallsLeft || 0);
+          return { count: 1, unlocked: true, canAfford: left > 0, ballsLeft: left, ptCost: 0, scoreCost: 0 };
+        }
+        return state.shatekiMode === 'run' && state.run
           ? Engine.getRunShatekiShotCost(state.run, state.meta, count)
-          : Engine.getShotAutoPayCost(state.meta, count),
+          : Engine.getShotAutoPayCost(state.meta, count);
+      },
       onFireShot: handleShatekiFireShot,
       onHitCard: handleShatekiHitCard,
       onHitCharm: handleShatekiHitCharm,
+      onHitDemerit: handleShatekiHitDemerit,
+      onForcedBallsSettled: handleForcedBallsSettled,
       onMiss: () => {},
     });
     buildDialTicks();
+    buildRouletteSvg();
     renderTopHud();
     renderTitleScreen();
     updateMuteButton();

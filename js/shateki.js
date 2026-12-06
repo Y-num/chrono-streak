@@ -64,10 +64,10 @@
     }
 
     setMode(mode) {
-      const next = mode === 'run' ? 'run' : 'meta';
-      if (this.mode !== next) {
+      const next = mode === 'ura_forced' ? 'ura_forced' : mode === 'run' ? 'run' : 'meta';
+      if (this.mode !== next || next === 'ura_forced') {
         this.mode = next;
-        this.rows = []; // Generate fresh shelves when switching between permanent & mid-run booths!
+        this.rows = []; // Generate fresh shelves when switching booths or entering forced Ura shateki!
       }
     }
 
@@ -193,7 +193,10 @@
     }
 
     refreshShelves(meta) {
-      const lineup = Engine.generateShelfLineup(meta);
+      const lineup =
+        this.mode === 'ura_forced'
+          ? Engine.generateUraForcedShelfLineup(meta)
+          : Engine.generateShelfLineup(meta);
       this.rows = lineup.map((items, rowIdx) => ({
         rowIdx,
         dir: rowIdx === 1 ? 1 : -1,
@@ -211,6 +214,7 @@
             row: rowIdx,
             kind: item.kind || 'card',
             part: item.part || null,
+            curse: item.curse || null,
             charmTemplate: item.charmTemplate || null,
             rarity: item.rarity || (item.part ? item.part.rarity : 'R'),
             alive: true,
@@ -448,7 +452,10 @@
 
     _pickReplacementItem(rowIdx) {
       const meta = this.callbacks.getMeta ? this.callbacks.getMeta() : null;
-      const lineup = Engine.generateShelfLineup(meta);
+      const lineup =
+        this.mode === 'ura_forced'
+          ? Engine.generateUraForcedShelfLineup(meta)
+          : Engine.generateShelfLineup(meta);
       const rowItems = lineup[rowIdx] || lineup[2];
       const chosen = rowItems[Math.floor(Math.random() * rowItems.length)];
       this._preloadItemSprite(chosen);
@@ -535,7 +542,8 @@
 
     _handleTargetHit(hit, ball) {
       const { row, item, rect } = hit;
-      const rar = Data.RARITY[item.rarity || 'R'];
+      const isDemerit = item.kind === 'demerit' && Boolean(item.curse);
+      const rar = isDemerit ? { label: '呪い', color: '#f43f5e' } : Data.RARITY[item.rarity || 'R'];
 
       item.alive = false;
       item.respawnTimer = 2.1;
@@ -547,6 +555,7 @@
         h: row.cardH,
         kind: item.kind,
         part: item.part,
+        curse: item.curse,
         charmTemplate: item.charmTemplate,
         rarity: item.rarity,
         vx: ball.vx * 0.22 + row.dir * 35,
@@ -556,10 +565,26 @@
         alpha: 1,
       });
 
-      this._spawnSparks(ball.x, ball.y, rar.color, item.rarity === 'UR' || item.kind === 'charm' ? 32 : 22);
+      this._spawnSparks(ball.x, ball.y, rar.color, isDemerit || item.rarity === 'UR' || item.kind === 'charm' ? 30 : 22);
       this.rings.push({ x: ball.x, y: ball.y, r: 8, maxR: 56, color: rar.color, life: 0.32, maxLife: 0.32 });
 
-      if (item.kind === 'charm' && item.charmTemplate) {
+      if (isDemerit) {
+        this.popups.push({
+          x: clamp(ball.x, 82, this.width - 82),
+          y: Math.max(66, ball.y - 12),
+          text: `💀 呪い: ${item.curse.name}`,
+          sub: item.curse.shortDesc,
+          color: '#fb7185',
+          life: 1.4,
+          maxLife: 1.4,
+        });
+        this.shakeTime = 0.3;
+        this.shakeMag = 7;
+        Audio.playLifeLost();
+        if (this.callbacks.onHitDemerit) {
+          this.callbacks.onHitDemerit(item.curse, row.rowIdx);
+        }
+      } else if (item.kind === 'charm' && item.charmTemplate) {
         this.popups.push({
           x: clamp(ball.x, 82, this.width - 82),
           y: Math.max(66, ball.y - 12),
@@ -580,7 +605,7 @@
           x: clamp(ball.x, 76, this.width - 76),
           y: Math.max(66, ball.y - 12),
           text: `GET! ${item.part.name}`,
-          sub: this.mode === 'run' ? `[${rar.label}] ⚡ラン限定・即装備!` : `[${rar.label}] カードBOX+1`,
+          sub: this.mode === 'run' || this.mode === 'ura_forced' ? `[${rar.label}] ⚡ラン限定・即装備!` : `[${rar.label}] カードBOX+1`,
           color: rar.color,
           life: 1.2,
           maxLife: 1.2,
@@ -633,6 +658,7 @@
               const rep = this._pickReplacementItem(row.rowIdx);
               item.kind = rep.kind || 'card';
               item.part = rep.part || null;
+              item.curse = rep.curse || null;
               item.charmTemplate = rep.charmTemplate || null;
               item.rarity = rep.rarity || (rep.part ? rep.part.rarity : 'R');
               item.alive = true;
@@ -712,6 +738,9 @@
 
         if (done) {
           this.balls.splice(i, 1);
+          if (this.balls.length === 0 && this.mode === 'ura_forced' && this.callbacks.onForcedBallsSettled) {
+            this.callbacks.onForcedBallsSettled();
+          }
         }
       }
 
@@ -811,11 +840,48 @@
     }
 
     _drawTargetItem(ctx, x, y, w, h, item, scale = 1) {
-      const rar = Data.RARITY[item.rarity || 'R'];
+      const isDemerit = item.kind === 'demerit' && Boolean(item.curse);
+      const rar = isDemerit ? { label: '呪い', color: '#f43f5e' } : Data.RARITY[item.rarity || 'R'];
       ctx.save();
       ctx.translate(x + w * 0.5, y + h);
       ctx.scale(scale, scale);
       ctx.translate(-(w * 0.5), -h);
+
+      if (isDemerit) {
+        // Menacing dark-crimson cursed demerit target (clearly distinguishable so player can dodge it!)
+        ctx.fillStyle = '#3b0712';
+        ctx.fillRect(Math.round(w * 0.14), h - 2, Math.round(w * 0.72), 7);
+        ctx.fillStyle = '#e11d48';
+        ctx.fillRect(Math.round(w * 0.18), h - 3, Math.round(w * 0.64), 4);
+
+        ctx.fillStyle = '#1f0610';
+        ctx.fillRect(2, 2, w - 4, h - 5);
+        const pulse = 0.22 + 0.12 * Math.sin(this.time * 6 + x * 0.05);
+        ctx.fillStyle = `rgba(244, 63, 94, ${pulse.toFixed(2)})`;
+        ctx.fillRect(4, 4, w - 8, h - 9);
+
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(2, 2, w - 4, h - 5);
+
+        ctx.fillStyle = '#e11d48';
+        ctx.fillRect(2, 2, w - 4, 12);
+        ctx.fillStyle = '#fff1f2';
+        ctx.font = 'bold 8px DotGothic16, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('💀 デメリット', w * 0.5, 8.5, w - 6);
+
+        ctx.fillStyle = '#fecdd3';
+        ctx.font = `${Math.max(18, Math.round(h * 0.34))}px sans-serif`;
+        ctx.fillText(item.curse.icon || '💀', w * 0.5, h * 0.49);
+
+        ctx.fillStyle = '#fda4af';
+        ctx.font = 'bold 8px DotGothic16, monospace';
+        ctx.fillText(item.curse.name, w * 0.5, h - 11, w - 8);
+        ctx.restore();
+        return;
+      }
 
       if (item.kind === 'charm' && item.charmTemplate) {
         // Hanging rare collectible charm target on velvet jewel stand!
@@ -1012,6 +1078,7 @@
 
       const costInfo = this._getCurrentCostInfo();
       const isRunMode = this.mode === 'run';
+      const isForcedMode = this.mode === 'ura_forced';
 
       if (aiming) {
         const isHighLob = pwr >= 0.8;
@@ -1101,7 +1168,9 @@
           ctx.font = 'bold 9.5px DotGothic16, monospace';
           ctx.textAlign = 'left';
           ctx.textBaseline = 'bottom';
-          const costTag = isRunMode
+          const costTag = isForcedMode
+            ? `残${costInfo.ballsLeft || 0}玉`
+            : isRunMode
             ? `-${costInfo.scoreCost}点`
             : costInfo.ptCost === 0
             ? '無料'
@@ -1140,7 +1209,11 @@
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         let cueText;
-        if (isRunMode) {
+        if (isForcedMode) {
+          cueText = costInfo.canAfford
+            ? `🌑 引っ張って発射（強制射的・残${costInfo.ballsLeft || 0}玉／呪いに注意！）`
+            : '✅ 全弾発射完了！下の「▶ 次ステージへ」を押そう';
+        } else if (isRunMode) {
           if (!costInfo.canAfford) {
             cueText = `削れる点数不足（×${this.shotCount}には ${costInfo.scoreCost}点 必要）`;
           } else if (warnBelow) {

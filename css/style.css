@@ -5694,3 +5694,453 @@ button {
     height: clamp(182px, 31dvh, 246px) !important;
   }
 }
+
+
+/* ==================== URA MODE, GEMS, GRAND COMPLICATIONS & ROULETTE ==================== */
+.title-mode-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  width: 100%;
+  max-width: 310px;
+}
+
+.mode-switch-btn {
+  padding: 7px 10px;
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+  background: #14192a;
+  border: 2px solid #334155;
+  cursor: pointer;
+  transition: transform 0.1s, border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.mode-switch-btn.is-active {
+  background: linear-gradient(180deg, #1d3557, #111f38);
+  border-color: var(--cyan);
+  color: #e0f2fe;
+  box-shadow: 0 0 10px rgba(0, 229, 255, 0.25);
+}
+
+.mode-switch-btn--ura.is-active {
+  background: linear-gradient(180deg, #4c0519, #240717);
+  border-color: #f43f5e;
+  color: #fecdd3;
+  box-shadow: 0 0 14px rgba(244, 63, 94, 0.45);
+}
+
+.title-screen.is-ura-mode .title-main {
+  color: #fda4af;
+  text-shadow: 0 3px 0 #3b0712, 0 0 18px rgba(244, 63, 94, 0.55);
+}
+
+.title-screen.is-ura-mode .title-start-cta {
+  background: linear-gradient(180deg, #be123c, #881337);
+  border-color: #fda4af;
+  color: #fff1f2;
+}
+
+.screen.is-ura-run .chrono-panel {
+  border-color: rgba(244, 63, 94, 0.55);
+  box-shadow: inset 0 0 28px rgba(136, 19, 55, 0.28);
+}
+
+.screen.is-ura-run .round-chip {
+  background: #3b0712;
+  border-color: #f43f5e;
+  color: #fecdd3;
+}
+
+.stage-clear-bar.is-single {
+  grid-template-columns: 1fr !important;
+}
+
+/* Perpetual Calendar Seasonal & Moon-Phase Dial Backdrops */
+.dial-season-bg {
+  position: absolute;
+  left: 49.8%;
+  top: 58.8%;
+  width: 54%;
+  height: 54%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease, background 0.45s ease;
+}
+
+.dial-season-bg.is-active {
+  opacity: 1;
+}
+
+.dial-season-bg.season-spring {
+  background:
+    radial-gradient(circle at 28% 30%, rgba(251, 207, 232, 0.38) 0 8%, transparent 10%),
+    radial-gradient(circle at 72% 28%, rgba(249, 168, 212, 0.32) 0 6%, transparent 8%),
+    radial-gradient(circle at 65% 74%, rgba(251, 207, 232, 0.28) 0 7%, transparent 9%),
+    radial-gradient(circle, rgba(244, 114, 182, 0.26) 0%, rgba(190, 24, 93, 0.08) 70%, transparent 100%);
+}
+
+.dial-season-bg.season-summer {
+  background:
+    radial-gradient(circle at 74% 26%, rgba(253, 224, 71, 0.42) 0 11%, transparent 15%),
+    radial-gradient(circle, rgba(56, 189, 248, 0.3) 0%, rgba(14, 116, 144, 0.14) 70%, transparent 100%);
+}
+
+.dial-season-bg.season-autumn {
+  background:
+    radial-gradient(circle at 26% 32%, rgba(251, 146, 60, 0.36) 0 9%, transparent 11%),
+    radial-gradient(circle at 72% 68%, rgba(239, 68, 68, 0.3) 0 8%, transparent 10%),
+    radial-gradient(circle, rgba(245, 158, 11, 0.28) 0%, rgba(124, 45, 18, 0.14) 70%, transparent 100%);
+}
+
+.dial-season-bg.season-winter {
+  background:
+    radial-gradient(circle at 30% 28%, rgba(224, 242, 254, 0.5) 0 4%, transparent 6%),
+    radial-gradient(circle at 70% 34%, rgba(224, 242, 254, 0.45) 0 3%, transparent 5%),
+    radial-gradient(circle at 38% 72%, rgba(224, 242, 254, 0.42) 0 4%, transparent 6%),
+    radial-gradient(circle, rgba(147, 197, 253, 0.28) 0%, rgba(30, 58, 138, 0.18) 72%, transparent 100%);
+}
+
+.dial-season-bg.season-moon {
+  background:
+    radial-gradient(circle at 50% 24%, rgba(254, 240, 138, 0.88) 0 12%, rgba(250, 204, 21, 0.28) 16%, transparent 25%),
+    radial-gradient(circle at 24% 38%, rgba(255, 255, 255, 0.78) 0 2%, transparent 3.5%),
+    radial-gradient(circle at 76% 40%, rgba(255, 255, 255, 0.72) 0 1.8%, transparent 3.2%),
+    radial-gradient(circle at 30% 72%, rgba(253, 224, 71, 0.6) 0 1.8%, transparent 3.2%),
+    radial-gradient(circle at 72% 70%, rgba(255, 255, 255, 0.65) 0 1.6%, transparent 3%),
+    radial-gradient(circle, rgba(30, 27, 75, 0.78) 0%, rgba(15, 23, 42, 0.52) 72%, transparent 100%);
+}
+
+.dial-calendar-win {
+  position: absolute;
+  left: 49.8%;
+  top: 41.2%;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  background: rgba(9, 13, 24, 0.86);
+  border: 1px solid rgba(253, 224, 71, 0.6);
+  color: #fef08a;
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow: 0 1px 0 #05070d;
+}
+
+/* Tourbillon Mechanical Cage (6 o'clock) */
+.dial-tourbillon-cage {
+  position: absolute;
+  left: 49.8%;
+  top: 74.5%;
+  transform: translate(-50%, -50%);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid rgba(244, 114, 182, 0.75);
+  background: rgba(15, 18, 32, 0.88);
+  box-shadow: 0 0 8px rgba(244, 114, 182, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.tourbillon-wheel {
+  font-size: 13px;
+  color: #fbbf24;
+  line-height: 1;
+  display: inline-block;
+  animation: tourbillonSpin 2.4s linear infinite;
+}
+
+.dial-frame.is-running .tourbillon-wheel {
+  animation-duration: 0.9s;
+}
+
+@keyframes tourbillonSpin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* Anti-Gravity Stone Roulette Overlay */
+.dial-roulette-layer {
+  position: absolute;
+  left: 49.8%;
+  top: 58.8%;
+  width: 56%;
+  height: 56%;
+  transform: translate(-50%, -50%);
+  z-index: 5;
+  pointer-events: none;
+}
+
+.dial-roulette-wheel {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.65);
+  will-change: transform;
+}
+
+.dial-roulette-pointer {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  font-size: 13px;
+  color: #ffb800;
+  text-shadow: 0 2px 0 #05070d, 0 0 8px rgba(255, 184, 0, 0.8);
+  line-height: 1;
+}
+
+/* Play Screen Gem Bar */
+.play-gem-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  flex-wrap: wrap;
+}
+
+.play-gem-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  font-family: var(--font);
+  font-size: 10.5px;
+  font-weight: 700;
+  background: linear-gradient(180deg, #25173d, #150e26);
+  border: 2px solid #c084fc;
+  color: #f3e8ff;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #05070d, 0 0 8px rgba(192, 132, 252, 0.3);
+  transition: transform 0.1s, opacity 0.15s;
+}
+
+.play-gem-btn:active {
+  transform: translateY(1px);
+}
+
+.play-gem-btn.is-used {
+  opacity: 0.36;
+  border-color: #475569;
+  background: #111522;
+  color: #64748b;
+  box-shadow: none;
+  cursor: not-allowed;
+  text-decoration: line-through;
+}
+
+.play-gem-btn.is-blocked {
+  opacity: 0.48;
+  border-color: #f43f5e;
+  color: #fda4af;
+}
+
+/* Demerit Curse Chip inside Build Dock */
+.part-chip.is-demerit {
+  background: linear-gradient(180deg, #3b0712, #1e060d) !important;
+  border-color: #f43f5e !important;
+  color: #fecdd3 !important;
+}
+
+/* Ura Box Tab: Gems & Grand Complications */
+.box-mode-btn--ura {
+  border-color: rgba(192, 132, 252, 0.55);
+  color: #e9d5ff;
+}
+
+.box-mode-btn--ura.is-active {
+  background: linear-gradient(180deg, #4c1d95, #2e1065);
+  border-color: #c084fc;
+  color: #faf5ff;
+}
+
+.ura-gem-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  flex-shrink: 0;
+}
+
+.gem-drill-btn {
+  background: linear-gradient(180deg, #581c87, #3b0764) !important;
+  border-color: #c084fc !important;
+  color: #f3e8ff !important;
+}
+
+.equipped-gems-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.gem-slot-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 46px;
+  padding: 5px 4px;
+  background: #101524;
+  border: 2px dashed #334155;
+  color: #64748b;
+  font-size: 10px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.gem-slot-box.is-open {
+  border-style: solid;
+  border-color: rgba(192, 132, 252, 0.5);
+  color: #cbd5e1;
+}
+
+.gem-slot-box.is-filled {
+  border-style: solid;
+  border-color: #c084fc;
+  background: linear-gradient(180deg, #271543, #150b26);
+  color: #faf5ff;
+}
+
+.gem-slot-box.is-locked {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.gem-stock-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}
+
+.gem-stock-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 3px;
+  background: #121829;
+  border: 2px solid #2b3652;
+  color: #e2e8f0;
+  font-size: 9.5px;
+  cursor: pointer;
+  text-align: center;
+}
+
+.gem-stock-card.is-owned {
+  border-color: #a855f7;
+  background: #1c1330;
+}
+
+.gem-stock-card.is-empty {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.complications-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px;
+}
+
+.comp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  background: #101626;
+  border: 2px solid #26314a;
+}
+
+.comp-row.is-unlocked {
+  border-color: rgba(251, 191, 36, 0.55);
+  background: linear-gradient(180deg, #1b1c2d, #111421);
+}
+
+.comp-row-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.comp-row-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #fef08a;
+}
+
+.comp-row-desc {
+  font-size: 9.5px;
+  color: #cbd5e1;
+  line-height: 1.35;
+}
+
+.comp-toggle-btn {
+  flex-shrink: 0;
+  padding: 5px 10px;
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 700;
+  border: 2px solid #475569;
+  background: #1e293b;
+  color: #94a3b8;
+  cursor: pointer;
+}
+
+.comp-toggle-btn.is-on {
+  border-color: #00e68a;
+  background: #064e3b;
+  color: #a7f3d0;
+}
+
+/* Ura Forced Shateki Bar */
+.shateki-forced-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 6px;
+  background: linear-gradient(90deg, #3b0712, #1e0b24);
+  border: 2px solid #f43f5e;
+}
+
+.shateki-forced-status {
+  font-size: 11px;
+  font-weight: 700;
+  color: #fecdd3;
+}
+
+.shateki-forced-next {
+  padding: 6px 14px !important;
+  font-size: 12px !important;
+}
+
+@media (max-width: 640px) {
+  .gem-stock-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .play-gem-btn {
+    font-size: 9.5px;
+    padding: 2px 6px;
+  }
+  .dial-calendar-win {
+    font-size: 7.5px;
+  }
+}
