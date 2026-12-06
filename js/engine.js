@@ -2324,7 +2324,10 @@
     const synMag = syn.has('precision') ? 0.015 : 0;
     const charmMag = getEffectiveCharmBonus(run).magnetSec || 0;
     const shakyPenalty = getDemeritLevel(run, 'cur_shaky_dial') * 0.025;
-    return Math.max(0, round3(partMag + synMag + charmMag - shakyPenalty));
+    const rawMag = Math.max(0, partMag + synMag + charmMag - shakyPenalty);
+    // Smooth diminishing-returns soft-cap above 0.05s (prevents Gold 5x + Caps auto-snapping from 0.25s away)
+    const cappedMag = rawMag <= 0.05 ? rawMag : Math.min(0.09, 0.05 + (rawMag - 0.05) * 0.4);
+    return round3(cappedMag);
   }
 
   function getPeekConfig(run) {
@@ -2355,7 +2358,7 @@
     const brakePow = getPartEffectivePower(run, 'ast_shrink_brake');
     const brakeFactor = Math.min(0.8, brakePow * 0.28);
     const effStep = Math.max(0, round - 1) * (1 - brakeFactor);
-    const raw = 0.48 * Math.pow(0.905, effStep);
+    const raw = 0.48 * Math.pow(0.845, effStep);
     return Math.max(0.03, round2(raw));
   }
 
@@ -2401,9 +2404,14 @@
       const goldInstSafe = isNakedActive(run) ? 0 : ((run && run.goldToggleInstruments) || 0) * 0.035;
       const heavyCurse = getDemeritLevel(run, 'cur_heavy_hand') * 0.035;
 
+      // Diminishing returns above +0.13s positive flat OK bonus so stacked starters/caps remain tense in late stages
+      const capPositive = (x) => (x <= 0.13 ? x : 0.13 + (x - 0.13) * 0.35);
+      const earlyNet = flat + earlyExtra + charmSafe + goldInstSafe;
+      const lateNet = flat + lateExtra + charmSafe + goldInstSafe;
+
       return {
-        early: Math.max(0.02, round2(b + flat + earlyExtra + charmSafe + goldInstSafe - heavyCurse)),
-        late: Math.max(0.02, round2(b + flat + lateExtra + charmSafe + goldInstSafe - heavyCurse)),
+        early: Math.max(0.02, round2(b + capPositive(earlyNet) - heavyCurse)),
+        late: Math.max(0.02, round2(b + capPositive(lateNet) - heavyCurse)),
       };
     };
 
@@ -2451,8 +2459,10 @@
       trial = Data.TRIALS[tierIdx % Data.TRIALS.length];
       const g = trial.gimmick;
       if (g.type === 'speed') baseSpeed = g.value;
-      else if (g.type === 'countdown') countdown = true;
-      else if (g.type === 'ramp') {
+      else if (g.type === 'countdown') {
+        countdown = true;
+        if (round >= 10) baseSpeed = 1.14;
+      } else if (g.type === 'ramp') {
         speedMode = 'ramp';
         speedStart = g.start;
         speedEnd = g.end;
@@ -2462,6 +2472,10 @@
         speedMode = 'wave';
         waveAmp = g.amp;
       }
+    } else if (round >= 6) {
+      // Progressive late-stage tempo ramp (S6: 1.06x -> S7: 1.11x -> S8: 1.16x -> S9: 1.22x)
+      const lateSpeedTable = { 6: 1.06, 7: 1.11, 8: 1.16, 9: 1.22 };
+      baseSpeed = lateSpeedTable[round] || 1.22;
     }
 
     return {
@@ -2770,8 +2784,8 @@
     if (inWindow) {
       if (paradigmSaved) grade = 'SAFE';
       else if (absDelta <= 0.005 || zeroMiracle) grade = 'JUST';
-      else if (absDelta <= 0.045) grade = 'PERFECT';
-      else if (absDelta <= 0.11) grade = 'GREAT';
+      else if (absDelta <= 0.038) grade = 'PERFECT';
+      else if (absDelta <= 0.095) grade = 'GREAT';
       else grade = 'SAFE';
     }
 
@@ -2848,7 +2862,12 @@
         subtotal += 14;
         triggeredParts.push('mod_half_flash');
       }
-      if (hasPart(run, 'mod_speedometer') && (Math.abs(speedAtStop - 1.0) > 0.03 || roundConfig.isTrial)) {
+      const isSpeedChallenge =
+        Math.abs((roundConfig.baseSpeed || 1.0) - 1.0) > 0.01 ||
+        (roundConfig.speedMode && roundConfig.speedMode !== 'constant') ||
+        Boolean(roundConfig.isTrial) ||
+        Boolean(run && run.mode === 'ura' && run.uraGimmick && run.uraGimmick.id === 'crazy_time');
+      if (hasPart(run, 'mod_speedometer') && isSpeedChallenge) {
         subtotal += 40;
         bonusBallsEarned += 1;
         triggeredParts.push('mod_speedometer');
@@ -3066,9 +3085,9 @@
         }
       }
 
-      // 12) 🟡UR クロノスの出納帳 (GREAT以上±0.11sで桁和×6 + ±0.05sで+55, セーフ±0.11s超で-15のみ)
+      // 12) 🟡UR クロノスの出納帳 (GREAT以上±0.095sで桁和×6 + ±0.05sで+55, セーフ±0.095s超で-15のみ)
       if (hasPart(run, 'eco_chronos_ledger')) {
-        if (absDelta <= 0.11) {
+        if (absDelta <= 0.095) {
           const sumBonus = digits.digitSum * 6 + (absDelta <= 0.05 ? 55 : 0);
           subtotal += sumBonus;
           breakdown.push({ label: '出納帳', value: `+${sumBonus}`, type: 'relic' });

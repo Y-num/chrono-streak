@@ -262,7 +262,7 @@ test('Guard, Gold (5x), and Gold Guard sleeves start at 0 unlocked and work with
   assert.equal(Engine.getRunUsedSlots(run), 3);
   assert.equal(Engine.getPartEffectivePower(run, 'eco_even_pt'), 5, 'Gold Sleeve grants 5x power');
   assert.equal(Engine.getPartEffectivePower(run, 'ast_wide_bezel'), 5);
-  assert.equal(Engine.getEffectiveWindows(1, run).early, 0.67);
+  assert.equal(Engine.getEffectiveWindows(1, run).early, 0.63);
   // Leveling up already-owned card costs 0 extra slots!
   assert.equal(Engine.canFitCardInRun(run, 'ast_magnet'), true);
   assert.equal(Engine.applyStageChoice(run, 'ast_magnet').ok, true);
@@ -1255,4 +1255,35 @@ test('v38: 12 conditional base-score cards (+ and -), rare Crazy Time with live 
   const dialDropIdx = html.indexOf('id="dial-drop-shell"');
   assert.ok(dialSlotIdx > 0 && buffWrapIdx > dialSlotIdx && buffWrapIdx < dialDropIdx, 'Buff drawer sits inside .dial-stage-slot beside watch');
   assert.equal(shatekiJs.includes('minSpd: 96, maxSpd: 186'), true, 'Shateki top shelf speed boosted significantly');
+});
+
+test('v40: ~50% collected-card balance tuning (0.845 OK shrink, S6-10 tempo ramp, magnet/window soft-caps, speedometer self-proc fix)', () => {
+  const run = Engine.createNewRun();
+  assert.equal(Engine.getBaseWindowForRound(1, run), 0.48, 'S1 base OK window stays friendly ±0.48s');
+  assert.equal(Engine.getBaseWindowForRound(10, run), 0.11, 'S10 base OK window tightens to ±0.11s');
+
+  // Late-stage progressive tempo ramp (S6..S9) & S10 countdown 1.14x
+  assert.equal(Engine.generateRoundConfig(4, run, () => 0.5).baseSpeed, 1.0);
+  assert.equal(Engine.generateRoundConfig(6, run, () => 0.5).baseSpeed, 1.06);
+  assert.equal(Engine.generateRoundConfig(9, run, () => 0.5).baseSpeed, 1.22);
+  const rc10 = Engine.generateRoundConfig(10, run, () => 0.5);
+  assert.equal(rc10.countdown, true);
+  assert.equal(rc10.baseSpeed, 1.14);
+
+  // Magnet soft-cap prevents extreme Gold+Cap auto-snapping beyond 0.09s
+  const runMag = Engine.createNewRun();
+  runMag.parts.ast_magnet = 5;
+  runMag.goldParts.ast_magnet = 1; // power = 9 -> raw > 0.22s
+  const mag = Engine.getMagnetAssist(runMag, 0.08);
+  assert.ok(mag > 0.05 && mag <= 0.09, `Magnet soft-capped cleanly to <=0.09s (got ${mag})`);
+
+  // mod_speedometer no longer self-triggers +40 on constant 1.0x Stage 1, but DOES trigger on S6+ speed ramp
+  const runSpd = Engine.createNewRun();
+  runSpd.parts.mod_speedometer = 1;
+  const rc1 = { round: 1, target: 3.0, baseSpeed: 1.0, speedMode: 'constant', isTrial: false };
+  const rc6 = { round: 6, target: 3.0, baseSpeed: 1.06, speedMode: 'constant', isTrial: false };
+  const res1 = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc1, run: runSpd, speedAtStop: 0.9, rng: () => 0.5 });
+  const res6 = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc6, run: runSpd, speedAtStop: 0.95, rng: () => 0.5 });
+  assert.equal(res1.triggeredParts.includes('mod_speedometer'), false, 'mod_speedometer does not self-trigger on constant S1');
+  assert.equal(res6.triggeredParts.includes('mod_speedometer'), true, 'mod_speedometer triggers on S6+ accelerated stage');
 });
