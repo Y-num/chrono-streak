@@ -463,12 +463,16 @@
 
     _pickReplacementItem(rowIdx) {
       const meta = this.callbacks.getMeta ? this.callbacks.getMeta() : null;
-      const lineup =
-        this.mode === 'ura_forced'
-          ? Engine.generateUraForcedShelfLineup(meta)
-          : Engine.generateShelfLineup(meta, Math.random, { includeCharms: this.mode !== 'run' });
-      const rowItems = lineup[rowIdx] || lineup[2];
-      const chosen = rowItems[Math.floor(Math.random() * rowItems.length)];
+      if (this.mode === 'ura_forced') {
+        const lineup = Engine.generateUraForcedShelfLineup(meta);
+        const rowItems = lineup[rowIdx] || lineup[2];
+        const chosen = rowItems[Math.floor(Math.random() * rowItems.length)];
+        this._preloadItemSprite(chosen);
+        return chosen;
+      }
+      const chosen = Engine.rollShatekiReplacementItem(meta, rowIdx, Math.random, {
+        includeCharms: this.mode !== 'run',
+      });
       this._preloadItemSprite(chosen);
       return chosen;
     }
@@ -554,7 +558,12 @@
     _handleTargetHit(hit, ball) {
       const { row, item, rect } = hit;
       const isDemerit = item.kind === 'demerit' && Boolean(item.curse);
-      const rar = isDemerit ? { label: '呪い', color: '#f43f5e' } : Data.RARITY[item.rarity || 'R'];
+      const isDud = item.kind === 'dud';
+      const rar = isDemerit
+        ? { label: '呪い', color: '#f43f5e' }
+        : isDud
+        ? { label: 'ハズレ', color: '#94a3b8' }
+        : Data.RARITY[item.rarity || 'R'];
 
       item.alive = false;
       item.respawnTimer = 2.1;
@@ -576,10 +585,28 @@
         alpha: 1,
       });
 
-      this._spawnSparks(ball.x, ball.y, rar.color, isDemerit || item.rarity === 'UR' || item.kind === 'charm' ? 30 : 22);
-      this.rings.push({ x: ball.x, y: ball.y, r: 8, maxR: 56, color: rar.color, life: 0.32, maxLife: 0.32 });
+      this._spawnSparks(ball.x, ball.y, rar.color, isDud ? 10 : isDemerit || item.rarity === 'UR' || item.kind === 'charm' ? 30 : 22);
+      if (!isDud) {
+        this.rings.push({ x: ball.x, y: ball.y, r: 8, maxR: 56, color: rar.color, life: 0.32, maxLife: 0.32 });
+      }
 
-      if (isDemerit) {
+      if (isDud) {
+        this.popups.push({
+          x: clamp(ball.x, 76, this.width - 76),
+          y: Math.max(66, ball.y - 12),
+          text: '✕ ハズレ…',
+          sub: 'スカ！',
+          color: '#cbd5e1',
+          life: 0.95,
+          maxLife: 0.95,
+        });
+        this.shakeTime = 0.09;
+        this.shakeMag = 2.5;
+        Audio.playWoodClank();
+        if (this.callbacks.onHitDud) {
+          this.callbacks.onHitDud(row.rowIdx);
+        }
+      } else if (isDemerit) {
         this.popups.push({
           x: clamp(ball.x, 82, this.width - 82),
           y: Math.max(66, ball.y - 12),
@@ -599,7 +626,7 @@
         this.popups.push({
           x: clamp(ball.x, 82, this.width - 82),
           y: Math.max(66, ball.y - 12),
-          text: `💍 ${item.charmTemplate.name} GET!`,
+          text: `👑 ${item.charmTemplate.name} GET!`,
           sub: this.mode === 'run' ? `[${rar.label}] ⚡ラン限定・即装着!` : `[${rar.label}] ランダム性能ロール!`,
           color: rar.color,
           life: 1.3,
@@ -852,11 +879,64 @@
 
     _drawTargetItem(ctx, x, y, w, h, item, scale = 1) {
       const isDemerit = item.kind === 'demerit' && Boolean(item.curse);
-      const rar = isDemerit ? { label: '呪い', color: '#f43f5e' } : Data.RARITY[item.rarity || 'R'];
+      const isDud = item.kind === 'dud';
+      const rar = isDemerit
+        ? { label: '呪い', color: '#f43f5e' }
+        : isDud
+        ? { label: 'ハズレ', color: '#94a3b8' }
+        : Data.RARITY[item.rarity || 'R'];
       ctx.save();
       ctx.translate(x + w * 0.5, y + h);
       ctx.scale(scale, scale);
       ctx.translate(-(w * 0.5), -h);
+
+      if (isDud) {
+        // Weathered wooden junk/dud target (unmistakably muted so players can aim around it!)
+        ctx.fillStyle = '#261b15';
+        ctx.fillRect(Math.round(w * 0.16), h - 1, Math.round(w * 0.68), 6);
+        ctx.fillStyle = '#57463b';
+        ctx.fillRect(Math.round(w * 0.2), h - 2, Math.round(w * 0.6), 4);
+
+        ctx.fillStyle = '#141110';
+        ctx.fillRect(1, 2, w - 2, h - 4);
+        ctx.fillStyle = '#312925';
+        ctx.fillRect(3, 4, w - 6, h - 8);
+        ctx.strokeStyle = '#6b5e55';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(3, 4, w - 6, h - 8);
+
+        // Top muted badge
+        ctx.fillStyle = '#574d47';
+        ctx.fillRect(3, 4, w - 6, 11);
+        ctx.fillStyle = '#e7dfd8';
+        ctx.font = 'bold 8px DotGothic16, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('ハズレ', w * 0.5, 9.5, w - 6);
+
+        // Pixelated cracked cross mark in sunken wood box
+        const cx = Math.round(w * 0.5);
+        const cy = Math.round(h * 0.52);
+        const arm = Math.max(6, Math.round(Math.min(w, h) * 0.17));
+        ctx.strokeStyle = '#8b7e74';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(cx - arm, cy - arm);
+        ctx.lineTo(cx + arm, cy + arm);
+        ctx.moveTo(cx + arm, cy - arm);
+        ctx.lineTo(cx - arm, cy + arm);
+        ctx.stroke();
+
+        // Bottom scrap nameplate
+        ctx.fillStyle = 'rgba(18, 14, 12, 0.88)';
+        ctx.fillRect(4, h - 14, w - 8, 10);
+        ctx.fillStyle = '#a89f97';
+        ctx.font = '8px DotGothic16, monospace';
+        ctx.fillText('スカ…', w * 0.5, h - 8.5, w - 8);
+
+        ctx.restore();
+        return;
+      }
 
       if (isDemerit) {
         // Menacing dark-crimson cursed demerit target (clearly distinguishable so player can dodge it!)

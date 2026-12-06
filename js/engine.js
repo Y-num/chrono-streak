@@ -3538,58 +3538,144 @@
     };
   }
 
+  const SHATEKI_TIER_WEIGHTS = Object.freeze({ DUD: 3, R: 3, SR: 2, SSR: 1, UR: 1 });
+
+  function shuffleWithRng(list, rng) {
+    const arr = list.slice();
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+    return arr;
+  }
+
+  function makeShatekiTargetForTier({ tier, unlocked, rowIdx, slotIdx, rng, includeCharms, preferCharm = false }) {
+    if (tier === 'DUD') {
+      return {
+        uid: `dud_${rowIdx}_${slotIdx}_${Math.floor(rng() * 99999)}`,
+        row: rowIdx,
+        kind: 'dud',
+        rarity: 'DUD',
+        alive: true,
+      };
+    }
+
+    const exactCards = unlocked.filter((p) => p.rarity === tier);
+    const useCharm = includeCharms && (exactCards.length === 0 || preferCharm);
+
+    if (useCharm) {
+      const tpl = Data.CHARM_TEMPLATES[Math.floor(rng() * Data.CHARM_TEMPLATES.length)];
+      return {
+        uid: `ch_${rowIdx}_${slotIdx}_${Math.floor(rng() * 99999)}`,
+        row: rowIdx,
+        kind: 'charm',
+        charmTemplate: tpl,
+        rarity: tier,
+        alive: true,
+      };
+    }
+
+    let part;
+    if (exactCards.length > 0) {
+      part = exactCards[Math.floor(rng() * exactCards.length)];
+    } else {
+      const fallbackOrder =
+        tier === 'UR'
+          ? [['SSR'], ['SR'], ['R']]
+          : tier === 'SSR'
+          ? [['SR'], ['R']]
+          : [['R'], ['SR']];
+      part = pickFromRarityPreference(unlocked, fallbackOrder, rng);
+    }
+
+    return {
+      uid: `cd_${rowIdx}_${slotIdx}_${Math.floor(rng() * 99999)}`,
+      row: rowIdx,
+      kind: 'card',
+      part,
+      rarity: part.rarity,
+      alive: true,
+    };
+  }
+
   /**
-   * Generates 3 shooting shelves with wide open lanes on lower rows (3 items each)
-   * so Row 0 (top / 3rd shelf) is cleanly reachable both through gaps AND via high-power lob shots!
-   * Pass `{ includeCharms: false }` in mid-run Bonus Shateki so ONLY cards spawn!
+   * Generates 3 shooting shelves (4 + 3 + 3 = 10 targets total) strictly obeying:
+   *   ハズレ(DUD) 3 : R 3 : SR 2 : SSR 1 : UR 1
+   * - Row 0 (top / 3rd shelf, 4 slots): UR ×1, SSR ×1, SR ×1, DUD ×1
+   * - Row 1 (mid / 2nd shelf, 3 slots): SR ×1, R ×1, DUD ×1
+   * - Row 2 (bot / 1st shelf, 3 slots): R ×2, DUD ×1
+   * Pass `{ includeCharms: false }` in mid-run Bonus Shateki so ZERO crown caps spawn!
    */
   function generateShelfLineup(meta, rng = Math.random, options = {}) {
     const includeCharms = options.includeCharms !== false;
     const unlockedSet = new Set(meta && meta.unlockedParts ? meta.unlockedParts : getDefaultUnlockedPartIds());
     const unlocked = Data.PARTS.filter((p) => unlockedSet.has(p.id));
 
-    const makeCharmEntry = (rowIdx, i) => {
-      const tpl = Data.CHARM_TEMPLATES[Math.floor(rng() * Data.CHARM_TEMPLATES.length)];
-      let rarity;
-      const r = rng();
-      if (rowIdx === 0) rarity = r < 0.35 ? 'UR' : 'SSR';
-      else if (rowIdx === 1) rarity = r < 0.12 ? 'UR' : r < 0.45 ? 'SSR' : 'SR';
-      else rarity = r < 0.25 ? 'SR' : 'R';
-      return {
-        uid: `ch_${rowIdx}_${i}_${Math.floor(rng() * 99999)}`,
-        row: rowIdx,
-        kind: 'charm',
-        charmTemplate: tpl,
-        rarity,
-        alive: true,
-      };
-    };
+    const rowTierSpecs = [
+      shuffleWithRng(['UR', 'SSR', 'SR', 'DUD'], rng),
+      shuffleWithRng(['SR', 'R', 'DUD'], rng),
+      shuffleWithRng(['R', 'R', 'DUD'], rng),
+    ];
 
-    const makeRow = (rowIdx, count, preferredRarities, charmSlotIdx) => {
-      const items = [];
-      for (let i = 0; i < count; i++) {
-        if (includeCharms && i === charmSlotIdx) {
-          items.push(makeCharmEntry(rowIdx, i));
-        } else {
-          const part = pickFromRarityPreference(unlocked, preferredRarities, rng);
-          items.push({
-            uid: `cd_${rowIdx}_${i}_${Math.floor(rng() * 99999)}`,
-            row: rowIdx,
-            kind: 'card',
-            part,
-            rarity: part.rarity,
-            alive: true,
-          });
+    return rowTierSpecs.map((tiers, rowIdx) => {
+      // On Title Shateki, turn 1 non-dud slot on Row 0 (and optionally 1 on Row 1) into a Crown Cap of that EXACT same rarity!
+      let charmSlotIdx = -1;
+      if (includeCharms) {
+        const prizeIndices = tiers
+          .map((t, idx) => (t !== 'DUD' ? idx : -1))
+          .filter((idx) => idx !== -1);
+        if (rowIdx === 0 && prizeIndices.length > 0) {
+          // If 0 UR cards are unlocked, the UR slot naturally becomes a UR Crown Cap; otherwise pick 1 prize slot randomly
+          const urIdx = tiers.indexOf('UR');
+          const hasUrCard = unlocked.some((p) => p.rarity === 'UR');
+          charmSlotIdx = !hasUrCard && urIdx !== -1 ? urIdx : prizeIndices[Math.floor(rng() * prizeIndices.length)];
+        } else if (rowIdx === 1 && prizeIndices.length > 0 && rng() < 0.45) {
+          charmSlotIdx = prizeIndices[Math.floor(rng() * prizeIndices.length)];
         }
       }
-      return items;
-    };
 
-    return [
-      makeRow(0, 4, [['UR', 'SSR'], ['SR'], ['R']], includeCharms ? Math.floor(rng() * 4) : -1), // 3rd row (top): 4 high-rarity prizes!
-      makeRow(1, 3, [['SR', 'SSR'], ['R', 'UR']], includeCharms ? Math.floor(rng() * 3) : -1), // 2nd row (mid): 3 widely-spaced prizes!
-      makeRow(2, 3, [['R', 'SR'], ['SSR', 'UR']], includeCharms && rng() < 0.5 ? Math.floor(rng() * 3) : -1), // 1st row (bottom): 3 widely-spaced prizes!
-    ];
+      return tiers.map((tier, slotIdx) =>
+        makeShatekiTargetForTier({
+          tier,
+          unlocked,
+          rowIdx,
+          slotIdx,
+          rng,
+          includeCharms,
+          preferCharm: slotIdx === charmSlotIdx,
+        })
+      );
+    });
+  }
+
+  /**
+   * Rolls a single respawn target strictly obeying the 3:3:2:1:1 probability table:
+   *   ハズレ(DUD) 30% / R 30% / SR 20% / SSR 10% / UR 10%
+   */
+  function rollShatekiReplacementItem(meta, rowIdx = 0, rng = Math.random, options = {}) {
+    const includeCharms = options.includeCharms !== false;
+    const unlockedSet = new Set(meta && meta.unlockedParts ? meta.unlockedParts : getDefaultUnlockedPartIds());
+    const unlocked = Data.PARTS.filter((p) => unlockedSet.has(p.id));
+
+    const roll = rng() * 10;
+    let tier = 'UR';
+    if (roll < 3) tier = 'DUD';
+    else if (roll < 6) tier = 'R';
+    else if (roll < 8) tier = 'SR';
+    else if (roll < 9) tier = 'SSR';
+
+    const preferCharm = includeCharms && tier !== 'DUD' && rng() < 0.22;
+    return makeShatekiTargetForTier({
+      tier,
+      unlocked,
+      rowIdx,
+      slotIdx: 0,
+      rng,
+      includeCharms,
+      preferCharm,
+    });
   }
 
   /**
@@ -3772,7 +3858,9 @@
     redeemFreeBallTicket,
     consumeShootingBall,
     awardShatekiPrize,
+    SHATEKI_TIER_WEIGHTS,
     generateShelfLineup,
+    rollShatekiReplacementItem,
     generateUraForcedShelfLineup,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

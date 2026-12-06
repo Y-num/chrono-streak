@@ -485,6 +485,12 @@
 
     if (!last) {
       prizeBar.style.display = 'none';
+    } else if (last.kind === 'dud') {
+      prizeBar.style.display = 'flex';
+      prizeEl.innerHTML = `<span style="color:#a89f97;">✕</span> <strong style="color:#cbd5e1;">ハズレ…</strong> <span style="color:#a89f97;font-size:10px;">スカ！ 何も手に入らなかった</span>`;
+      equipBtn.disabled = true;
+      equipBtn.classList.add('is-done');
+      equipBtn.textContent = '✕ ハズレ';
     } else if (last.kind === 'demerit') {
       prizeBar.style.display = 'flex';
       const cu = last.curse;
@@ -755,6 +761,11 @@
     prepareRound(state.run.round + 1, false, { resetStage: true });
   }
 
+  function handleShatekiHitDud() {
+    state.lastShatekiPrize = { kind: 'dud' };
+    renderShatekiUi();
+  }
+
   function handleShatekiHitCharm(charmTemplate, rarity, rowIdx) {
     if (state.shatekiMode === 'run' && state.run) {
       // Mid-run Bonus Shateki is cards-only; guard against any stale charm target
@@ -776,7 +787,7 @@
 
   function handleShatekiQuickEquip() {
     const last = state.lastShatekiPrize;
-    if (!last || last.kind === 'demerit') return;
+    if (!last || last.kind === 'demerit' || last.kind === 'dud') return;
     if (last.kind === 'instant_card') {
       if (last.status === 'needs_swap') {
         openSwapModal(last.part.id, 'run_shateki');
@@ -4622,7 +4633,9 @@
     $('shateki-last-prize').addEventListener('click', () => {
       const last = state.lastShatekiPrize;
       if (!last) return;
-      if (last.kind === 'demerit') {
+      if (last.kind === 'dud') {
+        showToast('✕ ハズレ的… 別の的を狙おう！');
+      } else if (last.kind === 'demerit') {
         showToast(`${last.curse.icon} ${last.curse.name}：${last.curse.desc(last.newLv)}`);
       } else if (last.kind === 'charm' || last.kind === 'instant_charm') {
         openCharmCloseup(last.charm, { showBoxActions: false });
@@ -4949,6 +4962,7 @@
       onHitCard: handleShatekiHitCard,
       onHitCharm: handleShatekiHitCharm,
       onHitDemerit: handleShatekiHitDemerit,
+      onHitDud: handleShatekiHitDud,
       onForcedBallsSettled: handleForcedBallsSettled,
       onMiss: () => {},
     });

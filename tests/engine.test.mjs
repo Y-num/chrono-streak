@@ -897,15 +897,39 @@ test('Ura mode applies 4 weighted gimmicks, Naked full suppression, 8 Demerit cu
 test('v29 polish: mid-run Shateki excludes crown caps, slow speed shows 1s intro needle, buff summary aggregates cleanly, guide removed, delete-save added, left crown fixed', () => {
   const meta = Engine.createDefaultMeta();
 
-  // 1) Mid-run Shateki (includeCharms: false) NEVER spawns charms/crown caps!
+  // 1) Mid-run Shateki (includeCharms: false) NEVER spawns charms/crown caps AND obeys DUD:3, R:3, SR:2, SSR:1, UR:1!
+  const fullMeta = Engine.createDefaultMeta();
+  fullMeta.unlockedParts = Data.PARTS.map((p) => p.id);
   for (let trial = 0; trial < 20; trial++) {
-    const runShelves = Engine.generateShelfLineup(meta, Math.random, { includeCharms: false });
+    const runShelves = Engine.generateShelfLineup(fullMeta, Math.random, { includeCharms: false });
     const items = runShelves.flat();
     assert.equal(items.length, 10);
-    assert.equal(items.every((it) => it.kind === 'card'), true, 'Mid-run Shateki must contain cards only');
+    assert.equal(items.every((it) => it.kind !== 'charm'), true, 'Mid-run Shateki must never spawn crown caps');
+    const counts = { DUD: 0, R: 0, SR: 0, SSR: 0, UR: 0 };
+    for (const it of items) counts[it.kind === 'dud' ? 'DUD' : it.rarity] += 1;
+    assert.deepEqual(counts, { DUD: 3, R: 3, SR: 2, SSR: 1, UR: 1 }, 'Mid-run Shateki obeys exact 3:3:2:1:1 ratio');
   }
-  const metaShelves = Engine.generateShelfLineup(meta, () => 0.2);
-  assert.ok(metaShelves.flat().some((it) => it.kind === 'charm'), 'Title Shateki still spawns crown caps');
+  const metaShelves = Engine.generateShelfLineup(fullMeta, () => 0.2);
+  const metaFlat = metaShelves.flat();
+  assert.ok(metaFlat.some((it) => it.kind === 'charm'), 'Title Shateki still spawns crown caps');
+  const metaCounts = { DUD: 0, R: 0, SR: 0, SSR: 0, UR: 0 };
+  for (const it of metaFlat) metaCounts[it.kind === 'dud' ? 'DUD' : it.rarity] += 1;
+  assert.deepEqual(metaCounts, { DUD: 3, R: 3, SR: 2, SSR: 1, UR: 1 }, 'Title Shateki obeys exact 3:3:2:1:1 ratio');
+
+  // Respawn replacement strictly obeys 30% DUD / 30% R / 20% SR / 10% SSR / 10% UR
+  const repCounts = { DUD: 0, R: 0, SR: 0, SSR: 0, UR: 0 };
+  for (let i = 0; i < 100; i++) {
+    const fixedRng = (() => {
+      let called = false;
+      return () => {
+        if (!called) { called = true; return (i + 0.5) / 100; }
+        return 0.5;
+      };
+    })();
+    const rep = Engine.rollShatekiReplacementItem(fullMeta, 0, fixedRng, { includeCharms: true });
+    repCounts[rep.kind === 'dud' ? 'DUD' : rep.rarity] += 1;
+  }
+  assert.deepEqual(repCounts, { DUD: 30, R: 30, SR: 20, SSR: 10, UR: 10 }, 'Respawn replacements obey exact 3:3:2:1:1 distribution');
 
   // 2) Slow-speed 1-second intro needle preview
   const run = Engine.createNewRun(meta);
