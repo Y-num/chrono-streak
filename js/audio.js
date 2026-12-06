@@ -310,6 +310,59 @@
       this._tone({ freq: 2793, duration: 0.1, type: 'sine', gain: 0.038 * vol, delay: 0.08 });
     }
 
+    playGemMeteorDrop() {
+      // Shimmering crystalline whistle as the Ura Gem plunges from above
+      this._tone({ freq: 1760, endFreq: 580, duration: 0.21, type: 'sine', gain: 0.09 });
+      this._tone({ freq: 2637, endFreq: 920, duration: 0.18, type: 'triangle', gain: 0.05, delay: 0.02 });
+    }
+
+    playGlassShatter() {
+      // Dramatic pocket-watch crystal shatter: high-pass crack burst + falling glass shard tinkles + shadow thud!
+      if (this.muted) return;
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        // 1. Crisp filtered noise burst for glass crack
+        const len = Math.floor(ctx.sampleRate * 0.11);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.9);
+        }
+        const noise = ctx.createBufferSource();
+        noise.buffer = buf;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.setValueAtTime(2400, now);
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime(0.24, now);
+        ng.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+        noise.connect(hp);
+        hp.connect(ng);
+        ng.connect(ctx.destination);
+        noise.start(now);
+      } catch (_) {}
+
+      // 2. Deep shadow impact beneath the crystal crack
+      this._tone({ freq: 155, endFreq: 52, duration: 0.22, type: 'sawtooth', gain: 0.14 });
+      this._tone({ freq: 92, endFreq: 42, duration: 0.28, type: 'sine', gain: 0.18 });
+
+      // 3. Staggered sparkling glass shard tinkles
+      const shards = [
+        { t: 0.0,  f: 4186, d: 0.09, g: 0.09 },
+        { t: 0.02, f: 3322, d: 0.11, g: 0.08 },
+        { t: 0.045, f: 4978, d: 0.08, g: 0.075 },
+        { t: 0.08, f: 2793, d: 0.12, g: 0.07 },
+        { t: 0.12, f: 3951, d: 0.1,  g: 0.055 },
+        { t: 0.17, f: 5274, d: 0.09, g: 0.045 },
+        { t: 0.23, f: 3136, d: 0.11, g: 0.035 },
+      ];
+      for (const s of shards) {
+        this._tone({ freq: s.f, endFreq: s.f * 0.94, duration: s.d, type: 'triangle', gain: s.g, delay: s.t });
+      }
+    }
+
     playWoodClank() {
       // Hollow wooden festival booth knock when missing a target
       this._tone({ freq: 260, endFreq: 120, duration: 0.065, type: 'triangle', gain: 0.14 });

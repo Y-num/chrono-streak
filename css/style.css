@@ -7202,3 +7202,104 @@ body::after {
   fill: #2c1b0e;
   letter-spacing: -0.04em;
 }
+
+
+/* ==========================================================================
+   V35: URA MODE FALLING GEM & SHATTERED WATCH CRYSTAL ANIMATION
+   ========================================================================== */
+.title-falling-gem {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: 34px;
+  height: 34px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 16;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.title-falling-gem-trail {
+  position: absolute;
+  left: 50%;
+  bottom: 58%;
+  width: 14px;
+  height: 92px;
+  transform: translateX(-50%);
+  background: linear-gradient(to top, rgba(244, 63, 94, 0.82), rgba(192, 132, 252, 0.55) 45%, transparent 100%);
+  filter: blur(2px);
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.title-falling-gem-img {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0 10px rgba(244, 63, 94, 0.95)) drop-shadow(0 0 18px rgba(192, 132, 252, 0.8));
+}
+
+.title-glass-shards {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 15;
+  overflow: visible;
+}
+
+.glass-shard {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: 11px;
+  height: 11px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(186, 230, 253, 0.78) 55%, rgba(253, 164, 175, 0.65) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 0 6px rgba(224, 242, 254, 0.85);
+  clip-path: polygon(50% 0%, 100% 62%, 18% 100%, 0% 35%);
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.title-watch-cracks {
+  opacity: 0;
+  transition: opacity 0.08s ease;
+}
+
+.watch-drop-shell--title.is-glass-shattered .title-watch-cracks {
+  opacity: 1;
+}
+
+.watch-drop-shell--title.is-glass-shattered .title-dial-face-bg {
+  fill: url(#titleDialUraEnamel);
+  stroke: #b91c3c;
+}
+
+.watch-drop-shell--title.is-glass-shattered .title-dial-roman {
+  fill: #fda4af;
+}
+
+.watch-drop-shell--title.is-glass-shattered .title-hand-hour-fill,
+.watch-drop-shell--title.is-glass-shattered .title-hand-min-fill {
+  fill: #ffe4e6;
+  stroke: #3b0712;
+}
+
+.watch-drop-shell--title.is-glass-shattered .title-hand-hour-ring {
+  stroke: #ffe4e6;
+}
+
+.watch-drop-shell--title.is-glass-shattered .title-glass-glare {
+  opacity: 0.14;
+}
+
+.watch-drop-shell--title.is-glass-shattered {
+  filter: drop-shadow(0 0 18px rgba(244, 63, 94, 0.45));
+}
+
+.watch-drop-shell--title.is-shatter-flash .title-watch-dial {
+  filter: brightness(2.1) contrast(1.25);
+}

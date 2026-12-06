@@ -64,6 +64,8 @@
     zoneScanTimer: null,
     watchDropAnim: { play: null, title: null },
     watchDropDir: 1,
+    titleShatterAnim: null,
+    uraGemCycleIdx: 0,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -229,7 +231,7 @@
     return consumed;
   }
 
-  function renderTitleScreen() {
+  function renderTitleScreen({ deferShatter = false } = {}) {
     const m = state.meta;
     Engine.syncStarterDeckWithStock(m);
     Engine.syncEquippedCharms(m);
@@ -256,6 +258,10 @@
     $('btn-mode-normal').classList.toggle('is-active', !isUra);
     $('btn-mode-ura').classList.toggle('is-active', isUra);
     $('screen-title').classList.toggle('is-ura-mode', isUra);
+    const titleShell = $('title-watch-shell');
+    if (titleShell && !deferShatter) {
+      titleShell.classList.toggle('is-glass-shattered', isUra);
+    }
 
     $('title-start-label').textContent = isUra
       ? carried > 0
@@ -296,6 +302,7 @@
     }
     if (state.screen === 'title' && name !== 'title') {
       settleWatchDrop('title');
+      cancelTitleUraShatter();
     }
 
     if (state.screen !== name && (name === 'shateki' || name === 'deck')) {
@@ -312,9 +319,14 @@
     renderTopHud();
 
     if (name === 'title') {
+      const isUraActive = Engine.isUraUnlocked(state.meta) && state.meta.selectedMode === 'ura';
       startTitleClock();
-      renderTitleScreen();
-      triggerWatchDropSwing('title', { light: true });
+      renderTitleScreen({ deferShatter: isUraActive });
+      if (isUraActive) {
+        triggerTitleUraShatter({ silent: false });
+      } else {
+        triggerWatchDropSwing('title', { light: true });
+      }
     } else {
       stopTitleClock();
     }
@@ -2169,16 +2181,21 @@
         }
       }
 
-      // Live real-time mechanical pocket watch hands (5Hz classic escapement sweep!)
+      // Live real-time mechanical pocket watch hands (5Hz classic escapement sweep; reversed in shattered Ura mode!)
       if (hourHand || minHand || secHand) {
         const d = new Date();
         const ms = d.getMilliseconds();
         const mechSec = d.getSeconds() + Math.floor(ms / 200) * 0.2;
         const mins = d.getMinutes() + mechSec / 60;
         const hrs = (d.getHours() % 12) + mins / 60;
+        const shellEl = $('title-watch-shell');
+        const shattered = Boolean(shellEl && shellEl.classList.contains('is-glass-shattered'));
         if (hourHand) hourHand.setAttribute('transform', `rotate(${(hrs * 30).toFixed(2)} 60 60)`);
         if (minHand) minHand.setAttribute('transform', `rotate(${(mins * 6).toFixed(2)} 60 60)`);
-        if (secHand) secHand.setAttribute('transform', `rotate(${(mechSec * 6).toFixed(2)} 60 60)`);
+        if (secHand) {
+          const secDeg = shattered ? -(mechSec * 6) : mechSec * 6;
+          secHand.setAttribute('transform', `rotate(${secDeg.toFixed(2)} 60 60)`);
+        }
       }
 
       state.titleRafId = requestAnimationFrame(tick);
@@ -2532,7 +2549,247 @@
     anim.rafId = requestAnimationFrame(step);
   }
 
+  function cancelTitleUraShatter() {
+    if (state.titleShatterAnim && state.titleShatterAnim.rafId) {
+      cancelAnimationFrame(state.titleShatterAnim.rafId);
+    }
+    state.titleShatterAnim = null;
+    const gemEl = $('title-falling-gem');
+    const shardHost = $('title-glass-shards');
+    const shell = $('title-watch-shell');
+    if (gemEl) {
+      gemEl.style.opacity = '0';
+      gemEl.style.transform = 'translate(-50%, -50%)';
+    }
+    if (shardHost) shardHost.innerHTML = '';
+    if (shell) shell.classList.remove('is-shatter-flash');
+  }
+
+  function triggerTitleUraShatter({ silent = false } = {}) {
+    settleWatchDrop('title');
+    cancelTitleUraShatter();
+
+    const shell = $('title-watch-shell');
+    const rig = $('title-pendulum-rig');
+    const chain = $('title-drop-chain');
+    const gemEl = $('title-falling-gem');
+    const gemImg = $('title-falling-gem-img');
+    const shardHost = $('title-glass-shards');
+    if (!shell || !rig || !gemEl) return;
+
+    // Pick a gem sprite (prefer player's equipped/owned gems, cycling through all 5 pixel gems)
+    const allGemIds = (Data.GEMS || []).map((g) => g.id);
+    const preferred = (state.meta && Array.isArray(state.meta.equippedGems) && state.meta.equippedGems.filter(Boolean)) || [];
+    const pool = preferred.length > 0 ? preferred : allGemIds.length > 0 ? allGemIds : ['gem_point'];
+    const gemId = pool[state.uraGemCycleIdx % pool.length];
+    state.uraGemCycleIdx += 1;
+    if (gemImg) gemImg.src = `assets/pixel/gems/${gemId}.png`;
+
+    // Start unbroken high up so the falling Gem visibly SHATTERS the glass and knocks the watch down!
+    shell.classList.remove('is-glass-shattered', 'is-shatter-flash');
+    if (shardHost) shardHost.innerHTML = '';
+
+    const dir = state.watchDropDir;
+    state.watchDropDir = -dir;
+
+    const startWatchY = -108;
+    const gemStartY = -275;
+    const gemFallDur = 0.22;
+
+    const anim = {
+      rafId: null,
+      phase: 'gem_fall', // 'gem_fall' -> 'knockdown' -> 'swing'
+      t: 0,
+      lastTs: performance.now(),
+      y: startWatchY,
+      yVel: 0,
+      angle: -dir * 9,
+      angVel: 0,
+      chainAlpha: 0.9,
+      chainRetract: 0,
+      shards: [],
+    };
+    state.titleShatterAnim = anim;
+
+    const spawnShards = (originY) => {
+      if (!shardHost) return;
+      shardHost.innerHTML = '';
+      const shardPolys = [
+        'polygon(50% 0%, 100% 62%, 18% 100%, 0% 35%)',
+        'polygon(15% 0%, 95% 22%, 75% 100%, 0% 70%)',
+        'polygon(40% 0%, 100% 45%, 52% 100%, 5% 65%)',
+        'polygon(20% 5%, 100% 0%, 82% 95%, 0% 60%)',
+      ];
+      for (let i = 0; i < 11; i++) {
+        const el = document.createElement('span');
+        el.className = 'glass-shard';
+        const ang = (i / 11) * Math.PI * 2 + (Math.random() - 0.5) * 0.42;
+        const spd = 62 + Math.random() * 115;
+        const size = 6 + Math.random() * 7;
+        el.style.width = `${size.toFixed(1)}px`;
+        el.style.height = `${size.toFixed(1)}px`;
+        el.style.clipPath = shardPolys[i % shardPolys.length];
+        shardHost.appendChild(el);
+        anim.shards.push({
+          el,
+          x: (Math.random() - 0.5) * 14,
+          y: originY + (Math.random() - 0.5) * 14,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 65,
+          rot: Math.random() * 360,
+          vrot: (Math.random() > 0.5 ? 1 : -1) * (240 + Math.random() * 340),
+          life: 0.72 + Math.random() * 0.34,
+          maxLife: 1.06,
+        });
+      }
+    };
+
+    if (!silent) Audio.playGemMeteorDrop();
+
+    const applyWatchFrame = () => {
+      rig.style.transform = `translateY(${anim.y.toFixed(2)}px) rotate(${anim.angle.toFixed(2)}deg)`;
+      if (chain) {
+        const cy = anim.y - anim.chainRetract;
+        chain.style.opacity = anim.chainAlpha.toFixed(3);
+        chain.style.transform = `translateX(-50%) translateY(${cy.toFixed(2)}px)`;
+      }
+    };
+
+    applyWatchFrame();
+
+    const step = (now) => {
+      if (state.titleShatterAnim !== anim) return;
+      const dt = Math.min(0.04, Math.max(0.001, (now - anim.lastTs) / 1000));
+      anim.lastTs = now;
+      anim.t += dt;
+
+      // Update flying glass shards
+      for (let i = anim.shards.length - 1; i >= 0; i--) {
+        const sh = anim.shards[i];
+        sh.life -= dt;
+        if (sh.life <= 0) {
+          sh.el.remove();
+          anim.shards.splice(i, 1);
+          continue;
+        }
+        sh.vy += 580 * dt;
+        sh.x += sh.vx * dt;
+        sh.y += sh.vy * dt;
+        sh.rot += sh.vrot * dt;
+        const alpha = Math.min(1, sh.life / (sh.maxLife * 0.45));
+        sh.el.style.opacity = alpha.toFixed(3);
+        sh.el.style.transform = `translate(calc(-50% + ${sh.x.toFixed(1)}px), calc(-50% + ${sh.y.toFixed(1)}px)) rotate(${sh.rot.toFixed(1)}deg)`;
+      }
+
+      if (anim.phase === 'gem_fall') {
+        const p = Math.min(1, anim.t / gemFallDur);
+        const gemY = gemStartY + (startWatchY - gemStartY) * (p * p);
+        const gemRot = p * 230;
+        const gemScale = 0.9 + p * 0.35;
+        gemEl.style.opacity = Math.min(1, p * 4.5).toFixed(3);
+        gemEl.style.transform = `translate(-50%, calc(-50% + ${gemY.toFixed(1)}px)) rotate(${gemRot.toFixed(1)}deg) scale(${gemScale.toFixed(2)})`;
+        // Watch trembles faintly as the gem closes in
+        anim.y = startWatchY + p * 8;
+        applyWatchFrame();
+
+        if (p >= 1) {
+          // IMPACT! SHATTER THE WATCH CRYSTAL & KNOCK THE WATCH DOWNWARD!
+          anim.phase = 'knockdown';
+          gemEl.style.opacity = '0';
+          shell.classList.add('is-glass-shattered', 'is-shatter-flash');
+          setTimeout(() => {
+            if (shell) shell.classList.remove('is-shatter-flash');
+          }, 95);
+
+          spawnShards(anim.y);
+          if (!silent) Audio.playGlassShatter();
+
+          const rect = shell.getBoundingClientRect();
+          if (rect.width > 0) {
+            const impactX = rect.left + rect.width * 0.5;
+            const impactY = rect.top + rect.height * 0.58 + anim.y;
+            FX.burst(impactX, impactY, '#e0f2fe', 18, 230);
+            FX.burst(impactX, impactY, '#f43f5e', 14, 195);
+            FX.ring(impactX, impactY, '#f43f5e', 115);
+            FX.shake($('screen-title'), 'light');
+          }
+
+          anim.yVel = 460;
+          anim.angVel = dir * 135;
+        }
+      } else if (anim.phase === 'knockdown') {
+        // Shattered watch plunges down under impact + gravity until center ring catches on chain!
+        anim.yVel += 1550 * dt;
+        anim.y += anim.yVel * dt;
+        anim.angle = Engine.clamp(anim.angle + anim.angVel * dt, -34, 34);
+        anim.chainAlpha = 1;
+
+        if (anim.y >= 0) {
+          anim.phase = 'swing';
+          anim.y = 0;
+          anim.yVel = 300;
+          anim.angVel = dir * 320;
+          if (!silent) Audio.playWatchDropCatch(false);
+        }
+        applyWatchFrame();
+      } else {
+        // Center ring caught taut -> heavy dramatic pendulum ぶらんぶらん swing!
+        const yAcc = -330 * anim.y - 20 * anim.yVel;
+        anim.yVel += yAcc * dt;
+        anim.y += anim.yVel * dt;
+
+        const omegaSq = 92;
+        const damp = 1.9;
+        const rad = (anim.angle * Math.PI) / 180;
+        const angAcc = -omegaSq * Math.sin(rad) * (180 / Math.PI) - damp * anim.angVel;
+        anim.angVel += angAcc * dt;
+        anim.angle = Engine.clamp(anim.angle + anim.angVel * dt, -36, 36);
+
+        const nearlyStill = Math.abs(anim.angle) < 2.4 && Math.abs(anim.angVel) < 18 && Math.abs(anim.y) < 0.9;
+        if (nearlyStill) {
+          anim.chainAlpha = Math.max(0, anim.chainAlpha - dt * 3.4);
+          anim.chainRetract += dt * 42;
+        }
+
+        applyWatchFrame();
+
+        if (
+          Math.abs(anim.angle) < 0.14 &&
+          Math.abs(anim.angVel) < 1.6 &&
+          Math.abs(anim.y) < 0.22 &&
+          Math.abs(anim.yVel) < 2 &&
+          anim.chainAlpha <= 0.01 &&
+          anim.shards.length === 0
+        ) {
+          rig.style.transform = '';
+          if (chain) {
+            chain.style.opacity = '0';
+            chain.style.transform = 'translateX(-50%)';
+          }
+          state.titleShatterAnim = null;
+          return;
+        }
+      }
+
+      anim.rafId = requestAnimationFrame(step);
+    };
+
+    anim.rafId = requestAnimationFrame(step);
+  }
+
   function kickWatchPendulum(which) {
+    if (which === 'title' && state.titleShatterAnim) {
+      if (state.titleShatterAnim.phase === 'swing') {
+        const dir = state.watchDropDir;
+        state.watchDropDir = -dir;
+        state.titleShatterAnim.angVel = Engine.clamp(state.titleShatterAnim.angVel + dir * 240, -360, 360);
+        state.titleShatterAnim.yVel = Math.max(state.titleShatterAnim.yVel, 140);
+        state.titleShatterAnim.chainAlpha = 1;
+        state.titleShatterAnim.chainRetract = 0;
+        Audio.playWatchDropCatch(true);
+      }
+      return;
+    }
     const existing = state.watchDropAnim[which];
     if (existing && existing.phase === 'swing') {
       const dir = state.watchDropDir;
@@ -2542,6 +2799,10 @@
       existing.chainAlpha = 1;
       existing.chainRetract = 0;
       Audio.playWatchDropCatch(true);
+      return;
+    }
+    if (which === 'title' && Engine.isUraUnlocked(state.meta) && state.meta.selectedMode === 'ura') {
+      triggerTitleUraShatter({ silent: false });
       return;
     }
     triggerWatchDropSwing(which, { light: true, silent: false });
@@ -4601,16 +4862,18 @@
 
     $('btn-mode-normal').addEventListener('click', () => {
       Audio.playCoin();
+      cancelTitleUraShatter();
       Engine.setSelectedMode(state.meta, 'normal');
       saveMeta();
       renderTitleScreen();
+      triggerWatchDropSwing('title', { light: false });
     });
     $('btn-mode-ura').addEventListener('click', () => {
       if (!Engine.isUraUnlocked(state.meta)) return;
-      Audio.playCoin();
       Engine.setSelectedMode(state.meta, 'ura');
       saveMeta();
-      renderTitleScreen();
+      renderTitleScreen({ deferShatter: true });
+      triggerTitleUraShatter({ silent: false });
     });
     $('btn-unlock-gem-slot').addEventListener('click', () => {
       const res = Engine.unlockGemSlot(state.meta);
@@ -5018,11 +5281,16 @@
     buildTitleWatchDial();
     buildRouletteSvg();
     renderTopHud();
-    renderTitleScreen();
+    const initIsUra = Engine.isUraUnlocked(state.meta) && state.meta.selectedMode === 'ura';
+    renderTitleScreen({ deferShatter: initIsUra });
     updateMuteButton();
     bindEvents();
     startTitleClock();
-    triggerWatchDropSwing('title', { silent: true });
+    if (initIsUra) {
+      triggerTitleUraShatter({ silent: true });
+    } else {
+      triggerWatchDropSwing('title', { silent: true });
+    }
   }
 
   if (document.readyState === 'loading') {

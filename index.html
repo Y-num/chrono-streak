@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=34" />
+  <link rel="stylesheet" href="css/style.css?v=35" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -50,6 +50,11 @@
         <div class="title-hero">
           <div class="title-emblem" id="title-emblem" title="タップで揺れる">
             <div class="watch-drop-shell watch-drop-shell--title" id="title-watch-shell">
+              <div class="title-falling-gem" id="title-falling-gem" aria-hidden="true">
+                <span class="title-falling-gem-trail"></span>
+                <img src="assets/pixel/gems/gem_point.png" alt="" class="px-sprite title-falling-gem-img" id="title-falling-gem-img" />
+              </div>
+              <div class="title-glass-shards" id="title-glass-shards" aria-hidden="true"></div>
               <div class="watch-drop-chain" id="title-drop-chain" aria-hidden="true">
                 <span class="watch-chain-links"></span>
                 <span class="watch-chain-hook"></span>
@@ -66,8 +71,13 @@
                       <stop offset="68%" stop-color="#e8d4a8" />
                       <stop offset="100%" stop-color="#be9c62" />
                     </radialGradient>
+                    <radialGradient id="titleDialUraEnamel" cx="46%" cy="42%" r="62%">
+                      <stop offset="0%" stop-color="#3a1223" />
+                      <stop offset="62%" stop-color="#1b0711" />
+                      <stop offset="100%" stop-color="#090205" />
+                    </radialGradient>
                   </defs>
-                  <circle cx="60" cy="60" r="58" fill="url(#titleDialEnamel)" stroke="#5c3e18" stroke-width="2.2" />
+                  <circle cx="60" cy="60" r="58" class="title-dial-face-bg" fill="url(#titleDialEnamel)" stroke="#5c3e18" stroke-width="2.2" />
                   <circle cx="60" cy="60" r="51.5" fill="none" stroke="#856232" stroke-width="0.9" opacity="0.7" />
                   <circle cx="60" cy="60" r="46" fill="none" stroke="#856232" stroke-width="0.7" opacity="0.5" />
                   <!-- Recessed antique sub-dial decoration -->
@@ -80,11 +90,11 @@
                   <text x="23" y="63.5" text-anchor="middle" class="title-dial-roman">IX</text>
                   <!-- Hour, Minute, and Sweep Seconds Hands -->
                   <g id="title-hand-hour" transform="rotate(300 60 60)">
-                    <path d="M57.6 66 L58.4 36 L60 31 L61.6 36 L62.4 66 Z" fill="#1e1510" stroke="#0b0705" stroke-width="0.6" />
-                    <circle cx="60" cy="40.5" r="2.2" fill="none" stroke="#1e1510" stroke-width="1.3" />
+                    <path d="M57.6 66 L58.4 36 L60 31 L61.6 36 L62.4 66 Z" class="title-hand-hour-fill" fill="#1e1510" stroke="#0b0705" stroke-width="0.6" />
+                    <circle cx="60" cy="40.5" r="2.2" fill="none" class="title-hand-hour-ring" stroke="#1e1510" stroke-width="1.3" />
                   </g>
                   <g id="title-hand-min" transform="rotate(60 60 60)">
-                    <path d="M58.4 68 L59.1 21 L60 16.5 L60.9 21 L61.6 68 Z" fill="#232c45" stroke="#0b0705" stroke-width="0.5" />
+                    <path d="M58.4 68 L59.1 21 L60 16.5 L60.9 21 L61.6 68 Z" class="title-hand-min-fill" fill="#232c45" stroke="#0b0705" stroke-width="0.5" />
                   </g>
                   <g id="title-hand-sec" transform="rotate(0 60 60)">
                     <line x1="60" y1="74" x2="60" y2="15" stroke="#b91c2e" stroke-width="1.5" stroke-linecap="round" />
@@ -94,7 +104,40 @@
                   <circle cx="60" cy="60" r="4.1" fill="#f3c456" stroke="#24160a" stroke-width="1.3" />
                   <circle cx="59.2" cy="59.2" r="1.3" fill="#fff6cc" />
                   <!-- Subtle curved glass crystal reflection -->
-                  <path d="M22 44 A42 42 0 0 1 74 19" fill="none" stroke="rgba(255,255,255,0.42)" stroke-width="3.2" stroke-linecap="round" />
+                  <path class="title-glass-glare" d="M22 44 A42 42 0 0 1 74 19" fill="none" stroke="rgba(255,255,255,0.42)" stroke-width="3.2" stroke-linecap="round" />
+                  <!-- Ura Mode Shattered Crystal Overlay (revealed when falling Gem breaks the glass!) -->
+                  <g class="title-watch-cracks" id="title-watch-cracks">
+                    <!-- Missing chipped dark glass hole at impact crater -->
+                    <polygon points="55,50 63,45 66,54 58,60 51,55" fill="rgba(8,2,6,0.68)" stroke="rgba(255,244,250,0.88)" stroke-width="1" />
+                    <!-- Glistening fractured crystal prism chips -->
+                    <polygon points="55,50 38,24 52,18 61,44" fill="rgba(224,242,254,0.16)" />
+                    <polygon points="66,54 104,42 108,64 68,62" fill="rgba(253,164,175,0.15)" />
+                    <polygon points="58,60 44,104 26,90 50,58" fill="rgba(224,242,254,0.13)" />
+                    <!-- Deep fracture shadow paths -->
+                    <g fill="none" stroke="rgba(10,3,8,0.82)" stroke-width="2.1" stroke-linejoin="miter">
+                      <polyline points="56,51 44,34 38,14" />
+                      <polyline points="62,48 75,30 88,16" />
+                      <polyline points="65,53 86,48 112,44" />
+                      <polyline points="63,58 84,72 102,94" />
+                      <polyline points="57,60 52,84 44,112" />
+                      <polyline points="52,55 30,66 10,80" />
+                      <polyline points="52,50 28,42 10,34" />
+                      <polyline points="44,34 58,28 75,30 86,48 84,72 52,84 30,66 28,42 44,34" />
+                    </g>
+                    <!-- Razor-sharp bright glass edge highlights -->
+                    <g fill="none" stroke="rgba(236,248,255,0.92)" stroke-width="1.05" stroke-linejoin="miter">
+                      <polyline points="56,51 44,34 38,14" />
+                      <polyline points="62,48 75,30 88,16" />
+                      <polyline points="65,53 86,48 112,44" />
+                      <polyline points="63,58 84,72 102,94" />
+                      <polyline points="57,60 52,84 44,112" />
+                      <polyline points="52,55 30,66 10,80" />
+                      <polyline points="52,50 28,42 10,34" />
+                      <polyline points="44,34 58,28 75,30 86,48 84,72 52,84 30,66 28,42 44,34" />
+                    </g>
+                    <!-- Impact flash star -->
+                    <circle cx="58" cy="53" r="3" fill="rgba(255,245,250,0.85)" />
+                  </g>
                 </svg>
               </div>
             </div>
@@ -689,11 +732,11 @@
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
 
-  <script defer src="js/data.js?v=34"></script>
-  <script defer src="js/engine.js?v=34"></script>
-  <script defer src="js/audio.js?v=34"></script>
-  <script defer src="js/effects.js?v=34"></script>
-  <script defer src="js/shateki.js?v=34"></script>
-  <script defer src="js/app.js?v=34"></script>
+  <script defer src="js/data.js?v=35"></script>
+  <script defer src="js/engine.js?v=35"></script>
+  <script defer src="js/audio.js?v=35"></script>
+  <script defer src="js/effects.js?v=35"></script>
+  <script defer src="js/shateki.js?v=35"></script>
+  <script defer src="js/app.js?v=35"></script>
 </body>
 </html>
