@@ -1122,14 +1122,14 @@ test('v38: 12 conditional base-score cards (+ and -), rare Crazy Time with live 
   const evenHit = evalStop(baseRc, 2.92, makeRunWith('eco_odd_pulse'));
   assert.ok(oddHit.stagePointsEarned > evenHit.stagePointsEarned, 'eco_odd_pulse rewards odd centisecond vs even');
 
-  // eco_first_strike: try 1 boosts, try 4 reduces
+  // eco_first_strike: try 1..3 boosts (+30), try 5+ reduces (-10)
   const runFirst = makeRunWith('eco_first_strike');
   runFirst.stageTriesUsed = 0;
   const firstTry = evalStop(baseRc, 2.91, runFirst);
-  runFirst.stageTriesUsed = 3;
-  const fourthTry = evalStop(baseRc, 2.91, runFirst);
+  runFirst.stageTriesUsed = 4;
+  const fifthTry = evalStop(baseRc, 2.91, runFirst);
   assert.ok(firstTry.stagePointsEarned > baseEarly.stagePointsEarned, 'eco_first_strike boosts 1st try');
-  assert.ok(fourthTry.stagePointsEarned < baseEarly.stagePointsEarned, 'eco_first_strike penalizes 4th try');
+  assert.ok(fifthTry.stagePointsEarned < baseEarly.stagePointsEarned, 'eco_first_strike penalizes 5th try');
 
   // eco_last_stand_base: last remaining try boosts, full tries reduces
   const runLast = makeRunWith('eco_last_stand_base');
@@ -1141,26 +1141,29 @@ test('v38: 12 conditional base-score cards (+ and -), rare Crazy Time with live 
   assert.ok(lastHit.stagePointsEarned > baseEarly.stagePointsEarned, 'eco_last_stand_base boosts final try');
   assert.ok(fullTriesHit.stagePointsEarned < baseEarly.stagePointsEarned, 'eco_last_stand_base penalizes early try');
 
-  // eco_mid_sweetspot: mid stage (round 4) boosts (+45), S1 with target<=2.50 reduces (-12)
+  // eco_mid_sweetspot: mid stage (round 4) boosts (+45), target<=2.50 reduces (-14)
   const midRc = { ...baseRc, round: 4, target: 3.0 };
   const earlyShortRc = { ...baseRc, round: 1, target: 2.0 };
   const midStageRes = evalStop(midRc, 2.91, makeRunWith('eco_mid_sweetspot'));
   const s1StageRes = evalStop(earlyShortRc, 1.91, makeRunWith('eco_mid_sweetspot'));
   const s1BaseRes = evalStop(earlyShortRc, 1.91, runBaseline);
   assert.ok(midStageRes.stagePointsEarned > baseEarly.stagePointsEarned, 'eco_mid_sweetspot boosts S4-S7');
-  assert.ok(s1StageRes.stagePointsEarned < s1BaseRes.stagePointsEarned, 'eco_mid_sweetspot penalizes S1-S3 short targets');
+  assert.ok(s1StageRes.stagePointsEarned < s1BaseRes.stagePointsEarned, 'eco_mid_sweetspot penalizes short <=2.50s targets');
 
-  // eco_zero_digit_base: 0 in digits (3.01 has 0) boosts vs no-zero (2.91)
+  // eco_zero_digit_base: unpadded zeroCount! 2.91 -> 0 zeros (-12), 3.01 -> 1 zero (+32), 3.00 -> 2 zeros (+64)
   const zeroHit = evalStop(baseRc, 3.01, makeRunWith('eco_zero_digit_base'));
   const noZeroHit = evalStop(baseRc, 2.91, makeRunWith('eco_zero_digit_base'));
-  assert.ok(zeroHit.stagePointsEarned > noZeroHit.stagePointsEarned, 'eco_zero_digit_base rewards 0 digit vs non-zero');
+  assert.equal(zeroHit.digits.zeroCount, 1, '3.01 has exactly 1 unpadded zero (not 2)');
+  assert.equal(noZeroHit.digits.zeroCount, 0, '2.91 has 0 unpadded zeros (leading pad 0 ignored)');
+  assert.ok(zeroHit.stagePointsEarned > baseEarly.stagePointsEarned, 'eco_zero_digit_base boosts 3.01 (+32)');
+  assert.ok(noZeroHit.stagePointsEarned < baseEarly.stagePointsEarned, 'eco_zero_digit_base penalizes 2.91 (-12)');
 
-  // eco_glass_cannon: ±0.06s boosts (+65), outside ±0.12s reduces (-24)
+  // eco_glass_cannon: ±0.07s boosts (+58), outside ±0.13s reduces (-18)
   const gcTight = evalStop(baseRc, 2.95, makeRunWith('eco_glass_cannon'));
   const gcLoose = evalStop(baseRc, 2.75, makeRunWith('eco_glass_cannon'));
   const baseLoose = evalStop(baseRc, 2.75, runBaseline);
-  assert.ok(gcTight.stagePointsEarned > baseEarly.stagePointsEarned, 'eco_glass_cannon heavily boosts ±0.06s');
-  assert.ok(gcLoose.stagePointsEarned < baseLoose.stagePointsEarned, 'eco_glass_cannon penalizes loose ±0.12s+ stops');
+  assert.ok(gcTight.stagePointsEarned > baseEarly.stagePointsEarned, 'eco_glass_cannon heavily boosts ±0.07s');
+  assert.ok(gcLoose.stagePointsEarned < baseLoose.stagePointsEarned, 'eco_glass_cannon penalizes loose ±0.13s+ stops');
 
   // eco_high_target_hunter: >= 3.20s target boosts (+85), < 2.60s target reduces (-25)
   const highRc = { ...baseRc, target: 4.5 };
@@ -1178,18 +1181,26 @@ test('v38: 12 conditional base-score cards (+ and -), rare Crazy Time with live 
   assert.ok(comboHigh.stagePointsEarned > comboZero.stagePointsEarned, 'eco_combo_anvil rewards 3+ stage combo');
   assert.ok(comboZero.stagePointsEarned < baseEarly.stagePointsEarned, 'eco_combo_anvil penalizes cold combo 1');
 
-  // eco_dark_foundry: blind run (wasBlinded=true) boosts (+90); visible display (wasBlinded=false) reduces (-30)
+  // eco_dark_foundry: blind (wasBlinded=true, no mod_full_display) boosts (+65); visible or full_display reduces (-25)
   const runDarkFoundry = makeRunWith('eco_dark_foundry');
+  const runDarkWithFull = makeRunWith('eco_dark_foundry');
+  runDarkWithFull.parts.mod_full_display = 1;
   const blindRes = evalStop(baseRc, 2.91, runDarkFoundry, { wasBlinded: true });
   const litRes = evalStop(baseRc, 2.91, runDarkFoundry, { wasBlinded: false });
+  const fullRes = evalStop(baseRc, 2.91, runDarkWithFull, { wasBlinded: true });
   assert.ok(blindRes.stagePointsEarned > baseEarly.stagePointsEarned, 'eco_dark_foundry boosts blind stop');
   assert.ok(litRes.stagePointsEarned < baseEarly.stagePointsEarned, 'eco_dark_foundry penalizes visible stop');
+  assert.ok(fullRes.stagePointsEarned < baseEarly.stagePointsEarned, 'eco_dark_foundry penalizes mod_full_display pairing');
 
-  // eco_chronos_ledger: tight ±0.05s + high digitSum boosts heavily vs loose ±0.15s penalty (-35)
-  const ledgerTight = evalStop(baseRc, 2.99, makeRunWith('eco_chronos_ledger'));
-  const ledgerLoose = evalStop(baseRc, 2.85, makeRunWith('eco_chronos_ledger'));
+  // eco_chronos_ledger: +0.025s magnet + tight ±0.05s high digitSum boosts heavily vs sloppy SAFE (>±0.11s) strictly penalizes (-15)
+  const runLedger = makeRunWith('eco_chronos_ledger');
+  assert.ok(Engine.getMagnetAssist(runLedger, 0.05) >= 0.025, 'eco_chronos_ledger grants +0.025s magnet');
+  const ledgerTight = evalStop(baseRc, 2.99, runLedger);
+  const ledgerLoose = evalStop(baseRc, 2.80, runLedger);
+  const baseLooseLedger = evalStop(baseRc, 2.80, runBaseline);
   assert.ok(ledgerTight.stagePointsEarned > ledgerLoose.stagePointsEarned, 'eco_chronos_ledger rewards high digitSum + tight stop');
-  assert.ok(ledgerLoose.breakdown.some((b) => b.label === '帳簿減'), 'eco_chronos_ledger applies -35 penalty over ±0.11s');
+  assert.ok(ledgerLoose.stagePointsEarned < baseLooseLedger.stagePointsEarned, 'eco_chronos_ledger strictly lowers sloppy SAFE score (-15)');
+  assert.ok(ledgerLoose.breakdown.some((b) => b.label === '帳簿減'), 'eco_chronos_ledger applies -15 penalty over ±0.11s');
 
   // 2) Crazy Time has low weight (<=6) and NEVER repeats consecutively!
   assert.ok(Data.URA_GIMMICK_MAP.crazy_time.weight <= 6, 'Crazy Time weight reduced to rare <=6');

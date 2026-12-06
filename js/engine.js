@@ -2312,6 +2312,7 @@
     }
     if (hasPart(run, 'ast_time_slow')) partMag += 0.02;
     if (hasPart(run, 'ast_zero_miracle')) partMag += 0.05;
+    if (hasPart(run, 'eco_chronos_ledger')) partMag += 0.025;
     if (hasPart(run, 'eco_blind_master') && !hasPart(run, 'mod_full_display')) partMag += 0.025;
 
     const alertPow = getPartEffectivePower(run, 'mod_countdown_ring');
@@ -2687,10 +2688,11 @@
     const isZeroFrac = fracStr === '00';
     const isHalfFrac = fracStr === '50';
     const isEvenLast = Number(fracStr[1]) % 2 === 0;
+    const unpadded = `${Number(wholeStr)}.${fracStr}`;
     let sevenCount = 0;
     let zeroCount = 0;
     let digitSum = 0;
-    for (const ch of formatted) {
+    for (const ch of unpadded) {
       if (ch === '7') sevenCount++;
       if (ch === '0') zeroCount++;
       if (ch >= '0' && ch <= '9') digitSum += Number(ch);
@@ -2952,52 +2954,52 @@
         }
       }
 
-      // 4) 🟢R 初撃の閃き (1〜2投目+36/Lv, 4投目以降-15)
+      // 4) 🟢R 初撃の閃き (1〜3投目+30/Lv, 5投目以降-10)
       const firstStrikePow = getPartEffectivePower(run, 'eco_first_strike');
       if (firstStrikePow > 0) {
-        if (tryIndex <= 2) {
-          const v = firstStrikePow * 36;
+        if (tryIndex <= 3) {
+          const v = firstStrikePow * 30;
           subtotal += v;
           breakdown.push({ label: '初撃', value: `+${v}`, type: 'relic' });
           triggeredParts.push('eco_first_strike');
-        } else if (tryIndex >= 4) {
-          subtotal -= 15;
-          breakdown.push({ label: '息切れ', value: '-15', type: 'skill' });
+        } else if (tryIndex >= 5) {
+          subtotal -= 10;
+          breakdown.push({ label: '息切れ', value: '-10', type: 'skill' });
         }
       }
 
-      // 5) 🔵SR 中盤の職人芸 (S4..7 or target>=3.00 -> +45/Lv, S1..3 & target<=2.50 -> -12)
+      // 5) 🔵SR 中盤の職人芸 (S4..7 or target>=3.50 -> +45/Lv, target<=2.50 -> -14)
       const midSweetPow = getPartEffectivePower(run, 'eco_mid_sweetspot');
       if (midSweetPow > 0) {
-        if ((roundConfig.round >= 4 && roundConfig.round <= 7) || roundConfig.target >= 3.0) {
+        if ((roundConfig.round >= 4 && roundConfig.round <= 7) || roundConfig.target >= 3.5) {
           const v = midSweetPow * 45;
           subtotal += v;
           breakdown.push({ label: '職人', value: `+${v}`, type: 'relic' });
           triggeredParts.push('eco_mid_sweetspot');
-        } else if (roundConfig.round <= 3 && roundConfig.target <= 2.5) {
-          subtotal -= 12;
-          breakdown.push({ label: '序盤減', value: '-12', type: 'skill' });
+        } else if (roundConfig.target <= 2.5) {
+          subtotal -= 14;
+          breakdown.push({ label: '短時間減', value: '-14', type: 'skill' });
         }
       }
 
-      // 6) 🟡SR 零の刻印 (0の数×32/Lv, 0無し-12)
+      // 6) 🟡SR 零の刻印 (0の数×45/Lv, 0無し-8)
       const zeroDigPow = getPartEffectivePower(run, 'eco_zero_digit_base');
       if (zeroDigPow > 0) {
         if (digits.zeroCount > 0) {
-          const v = digits.zeroCount * zeroDigPow * 32;
+          const v = digits.zeroCount * zeroDigPow * 45;
           subtotal += v;
           breakdown.push({ label: `零×${digits.zeroCount}`, value: `+${v}`, type: 'relic' });
           triggeredParts.push('eco_zero_digit_base');
         } else {
-          subtotal -= 12;
-          breakdown.push({ label: '零無', value: '-12', type: 'skill' });
+          subtotal -= 8;
+          breakdown.push({ label: '零無', value: '-8', type: 'skill' });
         }
       }
 
-      // 7) 🟣SR 背水の礎 (残2回以下 or 赤♥2以下 -> +55/Lv, 余裕時-12)
+      // 7) 🟣SR 背水の礎 (ラスト1投 or 赤♥2以下 -> +55/Lv, 余裕時-12)
       const lastStandPow = getPartEffectivePower(run, 'eco_last_stand_base');
       if (lastStandPow > 0) {
-        if (triesRemainingBefore <= 2 || run.lives <= 2) {
+        if (triesRemainingBefore <= 1 || run.lives <= 2) {
           const v = lastStandPow * 55;
           subtotal += v;
           breakdown.push({ label: '背水', value: `+${v}`, type: 'relic' });
@@ -3008,17 +3010,17 @@
         }
       }
 
-      // 8) 🔴SR 硝子の大砲 (±0.06s以内 +65/Lv, ±0.12s超 -24)
+      // 8) 🔴SR 硝子の大砲 (±0.07s以内 +58/Lv, ±0.13s超 -18)
       const glassPow = getPartEffectivePower(run, 'eco_glass_cannon');
       if (glassPow > 0) {
-        if (absDelta <= 0.06) {
-          const v = glassPow * 65;
+        if (absDelta <= 0.07) {
+          const v = glassPow * 58;
           subtotal += v;
           breakdown.push({ label: '硝子砲', value: `+${v}`, type: 'relic' });
           triggeredParts.push('eco_glass_cannon');
-        } else if (absDelta > 0.12) {
-          subtotal -= 24;
-          breakdown.push({ label: '硝子砕', value: '-24', type: 'skill' });
+        } else if (absDelta > 0.13) {
+          subtotal -= 18;
+          breakdown.push({ label: '硝子砕', value: '-18', type: 'skill' });
         }
       }
 
@@ -3050,30 +3052,31 @@
         }
       }
 
-      // 11) 🔴SSR 闇の鋳造炉 (非表示 +90/Lv, 表示中 -30)
+      // 11) 🔴SSR 闇の鋳造炉 (非表示 +65/Lv, 表示中 -25)
       const darkFoundryPow = getPartEffectivePower(run, 'eco_dark_foundry');
       if (darkFoundryPow > 0) {
-        if (wasBlinded) {
-          const v = darkFoundryPow * 90;
+        if (wasBlinded && !hasPart(run, 'mod_full_display')) {
+          const v = darkFoundryPow * 65;
           subtotal += v;
           breakdown.push({ label: '闇鋳造', value: `+${v}`, type: 'relic' });
           triggeredParts.push('eco_dark_foundry');
         } else {
-          subtotal -= 30;
-          breakdown.push({ label: '光減', value: '-30', type: 'skill' });
+          subtotal -= 25;
+          breakdown.push({ label: '光減', value: '-25', type: 'skill' });
         }
       }
 
-      // 12) 🟡UR クロノスの出納帳 (桁和×7 + 精密±0.05sで+60, セーフ±0.11s超で-35)
+      // 12) 🟡UR クロノスの出納帳 (GREAT以上±0.11sで桁和×6 + ±0.05sで+55, セーフ±0.11s超で-15のみ)
       if (hasPart(run, 'eco_chronos_ledger')) {
-        const sumBonus = digits.digitSum * 7 + (absDelta <= 0.05 ? 60 : 0);
-        subtotal += sumBonus;
-        breakdown.push({ label: '出納帳', value: `+${sumBonus}`, type: 'relic' });
-        if (absDelta > 0.11) {
-          subtotal -= 35;
-          breakdown.push({ label: '帳簿減', value: '-35', type: 'skill' });
+        if (absDelta <= 0.11) {
+          const sumBonus = digits.digitSum * 6 + (absDelta <= 0.05 ? 55 : 0);
+          subtotal += sumBonus;
+          breakdown.push({ label: '出納帳', value: `+${sumBonus}`, type: 'relic' });
+          triggeredParts.push('eco_chronos_ledger');
+        } else {
+          subtotal -= 15;
+          breakdown.push({ label: '帳簿減', value: '-15', type: 'skill' });
         }
-        triggeredParts.push('eco_chronos_ledger');
       }
 
       subtotal = Math.max(5, subtotal);
@@ -3333,6 +3336,19 @@
     'mod_analog_hand',
     'mod_tenth_digit',
     'mod_full_display',
+    // v38 conditional base-score cards (fair unified score-draft throttling!)
+    'eco_early_sniper',
+    'eco_late_gambler',
+    'eco_odd_pulse',
+    'eco_first_strike',
+    'eco_mid_sweetspot',
+    'eco_zero_digit_base',
+    'eco_last_stand_base',
+    'eco_glass_cannon',
+    'eco_high_target_hunter',
+    'eco_combo_anvil',
+    'eco_dark_foundry',
+    'eco_chronos_ledger',
   ]);
 
   function rollStageChoices(run, meta, count = Data.SHATEKI_CONFIG.stageChoiceCount || 4, rng = Math.random) {
@@ -3698,15 +3714,15 @@
     if (getPartEffectivePower(run, 'eco_early_sniper') > 0) flatNotes.push(`早止+${getPartEffectivePower(run, 'eco_early_sniper') * 28}/遅-14`);
     if (getPartEffectivePower(run, 'eco_late_gambler') > 0) flatNotes.push(`遅止+${getPartEffectivePower(run, 'eco_late_gambler') * 32}/早-14`);
     if (getPartEffectivePower(run, 'eco_odd_pulse') > 0) flatNotes.push(`奇数+${getPartEffectivePower(run, 'eco_odd_pulse') * 24}/偶-10`);
-    if (getPartEffectivePower(run, 'eco_first_strike') > 0) flatNotes.push(`初撃+${getPartEffectivePower(run, 'eco_first_strike') * 36}`);
+    if (getPartEffectivePower(run, 'eco_first_strike') > 0) flatNotes.push(`初撃+${getPartEffectivePower(run, 'eco_first_strike') * 30}/5投-10`);
     if (getPartEffectivePower(run, 'eco_mid_sweetspot') > 0) flatNotes.push(`中盤+${getPartEffectivePower(run, 'eco_mid_sweetspot') * 45}`);
-    if (getPartEffectivePower(run, 'eco_zero_digit_base') > 0) flatNotes.push(`零毎+${getPartEffectivePower(run, 'eco_zero_digit_base') * 32}`);
+    if (getPartEffectivePower(run, 'eco_zero_digit_base') > 0) flatNotes.push(`零毎+${getPartEffectivePower(run, 'eco_zero_digit_base') * 45}/無-8`);
     if (getPartEffectivePower(run, 'eco_last_stand_base') > 0) flatNotes.push(`背水+${getPartEffectivePower(run, 'eco_last_stand_base') * 55}`);
-    if (getPartEffectivePower(run, 'eco_glass_cannon') > 0) flatNotes.push(`硝子+${getPartEffectivePower(run, 'eco_glass_cannon') * 65}/粗-24`);
+    if (getPartEffectivePower(run, 'eco_glass_cannon') > 0) flatNotes.push(`硝子+${getPartEffectivePower(run, 'eco_glass_cannon') * 58}/粗-18`);
     if (getPartEffectivePower(run, 'eco_high_target_hunter') > 0) flatNotes.push(`長針+${getPartEffectivePower(run, 'eco_high_target_hunter') * 85}`);
     if (getPartEffectivePower(run, 'eco_combo_anvil') > 0) flatNotes.push(`3連+${getPartEffectivePower(run, 'eco_combo_anvil') * 75}`);
-    if (getPartEffectivePower(run, 'eco_dark_foundry') > 0) flatNotes.push(`闇+${getPartEffectivePower(run, 'eco_dark_foundry') * 90}/明-30`);
-    if (hasPart(run, 'eco_chronos_ledger')) flatNotes.push('桁和×7/粗-35');
+    if (getPartEffectivePower(run, 'eco_dark_foundry') > 0) flatNotes.push(`闇+${getPartEffectivePower(run, 'eco_dark_foundry') * 65}/明-25`);
+    if (hasPart(run, 'eco_chronos_ledger')) flatNotes.push('桁和×6/粗-15');
     if (repPow > 0) flatNotes.push(`ゾロ目+${repPow * 60}`);
     const l7Pow = getPartEffectivePower(run, 'eco_lucky7_pt');
     if (l7Pow > 0) flatNotes.push(`7:+${l7Pow * 50}`);
