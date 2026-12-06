@@ -1627,6 +1627,7 @@
     run.stageSpentScore = 0;
     run.stageScore = 0;
     run.stageBonusShotsTaken = 0;
+    run.stageChoiceRerolls = 0;
     run.stageCleared = false;
     run.stageQuotaBanked = false;
     run.stageParadigmActive = false;
@@ -3658,7 +3659,13 @@
     'eco_chronos_ledger',
   ]);
 
-  function rollStageChoices(run, meta, count = Data.SHATEKI_CONFIG.stageChoiceCount || 4, rng = Math.random) {
+  function rollStageChoices(
+    run,
+    meta,
+    count = Data.SHATEKI_CONFIG.stageChoiceCount || 4,
+    rng = Math.random,
+    options = {}
+  ) {
     const unlockedSet = new Set(meta && meta.unlockedParts ? meta.unlockedParts : getDefaultUnlockedPartIds());
     const eligible = Data.PARTS.filter((p) => unlockedSet.has(p.id) && getPartLevel(run, p.id) < p.maxLv);
 
@@ -3678,29 +3685,100 @@
       return w;
     };
 
-    const pool = [...eligible];
+    const excludeSet = new Set(options && options.excludePartIds ? options.excludePartIds : []);
+    const primaryPool = excludeSet.size > 0 ? eligible.filter((p) => !excludeSet.has(p.id)) : [...eligible];
+    const fallbackPool = excludeSet.size > 0 ? eligible.filter((p) => excludeSet.has(p.id)) : [];
     const picked = [];
-    while (picked.length < count && pool.length > 0) {
-      const totalW = pool.reduce((sum, p) => sum + weightOf(p), 0);
-      let roll = rng() * totalW;
-      let idx = 0;
-      for (let i = 0; i < pool.length; i++) {
-        roll -= weightOf(pool[i]);
-        if (roll <= 0) {
-          idx = i;
-          break;
+
+    const drawFrom = (pool) => {
+      while (picked.length < count && pool.length > 0) {
+        const totalW = pool.reduce((sum, p) => sum + weightOf(p), 0);
+        let roll = rng() * totalW;
+        let idx = 0;
+        for (let i = 0; i < pool.length; i++) {
+          roll -= weightOf(pool[i]);
+          if (roll <= 0) {
+            idx = i;
+            break;
+          }
         }
+        const part = pool.splice(idx, 1)[0];
+        const prevLv = getPartLevel(run, part.id);
+        picked.push({
+          part,
+          prevLv,
+          nextLv: prevLv + 1,
+          isNew: prevLv === 0,
+        });
       }
-      const part = pool.splice(idx, 1)[0];
-      const prevLv = getPartLevel(run, part.id);
-      picked.push({
-        part,
-        prevLv,
-        nextLv: prevLv + 1,
-        isNew: prevLv === 0,
-      });
+    };
+
+    drawFrom(primaryPool);
+    if (picked.length < count && fallbackPool.length > 0) {
+      drawFrom(fallbackPool);
     }
     return picked;
+  }
+
+  function getStageChoiceRerollInfo(run) {
+    if (!run) {
+      return {
+        cost: 40,
+        baseCost: 40,
+        mult: 1,
+        rerollsUsed: 0,
+        stageScore: 0,
+        quota: 80,
+        canAfford: false,
+        afterScore: 0,
+      };
+    }
+    recomputeStageScore(run);
+    const stageScore = run.stageScore || 0;
+    const quota = run.stageQuota || getStageQuota(run.round || 1);
+    const rerollsUsed = Math.max(0, Math.floor(run.stageChoiceRerolls || 0));
+    const baseCost = Math.max(40, Math.round((quota * 0.4) / 10) * 10);
+    // Escalating per-stage reroll multiplier: 1.0x -> 1.6x -> 2.4x -> 3.2x -> 4.0x...
+    const mult = 1 + rerollsUsed * 0.6 + (rerollsUsed >= 2 ? (rerollsUsed - 1) * 0.2 : 0);
+    const cost = Math.max(40, Math.round((baseCost * mult) / 10) * 10);
+    const canAfford = stageScore >= cost;
+    return {
+      cost,
+      baseCost,
+      mult,
+      rerollsUsed,
+      stageScore,
+      quota,
+      canAfford,
+      afterScore: Math.max(0, stageScore - cost),
+    };
+  }
+
+  function rerollStageChoices(
+    run,
+    meta,
+    { excludePartIds = [], count = Data.SHATEKI_CONFIG.stageChoiceCount || 4, rng = Math.random } = {}
+  ) {
+    if (!run) return { ok: false, reason: 'no_run' };
+    const info = getStageChoiceRerollInfo(run);
+    if (!info.canAfford) {
+      return { ok: false, reason: 'insufficient_score', ...info };
+    }
+    const choices = rollStageChoices(run, meta, count, rng, { excludePartIds });
+    if (choices.length === 0) {
+      return { ok: false, reason: 'no_choices', ...info };
+    }
+    run.stageSpentScore = (run.stageSpentScore || 0) + info.cost;
+    run.stageChoiceRerolls = info.rerollsUsed + 1;
+    recomputeStageScore(run);
+    return {
+      ok: true,
+      choices,
+      costPaid: info.cost,
+      stageScore: run.stageScore,
+      rerollsUsed: run.stageChoiceRerolls,
+      nextInfo: getStageChoiceRerollInfo(run),
+    };
   }
 
   function applyStageChoice(run, partId, { forceIgnoreSlots = false } = {}) {
@@ -4526,6 +4604,8 @@
     ROULETTE_WEDGES,
     evaluateAntiGravityRoulette,
     rollStageChoices,
+    getStageChoiceRerollInfo,
+    rerollStageChoices,
     applyStageChoice,
     removeRunPart,
     replaceRunCardsAndApply,

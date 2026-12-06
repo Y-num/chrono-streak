@@ -1666,3 +1666,71 @@ test('v55: UR & SSR spawn rates are genuinely rare across Title, Bonus, and Ura 
   assert.ok(uraMeritCounts.SSR <= 180, `Ura SSR count across 2000 merit slots should be rare (~130), got ${uraMeritCounts.SSR}`);
   assert.ok(uraShelvesWithoutHigh >= 200, `Most Ura Forced shelves should have no UR/SSR (~260/400), got ${uraShelvesWithoutHigh}`);
 });
+
+test('v56: stage-clear 4-choice reroll spends leftover stageScore with quota-scaled escalating cost and avoids repeating current cards', () => {
+  const meta = Engine.createDefaultMeta();
+  meta.unlockedParts = Data.PARTS.map((p) => p.id);
+  const run = Engine.createNewRun(meta, { consumeDeck: false });
+
+  // Stage 3 (quota 300) -> 1st reroll = 120, 2nd = 190, 3rd = 290
+  Engine.initStageState(run, 3);
+  run.stageHitScores = [600];
+  Engine.recomputeStageScore(run);
+  assert.equal(run.stageScore, 600);
+
+  const initInfo = Engine.getStageChoiceRerollInfo(run);
+  assert.equal(initInfo.cost, 120, 'S3 1st reroll costs 40% of 300 quota = 120');
+  assert.equal(initInfo.canAfford, true);
+
+  const initialChoices = Engine.rollStageChoices(run, meta, 4, () => 0.25);
+  const initialIds = initialChoices.map((c) => c.part.id);
+  assert.equal(initialIds.length, 4);
+
+  const metaPtBefore = meta.points;
+  const r1 = Engine.rerollStageChoices(run, meta, { excludePartIds: initialIds, rng: () => 0.25 });
+  assert.equal(r1.ok, true);
+  assert.equal(r1.costPaid, 120);
+  assert.equal(r1.stageScore, 480);
+  assert.equal(meta.points, metaPtBefore, 'Stage-score reroll does NOT consume permanent PT');
+  assert.equal(
+    r1.choices.every((c) => !initialIds.includes(c.part.id)),
+    true,
+    'Reroll avoids repeating previous 4 cards when pool allows'
+  );
+  assert.equal(r1.nextInfo.cost, 190, 'S3 2nd reroll escalates to 1.6x (190)');
+
+  // 2nd reroll: 480 - 190 = 290
+  const r2 = Engine.rerollStageChoices(run, meta, {
+    excludePartIds: r1.choices.map((c) => c.part.id),
+    rng: () => 0.5,
+  });
+  assert.equal(r2.ok, true);
+  assert.equal(r2.costPaid, 190);
+  assert.equal(r2.stageScore, 290);
+  assert.equal(r2.nextInfo.cost, 290, 'S3 3rd reroll escalates to 2.4x (290)');
+
+  // 3rd reroll: 290 - 290 = 0
+  const r3 = Engine.rerollStageChoices(run, meta, {
+    excludePartIds: r2.choices.map((c) => c.part.id),
+    rng: () => 0.75,
+  });
+  assert.equal(r3.ok, true);
+  assert.equal(r3.stageScore, 0);
+
+  // 4th reroll rejected cleanly due to 0 remaining stage score
+  const r4 = Engine.rerollStageChoices(run, meta, { rng: () => 0.5 });
+  assert.equal(r4.ok, false);
+  assert.equal(r4.reason, 'insufficient_score');
+
+  // Next stage resets stageChoiceRerolls to 0 (Stage 1 quota 80 -> min 40)
+  Engine.initStageState(run, 1);
+  assert.equal(run.stageChoiceRerolls, 0);
+  assert.equal(Engine.getStageChoiceRerollInfo(run).cost, 40, 'S1 base reroll cost clamps cleanly to 40');
+
+  // Structural UI check
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+  assert.equal(html.includes('id="btn-vs-reroll"'), true, '4-choice modal includes reroll button');
+  assert.equal(html.includes('id="vs-reroll-cost"'), true, '4-choice modal displays reroll cost & remaining score');
+  assert.equal(appJs.includes('rerollStageChoiceModal'), true, 'app.js wires up rerollStageChoiceModal');
+});

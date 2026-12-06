@@ -4128,45 +4128,25 @@
   }
 
   // ==================== VAMPIRE SURVIVORS 4-CHOICE & SLOT SWAP MODAL ====================
-  function openStageChoiceModal(lastResult, gainedLife = false) {
-    clearPendingPhaseTimer();
-    clearPlayReadoutUi();
-    const cfg = Data.SHATEKI_CONFIG;
-    const choices = Engine.rollStageChoices(state.run, state.meta, cfg.stageChoiceCount);
-    if (choices.length === 0) {
-      state.meta.points += cfg.stageSkipPt;
-      saveMeta();
-      showToast(`全最大Lv！+${cfg.stageSkipPt}PT`);
-      prepareRound(state.run.round + 1, false, { resetStage: true });
-      return;
-    }
+  function renderStageChoiceRerollButton() {
+    const btn = $('btn-vs-reroll');
+    const costEl = $('vs-reroll-cost');
+    if (!btn || !costEl) return;
+    const info = Engine.getStageChoiceRerollInfo(state.run);
+    const hasChoices = Array.isArray(state.stageChoices) && state.stageChoices.length > 0;
+    btn.disabled = !info.canAfford || !hasChoices;
+    costEl.textContent = `-${info.cost}点（残${info.stageScore}点）`;
+    btn.title = info.canAfford
+      ? `余りスコアを ${info.cost}点 消費して4択カードを引き直す（残スコア ${info.stageScore}点）`
+      : `余りスコアが足りません（必要 ${info.cost}点 ／ 残 ${info.stageScore}点）`;
+  }
 
-    state.phase = 'choosing';
-    state.stageChoices = choices;
-    const rewardPt = lastResult.shatekiPtEarned || lastResult.pointsEarned || 0;
-    $('vs-clear-badge').textContent = gainedLife
-      ? `STAGE ${state.run.round} CLEAR! +${rewardPt}PT ＆ ♥1UP!`
-      : `STAGE ${state.run.round} CLEAR! +${rewardPt}PT`;
-    $('btn-vs-skip').textContent = `⏭ スキップ (+${cfg.stageSkipPt}PT)`;
-
-    const usedSlots = Engine.getRunUsedSlots(state.run);
-    const capSlots = Engine.getRunSlotCapacity(state.run);
-    $('vs-slot-pill').textContent = `スロット ${usedSlots}/${capSlots}枠（R:1 / SR:2 / SSR:3 / UR:4・超過時は入替可）`;
-
-    // Live 5-color build progress strip so player knows which color completes Resonance!
+  function renderStageChoiceCards(choices, { animateReroll = false } = {}) {
     const archInfo = Engine.getActiveArchetypes(state.run);
-    $('vs-build-progress').innerHTML = Data.ARCHETYPE_LIST.map((a) => {
-      const cnt = archInfo.counts[a.id] || 0;
-      const on = cnt >= a.resonanceThreshold;
-      return `<span class="vbp-pill${on ? ' is-active' : ''}" style="--vbp-color:${a.accent};">${a.mana}${a.shortName}${
-        on ? `${cnt}★` : `${cnt}/${a.resonanceThreshold}`
-      }</span>`;
-    }).join('');
-
     const grid = $('vs-choice-grid');
     grid.innerHTML = '';
 
-    choices.forEach((c) => {
+    choices.forEach((c, idx) => {
       const p = c.part;
       const rar = Data.RARITY[p.rarity];
       const arch = Data.ARCHETYPES[p.archetype] || Data.ARCHETYPES.early;
@@ -4183,7 +4163,10 @@
       card.tabIndex = 0;
       card.className = `mtg-card vs-mtg-btn mtg-card--${arch.colorKey} mtg-rar--${p.rarity}${
         isEquipped ? ' is-equipped-choice' : ''
-      }`;
+      }${animateReroll ? ' is-rerolled' : ''}`;
+      if (animateReroll) {
+        card.style.animationDelay = `${idx * 35}ms`;
+      }
       card.innerHTML = `
         <div class="mtg-head">
           <span class="mtg-name">${isEquipped ? '<span class="equip-e-inline" title="装備中">E</span>' : ''}${p.name}</span>
@@ -4245,9 +4228,77 @@
       grid.appendChild(card);
     });
 
+    initScrollableRulesBoxes(grid);
+  }
+
+  function rerollStageChoiceModal() {
+    if (state.phase !== 'choosing' || !state.run) return;
+    const cfg = Data.SHATEKI_CONFIG;
+    const prevIds = (state.stageChoices || []).map((c) => c.part.id);
+    const res = Engine.rerollStageChoices(state.run, state.meta, {
+      excludePartIds: prevIds,
+      count: cfg.stageChoiceCount,
+    });
+    if (!res.ok) {
+      if (res.reason === 'insufficient_score') {
+        showToast(`余りスコア不足（必要 ${res.cost}点 ／ 残 ${res.stageScore}点）`);
+      }
+      renderStageChoiceRerollButton();
+      return;
+    }
+
+    state.stageChoices = res.choices;
+    Audio.playUiClick();
+    renderStageChoiceCards(res.choices, { animateReroll: true });
+    renderStageChoiceRerollButton();
+    const btn = $('btn-vs-reroll');
+    if (btn) {
+      const rect = btn.getBoundingClientRect();
+      FX.burst(rect.left + rect.width * 0.5, rect.top + rect.height * 0.5, '#38bdf8', 14, 150);
+    }
+    showToast(`🎲 カードをリロール！（-${res.costPaid}点 → 残${res.stageScore}点）`);
+  }
+
+  function openStageChoiceModal(lastResult, gainedLife = false) {
+    clearPendingPhaseTimer();
+    clearPlayReadoutUi();
+    const cfg = Data.SHATEKI_CONFIG;
+    const choices = Engine.rollStageChoices(state.run, state.meta, cfg.stageChoiceCount);
+    if (choices.length === 0) {
+      state.meta.points += cfg.stageSkipPt;
+      saveMeta();
+      showToast(`全最大Lv！+${cfg.stageSkipPt}PT`);
+      prepareRound(state.run.round + 1, false, { resetStage: true });
+      return;
+    }
+
+    state.phase = 'choosing';
+    state.stageChoices = choices;
+    const rewardPt = lastResult.shatekiPtEarned || lastResult.pointsEarned || 0;
+    $('vs-clear-badge').textContent = gainedLife
+      ? `STAGE ${state.run.round} CLEAR! +${rewardPt}PT ＆ ♥1UP!`
+      : `STAGE ${state.run.round} CLEAR! +${rewardPt}PT`;
+    $('btn-vs-skip').textContent = `⏭ スキップ (+${cfg.stageSkipPt}PT)`;
+
+    const usedSlots = Engine.getRunUsedSlots(state.run);
+    const capSlots = Engine.getRunSlotCapacity(state.run);
+    $('vs-slot-pill').textContent = `スロット ${usedSlots}/${capSlots}枠（R:1 / SR:2 / SSR:3 / UR:4・超過時は入替可）`;
+
+    // Live 5-color build progress strip so player knows which color completes Resonance!
+    const archInfo = Engine.getActiveArchetypes(state.run);
+    $('vs-build-progress').innerHTML = Data.ARCHETYPE_LIST.map((a) => {
+      const cnt = archInfo.counts[a.id] || 0;
+      const on = cnt >= a.resonanceThreshold;
+      return `<span class="vbp-pill${on ? ' is-active' : ''}" style="--vbp-color:${a.accent};">${a.mana}${a.shortName}${
+        on ? `${cnt}★` : `${cnt}/${a.resonanceThreshold}`
+      }</span>`;
+    }).join('');
+
+    renderStageChoiceCards(choices);
+    renderStageChoiceRerollButton();
+
     Audio.playModuleUnlock();
     $('stage-choice-modal').classList.add('is-open');
-    initScrollableRulesBoxes(grid);
   }
 
   function pickStageChoice(partId) {
@@ -5664,6 +5715,7 @@
       e.preventDefault();
       activateSlowmo();
     });
+    $('btn-vs-reroll').addEventListener('click', rerollStageChoiceModal);
     $('btn-vs-skip').addEventListener('click', skipStageChoice);
     $('btn-confirm-swap').addEventListener('click', confirmSwapModal);
     $('btn-cancel-swap').addEventListener('click', closeSwapModal);
@@ -5781,6 +5833,9 @@
         if (e.code in idxMap && state.stageChoices[idxMap[e.code]]) {
           e.preventDefault();
           pickStageChoice(state.stageChoices[idxMap[e.code]].part.id);
+        } else if (e.code === 'KeyR') {
+          e.preventDefault();
+          rerollStageChoiceModal();
         }
         return;
       }
