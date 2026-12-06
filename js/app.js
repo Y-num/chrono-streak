@@ -275,6 +275,15 @@
       (m.balls || 0) > 0 ? `${m.balls}玉` : m.freeTickets > 0 ? `券×${m.freeTickets}` : `${m.points}PT`;
 
     $('title-deck-meta').textContent = `${totalStock + m.charmBox.length}`;
+
+    // Reflect equipped Crown Caps on the Title pocket watch too!
+    const byUid = new Map((m.charmBox || []).map((c) => [c.uid, c]));
+    const leftCap = m.equippedCharms && m.equippedCharms[0] ? byUid.get(m.equippedCharms[0].uid) : null;
+    const rightCap = m.equippedCharms && m.equippedCharms[1] ? byUid.get(m.equippedCharms[1].uid) : null;
+    const titleCrownL = $('title-crown-left');
+    const titleCrownR = $('title-crown-right');
+    if (titleCrownL) titleCrownL.src = crownCapWatchSpritePath(leftCap ? leftCap.templateId : null, 'left');
+    if (titleCrownR) titleCrownR.src = crownCapWatchSpritePath(rightCap ? rightCap.templateId : null, 'right');
   }
 
   function switchScreen(name) {
@@ -2112,9 +2121,35 @@
   }
 
   // ==================== TITLE ANIMATED CLOCK ====================
+  function buildTitleWatchDial() {
+    const g = $('title-dial-ticks');
+    if (!g) return;
+    const ns = 'http://www.w3.org/2000/svg';
+    g.innerHTML = '';
+    for (let i = 0; i < 60; i++) {
+      const deg = i * 6;
+      const isMajor = i % 5 === 0;
+      const isQuarter = i % 15 === 0;
+      const rOut = 51.5;
+      const rIn = isQuarter ? 44.8 : isMajor ? 46.2 : 48.2;
+      const rad = ((deg - 90) * Math.PI) / 180;
+      const line = document.createElementNS(ns, 'line');
+      line.setAttribute('x1', (60 + Math.cos(rad) * rIn).toFixed(2));
+      line.setAttribute('y1', (60 + Math.sin(rad) * rIn).toFixed(2));
+      line.setAttribute('x2', (60 + Math.cos(rad) * rOut).toFixed(2));
+      line.setAttribute('y2', (60 + Math.sin(rad) * rOut).toFixed(2));
+      line.setAttribute('stroke', isMajor ? '#2c1b0e' : '#6c4d26');
+      line.setAttribute('stroke-width', isQuarter ? '2.1' : isMajor ? '1.5' : '0.8');
+      g.appendChild(line);
+    }
+  }
+
   function startTitleClock() {
     stopTitleClock();
     const startTs = performance.now();
+    const hourHand = $('title-hand-hour');
+    const minHand = $('title-hand-min');
+    const secHand = $('title-hand-sec');
     const tick = (now) => {
       const sec = ((now - startTs) / 1000) % 5;
       const el = $('title-demo-clock');
@@ -2133,6 +2168,19 @@
           el.style.color = '#ffe08a';
         }
       }
+
+      // Live real-time mechanical pocket watch hands (5Hz classic escapement sweep!)
+      if (hourHand || minHand || secHand) {
+        const d = new Date();
+        const ms = d.getMilliseconds();
+        const mechSec = d.getSeconds() + Math.floor(ms / 200) * 0.2;
+        const mins = d.getMinutes() + mechSec / 60;
+        const hrs = (d.getHours() % 12) + mins / 60;
+        if (hourHand) hourHand.setAttribute('transform', `rotate(${(hrs * 30).toFixed(2)} 60 60)`);
+        if (minHand) minHand.setAttribute('transform', `rotate(${(mins * 6).toFixed(2)} 60 60)`);
+        if (secHand) secHand.setAttribute('transform', `rotate(${(mechSec * 6).toFixed(2)} 60 60)`);
+      }
+
       state.titleRafId = requestAnimationFrame(tick);
     };
     state.titleRafId = requestAnimationFrame(tick);
@@ -4967,6 +5015,7 @@
       onMiss: () => {},
     });
     buildDialTicks();
+    buildTitleWatchDial();
     buildRouletteSvg();
     renderTopHud();
     renderTitleScreen();

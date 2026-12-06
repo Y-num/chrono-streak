@@ -7158,3 +7158,47 @@ body::after {
     padding: 1px 5px;
   }
 }
+
+
+/* ==========================================================================
+   V34: TITLE POCKET WATCH ANTIQUE DIAL FACE & LIVE MECHANICAL HANDS
+   ========================================================================== */
+.watch-drop-shell--title {
+  width: clamp(96px, 18dvh, 138px);
+  height: clamp(96px, 18dvh, 138px);
+}
+
+.title-watch-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.title-watch-body {
+  z-index: 2;
+}
+
+.title-watch-dial {
+  position: absolute;
+  left: 49.8%;
+  top: 58.8%;
+  width: 47.6%;
+  height: 47.6%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  z-index: 3;
+  pointer-events: none;
+  box-shadow: inset 0 2px 5px rgba(26, 15, 6, 0.55);
+}
+
+.title-dial-roman {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 9.5px;
+  font-weight: 700;
+  fill: #2c1b0e;
+  letter-spacing: -0.04em;
+}
