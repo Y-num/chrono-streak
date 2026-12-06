@@ -2242,10 +2242,11 @@
     pSafe.style.left = `${leftPct.toFixed(2)}%`;
     pSafe.style.width = `${Math.max(1.5, rightPct - leftPct).toFixed(2)}%`;
 
-    const perfHalfPct = Math.min(50, (0.04 / halfSpan) * 50);
+    const perfLeftPct = Math.max(leftPct, 50 - Math.min(50, (Math.min(0.045, win.early) / halfSpan) * 50));
+    const perfRightPct = Math.min(rightPct, 50 + Math.min(50, (Math.min(0.045, win.late) / halfSpan) * 50));
     const pPerf = $('pbar-perfect');
-    pPerf.style.left = `${(50 - perfHalfPct).toFixed(2)}%`;
-    pPerf.style.width = `${(perfHalfPct * 2).toFixed(2)}%`;
+    pPerf.style.left = `${perfLeftPct.toFixed(2)}%`;
+    pPerf.style.width = `${Math.max(1.2, perfRightPct - perfLeftPct).toFixed(2)}%`;
   }
 
   function setPixelHandTransform(handEl, angleDeg) {
@@ -3255,6 +3256,13 @@
       if (run.mode === 'ura' && run.uraGimmick) {
         if (run.uraGimmick.id === 'naked' && run.nakedNeutralized) {
           showToast('🔔 ミニッツリピーター0.44発動！ネイキッドを無効化した！');
+        } else if (run.uraGimmick.id === 'one_wing') {
+          const isLateBan = (run.uraOneWingSide || 'early_only') === 'early_only';
+          showToast(
+            isLateBan
+              ? '🪽 裏ギミック：片翼の刻（遅止め禁止！目標より手前で止めろ）'
+              : '🪽 裏ギミック：片翼の刻（早止め禁止！目標以降で止めろ）'
+          );
         } else {
           showToast(`${run.uraGimmick.icon} 裏ギミック：${run.uraGimmick.name}（${run.uraGimmick.desc}）`);
         }
@@ -3367,6 +3375,17 @@
           desc = Engine.isComplicationActive(run, 'tourbillon')
             ? '速度変動（⚙トゥールビヨン75%軽減中・右上倍率表示）'
             : '速度0.45〜2.15×変動（右上に現在倍率を常時表示）';
+        } else if (g.id === 'one_wing') {
+          const isLateBan = (run.uraOneWingSide || 'early_only') === 'early_only';
+          const hasTour = Engine.isComplicationActive(run, 'tourbillon');
+          gTag.textContent = isLateBan ? '🪽 片翼の刻（遅止め禁止）' : '🪽 片翼の刻（早止め禁止）';
+          desc = isLateBan
+            ? hasTour
+              ? '目標オーバーNG（⚙トゥールビヨンで35%救済中・速度1.00×）'
+              : '目標オーバー即ミス！手前で止めろ（速度1.00×公平）'
+            : hasTour
+            ? '早止めNG（⚙トゥールビヨンで35%救済中・速度1.00×）'
+            : '早止め即ミス！目標以降を狙え（速度1.00×公平）';
         }
         gDesc.textContent = desc;
       }

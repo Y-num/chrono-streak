@@ -1638,6 +1638,12 @@
     if (run.mode === 'ura') {
       const prevId = run.uraGimmick ? run.uraGimmick.id : null;
       run.uraGimmick = rollUraGimmick(prevId, rng);
+      run.uraOneWingSide =
+        run.uraGimmick && run.uraGimmick.id === 'one_wing'
+          ? rng() < 0.5
+            ? 'early_only'
+            : 'late_only'
+          : null;
       if (run.uraGimmick && run.uraGimmick.id === 'naked' && run.repeaterNakedShield) {
         run.nakedNeutralized = true;
         run.nakedNeutralizedReason = 'repeater_044_shield';
@@ -1654,6 +1660,7 @@
       run.stageQuota = Math.round(q / 10) * 10;
     } else {
       run.uraGimmick = null;
+      run.uraOneWingSide = null;
       const condQuotaMult = (run.runCondition && run.runCondition.quotaMult) || 1.0;
       let trialQuotaMult = 1.0;
       if (clampedStage > 0 && clampedStage % 5 === 0 && Array.isArray(Data.TRIALS) && Data.TRIALS.length > 0) {
@@ -2161,6 +2168,7 @@
       stageCleared: false,
       stageQuotaBanked: false,
       uraGimmick: null,
+      uraOneWingSide: null,
       nakedNeutralized: false,
       nakedNeutralizedReason: null,
       repeaterNextDouble: false,
@@ -2634,10 +2642,21 @@
       const condOkOffset = (run && run.mode === 'normal' && run.runCondition && run.runCondition.okOffset) || 0;
       const heavyCurse = getDemeritLevel(run, 'cur_heavy_hand') * 0.035;
 
-      return {
-        early: Math.max(0.02, round2(b + flat + earlyExtra + charmSafe + goldInstSafe + condOkOffset - heavyCurse)),
-        late: Math.max(0.02, round2(b + flat + lateExtra + charmSafe + goldInstSafe + condOkOffset - heavyCurse)),
-      };
+      let early = Math.max(0.02, round2(b + flat + earlyExtra + charmSafe + goldInstSafe + condOkOffset - heavyCurse));
+      let late = Math.max(0.02, round2(b + flat + lateExtra + charmSafe + goldInstSafe + condOkOffset - heavyCurse));
+
+      // 🪽 Ura Gimmick: One Wing (片翼の刻) bans either late (overshoot) or early (undershoot) stops while keeping 1.00x fair clock!
+      if (run && run.mode === 'ura' && run.uraGimmick && run.uraGimmick.id === 'one_wing') {
+        const side = run.uraOneWingSide || 'early_only';
+        const tourActive = isComplicationActive(run, 'tourbillon');
+        if (side === 'early_only') {
+          late = tourActive ? Math.max(0.04, round2(late * 0.35)) : 0;
+        } else {
+          early = tourActive ? Math.max(0.04, round2(early * 0.35)) : 0;
+        }
+      }
+
+      return { early, late };
     };
 
     const cur = calcFor(round, base);
@@ -4079,7 +4098,15 @@
     if (naked || demeritEntries.length > 0 || (run.mode === 'ura' && run.uraGimmick)) {
       const notes = [];
       if (naked) notes.push('ネイキッド：全バフ無効中！');
-      else if (run.mode === 'ura' && run.uraGimmick) notes.push(`${run.uraGimmick.icon}${run.uraGimmick.name}`);
+      else if (run.mode === 'ura' && run.uraGimmick) {
+        const wingTag =
+          run.uraGimmick.id === 'one_wing'
+            ? run.uraOneWingSide === 'late_only'
+              ? '（早止め禁止）'
+              : '（遅止め禁止）'
+            : '';
+        notes.push(`${run.uraGimmick.icon}${run.uraGimmick.name}${wingTag}`);
+      }
       for (const [cid, lv] of demeritEntries) {
         const c = Data.DEMERIT_MAP && Data.DEMERIT_MAP[cid];
         if (c) notes.push(`${c.name}Lv${lv}`);

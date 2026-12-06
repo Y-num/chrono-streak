@@ -1555,3 +1555,40 @@ test('v52: Normal Stage 5 uses fair 1.00x Precision Trial (quota -18% -> 670, SA
   assert.equal(resSafe.grade, 'SAFE');
   assert.equal(resSafe.stagePointsEarned, 15, 'Precision Trial halves SAFE score (30 -> 15)');
 });
+
+test('v53: Ura Mode One-Wing gimmick (片翼の刻) bans early or late side at fair 1.00x speed while preserving JUST and Tourbillon 35% rescue', () => {
+  assert.ok(Data.URA_GIMMICK_MAP.one_wing, 'one_wing gimmick exists in URA_GIMMICK_MAP');
+  assert.equal(Data.URA_GIMMICKS.length, 5, 'Ura mode now has 5 gimmicks');
+
+  const meta = Engine.createDefaultMeta();
+  meta.uraUnlocked = true;
+  Engine.setSelectedMode(meta, 'ura');
+  const run = Engine.createNewRun(meta, { consumeDeck: false });
+  run.uraGimmick = Data.URA_GIMMICK_MAP.one_wing;
+  const rc = { round: 2, target: 3.0, baseSpeed: 1.0, speedMode: 'constant', isTrial: false };
+
+  // 1) early_only (遅止め禁止): early & JUST succeed, +0.05s overshoot is MISS, clock stays 1.00x!
+  run.uraOneWingSide = 'early_only';
+  const winEarlyOnly = Engine.getEffectiveWindows(2, run);
+  assert.ok(winEarlyOnly.early > 0.3);
+  assert.equal(winEarlyOnly.late, 0, 'Late side completely banned without Tourbillon');
+  assert.equal(Engine.computeClockSpeed(rc, 1.5, run, {}), 1.0, 'One-Wing keeps fair 1.00x clock speed');
+  assert.equal(Engine.evaluateAttempt({ rawElapsed: 2.85, roundConfig: rc, run }).success, true, 'Early stop succeeds');
+  assert.equal(Engine.evaluateAttempt({ rawElapsed: 3.00, roundConfig: rc, run }).grade, 'JUST', 'Exact 0.00s JUST succeeds');
+  assert.equal(Engine.evaluateAttempt({ rawElapsed: 3.05, roundConfig: rc, run }).success, false, 'Overshoot misses under early_only');
+
+  // 2) late_only (早止め禁止): late & JUST succeed, -0.05s undershoot is MISS!
+  run.uraOneWingSide = 'late_only';
+  const winLateOnly = Engine.getEffectiveWindows(2, run);
+  assert.equal(winLateOnly.early, 0, 'Early side completely banned without Tourbillon');
+  assert.ok(winLateOnly.late > 0.3);
+  assert.equal(Engine.evaluateAttempt({ rawElapsed: 3.15, roundConfig: rc, run }).success, true, 'Late stop succeeds');
+  assert.equal(Engine.evaluateAttempt({ rawElapsed: 3.00, roundConfig: rc, run }).grade, 'JUST', 'Exact 0.00s JUST succeeds');
+  assert.equal(Engine.evaluateAttempt({ rawElapsed: 2.95, roundConfig: rc, run }).success, false, 'Undershoot misses under late_only');
+
+  // 3) Tourbillon rescues 35% of the banned side!
+  run.complications.tourbillon = true;
+  const winTour = Engine.getEffectiveWindows(2, run);
+  assert.ok(winTour.early >= 0.1, `Tourbillon restores 35% of banned early side (got ${winTour.early})`);
+  assert.equal(Engine.evaluateAttempt({ rawElapsed: 2.95, roundConfig: rc, run }).success, true, 'Tourbillon saves slight slip into banned wing');
+});
