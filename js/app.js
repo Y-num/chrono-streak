@@ -1302,7 +1302,9 @@
     const hasAnySleeve = unlockedSleeves.guard + unlockedSleeves.gold + unlockedSleeves.gold_guard > 0;
     const hasEmptyGG = Engine.hasEmptyGoldGuardSlot(meta);
 
-    $('slot-count-badge').textContent = `${usedCost}/${slotLimit}枠${usingUrCharm ? '(👑-1)' : ''}`;
+    $('slot-count-badge').textContent = `${usedCost}/${slotLimit}枠`;
+    const urNote = $('ur-cap-limit-note');
+    if (urNote) urNote.style.display = usingUrCharm ? 'block' : 'none';
 
     const sleeveInvEl = $('sleeve-inventory-pills');
     sleeveInvEl.innerHTML = `
@@ -1581,7 +1583,7 @@
             if (res.bypassedCooldownWithGoldGuard) {
               showToast(`👑 ${p.name} を金ガード枠にセット！（クールタイム無視）`);
             } else if (res.usedUrCharmSlot) {
-              showToast(`🎒 ${p.name} セット！（👑キャップ枠を1枠使用）`);
+              showToast(`🎒 ${p.name} セット！（※UR持込中は👑キャップ枠が1枠に制限）`);
             }
             renderBoxScreen();
           });
@@ -1605,7 +1607,7 @@
       state.selectedCharmSlot = 0;
     }
 
-    $('charm-count-badge').textContent = `${meta.equippedCharms.length}/${curMaxEq}${usingUrCharm ? ' (UR使用)' : ''}`;
+    $('charm-count-badge').textContent = `${meta.equippedCharms.length}/${curMaxEq}${usingUrCharm ? ' (UR制限中)' : ''}`;
 
     // Swap live left & right crown cap sprites on the preview pocket watch (flush mount, zero tacked-on feel!)
     const leftEq = meta.equippedCharms[0] ? byUid.get(meta.equippedCharms[0].uid) : null;
@@ -1643,7 +1645,7 @@
       if (isUrLocked) {
         slot.innerHTML = `
           <div class="slot-label" style="color:#fb7185;">🔒 ${sideLabel}</div>
-          <div class="slot-card-name" style="color:#fda4af;">UR初期持込に使用中</div>
+          <div class="slot-card-name" style="color:#fda4af;">UR持込により制限中</div>
         `;
       } else if (ch) {
         const rar = Data.RARITY[ch.rarity];
@@ -3785,7 +3787,7 @@
                  <div class="closeup-sub-fx${part.hasConstraint ? ' is-warn' : ''}">${part.subEffect(effLv)}</div>
                  <div class="closeup-desc-note">${part.desc(effLv)}</div>
                  <div class="closeup-desc-note" style="color:#a5f3fc;">📦 必要スロット：${cost}枠（初期3枠[道中入替可]＋道中3枠＝計6枠／LvUPは0枠）${
-                   part.rarity === 'UR' ? ' ※URはリューズキャップ枠を1枠消費で初期持込OK！' : ''
+                   part.rarity === 'UR' ? ' ※UR初期持込時はリューズキャップ枠が1枠に制限されます' : ''
                  }</div>
                  ${cdDescLine}
                  <div class="closeup-desc-note" style="color:${arch.accent};">${arch.mana} 共鳴(${arch.resonanceThreshold}枚〜)：${arch.resonanceDesc}</div>

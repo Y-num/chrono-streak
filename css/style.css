@@ -8478,3 +8478,78 @@ body::after {
     padding: 6px !important;
   }
 }
+
+/* ==========================================================================
+   V50: SEPARATED CARD / CROWN CAP / GEM EQUIPMENT PANES
+   ========================================================================== */
+
+.equip-cat-bar {
+  padding: 2px 0;
+  flex-shrink: 0;
+}
+
+.equip-cat-bar .unified-inv-tabs {
+  width: 100%;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.equip-cat-bar .inv-tab-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: center;
+  padding: 6px 8px !important;
+  font-size: 11.5px !important;
+}
+
+.equip-loadout-box {
+  flex-shrink: 0;
+  padding: 7px 9px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ur-cap-limit-note {
+  font-size: 10px;
+  font-weight: 700;
+  color: #fda4af;
+  background: rgba(159, 18, 57, 0.28);
+  border: 1px solid rgba(251, 113, 133, 0.65);
+  border-radius: 3px;
+  padding: 3px 7px;
+  line-height: 1.25;
+}
+
+@media (max-width: 880px) {
+  .equip-cat-bar .inv-tab-btn {
+    padding: 5px 6px !important;
+    font-size: 10.5px !important;
+  }
+  .equip-loadout-box {
+    padding: 6px 7px !important;
+  }
+  .equip-loadout-caps {
+    flex-direction: row !important;
+    align-items: center;
+    gap: 8px;
+  }
+  .equip-loadout-caps .unified-watch-col {
+    width: 66px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    padding-bottom: 0;
+    border-bottom: none;
+  }
+  .equip-loadout-caps .charm-watch-preview {
+    width: 60px;
+    height: 60px;
+  }
+  .equip-loadout-caps .charm-mount-hint {
+    font-size: 8.5px;
+    text-align: center;
+    max-width: 66px;
+  }
+}

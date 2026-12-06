@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=49" />
+  <link rel="stylesheet" href="css/style.css?v=50" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -267,74 +267,40 @@
           </div>
         </div>
 
-        <!-- ========== UNIFIED EQUIPMENT VIEW: WATCH LOADOUT (TOP) + INVENTORY BROWSER (BOTTOM) ========== -->
+        <!-- ========== UNIFIED EQUIPMENT VIEW: SEPARATE PANES FOR CARDS / CROWN CAPS / GEMS ========== -->
         <div class="box-view is-active" id="box-view-loadout">
           <div class="run-cond-strip run-cond-strip--deck" id="deck-run-condition" title="次のランの時の気流に合わせて構成を組もう">
             <span class="run-cond-badge" id="deck-run-cond-badge">☀️ 平穏の刻</span>
             <span class="run-cond-desc" id="deck-run-cond-desc">標準計測（全ビルド等倍・バランス型）</span>
           </div>
-          <div class="panel unified-loadout-panel">
-            <!-- Left: Live Pocket Watch Preview showing equipped Crown Caps -->
-            <div class="unified-watch-col">
-              <div class="charm-watch-preview" id="charm-watch-preview" title="左・右リューズにキャップを装着">
-                <div class="preview-watch-stack">
-                  <img src="assets/pixel/stopwatch_crown_center.png" alt="" class="px-sprite preview-watch-layer" />
-                  <img src="assets/pixel/stopwatch_crown_left.png" alt="" class="px-sprite preview-watch-layer preview-watch-crown--left" id="preview-crown-left" />
-                  <img src="assets/pixel/stopwatch_crown_right.png" alt="" class="px-sprite preview-watch-layer preview-watch-crown--right" id="preview-crown-right" />
-                  <img src="assets/pixel/stopwatch_body.png" alt="懐中時計" class="px-sprite preview-watch-layer preview-watch-body" />
-                </div>
-              </div>
-              <div class="charm-mount-hint" id="charm-mount-hint">左・右リューズ換装</div>
-            </div>
 
-            <!-- Right: All Active Equipment Slots Unified (Cards + Crown Caps + Gems) -->
-            <div class="unified-slots-col">
-              <!-- Starter Cards & Sleeves -->
+          <div class="unified-inv-bar equip-cat-bar">
+            <div class="unified-inv-tabs" id="unified-inv-tabs">
+              <button class="inv-tab-btn is-active" id="btn-inv-cards" data-inv="cards" type="button">🃏 カード枠(<span id="box-cards-count">0</span>)</button>
+              <button class="inv-tab-btn" id="btn-inv-caps" data-inv="caps" type="button">👑 キャップ枠(<span id="box-equip-count">0</span>)</button>
+              <button class="inv-tab-btn inv-tab-btn--ura" id="btn-inv-ura" data-inv="ura" type="button" style="display:none;">💎 ジェム・機構</button>
+            </div>
+          </div>
+
+          <!-- Pane 1: Starter Card Slots + Card Stock -->
+          <div class="inv-pane is-active" id="inv-pane-cards">
+            <div class="panel equip-loadout-box">
               <div class="unified-slot-block">
                 <div class="deck-slot-bar-head">
-                  <span class="deck-sec-label">🃏 初期枠 <strong id="slot-count-badge" style="color:var(--cyan);">0/3枠</strong></span>
+                  <span class="deck-sec-label">🃏 初期カード枠 <strong id="slot-count-badge" style="color:var(--cyan);">0/3枠</strong></span>
                   <div class="sleeve-inventory-pills" id="sleeve-inventory-pills"></div>
                   <div class="deck-preset-row">
                     <button class="preset-btn" id="btn-deck-auto" type="button">自動</button>
                     <button class="preset-btn" id="btn-deck-clear" type="button">解除</button>
                   </div>
                 </div>
+                <div class="ur-cap-limit-note" id="ur-cap-limit-note" style="display:none;">⚠ UR初期持込中：👑リューズキャップ枠が 1枠 に制限されます</div>
                 <div class="resonance-strip" id="deck-resonance-bar" style="display:none;"></div>
                 <div class="starter-slots-grid" id="starter-slots-grid"></div>
               </div>
-
-              <!-- Left & Right Crown Caps -->
-              <div class="unified-slot-block">
-                <div class="deck-slot-bar-head">
-                  <span class="deck-sec-label">👑 キャップ <strong id="charm-count-badge" style="color:var(--cyan);">0/2</strong></span>
-                  <span class="charm-bonus-summary" id="charm-bonus-summary">未装着</span>
-                </div>
-                <div class="equipped-charms-row" id="equipped-charms-row"></div>
-              </div>
-
-              <!-- Ura Watch Gem Slots (Shown once Ura is unlocked!) -->
-              <div class="unified-slot-block" id="unified-ura-slots" style="display:none;">
-                <div class="deck-slot-bar-head">
-                  <span class="deck-sec-label">💎 ジェム枠 <strong id="gem-slot-badge" style="color:#c084fc;">0/3枠</strong></span>
-                  <button class="rates-btn gem-drill-btn" id="btn-unlock-gem-slot" type="button">🔧 開孔 (100PT)</button>
-                </div>
-                <div class="equipped-gems-row" id="equipped-gems-row"></div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Unified Inventory Browser (Cards / Crown Caps / Gems & Complications) -->
-          <div class="panel deck-cards-panel unified-inv-panel">
-            <div class="unified-inv-bar">
-              <div class="unified-inv-tabs" id="unified-inv-tabs">
-                <button class="inv-tab-btn is-active" id="btn-inv-cards" data-inv="cards" type="button">🃏 カード(<span id="box-cards-count">0</span>)</button>
-                <button class="inv-tab-btn" id="btn-inv-caps" data-inv="caps" type="button">👑 キャップ(<span id="box-equip-count">0</span>)</button>
-                <button class="inv-tab-btn inv-tab-btn--ura" id="btn-inv-ura" data-inv="ura" type="button" style="display:none;">💎 ジェム・機構</button>
-              </div>
             </div>
 
-            <!-- Sub-Pane 1: Cards Stock -->
-            <div class="inv-pane is-active" id="inv-pane-cards">
+            <div class="panel deck-cards-panel unified-inv-panel">
               <div class="deck-controls-top">
                 <div class="deck-tabs" id="deck-tabs">
                   <button class="deck-tab is-active" data-tab="stock" type="button">在庫</button>
@@ -355,9 +321,35 @@
                 <div class="deck-cards-grid" id="deck-cards-grid"></div>
               </div>
             </div>
+          </div>
 
-            <!-- Sub-Pane 2: Crown Caps Stock & Synthesis -->
-            <div class="inv-pane" id="inv-pane-caps">
+          <!-- Pane 2: Pocket Watch Crown Cap Slots + Cap Stock & Synthesis -->
+          <div class="inv-pane" id="inv-pane-caps">
+            <div class="panel unified-loadout-panel equip-loadout-caps">
+              <div class="unified-watch-col">
+                <div class="charm-watch-preview" id="charm-watch-preview" title="左・右リューズにキャップを装着">
+                  <div class="preview-watch-stack">
+                    <img src="assets/pixel/stopwatch_crown_center.png" alt="" class="px-sprite preview-watch-layer" />
+                    <img src="assets/pixel/stopwatch_crown_left.png" alt="" class="px-sprite preview-watch-layer preview-watch-crown--left" id="preview-crown-left" />
+                    <img src="assets/pixel/stopwatch_crown_right.png" alt="" class="px-sprite preview-watch-layer preview-watch-crown--right" id="preview-crown-right" />
+                    <img src="assets/pixel/stopwatch_body.png" alt="懐中時計" class="px-sprite preview-watch-layer preview-watch-body" />
+                  </div>
+                </div>
+                <div class="charm-mount-hint" id="charm-mount-hint">左・右リューズ換装</div>
+              </div>
+
+              <div class="unified-slots-col">
+                <div class="unified-slot-block">
+                  <div class="deck-slot-bar-head">
+                    <span class="deck-sec-label">👑 リューズキャップ枠 <strong id="charm-count-badge" style="color:var(--cyan);">0/2</strong></span>
+                    <span class="charm-bonus-summary" id="charm-bonus-summary">未装着</span>
+                  </div>
+                  <div class="equipped-charms-row" id="equipped-charms-row"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel deck-cards-panel unified-inv-panel">
               <div class="deck-controls-top">
                 <div style="display:flex;align-items:center;gap:6px;">
                   <span class="deck-sec-label">📦 キャップ保管庫</span>
@@ -384,9 +376,21 @@
                 <div class="charm-box-grid" id="charm-box-grid"></div>
               </div>
             </div>
+          </div>
 
-            <!-- Sub-Pane 3: Ura Gems & 3 Grand Complications -->
-            <div class="inv-pane" id="inv-pane-ura">
+          <!-- Pane 3: Ura Gem Slots + Gems & 3 Grand Complications -->
+          <div class="inv-pane" id="inv-pane-ura">
+            <div class="panel equip-loadout-box" id="unified-ura-slots" style="display:none;">
+              <div class="unified-slot-block">
+                <div class="deck-slot-bar-head">
+                  <span class="deck-sec-label">💎 ジェム枠 <strong id="gem-slot-badge" style="color:#c084fc;">0/3枠</strong></span>
+                  <button class="rates-btn gem-drill-btn" id="btn-unlock-gem-slot" type="button">🔧 開孔 (100PT)</button>
+                </div>
+                <div class="equipped-gems-row" id="equipped-gems-row"></div>
+              </div>
+            </div>
+
+            <div class="panel deck-cards-panel unified-inv-panel">
               <div class="deck-body-area inv-ura-scroll">
                 <div class="gem-stock-grid" id="gem-stock-grid"></div>
                 <div class="deck-controls-top" style="margin-top:4px;">
@@ -777,11 +781,11 @@
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
 
-  <script defer src="js/data.js?v=49"></script>
-  <script defer src="js/engine.js?v=49"></script>
-  <script defer src="js/audio.js?v=49"></script>
-  <script defer src="js/effects.js?v=49"></script>
-  <script defer src="js/shateki.js?v=49"></script>
-  <script defer src="js/app.js?v=49"></script>
+  <script defer src="js/data.js?v=50"></script>
+  <script defer src="js/engine.js?v=50"></script>
+  <script defer src="js/audio.js?v=50"></script>
+  <script defer src="js/effects.js?v=50"></script>
+  <script defer src="js/shateki.js?v=50"></script>
+  <script defer src="js/app.js?v=50"></script>
 </body>
 </html>
