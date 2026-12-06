@@ -1263,35 +1263,34 @@ test('v38: 12 conditional base-score cards (+ and -), rare Crazy Time with live 
   assert.equal(shatekiJs.includes('minSpd: 96, maxSpd: 186'), true, 'Shateki top shelf speed boosted significantly');
 });
 
-test('v40: ~50% collected-card balance tuning (0.845 OK shrink, S6-10 tempo ramp, magnet/window soft-caps, speedometer self-proc fix)', () => {
+test('v42: restored exhilarating Normal difficulty (0.905 OK shrink, uncapped assist stacking, speedometer self-proc fix)', () => {
   const run = Engine.createNewRun();
   assert.equal(Engine.getBaseWindowForRound(1, run), 0.48, 'S1 base OK window stays friendly ±0.48s');
-  assert.equal(Engine.getBaseWindowForRound(10, run), 0.11, 'S10 base OK window tightens to ±0.11s');
+  assert.equal(Engine.getBaseWindowForRound(10, run), 0.2, 'S10 base OK window restored to exhilarating ±0.20s');
 
-  // Late-stage progressive tempo ramp (S6..S9) & S10 countdown 1.14x
+  // Normal S6..S9 stay 1.00x base speed under calm condition; S10 is countdown 1.00x
   assert.equal(Engine.generateRoundConfig(4, run, () => 0.5).baseSpeed, 1.0);
-  assert.equal(Engine.generateRoundConfig(6, run, () => 0.5).baseSpeed, 1.06);
-  assert.equal(Engine.generateRoundConfig(9, run, () => 0.5).baseSpeed, 1.22);
+  assert.equal(Engine.generateRoundConfig(6, run, () => 0.5).baseSpeed, 1.0);
+  assert.equal(Engine.generateRoundConfig(9, run, () => 0.5).baseSpeed, 1.0);
   const rc10 = Engine.generateRoundConfig(10, run, () => 0.5);
   assert.equal(rc10.countdown, true);
-  assert.equal(rc10.baseSpeed, 1.14);
+  assert.equal(rc10.baseSpeed, 1.0);
 
-  // Magnet soft-cap prevents extreme Gold+Cap auto-snapping beyond 0.09s
+  // Magnet stacking is uncapped again for exhilarating builds!
   const runMag = Engine.createNewRun();
-  runMag.parts.ast_magnet = 5;
-  runMag.goldParts.ast_magnet = 1; // power = 9 -> raw > 0.22s
-  const mag = Engine.getMagnetAssist(runMag, 0.08);
-  assert.ok(mag > 0.05 && mag <= 0.09, `Magnet soft-capped cleanly to <=0.09s (got ${mag})`);
+  runMag.parts.ast_magnet = 4;
+  runMag.goldParts.ast_magnet = 1; // 2x gold -> power = 8 -> 0.20s+
+  assert.ok(Engine.getMagnetAssist(runMag, 0.08) >= 0.2, 'Full exhilarating magnet stacking restored');
 
-  // mod_speedometer no longer self-triggers +40 on constant 1.0x Stage 1, but DOES trigger on S6+ speed ramp
+  // mod_speedometer no longer self-triggers +40 on constant 1.0x Stage 1, but DOES trigger on S5 Trial / speed change
   const runSpd = Engine.createNewRun();
   runSpd.parts.mod_speedometer = 1;
   const rc1 = { round: 1, target: 3.0, baseSpeed: 1.0, speedMode: 'constant', isTrial: false };
-  const rc6 = { round: 6, target: 3.0, baseSpeed: 1.06, speedMode: 'constant', isTrial: false };
+  const rc5 = { round: 5, target: 3.0, baseSpeed: 1.28, speedMode: 'constant', isTrial: true };
   const res1 = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc1, run: runSpd, speedAtStop: 0.9, rng: () => 0.5 });
-  const res6 = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc6, run: runSpd, speedAtStop: 0.95, rng: () => 0.5 });
+  const res5 = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc5, run: runSpd, speedAtStop: 1.15, rng: () => 0.5 });
   assert.equal(res1.triggeredParts.includes('mod_speedometer'), false, 'mod_speedometer does not self-trigger on constant S1');
-  assert.equal(res6.triggeredParts.includes('mod_speedometer'), true, 'mod_speedometer triggers on S6+ accelerated stage');
+  assert.equal(res5.triggeredParts.includes('mod_speedometer'), true, 'mod_speedometer triggers on Trial / speed-change stage');
 });
 
 test('v41: Run Conditions rotate per run, affect targets/speed/scoring, Gold Guard on Ura S10, 2x Gold, 90% DUD Title Shateki, high Bonus Shateki 10-ball cost', () => {
