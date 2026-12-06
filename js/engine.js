@@ -767,9 +767,7 @@
   function getEffectiveCardCooldown(meta, partOrId, sleeveType = null) {
     const sleeveDef = sleeveType && Data.SLEEVE_TYPES ? Data.SLEEVE_TYPES[sleeveType] : null;
     if (sleeveDef && sleeveDef.ignoresCooldown) return 0;
-    const base = getCardBaseCooldown(partOrId);
-    const reduce = (computeEquippedCharmBonuses(meta).cooldownReduce || 0);
-    return Math.max(0, base - reduce);
+    return getCardBaseCooldown(partOrId);
   }
 
   function hasEmptyGoldGuardSlot(meta) {
@@ -780,8 +778,8 @@
   }
 
   function completeRunCooldowns(run, meta) {
-    if (!meta) return { recoveredIds: [], grantedFreeRefresh: false };
-    if (run && run.cooldownsCompleted) return { recoveredIds: [], grantedFreeRefresh: false };
+    if (!meta) return { recoveredIds: [], cooledIds: [], grantedFreeRefresh: false };
+    if (run && run.cooldownsCompleted) return { recoveredIds: [], cooledIds: [], grantedFreeRefresh: false };
     if (!meta.cardCooldowns || typeof meta.cardCooldowns !== 'object') meta.cardCooldowns = {};
 
     const idsToTick =
@@ -805,9 +803,26 @@
       }
     }
 
+    // Cooldowns ONLY trigger when clearing STAGE 10 (Victory), so failed runs keep familiar builds retryable!
+    const cooledIds = [];
+    if (run && run.victory && run.deckConsumed !== false && Array.isArray(run.carriedIn)) {
+      for (const entry of run.carriedIn) {
+        const pid = entry && entry.partId;
+        if (!pid || !Data.PART_MAP[pid]) continue;
+        const sleeveDef = entry.sleeve && Data.SLEEVE_TYPES ? Data.SLEEVE_TYPES[entry.sleeve] : null;
+        if (sleeveDef && sleeveDef.ignoresCooldown) continue;
+        const cd = getCardBaseCooldown(pid);
+        if (cd > 0) {
+          meta.cardCooldowns[pid] = Math.max(Number(meta.cardCooldowns[pid]) || 0, cd);
+          if (!cooledIds.includes(pid)) cooledIds.push(pid);
+        }
+      }
+    }
+
     meta.freeTitleRefresh = true;
     if (run) run.cooldownsCompleted = true;
-    return { recoveredIds, grantedFreeRefresh: true };
+    syncStarterDeckWithStock(meta);
+    return { recoveredIds, cooledIds, grantedFreeRefresh: true };
   }
 
   function syncStarterDeckWithStock(meta) {
@@ -1243,7 +1258,6 @@
     shelfRow = 1,
     rng = Math.random,
     minStatRollRatio = 0,
-    ultraRareBonus = 1,
   } = {}) {
     let finalRarity = rarity;
     if (!finalRarity) {
@@ -1266,7 +1280,7 @@
       finalRarity === 'UR' ? 3 : finalRarity === 'SSR' ? (rng() < 0.45 ? 3 : 2) : finalRarity === 'SR' ? 2 : 1;
 
     const allDefs = Object.values(Data.CHARM_STAT_DEFS);
-    const eligible = allDefs.filter((d) => Boolean(d.ranges[finalRarity]) && !d.ultraRareOnly);
+    const eligible = allDefs.filter((d) => Boolean(d.ranges[finalRarity]));
 
     const stats = [];
     const chosenTypes = new Set();
@@ -1276,22 +1290,6 @@
       const [lo, hi] = themeDef.ranges[finalRarity];
       stats.push({ type: themeDef.type, value: randInt(lo, hi, valRng) });
       chosenTypes.add(themeDef.type);
-    }
-
-    // Ultra-rare stat roll (cooldownReduce): 4% on SSR, 10% on UR (slightly boosted on synthesis), 0% on R/SR!
-    const ctDef = Data.CHARM_STAT_DEFS.cooldownReduce;
-    if (
-      ctDef &&
-      ctDef.ranges[finalRarity] &&
-      stats.length < statCount &&
-      !chosenTypes.has(ctDef.type)
-    ) {
-      const baseUrChance = finalRarity === 'UR' ? 0.1 : 0.04;
-      if (rng() < baseUrChance * ultraRareBonus) {
-        const [lo, hi] = ctDef.ranges[finalRarity];
-        stats.push({ type: ctDef.type, value: randInt(lo, hi, valRng) });
-        chosenTypes.add(ctDef.type);
-      }
     }
 
     let guardLoop = 0;
@@ -1448,7 +1446,7 @@
     meta.points -= prev.cost;
     meta.charmBox = meta.charmBox.filter((c) => c.uid !== uidA && c.uid !== uidB);
 
-    // Choose template from one of the two parents & bias stat values toward upper 60% while preserving fair ultra-rare rolls!
+    // Choose template from one of the two parents & bias stat values toward upper 60%!
     const templateId = rng() < 0.6 ? prev.charmA.templateId : prev.charmB.templateId;
     const forged = rollRandomCharm({
       rarity: finalRarity,
@@ -1456,7 +1454,6 @@
       shelfRow: 0,
       rng,
       minStatRollRatio: 0.4,
-      ultraRareBonus: prev.isUrReroll ? 1.5 : 1.25,
     });
 
     // Upgrade prefix cleanly to distinguish high-quality forged charms
@@ -1489,7 +1486,6 @@
       shatekiBallChance: 0,
       startRewind: 0,
       startLife: 0,
-      cooldownReduce: 0,
       charms: [],
     };
     if (!meta || !Array.isArray(meta.equippedCharms) || !Array.isArray(meta.charmBox)) return out;
@@ -1507,7 +1503,6 @@
         else if (st.type === 'shatekiBallChance') out.shatekiBallChance = Math.min(90, out.shatekiBallChance + st.value);
         else if (st.type === 'startRewind') out.startRewind += st.value;
         else if (st.type === 'startLife') out.startLife += st.value;
-        else if (st.type === 'cooldownReduce') out.cooldownReduce += st.value;
       }
     }
     return out;
@@ -1717,6 +1712,9 @@
               gemAutoEquipped = true;
             }
           }
+        }
+        if (isVictory) {
+          completeRunCooldowns(run, meta);
         }
       }
 
@@ -2043,17 +2041,10 @@
         const sleeveDef = slot.sleeve ? Data.SLEEVE_TYPES[slot.sleeve] : null;
         const shouldConsume = consumeDeck && (!sleeveDef || sleeveDef.consumesStock);
         const isGold = Boolean(sleeveDef && sleeveDef.effectMult >= 2);
-        const ignoresCooldown = Boolean(sleeveDef && sleeveDef.ignoresCooldown);
 
         if (shouldConsume) {
           meta.stock[pid] = Math.max(0, avail - 1);
           if (meta.stock[pid] === 0) delete meta.stock[pid];
-        }
-        if (consumeDeck && !ignoresCooldown) {
-          const effCd = Math.max(0, getCardBaseCooldown(part) - (charmBonus.cooldownReduce || 0));
-          if (effCd > 0) {
-            meta.cardCooldowns[pid] = Math.max(Number(meta.cardCooldowns[pid]) || 0, effCd);
-          }
         }
         if (sleeveDef && !sleeveDef.consumesStock) guardedCount += 1;
 
@@ -2127,6 +2118,7 @@
       gems,
       carriedIn,
       initialPartIds,
+      deckConsumed: Boolean(consumeDeck),
       priorCoolingIds,
       cooldownsCompleted: false,
       instantPartIds: [],

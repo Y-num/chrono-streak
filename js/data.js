@@ -96,7 +96,7 @@
     UR: 4,
   };
 
-  // Starter card deployment cooldowns (runs to rest after carrying into a run; bypassed by Gold Guard sleeve & reduced by ultra-rare CT Crown Caps!)
+  // Starter card clear cooldowns (runs to rest ONLY after clearing STAGE 10; bypassed by Gold Guard sleeve!)
   const CARD_COOLDOWN_BY_RARITY = {
     R: 1,
     SR: 2,
@@ -154,7 +154,7 @@
       effectMult: 1,
       color: '#00e5ff',
       maxOwned: 3,
-      desc: '枠のカードを消費せずに持ち込める！（出撃後はクールタイム発生）',
+      desc: '枠のカードを消費せずに持ち込める！（STAGE 10クリア後のみクールタイム発生）',
     },
     gold: {
       id: 'gold',
@@ -167,7 +167,7 @@
       effectMult: 2,
       color: '#ffb800',
       maxOwned: 2,
-      desc: '持ち込んだカードの効果が2倍になる！（在庫1枚消費・出撃後クールタイムあり）',
+      desc: '持ち込んだカードの効果が2倍になる！（在庫1枚消費・STAGE 10クリア後クールタイムあり）',
     },
     gold_guard: {
       id: 'gold_guard',
@@ -180,7 +180,7 @@
       effectMult: 2,
       color: '#fde047',
       maxOwned: 1,
-      desc: '消費なし・効果2倍・クールタイム無効で毎ラン連投できる伝説スリーブ！（裏STAGE 10制覇で解放）',
+      desc: '消費なし・効果2倍・クリア後クールタイム無効で連投できる伝説スリーブ！（裏STAGE 10制覇で解放）',
     },
   };
 
@@ -264,14 +264,6 @@
       rareOnly: true,
       ranges: { SSR: [1, 1], UR: [1, 1] },
       format: (v) => `開始♥ +${v}`,
-    },
-    cooldownReduce: {
-      type: 'cooldownReduce',
-      label: 'CT短縮',
-      rareOnly: true,
-      ultraRareOnly: true,
-      ranges: { SSR: [1, 1], UR: [1, 1] },
-      format: (v) => `クールタイム -${v}戦`,
     },
   };
 

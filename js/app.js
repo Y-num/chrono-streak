@@ -604,13 +604,7 @@
       prizeBar.style.display = 'flex';
       const ch = last.charm;
       const rar = Data.RARITY[ch.rarity];
-      const statsText = ch.stats
-        .map((st) =>
-          st.type === 'cooldownReduce'
-            ? `<strong style="color:#f0abfc;">★超レア:${Engine.formatCharmStat(st)}</strong>`
-            : Engine.formatCharmStat(st)
-        )
-        .join('・');
+      const statsText = ch.stats.map(Engine.formatCharmStat).join('・');
       const isEquipped = m.equippedCharms.some((e) => e.uid === ch.uid);
       const canEquip = !isEquipped && m.equippedCharms.length < Engine.getMaxEquippedCharms(m);
 
@@ -986,13 +980,7 @@
               <span class="sr-badge" style="background:${rar.color};color:#090604;">${rar.label}</span>
               <strong class="sr-name">${ch.name}</strong>
             </div>
-            <div class="sr-desc">${ch.stats
-              .map((st) =>
-                st.type === 'cooldownReduce'
-                  ? `<strong style="color:#f0abfc;">★超レア:${Engine.formatCharmStat(st)}</strong>`
-                  : Engine.formatCharmStat(st)
-              )
-              .join(' / ')}</div>
+            <div class="sr-desc">${ch.stats.map(Engine.formatCharmStat).join(' / ')}</div>
           </div>
           <button class="rates-btn sr-act-btn" type="button" ${isEq ? 'disabled' : ''}>${isEq ? '✓装着済' : '👑装着'}</button>
         `;
@@ -1309,7 +1297,6 @@
     const unlockedSleeves = Engine.getUnlockedSleeveCounts(meta);
     const usedSleeves = Engine.getUsedSleeveCounts(meta);
     const hasAnySleeve = unlockedSleeves.guard + unlockedSleeves.gold + unlockedSleeves.gold_guard > 0;
-    const charmBonus = Engine.computeEquippedCharmBonuses(meta);
     const hasEmptyGG = Engine.hasEmptyGoldGuardSlot(meta);
 
     $('slot-count-badge').textContent = `${usedCost}/${slotLimit}枠${usingUrCharm ? '(👑-1)' : ''}`;
@@ -1319,11 +1306,6 @@
       <span class="sleeve-pill sleeve-pill--guard is-interactive${unlockedSleeves.guard > 0 ? ' is-unlocked' : ''}" data-sleeve-info="guard" role="button" tabindex="0">🛡${usedSleeves.guard}/${unlockedSleeves.guard}</span>
       <span class="sleeve-pill sleeve-pill--gold is-interactive${unlockedSleeves.gold > 0 ? ' is-unlocked' : ''}" data-sleeve-info="gold" role="button" tabindex="0">✨${usedSleeves.gold}/${unlockedSleeves.gold}</span>
       <span class="sleeve-pill sleeve-pill--gold_guard is-interactive${unlockedSleeves.gold_guard > 0 ? ' is-unlocked' : ''}" data-sleeve-info="gold_guard" role="button" tabindex="0">👑${usedSleeves.gold_guard}/${unlockedSleeves.gold_guard}</span>
-      ${
-        charmBonus.cooldownReduce > 0
-          ? `<span class="sleeve-pill sleeve-pill--ct is-unlocked" title="装着中のリューズキャップ効果で全カードの出撃後クールタイム短縮！">⏳CT-${charmBonus.cooldownReduce}戦</span>`
-          : ''
-      }
     `;
     sleeveInvEl.querySelectorAll('[data-sleeve-info]').forEach((el) => {
       const key = el.dataset.sleeveInfo;
@@ -1367,9 +1349,7 @@
       const slotCdTag = part
         ? sleeveDef && sleeveDef.ignoresCooldown
           ? '連投OK'
-          : slotEffCd === 0
-          ? 'CT0'
-          : `CT${slotEffCd}`
+          : `クリアCT${slotEffCd}`
         : '';
       const emptyLabel = usingUrCharm
         ? 'URで満枠(👑-1)'
@@ -1717,7 +1697,6 @@
     if (cb.shatekiBallChance > 0) parts.push(`玉+${cb.shatekiBallChance}%`);
     if (cb.startRewind > 0) parts.push(`水色♥+${cb.startRewind}`);
     if (cb.startLife > 0) parts.push(`♥+${cb.startLife}`);
-    if (cb.cooldownReduce > 0) parts.push(`⏳CT-${cb.cooldownReduce}戦`);
     $('charm-bonus-summary').textContent = parts.length > 0 ? `合計：${parts.join(' / ')}` : 'リューズキャップ未装着';
 
     // Sync Charm Synthesis UI state
@@ -1822,11 +1801,8 @@
         <div class="charm-stat-list">
           ${ch.stats
             .map((st) => {
-              const ultra = st.type === 'cooldownReduce';
               const rare = st.type === 'startLife' || st.type === 'startRewind';
-              return `<div class="charm-stat-chip${
-                ultra ? ' charm-stat-chip--ultrarare' : rare ? ' charm-stat-chip--rare' : ''
-              }">${ultra ? '★' : ''}${Engine.formatCharmStat(st)}</div>`;
+              return `<div class="charm-stat-chip${rare ? ' charm-stat-chip--rare' : ''}">${Engine.formatCharmStat(st)}</div>`;
             })
             .join('')}
         </div>
@@ -3734,15 +3710,11 @@
 
     const cdDescLine =
       cd > 0
-        ? `<div class="closeup-desc-note" style="color:#93c5fd;">⏳ クールタイム中：あと ${cd}戦 休憩（出撃不可／👑金ガード枠なら連投OK！）</div>`
-        : `<div class="closeup-desc-note" style="color:#cbd5e1;">⏳ 出撃後クールタイム：${effCd}戦${
+        ? `<div class="closeup-desc-note" style="color:#93c5fd;">⏳ クリア後クールタイム中：あと ${cd}戦 休憩（出撃不可／👑金ガード枠なら連投OK！）</div>`
+        : `<div class="closeup-desc-note" style="color:#cbd5e1;">⏳ クリア後クールタイム：${effCd}戦${
             effCd < baseCd
-              ? `（通常${baseCd}戦 → ${
-                  opts.sleeveDef && opts.sleeveDef.ignoresCooldown
-                    ? '👑金ガードで無効！'
-                    : `👑キャップ効果 -${baseCd - effCd}戦！`
-                }）`
-              : '（👑金ガード枠で無効・超レアキャップで短縮可）'
+              ? '（👑金ガード枠で無効！）'
+              : '（STAGE 10クリア時のみ発生・途中敗退なら連投OK／👑金ガード枠で無効）'
           }</div>`;
 
     const host = $('closeup-card-host');
@@ -3910,11 +3882,8 @@
           <div class="closeup-charm-stats">
             ${charm.stats
               .map((st) => {
-                const ultra = st.type === 'cooldownReduce';
                 const rare = st.type === 'startLife' || st.type === 'startRewind';
-                return `<div class="closeup-charm-stat${
-                  ultra ? ' closeup-charm-stat--ultrarare' : rare ? ' closeup-charm-stat--rare' : ''
-                }">${ultra ? '★【超レア】' : '✦ '}${Engine.formatCharmStat(st)}</div>`;
+                return `<div class="closeup-charm-stat${rare ? ' closeup-charm-stat--rare' : ''}">✦ ${Engine.formatCharmStat(st)}</div>`;
               })
               .join('')}
           </div>

@@ -1348,12 +1348,17 @@ test('v41/v43: Run Conditions rotate per run, affect targets/speed/scoring, Gold
   assert.equal(html.includes('id="deck-run-condition"'), true);
 });
 
-test('v43: Plan A starter card cooldowns (R:1/SR:2/SSR:2/UR:3), Gold Guard immunity, ultra-rare Crown Cap CT-reduction, and free post-run Title Shateki refresh', () => {
-  // 1) Base cooldowns per rarity
+test('v44: starter card cooldowns trigger ONLY on STAGE 10 clear (not on failure), Gold Guard ignores cooldown, no Crown Cap CT stat, and free post-run Title Shateki refresh', () => {
+  // 1) Base cooldowns per rarity & Crown Cap cooldownReduce stat removed
   assert.equal(Engine.getCardBaseCooldown('ast_magnet'), 1, 'R base cooldown = 1 run');
   assert.equal(Engine.getCardBaseCooldown('mod_metronome'), 2, 'SR base cooldown = 2 runs');
   assert.equal(Engine.getCardBaseCooldown('mod_tenth_digit'), 2, 'SSR base cooldown = 2 runs');
   assert.equal(Engine.getCardBaseCooldown('mod_full_display'), 3, 'UR base cooldown = 3 runs');
+  assert.equal(Data.CHARM_STAT_DEFS.cooldownReduce, undefined, 'cooldownReduce stat removed from Crown Caps');
+  for (let i = 0; i < 200; i++) {
+    const ch = Engine.rollRandomCharm({ rarity: 'UR', rng: () => (i % 100) / 100 });
+    assert.equal(ch.stats.some((s) => s.type === 'cooldownReduce'), false, 'Crown Caps never roll cooldownReduce');
+  }
 
   const meta = Engine.createDefaultMeta();
   // Unlock all sleeves (including Ura S10 Gold Guard), then pin exact stock inventory for deterministic testing
@@ -1372,13 +1377,40 @@ test('v43: Plan A starter card cooldowns (R:1/SR:2/SSR:2/UR:3), Gold Guard immun
   assert.equal(Engine.equipStockCardToDeck(meta, 'eco_even_pt', 1).ok, true);
   assert.equal(Engine.equipStockCardToDeck(meta, 'ast_wide_bezel', 2).ok, true);
 
-  // Start Run 1 -> non-gold-guard cards enter cooldown & auto-unequip; gold_guard stays equipped with 0 CT!
-  const run1 = Engine.createNewRun(meta, { consumeDeck: true });
-  assert.equal(Engine.getCardCooldownRemaining(meta, 'ast_magnet'), 1, 'Guard-sleeved R enters 1-run cooldown');
-  assert.equal(Engine.getCardCooldownRemaining(meta, 'eco_even_pt'), 1, 'Normal R enters 1-run cooldown');
-  assert.equal(Engine.getCardCooldownRemaining(meta, 'ast_wide_bezel'), 0, 'Gold Guard card ignores cooldown!');
-  assert.equal(meta.deckSlots[0].partId, null, 'Cooling card auto-unequips from Guard slot');
-  assert.equal(meta.deckSlots[2].partId, 'ast_wide_bezel', 'Gold Guard card remains equipped for back-to-back runs!');
+  // 2) FAILED RUN (Game Over before clearing S10): NO cooldowns applied! Familiar Guard build stays equipped for retry!
+  const failRun = Engine.createNewRun(meta, { consumeDeck: true });
+  assert.equal(Engine.getCardCooldownRemaining(meta, 'ast_magnet'), 0, 'No cooldown on run start');
+  assert.equal(Engine.getCardCooldownRemaining(meta, 'eco_even_pt'), 0, 'No cooldown on run start');
+  assert.equal(meta.deckSlots[0].partId, 'ast_magnet', 'Guard card stays equipped during run');
+  const failRes = Engine.completeRunCooldowns(failRun, meta);
+  assert.deepEqual(failRes.cooledIds, [], 'Failed run puts 0 cards on cooldown');
+  assert.equal(Engine.getCardCooldownRemaining(meta, 'ast_magnet'), 0, 'Failed run leaves familiar Guard card immediately retryable!');
+  assert.equal(meta.deckSlots[0].partId, 'ast_magnet', 'Guard card remains equipped after Game Over!');
+  assert.equal(meta.freeTitleRefresh, true, 'Completing a run still grants 1 free Title Shateki shelf refresh');
+  assert.equal(Engine.getMetaRefreshShelfCost(meta), 0, 'Free refresh makes shelf refresh cost 0 PT');
+
+  // Consume free refresh without spending PT, then cost reverts to normal 30PT!
+  meta.points = 100;
+  const freeRef = Engine.refreshMetaShatekiShelf(meta);
+  assert.equal(freeRef.ok, true);
+  assert.equal(freeRef.free, true);
+  assert.equal(meta.points, 100, 'Free refresh spends 0 PT');
+  assert.equal(meta.freeTitleRefresh, false);
+  assert.equal(Engine.getMetaRefreshShelfCost(meta), 30, 'Subsequent refresh reverts to standard PT cost');
+
+  // 3) VICTORY RUN (STAGE 10 CLEAR): all 3 cards stayed equipped after failRun; now clearing S10 puts non-Gold-Guard cards on cooldown!
+  assert.equal(meta.deckSlots[1].partId, 'eco_even_pt', 'Normal card with remaining stock also stays equipped after failed run');
+  const winRun = Engine.createNewRun(meta, { consumeDeck: true });
+  Engine.initStageState(winRun, 10);
+  winRun.stageHitScores = [3500];
+  Engine.recomputeStageScore(winRun);
+  const winFin = Engine.completeCurrentStage(winRun, meta);
+  assert.equal(winFin.isVictory, true);
+  assert.equal(Engine.getCardCooldownRemaining(meta, 'ast_magnet'), 1, 'STAGE 10 clear puts Guard-sleeved R on 1-run cooldown');
+  assert.equal(Engine.getCardCooldownRemaining(meta, 'eco_even_pt'), 1, 'STAGE 10 clear puts Normal R on 1-run cooldown');
+  assert.equal(Engine.getCardCooldownRemaining(meta, 'ast_wide_bezel'), 0, 'Gold Guard card ignores cooldown even on clear!');
+  assert.equal(meta.deckSlots[0].partId, null, 'Cooling card auto-unequips from Guard slot on Victory');
+  assert.equal(meta.deckSlots[2].partId, 'ast_wide_bezel', 'Gold Guard card stays equipped after Victory!');
 
   // Cannot re-equip cooling card into normal/guard slot
   const blocked = Engine.equipStockCardToDeck(meta, 'ast_magnet', 0);
@@ -1401,73 +1433,32 @@ test('v43: Plan A starter card cooldowns (R:1/SR:2/SSR:2/UR:3), Gold Guard immun
   assert.ok(meta.starterDeck.includes('ast_wide_bezel'), 'Auto-fill selects ready R card');
   assert.equal(meta.starterDeck.includes('ast_magnet'), false, 'Auto-fill skips cooling card when ready cards fill slots');
 
-  // Finish Run 1 -> priorCoolingIds was empty, so Run 1's cards STAY resting for Run 2, AND freeTitleRefresh is granted!
-  assert.equal(meta.freeTitleRefresh, false);
-  Engine.completeRunCooldowns(run1, meta);
-  assert.equal(Engine.getCardCooldownRemaining(meta, 'ast_magnet'), 1, 'Run 1 card still rests before Run 2');
-  assert.equal(meta.freeTitleRefresh, true, 'Completing a run grants 1 free Title Shateki shelf refresh');
-  assert.equal(Engine.getMetaRefreshShelfCost(meta), 0, 'Free refresh makes shelf refresh cost 0 PT');
-
-  // Consume free refresh without spending PT, then cost reverts to normal 30PT!
-  meta.points = 100;
-  const freeRef = Engine.refreshMetaShatekiShelf(meta);
-  assert.equal(freeRef.ok, true);
-  assert.equal(freeRef.free, true);
-  assert.equal(meta.points, 100, 'Free refresh spends 0 PT');
-  assert.equal(meta.freeTitleRefresh, false);
-  assert.equal(Engine.getMetaRefreshShelfCost(meta), 30, 'Subsequent refresh reverts to standard PT cost');
-
-  // Start Run 2 with mod_metronome (SR, CT 2) in non-gold-guard slot -> Run 1's cards stay at 1 until Run 2 FINISHES (anti-cheese!)
+  // 4) Playing Run 2 with SR mod_metronome and clearing S10 -> ticks prior resting ast_magnet (1 -> 0 recovered!) AND sets SR cooldown = 2!
   Engine.removeDeckSlot(meta, 0);
   Engine.removeDeckSlot(meta, 1);
   Engine.removeDeckSlot(meta, 2);
   assert.equal(Engine.equipStockCardToDeck(meta, 'mod_metronome', 0).ok, true);
   const run2 = Engine.createNewRun(meta, { consumeDeck: true });
   assert.equal(Engine.getCardCooldownRemaining(meta, 'ast_magnet'), 1, 'Abandoning Run 2 mid-run does NOT skip Run 1 cooldown');
-  assert.equal(Engine.getCardCooldownRemaining(meta, 'mod_metronome'), 2, 'SR carried in Run 2 gets 2-run cooldown');
+  Engine.initStageState(run2, 10);
+  run2.stageHitScores = [3500];
+  Engine.recomputeStageScore(run2);
+  Engine.completeCurrentStage(run2, meta);
+  assert.equal(Engine.getCardCooldownRemaining(meta, 'ast_magnet'), 0, 'ast_magnet recovers after resting through Run 2');
+  assert.equal(Engine.getCardCooldownRemaining(meta, 'mod_metronome'), 2, 'SR carried to Victory gets 2-run cooldown');
 
-  // Complete Run 2 -> Run 1's ast_magnet ticks 1 -> 0 (recovered!), while Run 2's mod_metronome stays at 2!
-  const cdRes2 = Engine.completeRunCooldowns(run2, meta);
-  assert.ok(cdRes2.recoveredIds.includes('ast_magnet'), 'ast_magnet recovers after resting through Run 2');
-  assert.equal(Engine.getCardCooldownRemaining(meta, 'ast_magnet'), 0);
-  assert.equal(Engine.getCardCooldownRemaining(meta, 'mod_metronome'), 2, 'Run 2 SR still rests full 2 runs after Run 2');
-
-  // 2) Save/load persistence of cardCooldowns & freeTitleRefresh via normalizeMeta
+  // 5) Save/load persistence of cardCooldowns & freeTitleRefresh via normalizeMeta (and legacy cooldownReduce stripped safely)
+  meta.charmBox.push({
+    uid: 'legacy_ct',
+    templateId: 'charm_crown',
+    rarity: 'UR',
+    name: '旧キャップ',
+    stats: [{ type: 'cooldownReduce', value: 1 }, { type: 'ptPct', value: 60 }],
+  });
   const restored = Engine.normalizeMeta(JSON.parse(JSON.stringify(meta)));
   assert.equal(restored.cardCooldowns.mod_metronome, 2);
   assert.equal(restored.freeTitleRefresh, true);
-
-  // 3) Ultra-rare Crown Cap stat `cooldownReduce`: 0% on R/SR, low ultra-rare rate on SSR (~4%) & UR (~10%), reduces cooldowns!
-  let rHits = 0, srHits = 0, ssrHits = 0, urHits = 0;
-  let seed = 1337;
-  const prng = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  for (let i = 0; i < 1000; i++) {
-    if (Engine.rollRandomCharm({ rarity: 'R', rng: prng }).stats.some((s) => s.type === 'cooldownReduce')) rHits++;
-    if (Engine.rollRandomCharm({ rarity: 'SR', rng: prng }).stats.some((s) => s.type === 'cooldownReduce')) srHits++;
-    if (Engine.rollRandomCharm({ rarity: 'SSR', rng: prng }).stats.some((s) => s.type === 'cooldownReduce')) ssrHits++;
-    if (Engine.rollRandomCharm({ rarity: 'UR', rng: prng }).stats.some((s) => s.type === 'cooldownReduce')) urHits++;
-  }
-  assert.equal(rHits, 0, 'R charms never roll ultra-rare cooldownReduce');
-  assert.equal(srHits, 0, 'SR charms never roll ultra-rare cooldownReduce');
-  assert.ok(ssrHits >= 15 && ssrHits <= 75, `SSR cooldownReduce is genuinely ultra-rare (~4%, got ${ssrHits}/1000)`);
-  assert.ok(urHits >= 65 && urHits <= 145, `UR cooldownReduce is rare chase stat (~10%, got ${urHits}/1000)`);
-
-  // Equip an ultra-rare CT -1 Crown Cap -> R card cooldown drops 1 -> 0 (immediate re-use!), SR drops 2 -> 1!
-  const ctCharm = Engine.awardShatekiCharm(meta, { rarity: 'UR', templateId: 'charm_crown', shelfRow: 0, rng: () => 0.02 });
-  assert.ok(ctCharm.stats.some((s) => s.type === 'cooldownReduce' && s.value === 1), 'Deterministic low roll grants ultra-rare CT -1');
-  assert.equal(Engine.formatCharmStat({ type: 'cooldownReduce', value: 1 }), 'クールタイム -1戦');
-  assert.equal(Engine.equipCharm(meta, ctCharm.uid).ok, true);
-  assert.equal(Engine.computeEquippedCharmBonuses(meta).cooldownReduce, 1);
-  assert.equal(Engine.getEffectiveCardCooldown(meta, 'ast_magnet'), 0, 'CT -1 cap drops R card cooldown from 1 -> 0');
-  assert.equal(Engine.getEffectiveCardCooldown(meta, 'mod_metronome'), 1, 'CT -1 cap drops SR card cooldown from 2 -> 1');
-  assert.equal(Engine.getEffectiveCardCooldown(meta, 'mod_full_display'), 2, 'CT -1 cap drops UR card cooldown from 3 -> 2');
-
-  // Deploy R card in Guard sleeve while wearing CT -1 cap -> stays 0 cooldown & stays equipped!
-  assert.equal(Engine.equipStockCardToDeck(meta, 'ast_magnet', 0).ok, true);
-  Engine.createNewRun(meta, { consumeDeck: true });
-  assert.equal(Engine.getCardCooldownRemaining(meta, 'ast_magnet'), 0, 'CT -1 cap lets R card avoid cooldown completely!');
-  assert.equal(meta.deckSlots[0].partId, 'ast_magnet', 'Guard + CT -1 cap keeps R card equipped for immediate replay!');
+  const legacyCharm = restored.charmBox.find((c) => c.uid === 'legacy_ct');
+  assert.equal(legacyCharm.stats.some((s) => s.type === 'cooldownReduce'), false, 'Removed cooldownReduce stat stripped cleanly on load');
+  assert.equal(legacyCharm.stats.some((s) => s.type === 'ptPct'), true, 'Valid charm stats preserved on load');
 });
