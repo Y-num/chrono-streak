@@ -76,6 +76,18 @@
     return `<img class="px-sprite ${cls}" src="assets/pixel/charms/${tplId}.png" alt="チャーム" loading="lazy" />`;
   }
 
+  function gemSpriteHtml(gemOrId, cls = 'gem-sprite-sm') {
+    const gid = typeof gemOrId === 'string' ? gemOrId : gemOrId.id;
+    const alt = typeof gemOrId === 'string' ? 'ジェム' : gemOrId.name || 'ジェム';
+    return `<img class="px-sprite ${cls}" src="assets/pixel/gems/${gid}.png" alt="${alt}" loading="lazy" />`;
+  }
+
+  function complicationSpriteHtml(compOrId, cls = 'comp-sprite-img') {
+    const cid = typeof compOrId === 'string' ? compOrId : compOrId.id;
+    const alt = typeof compOrId === 'string' ? '機構' : compOrId.name || '機構';
+    return `<img class="px-sprite ${cls}" src="assets/pixel/complications/${cid}.png" alt="${alt}" loading="lazy" />`;
+  }
+
   function formatMtgRules(text) {
     return String(text || '').replace(/(【[^】]+】)/g, (m) =>
       m === '【制約】' ? `<span class="mtg-kw--warn">${m}</span>` : `<span class="mtg-kw">${m}</span>`
@@ -313,7 +325,8 @@
     state.forcedShatekiInFlight = false;
     state.lastShatekiPrize = null;
     if (isForced) {
-      state.shatekiShotCount = 1;
+      const burstCount = Math.max(1, state.run.forcedShatekiBallsLeft || state.run.forcedShatekiTotalBalls || 3);
+      state.shatekiShotCount = burstCount;
       state.phase = 'choosing';
     } else if (isRun && state.run.pendingInstantCards && state.run.pendingInstantCards.length > 0) {
       const pid = state.run.pendingInstantCards[0];
@@ -326,7 +339,7 @@
     switchScreen('shateki');
     if (isForced && state.run) {
       const balls = state.run.forcedShatekiBallsLeft || 0;
-      showToast(`🌑 裏・強制射的！全${balls}玉を撃ち切ろう（メリット＆呪いが半々！）`);
+      showToast(`🌑 裏・強制射的！全${balls}玉を一括発射！（呪いを避けてメリットを狙え！）`);
     }
   }
 
@@ -350,14 +363,18 @@
     const isRun = !isForced && state.shatekiMode === 'run' && Boolean(state.run);
     renderTopHud();
 
-    if (isForced || !Engine.isSpreadModeUnlocked(m, state.shatekiShotCount)) {
+    if (isForced) {
+      const left = Math.max(0, state.run.forcedShatekiBallsLeft || 0);
+      const total = Math.max(left, state.run.forcedShatekiTotalBalls || left);
+      state.shatekiShotCount = Math.max(1, left || total);
+    } else if (!Engine.isSpreadModeUnlocked(m, state.shatekiShotCount)) {
       state.shatekiShotCount = 1;
     }
     Shateki.setShotCount(state.shatekiShotCount);
 
     $('screen-shateki').classList.toggle('is-run-mode', isRun || isForced);
     $('shateki-title').textContent = isForced
-      ? '🌑 裏・強制射的 (メリット＆呪い)'
+      ? '🌑 裏・強制射的 (一括発射！)'
       : isRun
       ? '⚡ ボーナス射的 (ラン限定)'
       : '🎯 射的場';
@@ -374,11 +391,13 @@
       const left = Math.max(0, state.run.forcedShatekiBallsLeft || 0);
       const total = Math.max(left, state.run.forcedShatekiTotalBalls || left);
       const readyNext = left === 0 && !state.forcedShatekiInFlight;
-      $('shateki-balls-pill').textContent = `🌑 強制残 ${left}/${total}玉`;
+      $('shateki-balls-pill').textContent = left > 0 ? `🌑 一括 ${left}玉` : '✅ 発射完了';
       $('btn-shateki-run-slots').textContent = `⚡ ${Engine.getRunUsedSlots(state.run)}/${Engine.getRunSlotCapacity(state.run)}枠`;
       $('shateki-forced-status').textContent = readyNext
-        ? '✅ 全弾発射完了！次の裏ステージへ進もう'
-        : `🌑 強制射的：残${left}/${total}玉（呪いはスリーブ無視で強制取得！）`;
+        ? '✅ 一括発射完了！次の裏ステージへ進もう'
+        : left === 0
+        ? `💥 全${total}玉 一括発射中…着弾を待っています！`
+        : `🌑 強制射的：全${total}玉を一括発射！（呪いはスリーブ無視！）`;
       $('btn-shateki-forced-next').style.display = readyNext ? 'inline-flex' : 'none';
     } else if (isRun) {
       $('shateki-balls-pill').textContent = `🎯 削れる ${budget.spendable}点`;
@@ -596,7 +615,7 @@
 
   function handleShatekiFireShot(count) {
     if (state.shatekiMode === 'ura_forced' && state.run) {
-      const res = Engine.consumeForcedShatekiBall(state.run, 1);
+      const res = Engine.consumeForcedShatekiBall(state.run, 'all');
       if (!res.ok) {
         Audio.playUiClick();
         return false;
@@ -852,7 +871,7 @@
         if (gem) {
           box.className = 'gem-slot-box is-filled';
           box.style.borderColor = gem.color;
-          box.innerHTML = `<span style="font-size:15px;">${gem.icon}</span><strong style="font-size:9.5px;">${gem.name}</strong><span style="font-size:8.5px;color:#fda4af;">タップで外す</span>`;
+          box.innerHTML = `${gemSpriteHtml(gem, 'gem-sprite-md')}<strong style="font-size:9.5px;">${gem.name}</strong><span style="font-size:8.5px;color:#fda4af;">タップで外す</span>`;
           box.addEventListener('click', () => {
             Audio.playUiClick();
             Engine.unequipGem(meta, i);
@@ -884,7 +903,7 @@
       card.className = `gem-stock-card${owned > 0 ? ' is-owned' : ' is-empty'}`;
       if (owned > 0) card.style.borderColor = gem.color;
       card.innerHTML = `
-        <span style="font-size:17px;">${gem.icon}</span>
+        ${gemSpriteHtml(gem, 'gem-sprite-lg')}
         <span style="font-weight:700;line-height:1.2;">${gem.shortName || gem.name}</span>
         <span style="font-family:var(--mono);font-size:9px;color:${avail > 0 ? '#86efac' : '#94a3b8'};">×${owned}${eqCnt > 0 ? ` (装${eqCnt})` : ''}</span>
       `;
@@ -927,11 +946,14 @@
       const row = document.createElement('div');
       row.className = `comp-row${compOpen ? ' is-unlocked' : ''}`;
       row.innerHTML = `
-        <div class="comp-row-info">
-          <div class="comp-row-title">${c.icon} ${c.name}</div>
-          <div class="comp-row-desc">${
-            compOpen ? c.desc : `🔒 ギミック戦を累計${reqClears}回クリアで解放（現在 ${meta.gimmickClears || 0}/${reqClears}）`
-          }</div>
+        <div class="comp-row-main">
+          <div class="comp-sprite-frame">${complicationSpriteHtml(c, 'comp-sprite-img')}</div>
+          <div class="comp-row-info">
+            <div class="comp-row-title">${c.name}</div>
+            <div class="comp-row-desc">${
+              compOpen ? c.desc : `🔒 ギミック戦を累計${reqClears}回クリアで解放（現在 ${meta.gimmickClears || 0}/${reqClears}）`
+            }</div>
+          </div>
         </div>
         <button class="comp-toggle-btn${enabled ? ' is-on' : ''}" type="button" ${compOpen ? '' : 'disabled'}>
           ${compOpen ? (enabled ? 'ON' : 'OFF') : '🔒'}
@@ -1900,6 +1922,8 @@
     const seasonBg = $('dial-season-bg');
     const calWin = $('dial-calendar-win');
     const tourCage = $('dial-tourbillon-cage');
+    const repBadge = $('dial-repeater-badge');
+    const gemsLayer = $('dial-gems-layer');
     const rouletteLayer = $('dial-roulette-layer');
     if (!run || !seasonBg || !calWin || !tourCage || !rouletteLayer) return;
 
@@ -1908,14 +1932,50 @@
     if (calOn) {
       const season = Engine.getCalendarSeason(run.round);
       seasonBg.classList.add('is-active', `season-${season.id}`);
-      calWin.style.display = 'block';
-      calWin.textContent = `${season.icon}${season.name} S${run.round} · #${(run.totalStopsInRun || 0) + 1}`;
+      calWin.style.display = 'inline-flex';
+      calWin.innerHTML = `<img src="assets/pixel/complications/perpetual_calendar.png" alt="" class="px-sprite cal-emblem-sprite" /><span>${season.name} S${run.round} · #${(run.totalStopsInRun || 0) + 1}</span>`;
     } else {
       calWin.style.display = 'none';
     }
 
     const tourOn = Engine.isComplicationActive(run, 'tourbillon');
     tourCage.style.display = tourOn ? 'flex' : 'none';
+
+    if (repBadge) {
+      const repOn = Engine.isComplicationActive(run, 'minute_repeater');
+      repBadge.style.display = repOn ? 'flex' : 'none';
+    }
+
+    // Mount slotted 16-bit pixel Gems right on the watch bezel rim (9 o'clock, 3 o'clock, 6 o'clock outer rim)!
+    if (gemsLayer) {
+      const gems = Array.isArray(run.gems) ? run.gems : [];
+      const naked = Engine.isNakedActive(run);
+      const positions = [
+        { left: 15.8, top: 58.8 },
+        { left: 83.8, top: 58.8 },
+        { left: 49.8, top: 92.8 },
+      ];
+      gemsLayer.innerHTML = '';
+      gems.slice(0, 3).forEach((slot, idx) => {
+        const gem = Data.GEM_MAP && Data.GEM_MAP[slot.id];
+        if (!gem) return;
+        const pos = positions[idx] || positions[0];
+        const sock = document.createElement('button');
+        sock.type = 'button';
+        sock.className = `dial-gem-socket${slot.used ? ' is-used' : naked ? ' is-blocked' : ''}`;
+        sock.style.left = `${pos.left}%`;
+        sock.style.top = `${pos.top}%`;
+        if (!slot.used && !naked) sock.style.borderColor = gem.color;
+        sock.disabled = slot.used || state.phase !== 'ready';
+        sock.title = `${gem.name}：${gem.desc}`;
+        sock.innerHTML = gemSpriteHtml(gem, 'gem-sprite-sm');
+        sock.addEventListener('click', (e) => {
+          e.stopPropagation();
+          handleActivateGem(idx);
+        });
+        gemsLayer.appendChild(sock);
+      });
+    }
 
     const rouletteOn = Boolean(run.stageAntiGravityActive && !Engine.isNakedActive(run));
     rouletteLayer.style.display = rouletteOn ? 'block' : 'none';
@@ -1946,11 +2006,18 @@
       btn.className = `play-gem-btn${slot.used ? ' is-used' : naked ? ' is-blocked' : ''}`;
       if (!slot.used && !naked) btn.style.borderColor = gem.color;
       btn.disabled = slot.used || state.phase !== 'ready';
-      btn.innerHTML = `<span>${gem.icon}</span><span>${gem.shortName || gem.name}</span>`;
+      btn.innerHTML = `${gemSpriteHtml(gem, 'gem-sprite-sm')}<span>${gem.shortName || gem.name}</span>`;
       btn.title = `${gem.name}：${gem.desc}`;
       btn.addEventListener('click', () => handleActivateGem(idx));
       bar.appendChild(btn);
     });
+    const dialSocks = $('dial-gems-layer');
+    if (dialSocks) {
+      dialSocks.querySelectorAll('.dial-gem-socket').forEach((s, i) => {
+        const sl = gems[i];
+        s.disabled = !sl || sl.used || state.phase !== 'ready';
+      });
+    }
   }
 
   function handleActivateGem(idx) {
@@ -3947,6 +4014,13 @@
     if (res.repeaterProc) {
       Audio.playSecondChime(3);
       showToast(res.repeaterProc.label);
+      const repEl = $('dial-repeater-badge');
+      if (repEl) {
+        repEl.classList.remove('is-chime');
+        void repEl.offsetWidth;
+        repEl.classList.add('is-chime');
+        setTimeout(() => repEl.classList.remove('is-chime'), 600);
+      }
     }
     if (stageRes.gemEarned) {
       showToast(
@@ -4786,7 +4860,7 @@
       getShotCostInfo: (count) => {
         if (state.shatekiMode === 'ura_forced' && state.run) {
           const left = Math.max(0, state.run.forcedShatekiBallsLeft || 0);
-          return { count: 1, unlocked: true, canAfford: left > 0, ballsLeft: left, ptCost: 0, scoreCost: 0 };
+          return { count: Math.max(1, left), unlocked: true, canAfford: left > 0, ballsLeft: left, ptCost: 0, scoreCost: 0 };
         }
         return state.shatekiMode === 'run' && state.run
           ? Engine.getRunShatekiShotCost(state.run, state.meta, count)

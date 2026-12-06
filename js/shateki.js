@@ -72,7 +72,16 @@
     }
 
     setShotCount(count) {
-      this.shotCount = Number(count) || 1;
+      this.shotCount = Math.max(1, Math.floor(Number(count) || 1));
+    }
+
+    _getSpreadDeg(count) {
+      const n = Math.max(1, Math.floor(Number(count) || 1));
+      if (this.mode === 'ura_forced') {
+        return n <= 1 ? 0 : clamp(16 + (n - 2) * 5.2, 22, 60);
+      }
+      const mode = Engine.getSpreadMode(n);
+      return (mode && mode.spreadDeg) || 0;
     }
 
     _getCurrentCostInfo() {
@@ -418,8 +427,7 @@
       const clampedPwr = clamp(power, 0.15, 1);
       const isPierce = clampedPwr >= 0.8;
       const baseSpeed = 760 + clampedPwr * 560;
-      const mode = Engine.getSpreadMode(count);
-      const spreadRad = ((mode.spreadDeg || 0) * Math.PI) / 180;
+      const spreadRad = (this._getSpreadDeg(count) * Math.PI) / 180;
 
       this.recoil = count >= 5 ? 1.35 : 1.0;
       if (count > 1) {
@@ -1088,37 +1096,49 @@
         const pouchY = L.slingY - 10 - Math.sin(this.launchAngle) * stretchLen;
 
         // Full-length trajectory sight line with wall-bounce preview & live target lock-on!
-        const mode = Engine.getSpreadMode(this.shotCount);
-        const spreadRad = ((mode.spreadDeg || 0) * Math.PI) / 180;
-        const guideRays = this.shotCount === 1 ? [0] : this.shotCount === 3 ? [-0.5, 0, 0.5] : [-0.5, -0.25, 0, 0.25, 0.5];
+        const spreadRad = (this._getSpreadDeg(this.shotCount) * Math.PI) / 180;
+        let guideRays;
+        if (isForcedMode && this.shotCount > 1) {
+          guideRays = [];
+          for (let gi = 0; gi < this.shotCount; gi++) {
+            guideRays.push(gi / (this.shotCount - 1) - 0.5);
+          }
+        } else {
+          guideRays = this.shotCount === 1 ? [0] : this.shotCount === 3 ? [-0.5, 0, 0.5] : [-0.5, -0.25, 0, 0.25, 0.5];
+        }
         const maxSightDist = Math.hypot(L.W, L.H) * 0.95;
 
         for (const frac of guideRays) {
           const rayAng = clamp(this.launchAngle + frac * spreadRad, (-166 * Math.PI) / 180, (-14 * Math.PI) / 180);
-          const isCenter = frac === 0;
+          const isCenter = Math.abs(frac) < 0.08;
           const traced = this._traceAimTrajectory(
             slingX + frac * 14,
             L.slingY - 12,
             rayAng,
             L,
-            isCenter ? maxSightDist : maxSightDist * 0.65
+            isCenter || isForcedMode ? maxSightDist * (isCenter ? 1 : 0.78) : maxSightDist * 0.65
           );
+          const hitIsDemerit = Boolean(traced.lockedHit && traced.lockedHit.item && traced.lockedHit.item.kind === 'demerit');
           for (let dIdx = 0; dIdx < traced.dots.length; dIdx++) {
             const pt = traced.dots[dIdx];
-            const alpha = Math.max(0.28, (1 - dIdx / (traced.dots.length + 5)) * (isCenter ? 0.95 : 0.55));
+            const alpha = Math.max(0.24, (1 - dIdx / (traced.dots.length + 5)) * (isCenter ? 0.95 : isForcedMode ? 0.62 : 0.55));
             const sz = isCenter ? 5 : 3.5;
             ctx.fillStyle = '#090b10';
             ctx.fillRect(Math.round(pt.x - sz * 0.5 - 1), Math.round(pt.y - sz * 0.5 - 1), sz + 2, sz + 2);
-            ctx.fillStyle = isHighLob ? `rgba(255, 208, 70, ${alpha})` : `rgba(0, 229, 255, ${alpha})`;
+            ctx.fillStyle = hitIsDemerit
+              ? `rgba(244, 63, 94, ${alpha})`
+              : isHighLob
+              ? `rgba(255, 208, 70, ${alpha})`
+              : `rgba(0, 229, 255, ${alpha})`;
             ctx.fillRect(Math.round(pt.x - sz * 0.5), Math.round(pt.y - sz * 0.5), sz, sz);
           }
 
-          // Highlight locked-on target with crisp neon reticle so player knows a shot will hit!
-          if (isCenter && traced.lockedHit) {
+          // Highlight locked-on targets: crimson warning for Demerit Curses, neon green/gold for Merits!
+          if ((isCenter || isForcedMode) && traced.lockedHit) {
             const r = traced.lockedHit.rect;
             ctx.save();
-            ctx.strokeStyle = isHighLob ? '#fde047' : '#00e68a';
-            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = hitIsDemerit ? '#f43f5e' : isHighLob ? '#fde047' : '#00e68a';
+            ctx.lineWidth = hitIsDemerit ? 2.5 : isCenter ? 2.5 : 1.8;
             ctx.strokeRect(Math.round(r.x - 3), Math.round(r.y - 3), Math.round(r.w + 6), Math.round(r.h + 6));
             ctx.restore();
           }
@@ -1142,9 +1162,15 @@
         ctx.stroke();
 
         // Steel pachinko ball cluster seated in pouch!
-        const visualBalls = this.shotCount >= 5 ? 3 : this.shotCount >= 3 ? 2 : 1;
+        const visualBalls = isForcedMode
+          ? Math.min(5, Math.max(2, Math.ceil(this.shotCount / 2)))
+          : this.shotCount >= 5
+          ? 3
+          : this.shotCount >= 3
+          ? 2
+          : 1;
         for (let vb = 0; vb < visualBalls; vb++) {
-          const ox = (vb - (visualBalls - 1) / 2) * 7;
+          const ox = (vb - (visualBalls - 1) / 2) * (visualBalls >= 4 ? 5.5 : 7);
           ctx.fillStyle = '#090b10';
           ctx.beginPath();
           ctx.arc(pouchX + ox, pouchY, isHighLob ? 9.5 : 8.5, 0, Math.PI * 2);
@@ -1169,7 +1195,7 @@
           ctx.textAlign = 'left';
           ctx.textBaseline = 'bottom';
           const costTag = isForcedMode
-            ? `残${costInfo.ballsLeft || 0}玉`
+            ? `一括${costInfo.ballsLeft || this.shotCount}玉!`
             : isRunMode
             ? `-${costInfo.scoreCost}点`
             : costInfo.ptCost === 0
@@ -1195,24 +1221,24 @@
         const pulse = 0.74 + 0.26 * Math.sin(this.time * 4.6);
         ctx.save();
         ctx.globalAlpha = pulse;
-        const bw = Math.min(L.W - 24, 268);
+        const bw = Math.min(L.W - 24, 286);
         const bx = Math.round((L.W - bw) * 0.5);
         const by = Math.round(counterTop - 24);
         ctx.fillStyle = 'rgba(15, 19, 34, 0.92)';
         ctx.fillRect(bx, by, bw, 20);
         const warnBelow = isRunMode && costInfo.canAfford && costInfo.wouldDropBelowQuota;
-        ctx.strokeStyle = !costInfo.canAfford ? '#ff3355' : warnBelow ? '#ffb800' : '#00e5ff';
+        ctx.strokeStyle = !costInfo.canAfford ? '#ff3355' : warnBelow ? '#ffb800' : isForcedMode ? '#f43f5e' : '#00e5ff';
         ctx.lineWidth = 2;
         ctx.strokeRect(bx, by, bw, 20);
-        ctx.fillStyle = !costInfo.canAfford ? '#fecdd3' : warnBelow ? '#fde68a' : '#a5f3fc';
+        ctx.fillStyle = !costInfo.canAfford ? '#fecdd3' : warnBelow ? '#fde68a' : isForcedMode ? '#fecdd3' : '#a5f3fc';
         ctx.font = 'bold 10px DotGothic16, monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         let cueText;
         if (isForcedMode) {
           cueText = costInfo.canAfford
-            ? `🌑 引っ張って発射（強制射的・残${costInfo.ballsLeft || 0}玉／呪いに注意！）`
-            : '✅ 全弾発射完了！下の「▶ 次ステージへ」を押そう';
+            ? `🌑 引っ張って全${costInfo.ballsLeft || 0}玉を一括発射！（呪いを避けろ！）`
+            : '✅ 一括発射完了！下の「▶ 次ステージへ」を押そう';
         } else if (isRunMode) {
           if (!costInfo.canAfford) {
             cueText = `削れる点数不足（×${this.shotCount}には ${costInfo.scoreCost}点 必要）`;

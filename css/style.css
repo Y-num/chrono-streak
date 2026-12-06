@@ -5818,33 +5818,75 @@ button {
 .dial-calendar-win {
   position: absolute;
   left: 49.8%;
-  top: 41.2%;
+  top: 40.6%;
   transform: translate(-50%, -50%);
   z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-family: var(--mono);
   font-size: 8.5px;
   font-weight: 700;
-  padding: 1px 6px;
-  background: rgba(9, 13, 24, 0.86);
-  border: 1px solid rgba(253, 224, 71, 0.6);
+  padding: 2px 6px 2px 3px;
+  background: rgba(9, 13, 24, 0.88);
+  border: 1px solid rgba(253, 224, 71, 0.65);
   color: #fef08a;
   white-space: nowrap;
   pointer-events: none;
   text-shadow: 0 1px 0 #05070d;
 }
 
-/* Tourbillon Mechanical Cage (6 o'clock) */
+.cal-emblem-sprite {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  filter: drop-shadow(0 0 3px rgba(253, 224, 71, 0.55));
+}
+
+/* Minute Repeater Gong Badge on Dial (top bezel interior; chimes on 0.11/0.22/0.33/0.44!) */
+.dial-repeater-badge {
+  position: absolute;
+  left: 33.5%;
+  top: 73.5%;
+  transform: translate(-50%, -50%);
+  width: 24px;
+  height: 24px;
+  z-index: 4;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.9;
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+
+.dial-repeater-sprite {
+  width: 24px;
+  height: 24px;
+  filter: drop-shadow(0 1px 0 #05070d) drop-shadow(0 0 4px rgba(251, 191, 36, 0.45));
+}
+
+.dial-repeater-badge.is-chime {
+  animation: repeaterChime 0.55s ease-out;
+}
+
+@keyframes repeaterChime {
+  0%   { transform: translate(-50%, -50%) scale(1); filter: brightness(1); }
+  25%  { transform: translate(-50%, -50%) scale(1.48) rotate(-8deg); filter: brightness(1.75) drop-shadow(0 0 12px #fde047); }
+  55%  { transform: translate(-50%, -50%) scale(1.32) rotate(7deg); filter: brightness(1.45) drop-shadow(0 0 8px #ffb800); }
+  100% { transform: translate(-50%, -50%) scale(1) rotate(0deg); filter: brightness(1); }
+}
+
+/* Tourbillon Rotating Mechanical Cage (6 o'clock — real 16-bit pixel art!) */
 .dial-tourbillon-cage {
   position: absolute;
   left: 49.8%;
-  top: 74.5%;
+  top: 75.5%;
   transform: translate(-50%, -50%);
-  width: 22px;
-  height: 22px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
-  border: 2px solid rgba(244, 114, 182, 0.75);
-  background: rgba(15, 18, 32, 0.88);
-  box-shadow: 0 0 8px rgba(244, 114, 182, 0.45);
+  background: radial-gradient(circle, rgba(12, 16, 28, 0.82) 55%, transparent 100%);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -5853,15 +5895,65 @@ button {
 }
 
 .tourbillon-wheel {
-  font-size: 13px;
-  color: #fbbf24;
-  line-height: 1;
-  display: inline-block;
-  animation: tourbillonSpin 2.4s linear infinite;
+  width: 32px;
+  height: 32px;
+  display: block;
+  filter: drop-shadow(0 1px 0 #05070d) drop-shadow(0 0 6px rgba(251, 191, 36, 0.5));
+  animation: tourbillonSpin 3.6s linear infinite;
 }
 
 .dial-frame.is-running .tourbillon-wheel {
-  animation-duration: 0.9s;
+  animation-duration: 1.15s;
+}
+
+/* Mounted Pixel-Art Gems Socketed onto Watch Bezel Rim */
+.dial-gems-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+}
+
+.dial-gem-socket {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px solid #c084fc;
+  background: radial-gradient(circle, rgba(28, 16, 48, 0.94) 0%, rgba(9, 11, 16, 0.96) 100%);
+  box-shadow: 0 2px 0 #05070d, 0 0 8px rgba(192, 132, 252, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.18s ease, filter 0.18s ease;
+}
+
+.dial-gem-socket:hover:not(:disabled) {
+  transform: translate(-50%, -50%) scale(1.16);
+}
+
+.dial-gem-socket img {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
+.dial-gem-socket.is-used {
+  opacity: 0.28;
+  filter: grayscale(1);
+  border-color: #475569;
+  box-shadow: none;
+  cursor: default;
+}
+
+.dial-gem-socket.is-blocked {
+  opacity: 0.35;
+  filter: grayscale(0.85);
+  border-color: #f43f5e;
 }
 
 @keyframes tourbillonSpin {
@@ -6057,6 +6149,55 @@ button {
   padding: 2px;
 }
 
+.gem-sprite-sm {
+  width: 20px;
+  height: 20px;
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
+.gem-sprite-md {
+  width: 32px;
+  height: 32px;
+  display: block;
+  filter: drop-shadow(0 2px 0 #05070d);
+}
+
+.gem-sprite-lg {
+  width: 38px;
+  height: 38px;
+  display: block;
+  filter: drop-shadow(0 2px 0 #05070d);
+}
+
+.comp-sprite-frame {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border: 2px solid #334155;
+  background: radial-gradient(circle, #1f253c 0%, #0b0e18 100%);
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+
+.comp-row.is-unlocked .comp-sprite-frame {
+  border-color: rgba(251, 191, 36, 0.75);
+  box-shadow: inset 0 0 10px rgba(251, 191, 36, 0.22);
+}
+
+.comp-sprite-img {
+  width: 42px;
+  height: 42px;
+  display: block;
+  filter: drop-shadow(0 2px 0 #05070d);
+}
+
+.comp-row:not(.is-unlocked) .comp-sprite-img {
+  filter: grayscale(0.9) brightness(0.45);
+}
+
 .comp-row {
   display: flex;
   align-items: center;
@@ -6065,6 +6206,14 @@ button {
   padding: 7px 9px;
   background: #101626;
   border: 2px solid #26314a;
+}
+
+.comp-row-main {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1;
 }
 
 .comp-row.is-unlocked {

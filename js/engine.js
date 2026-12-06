@@ -1921,11 +1921,12 @@
     return { ok: true, curse, prevLv, newLv };
   }
 
-  function consumeForcedShatekiBall(run, count = 1) {
+  function consumeForcedShatekiBall(run, count = null) {
     if (!run || run.mode !== 'ura') return { ok: false, reason: 'not_ura' };
     const left = Math.max(0, Math.floor(run.forcedShatekiBallsLeft || 0));
     if (left <= 0) return { ok: false, reason: 'done', ballsLeft: 0 };
-    const used = Math.min(left, Math.max(1, Math.floor(count || 1)));
+    const requested = count === null || count === undefined || count === 'all' ? left : Math.max(1, Math.floor(count));
+    const used = Math.min(left, requested);
     run.forcedShatekiBallsLeft = left - used;
     return { ok: true, used, ballsLeft: run.forcedShatekiBallsLeft };
   }

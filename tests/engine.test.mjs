@@ -617,7 +617,7 @@ test('all static DOM IDs referenced in app.js exist in index.html', () => {
   }
 });
 
-test('all generated pixel art sprites exist for slingshot, stopwatch, watch hand, 6 watch hardware options, 28 cards, and 8 charms', () => {
+test('all generated pixel art sprites exist for slingshot, stopwatch, watch hand, 6 watch hardware options, 28 cards, 8 charms, 5 gems, and 3 grand complications', () => {
   const required = [
     'assets/pixel/slingshot.png',
     'assets/pixel/stopwatch.png',
@@ -634,6 +634,8 @@ test('all generated pixel art sprites exist for slingshot, stopwatch, watch hand
     'assets/pixel/watch_opts/opt_crown.png',
     ...Data.PARTS.map((p) => `assets/pixel/cards/${p.id}.png`),
     ...Data.CHARM_TEMPLATES.map((c) => `assets/pixel/charms/${c.id}.png`),
+    ...Data.GEMS.map((g) => `assets/pixel/gems/${g.id}.png`),
+    ...Data.GRAND_COMPLICATIONS.map((c) => `assets/pixel/complications/${c.id}.png`),
   ];
   for (const rel of required) {
     const full = path.join(ROOT, rel);
@@ -862,12 +864,16 @@ test('Ura mode applies 4 weighted gimmicks, Naked full suppression, 8 Demerit cu
   assert.equal(jackpotRoulette.grade, 'JUST');
   assert.ok(jackpotRoulette.stagePointsEarned >= 100);
 
-  // Forced Shateki on Ura stage clear (3-10 balls) + 50/50 Merit/Demerit shelves + 2-stage Gem drop!
+  // Forced Shateki on Ura stage clear (3-10 balls single-burst volley!) + 50/50 Merit/Demerit shelves + 2-stage Gem drop!
   const finS1 = Engine.completeCurrentStage(run, meta, () => 0.5);
   assert.equal(finS1.ok, true);
   assert.equal(finS1.forcedShatekiBalls >= 3 && finS1.forcedShatekiBalls <= 10, true);
   assert.equal(finS1.gemEarned, null, 'S1 does not drop gem (every 2 stages)');
-  assert.equal(Engine.consumeForcedShatekiBall(run, 1).ok, true);
+  const burst = Engine.consumeForcedShatekiBall(run, 'all');
+  assert.equal(burst.ok, true);
+  assert.equal(burst.used, finS1.forcedShatekiBalls, 'Single-burst volley fires all 3-10 forced balls simultaneously');
+  assert.equal(burst.ballsLeft, 0);
+  assert.equal(Engine.consumeForcedShatekiBall(run, 'all').reason, 'done');
 
   const shelves = Engine.generateUraForcedShelfLineup(meta);
   const flat = shelves.flat();
