@@ -2345,9 +2345,10 @@
           };
         }
 
-        // 0 tries left, quota met: lock in stage clear so player can freely spend ALL remaining stage points on Bonus Shateki before advancing!
+        // 0 tries left, quota met: NEVER auto-advance while Bonus Shateki is unlocked!
+        // Lock in stage clear (stageQuotaBanked) so player always gets the clear bar to shoot Bonus Shateki (or use Gems) before advancing.
         run.stageQuotaBanked = true;
-        if (bonusOpen && run.stageScore >= minShotCost) {
+        if (bonusOpen) {
           return {
             outcome: 'quota_met_final',
             gainedLife,
@@ -2356,6 +2357,8 @@
             stageQuota: run.stageQuota,
             stageTriesLeft: 0,
             scoredCount,
+            canAffordBonusShot: run.stageScore >= minShotCost,
+            minShotCost,
           };
         }
 
@@ -2422,7 +2425,7 @@
           return { ...fin, gainedLife: false, scoredCount };
         }
         run.stageQuotaBanked = true;
-        if (bonusOpen && run.stageScore >= minShotCost) {
+        if (bonusOpen) {
           return {
             outcome: 'quota_met_final',
             gainedLife: false,
@@ -2431,6 +2434,8 @@
             stageQuota: run.stageQuota,
             stageTriesLeft: 0,
             scoredCount,
+            canAffordBonusShot: run.stageScore >= minShotCost,
+            minShotCost,
           };
         }
         const fin = completeCurrentStage(run, meta);

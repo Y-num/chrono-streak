@@ -1511,6 +1511,19 @@ test('v46: farming to 0 tries with quota met banks clear so Bonus Shateki stays 
   assert.equal(Engine.payAndConsumeRunShatekiShot(runMiss, meta, 1).ok, true);
   assert.equal(Engine.completeCurrentStage(runMiss, meta).ok, true);
 
+  // 2b) Even when stageScore < minShotCost at 0 tries left (e.g. S3 400/300 < 570), NEVER auto-advance while Bonus Shateki is unlocked!
+  const runLow = Engine.createNewRun(meta, { consumeDeck: false });
+  Engine.initStageState(runLow, 3);
+  runLow.stageTriesTotal = 4;
+  runLow.stageTriesUsed = 3;
+  runLow.stageHitScores = [300];
+  Engine.recomputeStageScore(runLow);
+  const resLow = Engine.applyStageAttempt(runLow, evHit, meta); // 400 / 300 (< 570 minShotCost)
+  assert.equal(resLow.outcome, 'quota_met_final', 'Never auto-advances at 0 tries while Bonus Shateki is unlocked');
+  assert.equal(resLow.canAffordBonusShot, false);
+  assert.equal(resLow.minShotCost, 570);
+  assert.equal(runLow.stageQuotaBanked, true);
+
   // 3) Structural check: app.js clears readout UI on fresh stages (stageTriesUsed === 0) & tracks phase timers
   const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
   assert.equal(appJs.includes('function clearPlayReadoutUi()'), true);

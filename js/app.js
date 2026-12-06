@@ -3480,8 +3480,11 @@
       const shBtn = $('btn-stage-shateki');
       shBtn.style.display = bonusUnlocked ? '' : 'none';
       if (bonusUnlocked) {
-        shBtn.innerHTML = `${shatekiEmblemHtml('shateki-emblem-icon shateki-emblem-icon--xs')}ボーナス射的 (${budget.spendable}点)`;
-        shBtn.disabled = budget.spendable < budget.minShotCost;
+        const canAfford = budget.spendable >= budget.minShotCost;
+        shBtn.innerHTML = canAfford
+          ? `${shatekiEmblemHtml('shateki-emblem-icon shateki-emblem-icon--xs')}ボーナス射的 (${budget.spendable}点)`
+          : `${shatekiEmblemHtml('shateki-emblem-icon shateki-emblem-icon--xs')}射的 (${budget.spendable}/${budget.minShotCost}点)`;
+        shBtn.disabled = !canAfford;
       }
     }
 
@@ -4876,7 +4879,11 @@
       } else if (stageRes.outcome === 'quota_met_continue') {
         chips.push(`<span class="b-chip b-chip--grade">✅ ノルマ達成！続行・ボーナス射的・次へOK</span>`);
       } else if (stageRes.outcome === 'quota_met_final') {
-        chips.push(`<span class="b-chip b-chip--grade">✅ ノルマ達成！所持${stageRes.stageScore}点でボーナス射的OK</span>`);
+        chips.push(
+          stageRes.canAffordBonusShot
+            ? `<span class="b-chip b-chip--grade">✅ ノルマ達成！所持${stageRes.stageScore}点でボーナス射的OK</span>`
+            : `<span class="b-chip b-chip--grade">✅ クリア確定！次へ進もう（射的1発 ${stageRes.minShotCost}点）</span>`
+        );
       } else if (stageRes.outcome === 'game_over') {
         chips.push(`<span class="b-chip b-chip--skill">💔 ノルマ未達 (${stageRes.stageScore}/${stageRes.stageQuota})</span>`);
       }
@@ -4990,7 +4997,9 @@
           false
         );
         bEl.innerHTML = alreadyCleared
-          ? `<span class="b-chip b-chip--grade">✅ ノルマ済！所持${stageRes.stageScore}点でボーナス射的 or 次へ</span>`
+          ? stageRes.outcome === 'quota_met_final' && stageRes.canAffordBonusShot === false
+            ? `<span class="b-chip b-chip--grade">✅ クリア確定！次へ進もう（射的1発 ${stageRes.minShotCost}点）</span>`
+            : `<span class="b-chip b-chip--grade">✅ ノルマ済！所持${stageRes.stageScore}点でボーナス射的 or 次へ</span>`
           : `<span class="b-chip b-chip--skill">💔 0点・倍々リセット ／ 残${stageRes.stageTriesLeft}回</span>`;
 
         renderTopHud();
