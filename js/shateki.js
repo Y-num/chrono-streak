@@ -974,7 +974,7 @@
         ctx.fillStyle = rar.color;
         ctx.fillRect(3, 3, badgeW, 10);
         ctx.fillStyle = '#090b10';
-        ctx.font = 'bold 7.5px Silkscreen, monospace';
+        ctx.font = 'bold 6.5px "Press Start 2P", DotGothic16, monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(rar.label, 3 + badgeW * 0.5, 8.2);
@@ -1327,7 +1327,7 @@
         ctx.fillStyle = pop.color;
         ctx.fillText(pop.text, Math.round(pop.x), Math.round(pop.y));
         if (pop.sub) {
-          ctx.font = 'bold 9.5px Silkscreen, DotGothic16, monospace';
+          ctx.font = 'bold 9.5px DotGothic16, "Press Start 2P", monospace';
           ctx.fillStyle = '#090b10';
           ctx.fillText(pop.sub, Math.round(pop.x) + 1, Math.round(pop.y) + 14);
           ctx.fillStyle = '#fef3c7';

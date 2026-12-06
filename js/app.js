@@ -1763,67 +1763,12 @@
 
   function renderWatchAppearance() {
     const frame = $('dial-frame');
-    const run = state.run;
-    if (!frame || !run) return;
-
-    const has = (id) => Engine.hasPart(run, id);
-    const hasLcd =
-      has('mod_first_second') ||
-      has('mod_whole_sec') ||
-      has('mod_tenth_digit') ||
-      has('mod_peek_lens');
-    const hasOmni = has('mod_full_display');
-    const hasGuard = (run.rewindCharges || 0) > 0;
-    const hasBell =
-      has('mod_heartbeat_1s') ||
-      has('mod_metronome') ||
-      has('mod_half_flash') ||
-      has('mod_target_alert');
-    const hasGear =
-      has('ast_time_slow') ||
-      has('mod_slowmo_unit') ||
-      has('mod_speedometer') ||
-      has('ast_shrink_brake') ||
-      has('ast_wide_bezel') ||
-      has('ast_early_pad') ||
-      has('ast_late_pad');
-    const hasMagnet =
-      has('ast_magnet') ||
-      has('ast_zero_miracle') ||
-      has('eco_precision_pt') ||
-      has('eco_blind_mult') ||
-      has('eco_trial_hunter');
-
-    const syn = Engine.getActiveArchetypes(run);
-    const hasCrown =
-      (run.goldCount || 0) > 0 ||
-      syn.active.length > 0 ||
-      has('eco_golden_all') ||
-      has('eco_streak_pt') ||
-      has('eco_even_pt') ||
-      has('eco_repdigit_pt') ||
-      has('eco_lucky7_pt') ||
-      has('eco_ticket_drop') ||
-      has('eco_discount');
-
-    frame.classList.toggle('is-opt-lcd', hasLcd);
-    frame.classList.toggle('is-opt-omni', hasOmni);
-    frame.classList.toggle('is-opt-guard', hasGuard);
-    frame.classList.toggle('is-opt-bell', hasBell);
-    frame.classList.toggle('is-opt-gear', hasGear);
-    frame.classList.toggle('is-opt-magnet', hasMagnet);
-    frame.classList.toggle('is-opt-crown', hasCrown);
+    if (!frame) return;
     frame.classList.toggle('is-running', state.phase === 'running');
   }
 
   function triggerBellRattle() {
-    const frame = $('dial-frame');
-    if (!frame || !frame.classList.contains('is-opt-bell')) return;
-    frame.classList.remove('is-bell-ring');
-    void frame.offsetWidth;
-    frame.classList.add('is-bell-ring');
-    clearTimeout(state.soundBeatTimer);
-    state.soundBeatTimer = setTimeout(() => frame.classList.remove('is-bell-ring'), 200);
+    // Card-driven watch bolt-on hardware was removed to keep the pixel stopwatch clean.
   }
 
   function polarToCartesian(cx, cy, r, angleDeg) {
@@ -2168,8 +2113,10 @@
       }
       setPixelHandTransform(handEl, 0);
       sweepEl.setAttribute('d', '');
-      // Mounting ANY card visibly installs the 16-bit pixel watch hand on standby!
-      handEl.style.opacity = Engine.hasPart(run, 'mod_analog_hand') ? '1' : hasAnyCard ? '0.88' : '0';
+      const hasHandReady =
+        Engine.hasPart(run, 'mod_analog_hand') ||
+        (!Engine.isNakedActive(run) && (run.stageTimeStoneActive || run.repeaterNextHand));
+      handEl.style.opacity = hasHandReady ? '1' : '0';
       sweepEl.style.opacity = '0';
       return;
     }
@@ -2616,16 +2563,49 @@
     banner.classList.toggle('is-trial', rc.isTrial || isUra);
 
     $('round-chip').textContent = isUra ? `🌑 裏 S${rc.round}/${run.maxStages || 10}` : `STAGE ${rc.round}/${run.maxStages || 10}`;
+    const gBanner = $('gimmick-banner');
+    const gTag = $('gimmick-banner-tag');
+    const gDesc = $('gimmick-banner-desc');
+    gBanner.classList.remove('is-ura', 'is-trial', 'is-neutralized');
+
     if (isUra && run.uraGimmick) {
       const g = run.uraGimmick;
       const shattered = g.id === 'naked' && run.nakedNeutralized;
       $('trial-chip').style.display = 'inline-flex';
       $('trial-chip').textContent = shattered ? `🔔 ${g.name}無効化!` : `${g.icon} ${g.name}`;
+
+      gBanner.style.display = 'flex';
+      if (shattered) {
+        gBanner.classList.add('is-neutralized');
+        gTag.textContent = '🔔 ネイキッド無効化！';
+        gDesc.textContent = 'ミニッツリピーター0.44が発動し、全カード・ジェム・機構が復活中！';
+      } else {
+        gBanner.classList.add('is-ura');
+        gTag.textContent = `${g.icon} ${g.name}`;
+        let desc = g.desc;
+        if (g.id === 'crazy_time' && Engine.isComplicationActive(run, 'tourbillon')) {
+          desc = '時計速度が暴走！（⚙トゥールビヨンで変動75%軽減中）';
+        }
+        gDesc.textContent = desc;
+      }
     } else if (rc.isTrial && rc.trial) {
       $('trial-chip').style.display = 'inline-flex';
       $('trial-chip').textContent = `⚡ ${rc.trial.label}`;
+
+      const trialDescMap = {
+        fast_beat: '時計が1.28倍速で進行！クリアで恒久PT+20＆無料玉券+1',
+        reverse_count: '残り時間のカウントダウン逆算！クリアで恒久PT+20＆無料玉券+1',
+        ramp_accel: '時間経過で徐々に加速！クリアで恒久PT+20＆無料玉券+1',
+        lcd_jam: '後半45%で表示にノイズ妨害！クリアで恒久PT+20＆無料玉券+1',
+        wave_pulse: '時計速度が波のように揺らぐ！クリアで恒久PT+20＆無料玉券+1',
+      };
+      gBanner.style.display = 'flex';
+      gBanner.classList.add('is-trial');
+      gTag.textContent = `⚡ ギミック戦【${rc.trial.label}】`;
+      gDesc.textContent = trialDescMap[rc.trial.id] || '特殊ルールステージ！クリアで恒久PT+20＆無料玉券+1';
     } else {
       $('trial-chip').style.display = 'none';
+      gBanner.style.display = 'none';
     }
 
     const showSpeed = Engine.hasPart(run, 'mod_speedometer') || state.activeEffects.peekRemaining > 0;

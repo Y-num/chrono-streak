@@ -17,10 +17,16 @@
   --mint: #00e68a;
   --violet: #a78bfa;
 
-  --mono: 'Silkscreen', 'DotGothic16', ui-monospace, monospace;
+  --mono: 'Press Start 2P', 'DotGothic16', ui-monospace, monospace;
   --sans: 'DotGothic16', 'Hiragino Sans', 'Noto Sans JP', monospace;
+  --font: var(--sans);
+  --snes-win-top: #1d3174;
+  --snes-win-mid: #101b48;
+  --snes-win-bot: #090e2b;
+  --snes-rim: #dce8ff;
+  --snes-rim-dim: #7f9ad6;
   --px-shadow: 0 4px 0 #05070d;
-  --px-bevel: inset 0 2px 0 rgba(255, 255, 255, 0.14), inset 0 -2px 0 rgba(0, 0, 0, 0.45);
+  --px-bevel: inset 0 2px 0 rgba(255, 255, 255, 0.16), inset 0 -2px 0 rgba(0, 0, 0, 0.55);
 }
 
 * {
@@ -4497,183 +4503,8 @@ button {
   margin-bottom: -2px;
 }
 
-/* ==================== PHYSICAL 16-BIT PIXEL WATCH HARDWARE OPTIONS ==================== */
-.watch-opts-back,
-.watch-opts-front {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.watch-opts-back {
-  z-index: 0;
-}
-
 .dial-pixel-shell {
   z-index: 1 !important;
-}
-
-.watch-opts-front {
-  z-index: 2;
-}
-
-.watch-opt {
-  display: none;
-  position: absolute;
-  height: auto;
-  pointer-events: none;
-  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.7));
-}
-
-/* 1) Exposed Interlocking Brass Clockwork Gears (bottom-right casing) */
-.watch-opt-gear-lg {
-  left: 84.5%;
-  top: 74%;
-  width: 25%;
-  transform: translate(-50%, -50%) rotate(0deg);
-}
-
-.watch-opt-gear-sm {
-  left: 76%;
-  top: 88%;
-  width: 17%;
-  transform: translate(-50%, -50%) rotate(0deg);
-}
-
-.dial-frame.is-opt-gear .watch-opt-gear-lg {
-  display: block;
-  animation: optGearCW 14s linear infinite;
-}
-
-.dial-frame.is-opt-gear .watch-opt-gear-sm {
-  display: block;
-  animation: optGearCCW 9.5s linear infinite;
-}
-
-.dial-frame.is-opt-gear.is-running .watch-opt-gear-lg {
-  animation-duration: 3.6s;
-}
-
-.dial-frame.is-opt-gear.is-running .watch-opt-gear-sm {
-  animation-duration: 2.4s;
-}
-
-@keyframes optGearCW {
-  from { transform: translate(-50%, -50%) rotate(0deg); }
-  to   { transform: translate(-50%, -50%) rotate(360deg); }
-}
-
-@keyframes optGearCCW {
-  from { transform: translate(-50%, -50%) rotate(0deg); }
-  to   { transform: translate(-50%, -50%) rotate(-360deg); }
-}
-
-/* 2) Side Copper Electromagnetic Induction Coil Pod (bottom-left casing) */
-.watch-opt-magnet {
-  left: 16%;
-  top: 81.5%;
-  width: 18%;
-  transform: translate(-50%, -50%) rotate(-42deg);
-}
-
-.dial-frame.is-opt-magnet .watch-opt-magnet {
-  display: block;
-}
-
-/* 3) Twin Vintage Mechanical Alarm Bells (mounted over top diagonal pushers) */
-.watch-opt-bell-l {
-  left: 21.5%;
-  top: 25%;
-  width: 24%;
-  transform: translate(-50%, -50%) rotate(-40deg);
-}
-
-.watch-opt-bell-r {
-  left: 78.2%;
-  top: 25%;
-  width: 24%;
-  transform: translate(-50%, -50%) rotate(40deg) scaleX(-1);
-}
-
-.dial-frame.is-opt-bell .watch-opt-bell-l,
-.dial-frame.is-opt-bell .watch-opt-bell-r {
-  display: block;
-}
-
-.dial-frame.is-opt-bell.is-bell-ring .watch-opt-bell-l {
-  animation: optBellShakeL 0.18s steps(3, end);
-}
-
-.dial-frame.is-opt-bell.is-bell-ring .watch-opt-bell-r {
-  animation: optBellShakeR 0.18s steps(3, end);
-}
-
-@keyframes optBellShakeL {
-  0%, 100% { transform: translate(-50%, -50%) rotate(-40deg); }
-  33% { transform: translate(-50%, -50%) rotate(-48deg) translateY(-2px); }
-  66% { transform: translate(-50%, -50%) rotate(-33deg) translateY(-1px); }
-}
-
-@keyframes optBellShakeR {
-  0%, 100% { transform: translate(-50%, -50%) rotate(40deg) scaleX(-1); }
-  33% { transform: translate(-50%, -50%) rotate(48deg) scaleX(-1) translateY(-2px); }
-  66% { transform: translate(-50%, -50%) rotate(33deg) scaleX(-1) translateY(-1px); }
-}
-
-/* 4) Armored Gunmetal Steel Watch Bumper Guard Clamps (Rewind / Protection!) */
-.watch-opt-guard-l {
-  left: 16.8%;
-  top: 58.8%;
-  width: 22%;
-  transform: translate(-50%, -50%);
-}
-
-.watch-opt-guard-r {
-  left: 82.8%;
-  top: 58.8%;
-  width: 22%;
-  transform: translate(-50%, -50%) scaleX(-1);
-}
-
-.dial-frame.is-opt-guard .watch-opt-guard-l,
-.dial-frame.is-opt-guard .watch-opt-guard-r {
-  display: block;
-}
-
-/* 5) Ornate Winged Golden Watch Crown Ornament (Gold Sleeve / Wealth / Resonance!) */
-.watch-opt-crown {
-  left: 49.8%;
-  top: 15%;
-  width: 34%;
-  transform: translate(-50%, -50%);
-}
-
-.dial-frame.is-opt-crown .watch-opt-crown {
-  display: block;
-}
-
-/* 6) Recessed Ana-Digi Metallic LCD Display Module inside the Watch Glass */
-.watch-opt-lcd {
-  left: 49.8%;
-  top: 56.8%;
-  width: 44%;
-  transform: translate(-50%, -50%);
-  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.85));
-}
-
-.dial-frame.is-opt-lcd .watch-opt-lcd {
-  display: block;
-}
-
-.dial-frame.is-opt-omni .watch-opt-lcd {
-  display: block;
-  filter: hue-rotate(152deg) saturate(1.85) brightness(0.92) drop-shadow(0 2px 0 rgba(0, 0, 0, 0.85));
-}
-
-/* Let digits sit natively on the physical pixel LCD panel without double-boxing */
-.dial-frame.is-opt-lcd .dial-digits,
-.dial-frame.is-opt-omni .dial-digits {
-  background: transparent;
 }
 
 @media (max-width: 880px) {
@@ -6291,5 +6122,392 @@ button {
   }
   .dial-calendar-win {
     font-size: 7.5px;
+  }
+}
+
+/* ==========================================================================
+   SUPER FAMICOM (SNES 16-BIT RPG) UI THEME & CLEAR STAGE GIMMICK BANNER
+   ========================================================================== */
+html,
+body {
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: geometricPrecision;
+  background-color: #090c1c;
+  text-shadow: 1px 1px 0 #050712;
+}
+
+body {
+  background-image:
+    radial-gradient(circle at 20% 12%, rgba(56, 189, 248, 0.12), transparent 44%),
+    radial-gradient(circle at 80% 18%, rgba(255, 184, 0, 0.11), transparent 44%),
+    linear-gradient(180deg, #101738 0%, #090d21 60%, #050714 100%);
+  background-size: 100% 100%;
+  letter-spacing: 0.04em;
+}
+
+/* Subtle authentic 16-bit CRT scanline film (non-blocking, crisp readability) */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 95;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.14) 0px,
+    rgba(0, 0, 0, 0.14) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  opacity: 0.34;
+}
+
+/* Iconic SNES Royal-Indigo Double-Beveled RPG Windows */
+.panel,
+.modal-card,
+.vs-choice-card,
+.hud-bar {
+  background: linear-gradient(180deg, var(--snes-win-top) 0%, var(--snes-win-mid) 54%, var(--snes-win-bot) 100%) !important;
+  border: 2px solid var(--snes-rim) !important;
+  border-radius: 0 !important;
+  box-shadow:
+    0 0 0 2px #050712,
+    inset 0 0 0 2px #09102e,
+    inset 0 0 0 3px rgba(173, 206, 255, 0.3),
+    0 5px 0 #050712 !important;
+}
+
+.hud-bar {
+  padding: 5px 10px !important;
+  box-shadow:
+    0 0 0 2px #050712,
+    inset 0 0 0 2px #09102e,
+    0 3px 0 #050712 !important;
+}
+
+/* Ura Mode: SNES Final-Boss Dark Crimson RPG Window! */
+.screen.is-ura-run .panel {
+  background: linear-gradient(180deg, #47112e 0%, #26081b 55%, #12040e 100%) !important;
+  border-color: #fda4af !important;
+  box-shadow:
+    0 0 0 2px #070207,
+    inset 0 0 0 2px #1c0512,
+    inset 0 0 0 3px rgba(253, 164, 175, 0.28),
+    0 5px 0 #070207 !important;
+}
+
+/* Crisp Square SNES Pixel Corners on All Controls & Pills */
+.primary-cta,
+.secondary-btn,
+.deck-open-btn,
+.gacha-open-btn,
+.icon-btn,
+.trigger-btn,
+.tool-btn,
+.pull-btn,
+.free-ticket-btn,
+.rates-btn,
+.preset-btn,
+.deck-tab,
+.dc-btn,
+.slot-remove-btn,
+.stat-pill,
+.round-chip,
+.trial-chip,
+.speed-chip,
+.mode-switch-btn,
+.box-mode-btn,
+.play-gem-btn,
+.stage-advance-btn,
+.stage-shateki-btn,
+.quota-strip,
+.quota-bar-track,
+.quota-bar-fill,
+.target-above-trigger,
+.part-chip,
+.comp-row,
+.comp-toggle-btn,
+.gem-slot-box,
+.gem-stock-card,
+.milestone-item,
+.toast,
+.floating-tooltip {
+  border-radius: 0 !important;
+}
+
+/* SNES Typography Polish (Press Start 2P for English/Numbers + DotGothic16 for Crisp Japanese!) */
+.brand-title {
+  font-family: var(--mono);
+  font-size: 10px !important;
+  letter-spacing: 0.06em;
+  color: #fef08a;
+  text-shadow: 2px 2px 0 #050712;
+}
+
+.title-main {
+  font-family: var(--mono);
+  font-size: clamp(19px, 4.2vw, 32px) !important;
+  letter-spacing: 0.08em !important;
+  color: #fff8dc;
+  text-shadow: 0 3px 0 #8a4b08, 0 5px 0 #050712, 0 0 18px rgba(255, 196, 36, 0.35) !important;
+}
+
+.title-demo-clock {
+  font-family: var(--mono);
+  font-size: clamp(20px, 4dvh, 28px) !important;
+  padding: 5px 14px;
+  background: #070a18;
+  border: 2px solid #8ea8e6;
+  box-shadow: 0 0 0 2px #050712, inset 0 2px 0 rgba(0, 0, 0, 0.65);
+  text-shadow: 2px 2px 0 #050712;
+}
+
+.title-mini-strip {
+  background: linear-gradient(180deg, #17255c 0%, #0c1438 100%);
+  border: 2px solid #9eb6eb;
+  padding: 5px 12px;
+  box-shadow: 0 0 0 2px #050712, 0 3px 0 #050712;
+  font-size: 12px;
+}
+
+.dial-digits {
+  font-family: var(--mono) !important;
+  font-size: clamp(20px, 3.6dvh, 30px) !important;
+  letter-spacing: 0.04em !important;
+  text-shadow: 2px 2px 0 #04060e, -1px -1px 0 #04060e, 1px -1px 0 #04060e, -1px 1px 0 #04060e !important;
+}
+
+.dial-mode-tag {
+  font-family: var(--sans);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-shadow: 1px 1px 0 #04060e;
+}
+
+.dial-subreadout {
+  font-family: var(--mono);
+  font-size: 10px !important;
+  text-shadow: 2px 2px 0 #04060e;
+}
+
+.round-chip {
+  font-family: var(--mono);
+  font-size: 9.5px !important;
+  padding: 3px 8px !important;
+  background: #09102e !important;
+  border: 2px solid #9eb6eb !important;
+  color: #fef08a !important;
+  box-shadow: 0 2px 0 #050712;
+  text-shadow: 1px 1px 0 #050712;
+}
+
+.stat-pill {
+  background: #090f29 !important;
+  border: 2px solid #6b84c2 !important;
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.45), 0 2px 0 #050712 !important;
+  font-family: var(--sans);
+  font-size: 12px;
+  text-shadow: 1px 1px 0 #050712;
+}
+
+.stat-pill--gold {
+  border-color: #fbbf24 !important;
+  color: #fef08a !important;
+}
+
+.stat-pill--life {
+  border-color: #fb7185 !important;
+}
+
+.stat-pill--streak {
+  border-color: #34d399 !important;
+}
+
+/* SNES RPG Command Buttons */
+.primary-cta {
+  font-family: var(--sans) !important;
+  font-size: 15px !important;
+  letter-spacing: 0.08em !important;
+  background: linear-gradient(180deg, #ffe269 0%, #f59e0b 65%, #c26706 100%) !important;
+  border: 2px solid #fffbeb !important;
+  color: #160c02 !important;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45) !important;
+  box-shadow: 0 0 0 2px #050712, 0 5px 0 #5b2905, inset 0 2px 0 rgba(255, 255, 255, 0.55) !important;
+}
+
+.secondary-btn,
+.icon-btn,
+.rates-btn,
+.preset-btn {
+  background: linear-gradient(180deg, #24387d 0%, #142052 100%) !important;
+  border: 2px solid #b4c8f5 !important;
+  color: #f8fafc !important;
+  text-shadow: 1px 1px 0 #050712;
+  box-shadow: 0 0 0 1px #050712, 0 3px 0 #050712, inset 0 2px 0 rgba(255, 255, 255, 0.16) !important;
+}
+
+.trigger-btn {
+  font-family: var(--sans) !important;
+  font-size: 16px !important;
+  letter-spacing: 0.1em;
+  border-width: 2px !important;
+  text-shadow: 2px 2px 0 #050712 !important;
+  box-shadow: 0 0 0 2px #050712, 0 5px 0 #050712, inset 0 2px 0 rgba(255, 255, 255, 0.35) !important;
+}
+
+.trigger-btn--start {
+  background: linear-gradient(180deg, #22d3ee 0%, #0284c7 65%, #075985 100%) !important;
+  border-color: #e0f2fe !important;
+  color: #ffffff !important;
+}
+
+.trigger-btn--stop {
+  background: linear-gradient(180deg, #fb7185 0%, #e11d48 65%, #881337 100%) !important;
+  border-color: #ffe4e6 !important;
+  color: #ffffff !important;
+}
+
+.target-above-trigger {
+  background: linear-gradient(180deg, #131f52 0%, #090f2e 100%) !important;
+  border: 2px solid #9eb6eb !important;
+  box-shadow: 0 0 0 2px #050712, inset 0 2px 0 rgba(255, 255, 255, 0.12) !important;
+}
+
+.target-above-trigger .target-time {
+  font-family: var(--mono) !important;
+  font-size: 17px !important;
+  color: #fde047 !important;
+  text-shadow: 2px 2px 0 #050712 !important;
+}
+
+/* SNES HP/Score Gauge Quota Bar */
+.quota-strip {
+  background: linear-gradient(180deg, #111b47 0%, #080d26 100%) !important;
+  border: 2px solid #8ea8e6 !important;
+  box-shadow: 0 0 0 2px #050712, inset 0 2px 0 rgba(0, 0, 0, 0.5) !important;
+}
+
+.quota-bar-track {
+  background: #050712 !important;
+  border: 2px solid #485e99 !important;
+  height: 9px !important;
+}
+
+.quota-bar-fill {
+  background: linear-gradient(180deg, #67e8f9 0%, #0ea5e9 55%, #0369a1 100%) !important;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45) !important;
+}
+
+.quota-strip.is-cleared .quota-bar-fill {
+  background: linear-gradient(180deg, #86efac 0%, #10b981 55%, #047857 100%) !important;
+}
+
+.quota-strip.is-cleared {
+  border-color: #4ade80 !important;
+}
+
+/* ==================== CLEAR SNES STAGE GIMMICK NOTICE BANNER ==================== */
+.gimmick-banner {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px;
+  background: linear-gradient(180deg, #3c1428 0%, #1d0816 100%);
+  border: 2px solid #fb7185;
+  box-shadow: 0 0 0 2px #050712, inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  line-height: 1.3;
+  flex-shrink: 0;
+}
+
+.gimmick-banner.is-trial {
+  background: linear-gradient(180deg, #43270d 0%, #211206 100%);
+  border-color: #fbbf24;
+}
+
+.gimmick-banner.is-ura {
+  background: linear-gradient(180deg, #520d26 0%, #240614 100%);
+  border-color: #f43f5e;
+}
+
+.gimmick-banner.is-neutralized {
+  background: linear-gradient(180deg, #0d3d2f 0%, #071e19 100%);
+  border-color: #34d399;
+}
+
+.gimmick-banner-tag {
+  flex-shrink: 0;
+  padding: 2px 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: #090b16;
+  border: 1px solid #fef08a;
+  color: #fef08a;
+  text-shadow: 1px 1px 0 #050712;
+  white-space: nowrap;
+}
+
+.gimmick-banner.is-ura .gimmick-banner-tag {
+  border-color: #fda4af;
+  color: #ffe4e6;
+  background: #2b0614;
+}
+
+.gimmick-banner.is-neutralized .gimmick-banner-tag {
+  border-color: #6ee7b7;
+  color: #a7f3d0;
+  background: #06281e;
+}
+
+.gimmick-banner-desc {
+  font-size: 11px;
+  color: #fff1f2;
+  text-shadow: 1px 1px 0 #050712;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.gimmick-banner.is-trial .gimmick-banner-desc {
+  color: #fef3c7;
+}
+
+.gimmick-banner.is-neutralized .gimmick-banner-desc {
+  color: #d1fae5;
+}
+
+/* SNES Floating Tooltip & Toast */
+.floating-tooltip,
+.toast {
+  background: linear-gradient(180deg, #1b2d6b 0%, #0c1438 100%) !important;
+  border: 2px solid #dce8ff !important;
+  box-shadow: 0 0 0 2px #050712, 0 5px 0 #050712 !important;
+}
+
+@media (max-width: 880px) {
+  .brand-title {
+    font-size: 8.5px !important;
+  }
+  .dial-digits {
+    font-size: clamp(18px, 3.3dvh, 25px) !important;
+  }
+  .target-above-trigger .target-time {
+    font-size: 14px !important;
+  }
+  .gimmick-banner {
+    padding: 3px 6px;
+    gap: 5px;
+  }
+  .gimmick-banner-tag {
+    font-size: 9.5px;
+    padding: 1px 4px;
+  }
+  .gimmick-banner-desc {
+    font-size: 9.5px;
+    line-height: 1.25;
+  }
+  .dial-frame {
+    width: clamp(174px, 29.5dvh, 236px) !important;
+    height: clamp(174px, 29.5dvh, 236px) !important;
   }
 }
