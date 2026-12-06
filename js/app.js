@@ -2173,16 +2173,16 @@
       if (el) {
         if (sec < 1.7) {
           el.textContent = '--.--';
-          el.style.color = '#64748b';
+          el.style.color = '#937f65';
         } else if (sec < 2.9) {
           el.textContent = `${String(Math.floor(sec)).padStart(2, '0')}.--`;
-          el.style.color = '#00e5ff';
+          el.style.color = '#7dd3d8';
         } else if (sec < 4.0) {
           el.textContent = `${Engine.formatTime(sec).slice(0, 4)}-`;
-          el.style.color = '#00e68a';
+          el.style.color = '#6ee3a3';
         } else {
           el.textContent = Engine.formatTime(sec);
-          el.style.color = '#ffb800';
+          el.style.color = '#ffe08a';
         }
       }
       state.titleRafId = requestAnimationFrame(tick);
