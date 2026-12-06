@@ -383,9 +383,9 @@
 
     $('screen-shateki').classList.toggle('is-run-mode', isRun || isForced);
     $('shateki-title').innerHTML = isForced
-      ? `${shatekiEmblemHtml()}🌑 裏・強制射的 (一括発射！)`
+      ? `${shatekiEmblemHtml()}裏・強制射的`
       : isRun
-      ? `${shatekiEmblemHtml()}⚡ ボーナス射的 (カード限定)`
+      ? `${shatekiEmblemHtml()}ボーナス射的`
       : `${shatekiEmblemHtml()}射的場`;
     $('btn-shateki-back').style.display = isForced ? 'none' : 'inline-flex';
     $('btn-shateki-back').textContent = isRun ? '← プレイへ' : '← 戻る';
@@ -415,8 +415,8 @@
       banner.classList.toggle('is-below-quota', !budget.isQuotaMet);
       const volleyTag = `第${budget.volleysTaken + 1}射目${budget.volleyMult > 1 ? `(×${budget.volleyMult})` : ''}`;
       $('shateki-run-banner-text').textContent = budget.isQuotaMet
-        ? `✅ ${volleyTag}｜ノルマ済 (${budget.currentScore}/${budget.quota}点)・5玉/10玉がお得！`
-        : `⚠️ ${volleyTag}｜ノルマ未満 (${budget.currentScore}/${budget.quota}点)・残回数で要回収！`;
+        ? `✅ ${volleyTag}・カード限定｜ノルマ済 (${budget.currentScore}/${budget.quota}点)`
+        : `⚠️ ${volleyTag}・カード限定｜ノルマ未満 (${budget.currentScore}/${budget.quota}点)`;
       $('shateki-run-tries').textContent = `残${budget.triesLeft}回`;
     } else {
       $('shateki-balls-pill').textContent = (m.balls || 0) > 0 ? `⚪ 無料×${m.balls}` : '🪙 自動払い';
