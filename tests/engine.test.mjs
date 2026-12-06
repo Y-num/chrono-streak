@@ -1530,3 +1530,28 @@ test('v46: farming to 0 tries with quota met banks clear so Bonus Shateki stays 
   assert.equal(appJs.includes('function clearPendingPhaseTimer()'), true);
   assert.equal(appJs.includes('(state.run.stageTriesUsed || 0) === 0 && state.phase === \'ready\''), true);
 });
+
+test('v52: Normal Stage 5 uses fair 1.00x Precision Trial (quota -18% -> 670, SAFE half score keeping combo, GREAT+ +15 base)', () => {
+  const meta = Engine.createDefaultMeta();
+  meta.nextRunConditionId = 'calm';
+  const run = Engine.createNewRun(meta, { consumeDeck: false });
+  Engine.initStageState(run, 5);
+  assert.equal(run.stageQuota, 670, 'Stage 5 Precision Trial lowers quota by -18% (820 -> 670)');
+
+  const rc5 = Engine.generateRoundConfig(5, run, () => 0.5);
+  assert.equal(rc5.isTrial, true);
+  assert.equal(rc5.trial.id, 'precision_trial');
+  assert.equal(rc5.baseSpeed, 1.0, 'Stage 5 Precision Trial keeps fair 1.00x clock speed');
+  assert.equal(rc5.precisionTrial, true);
+
+  // GREAT (±0.08s) gets +15 base bonus (50 + 15 = 65); SAFE (±0.20s) stays successful (keeps combo!) at half score (30 * 0.5 = 15)
+  const rc5Fixed = { ...rc5, target: 3.0 };
+  const resGreat = Engine.evaluateAttempt({ rawElapsed: 3.08, roundConfig: rc5Fixed, run });
+  assert.equal(resGreat.grade, 'GREAT');
+  assert.equal(resGreat.stagePointsEarned, 65, 'Precision Trial grants +15 base on GREAT+');
+
+  const resSafe = Engine.evaluateAttempt({ rawElapsed: 3.20, roundConfig: rc5Fixed, run });
+  assert.equal(resSafe.success, true, 'SAFE still succeeds and preserves combo on Stage 5');
+  assert.equal(resSafe.grade, 'SAFE');
+  assert.equal(resSafe.stagePointsEarned, 15, 'Precision Trial halves SAFE score (30 -> 15)');
+});

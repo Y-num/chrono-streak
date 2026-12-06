@@ -1655,8 +1655,15 @@
     } else {
       run.uraGimmick = null;
       const condQuotaMult = (run.runCondition && run.runCondition.quotaMult) || 1.0;
-      const rawQ = getStageQuota(clampedStage) * condQuotaMult;
-      run.stageQuota = condQuotaMult === 1.0 ? getStageQuota(clampedStage) : Math.round(rawQ / 10) * 10;
+      let trialQuotaMult = 1.0;
+      if (clampedStage > 0 && clampedStage % 5 === 0 && Array.isArray(Data.TRIALS) && Data.TRIALS.length > 0) {
+        const tierIdx = Math.floor(clampedStage / 5) - 1;
+        const tr = Data.TRIALS[tierIdx % Data.TRIALS.length];
+        if (tr && tr.quotaMult) trialQuotaMult = tr.quotaMult;
+      }
+      const totalQuotaMult = condQuotaMult * trialQuotaMult;
+      const rawQ = getStageQuota(clampedStage) * totalQuotaMult;
+      run.stageQuota = Math.abs(totalQuotaMult - 1.0) < 0.001 ? getStageQuota(clampedStage) : Math.round(rawQ / 10) * 10;
     }
     return run;
   }
@@ -2676,6 +2683,9 @@
     let waveAmp = 0;
     let jamAt = null;
     let countdown = false;
+    let precisionTrial = false;
+    let safeScoreMult = 1.0;
+    let trialGreatBonus = 0;
 
     if (isTrial) {
       const tierIdx = Math.floor(round / 5) - 1;
@@ -2683,7 +2693,11 @@
       const g = trial.gimmick;
       if (g.type === 'speed') baseSpeed = g.value;
       else if (g.type === 'countdown') countdown = true;
-      else if (g.type === 'ramp') {
+      else if (g.type === 'precision') {
+        precisionTrial = true;
+        safeScoreMult = g.safeScoreMult !== undefined ? g.safeScoreMult : 0.5;
+        trialGreatBonus = g.greatBaseBonus || 0;
+      } else if (g.type === 'ramp') {
         speedMode = 'ramp';
         speedStart = g.start;
         speedEnd = g.end;
@@ -2711,6 +2725,9 @@
       waveAmp,
       jamAt,
       countdown,
+      precisionTrial,
+      safeScoreMult,
+      trialGreatBonus,
       timeoutAt: round2(target + 3.2),
     };
   }
@@ -3319,6 +3336,14 @@
         }
       }
 
+      // Stage 5 Precision Trial: fair 1.00x clock — GREAT+ gets bonus base pts, SAFE still keeps combo at half score!
+      if (roundConfig.precisionTrial) {
+        if ((grade === 'JUST' || grade === 'PERFECT' || grade === 'GREAT') && roundConfig.trialGreatBonus > 0) {
+          subtotal += roundConfig.trialGreatBonus;
+          breakdown.push({ label: '🎯精密', value: `+${roundConfig.trialGreatBonus}`, type: 'relic' });
+        }
+      }
+
       // Run Condition ("時の気流") base-score bonuses!
       const runCond = run && run.mode === 'normal' ? run.runCondition : null;
       if (runCond && runCond.greatBaseBonus > 0 && (grade === 'JUST' || grade === 'PERFECT' || grade === 'GREAT')) {
@@ -3333,6 +3358,12 @@
       subtotal = Math.max(5, subtotal);
 
       let mult = 1.0;
+
+      if (roundConfig.precisionTrial && grade === 'SAFE') {
+        const sm = roundConfig.safeScoreMult !== undefined ? roundConfig.safeScoreMult : 0.5;
+        mult *= sm;
+        breakdown.push({ label: '🎯セーフ半減', value: `×${sm}`, type: 'skill' });
+      }
 
       // 🟢 序盤の収穫 STAGE 1..4 +16%
       if (evenPow > 0 && roundConfig.round <= 4) mult *= 1.16;

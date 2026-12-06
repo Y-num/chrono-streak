@@ -3372,15 +3372,16 @@
       }
     } else if (rc.isTrial && rc.trial) {
       const trialDescMap = {
+        precision_trial: '時計1.00×公平！セーフ得点半減・GREAT以上+15点＆ノルマ-18%（クリアでPT+20＆無料券）',
         fast_beat: '1.28倍速進行！クリアでPT+20＆無料券',
-        reverse_count: '残り時間カウントダウン逆算！',
+        reverse_count: '残り時間カウントダウン逆算！（クリアでPT+20＆無料券）',
         ramp_accel: '経過で徐々に加速！',
         lcd_jam: '後半45%でノイズ妨害！',
         wave_pulse: '時計速度が波状に変動！',
       };
       gBanner.style.display = 'flex';
       gBanner.classList.add('is-trial');
-      gTag.textContent = `⚡ ${rc.trial.label}`;
+      gTag.textContent = rc.trial.label.startsWith('🎯') ? rc.trial.label : `⚡ ${rc.trial.label}`;
       gDesc.textContent = trialDescMap[rc.trial.id] || '特殊ルールステージ！';
     } else {
       gBanner.style.display = 'none';

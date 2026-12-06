@@ -1050,11 +1050,12 @@
 
   const TRIALS = [
     {
-      id: 'fast_beat',
-      name: '5回ごとのボーナス挑戦：ちょっと速い時計',
-      label: '時計 1.28倍速',
+      id: 'precision_trial',
+      name: '5回ごとのボーナス挑戦：精密の試練',
+      label: '🎯 精密の試練',
       ptMult: 1.8,
-      gimmick: { type: 'speed', value: 1.28 },
+      quotaMult: 0.82,
+      gimmick: { type: 'precision', safeScoreMult: 0.5, greatBaseBonus: 15 },
     },
     {
       id: 'reverse_count',
