@@ -81,7 +81,7 @@
 
   function crownCapWatchSpritePath(tplId, side) {
     if (!tplId) return `assets/pixel/stopwatch_crown_${side}.png`;
-    return `assets/pixel/crown_caps/${tplId}_${side}.png`;
+    return `assets/pixel/crown_caps/${tplId}_${side}.png?v=30`;
   }
 
   function gemSpriteHtml(gemOrId, cls = 'gem-sprite-sm') {
