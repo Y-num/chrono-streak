@@ -588,17 +588,20 @@
       const rar = Data.RARITY[p.rarity];
       const cost = Engine.getCardSlotCost(p);
       if (last.status === 'needs_swap') {
-        prizeEl.innerHTML = `${cardSpriteHtml(p, 'px-icon-xs')} <strong style="color:${rar.color};">⚡[${rar.label}·${cost}枠] ${p.name}</strong> <span style="color:#fda4af;font-size:10px;">満枠(入替で装備)</span>`;
+        const isEq = Boolean(state.run && (state.run.parts[p.id] || 0) > 0);
+        prizeEl.innerHTML = `${cardSpriteHtml(p, 'px-icon-xs')} ${
+          isEq ? '<span class="equip-e-inline" title="装備中">E</span>' : ''
+        }<strong style="color:${rar.color};">⚡[${rar.label}·${cost}枠] ${p.name}</strong> <span style="color:#fda4af;font-size:10px;">満枠(入替で装備)</span>`;
         equipBtn.disabled = false;
         equipBtn.classList.remove('is-done');
         equipBtn.textContent = `🔄 入替装備`;
       } else if (last.status === 'max_bonus') {
-        prizeEl.innerHTML = `${cardSpriteHtml(p, 'px-icon-xs')} <strong style="color:${rar.color};">💎 ${p.name} MAX還元</strong> <span style="color:#a5f3fc;font-size:10px;">+${last.refundScore}点 & 水色♥+1</span>`;
+        prizeEl.innerHTML = `${cardSpriteHtml(p, 'px-icon-xs')} <span class="equip-e-inline" title="装備中">E</span><strong style="color:${rar.color};">💎 ${p.name} MAX還元</strong> <span style="color:#a5f3fc;font-size:10px;">+${last.refundScore}点 & 水色♥+1</span>`;
         equipBtn.disabled = true;
         equipBtn.classList.add('is-done');
         equipBtn.textContent = '✓ 還元済';
       } else {
-        prizeEl.innerHTML = `${cardSpriteHtml(p, 'px-icon-xs')} <strong style="color:${rar.color};">⚡[${rar.label}·${cost}枠] ${p.name}</strong> <span class="stock-badge">Lv.${last.newLv}</span>`;
+        prizeEl.innerHTML = `${cardSpriteHtml(p, 'px-icon-xs')} <span class="equip-e-inline" title="装備中">E</span><strong style="color:${rar.color};">⚡[${rar.label}·${cost}枠] ${p.name}</strong> <span class="stock-badge">Lv.${last.newLv}</span>`;
         equipBtn.disabled = true;
         equipBtn.classList.add('is-done');
         equipBtn.textContent = '✓ 即装備済';
@@ -635,7 +638,9 @@
       const blockedByCd = cd > 0 && !hasEmptyGG;
       const canEquip = !blockedByCd && stockCnt > eqCnt && eqCnt < p.maxLv && fitsStarter;
 
-      prizeEl.innerHTML = `${cardSpriteHtml(p, 'px-icon-xs')} <strong style="color:${rar.color};">[${rar.label}·${cost}枠] ${p.name}</strong> <span class="stock-badge">×${stockCnt}</span>${
+      prizeEl.innerHTML = `${cardSpriteHtml(p, 'px-icon-xs')} ${
+        eqCnt > 0 ? '<span class="equip-e-inline" title="初期枠に装備中">E</span>' : ''
+      }<strong style="color:${rar.color};">[${rar.label}·${cost}枠] ${p.name}</strong> <span class="stock-badge">×${stockCnt}</span>${
         cd > 0 ? ` <span class="stock-badge" style="color:#93c5fd;border-color:#60a5fa;">⏳${cd}戦</span>` : ''
       }`;
       equipBtn.disabled = blockedByCd || (eqCnt > 0 && !canEquip);
@@ -1029,10 +1034,16 @@
           actionHtml = `<span class="sr-tag">在庫×${stockCnt}${eqCnt > 0 ? `(装${eqCnt})` : ''}</span>`;
         }
 
+        const isCardEquipped =
+          item.kind === 'instant_card'
+            ? Boolean(state.run && (state.run.parts[p.id] || 0) > 0)
+            : Engine.getEquippedCountInDeck(m, p.id) > 0;
+
         row.innerHTML = `
           <div class="sr-icon">${cardSpriteHtml(p, 'px-icon-sm')}</div>
           <div class="sr-info">
             <div class="sr-head">
+              ${isCardEquipped ? '<span class="equip-e-inline" title="装備中">E</span>' : ''}
               <span class="sr-badge" style="background:${rar.color};color:#090604;">${rar.label}·${cost}枠</span>
               <strong class="sr-name">${p.name}</strong>
             </div>
@@ -1538,7 +1549,7 @@
           </div>
           <div class="mtg-art">
             ${cardSpriteHtml(p, 'px-icon-md')}
-            ${cd > 0 ? `<span class="mtg-cd-corner">⏳ あと${cd}戦</span>` : ''}
+            ${equippedCnt > 0 ? '<span class="mtg-e-corner" title="初期枠に装備中">E</span>' : cd > 0 ? `<span class="mtg-cd-corner">⏳ あと${cd}戦</span>` : ''}
             <span class="mtg-stock-corner${stockCnt === 0 ? ' is-zero' : ''}">×${stockCnt}</span>
           </div>
           <div class="mtg-type-line"><span>${p.typeLine}</span></div>
@@ -3783,11 +3794,18 @@
               : '（STAGE 10クリア時のみ発生・途中敗退なら連投OK／👑金ガード枠で無効）'
           }</div>`;
 
+    const isEquippedInContext =
+      !locked &&
+      (opts.onPick || state.screen === 'play'
+        ? Boolean(state.run && (state.run.parts[part.id] || 0) > 0)
+        : equippedCnt > 0);
     const host = $('closeup-card-host');
     host.innerHTML = `
       <div class="mtg-card closeup-card mtg-card--${arch.colorKey} mtg-rar--${part.rarity}">
         <div class="mtg-head">
-          <span class="mtg-name">${locked ? `🔒 ${part.name}` : part.name}</span>
+          <span class="mtg-name">${
+            isEquippedInContext ? '<span class="equip-e-inline" title="装備中">E</span>' : ''
+          }${locked ? `🔒 ${part.name}` : part.name}</span>
           <span class="mtg-mana">${arch.mana}<span style="color:${rar.color};">${rar.label}</span><span class="slot-cost-pip">${cost}枠</span></span>
         </div>
         <div class="closeup-art${locked ? ' is-locked-art' : ''}">
@@ -4152,23 +4170,35 @@
       const p = c.part;
       const rar = Data.RARITY[p.rarity];
       const arch = Data.ARCHETYPES[p.archetype] || Data.ARCHETYPES.early;
+      const isEquipped = !c.isNew;
+      const curLv = (state.run && state.run.parts && state.run.parts[p.id]) || 0;
       const cost = Engine.getCardSlotCost(p);
       const needsSwap = !Engine.canFitCardInRun(state.run, p.id);
-      const lvLabel = c.isNew ? `NEW·${cost}枠` : `Lv.${c.nextLv}(0枠)`;
+      const lvLabel = c.isNew ? `NEW·${cost}枠` : `Lv.${curLv}→${c.nextLv}(0枠)`;
       const curArchCnt = archInfo.counts[p.archetype] || 0;
       const triggersResonance = c.isNew && curArchCnt === arch.resonanceThreshold - 1;
 
       const card = document.createElement('div');
       card.setAttribute('role', 'button');
       card.tabIndex = 0;
-      card.className = `mtg-card vs-mtg-btn mtg-card--${arch.colorKey} mtg-rar--${p.rarity}`;
+      card.className = `mtg-card vs-mtg-btn mtg-card--${arch.colorKey} mtg-rar--${p.rarity}${
+        isEquipped ? ' is-equipped-choice' : ''
+      }`;
       card.innerHTML = `
         <div class="mtg-head">
-          <span class="mtg-name">${p.name}</span>
+          <span class="mtg-name">${isEquipped ? '<span class="equip-e-inline" title="装備中">E</span>' : ''}${p.name}</span>
           <span class="mtg-mana">${arch.mana}<span style="color:${rar.color};">${rar.label}</span><span class="slot-cost-pip">${cost}枠</span></span>
         </div>
         <div class="mtg-art mtg-art--lg">
-          ${triggersResonance ? '<span class="mtg-syn-ribbon">✨共鳴発動!</span>' : needsSwap ? '<span class="mtg-syn-ribbon" style="background:rgba(251,113,133,0.92);color:#fff;">🔄入替必要</span>' : ''}
+          ${
+            isEquipped
+              ? `<span class="equip-e-ribbon" title="現在装備中">E 装備中</span>`
+              : triggersResonance
+              ? '<span class="mtg-syn-ribbon">✨共鳴発動!</span>'
+              : needsSwap
+              ? '<span class="mtg-syn-ribbon" style="background:rgba(251,113,133,0.92);color:#fff;">🔄入替必要</span>'
+              : ''
+          }
           <button class="card-zoom-btn" type="button" title="拡大して詳細を見る">🔍</button>
           ${cardSpriteHtml(p, 'px-icon-lg')}
         </div>
@@ -5785,6 +5815,16 @@
     FX.init($('fx-canvas'));
     Shateki.init($('shateki-canvas'), {
       getMeta: () => state.meta,
+      getEquippedPartIds: () => {
+        if ((state.shatekiMode === 'run' || state.shatekiMode === 'ura_forced') && state.run) {
+          return new Set(
+            Object.entries(state.run.parts || {})
+              .filter(([, lv]) => lv > 0)
+              .map(([id]) => id)
+          );
+        }
+        return new Set((state.meta && state.meta.starterDeck) || []);
+      },
       getShotCostInfo: (count) => {
         if (state.shatekiMode === 'ura_forced' && state.run) {
           const left = Math.max(0, state.run.forcedShatekiBallsLeft || 0);

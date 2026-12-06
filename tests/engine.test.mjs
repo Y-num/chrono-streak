@@ -1591,4 +1591,13 @@ test('v53: Ura Mode One-Wing gimmick (片翼の刻) bans early or late side at f
   const winTour = Engine.getEffectiveWindows(2, run);
   assert.ok(winTour.early >= 0.1, `Tourbillon restores 35% of banned early side (got ${winTour.early})`);
   assert.equal(Engine.evaluateAttempt({ rawElapsed: 2.95, roundConfig: rc, run }).success, true, 'Tourbillon saves slight slip into banned wing');
+
+  // 4) Structural check (v54): Shateki canvas & 4-choice modal display RPG "E" equipped badges
+  const shatekiJs = fs.readFileSync(path.join(ROOT, 'js/shateki.js'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+  assert.equal(shatekiJs.includes('this._frameEquippedIds'), true, 'Shateki canvas tracks equipped cards per frame');
+  assert.equal(shatekiJs.includes("ctx.fillText('E'"), true, 'Shateki canvas draws E badge on equipped card targets');
+  assert.equal(appJs.includes('getEquippedPartIds'), true, 'app.js supplies active/starter equipped card IDs to Shateki');
+  assert.equal(appJs.includes('equip-e-ribbon'), true, 'Stage clear 4-choice modal renders E equipped ribbon');
+  assert.equal(appJs.includes('equip-e-inline'), true, 'Rewards modal & card headers render inline E badge');
 });

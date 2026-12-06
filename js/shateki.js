@@ -1076,6 +1076,31 @@
           ctx.drawImage(sp, artX, artY, artSize, artSize);
         }
 
+        // Crisp 16-bit RPG "E" badge when this card is currently equipped (starter deck in Title Shateki, or active build in Bonus/Forced Shateki!)
+        const isEquipped = Boolean(this._frameEquippedIds && this._frameEquippedIds.has(part.id));
+        if (isEquipped) {
+          ctx.strokeStyle = '#34d399';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(4.5, 14.5, w - 9, h - 29);
+
+          const ew = 13;
+          const eh = 12;
+          const ex = w - ew - 3;
+          const ey = 15;
+          ctx.fillStyle = '#06281c';
+          ctx.fillRect(ex - 1, ey - 1, ew + 2, eh + 2);
+          ctx.fillStyle = '#10b981';
+          ctx.fillRect(ex, ey, ew, eh);
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(ex + 0.5, ey + 0.5, ew - 1, eh - 1);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 7.5px "Press Start 2P", DotGothic16, monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('E', ex + ew * 0.5 + 0.5, ey + eh * 0.5 + 0.5);
+        }
+
         // Bottom nameplate bar
         ctx.fillStyle = 'rgba(7, 9, 16, 0.92)';
         ctx.fillRect(3, h - 14, w - 6, 10);
@@ -1091,6 +1116,7 @@
     }
 
     _drawShelvesAndTargets(ctx, L) {
+      this._frameEquippedIds = this.callbacks.getEquippedPartIds ? this.callbacks.getEquippedPartIds() : null;
       for (const row of this.rows) {
         const sy = row.shelfY;
 
