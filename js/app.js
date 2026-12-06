@@ -13,7 +13,8 @@
     screen: 'title',
     prevScreen: 'title',
     meta: null,
-    boxMode: 'cards', // 'cards' | 'equip' | 'ura' | 'milestones'
+    boxMode: 'loadout', // 'loadout' (unified equipment screen!) | 'milestones'
+    invTab: 'cards', // 'cards' | 'caps' | 'ura'
     deckTab: 'stock',
     deckPage: 0,
     charmPage: 0,
@@ -267,13 +268,17 @@
       state.titleOrbitReveal = 0;
     }
 
-    $('title-start-label').textContent = isUra
-      ? carried > 0
-        ? `🌑 裏ステージ (${usedSlots}枠持込)`
-        : '🌑 裏ステージ挑戦'
-      : carried > 0
-      ? `▶ スタート (${usedSlots}枠持込)`
-      : '▶ スタート';
+    $('title-start-label').textContent = isUra ? '✦ 影刻へ挑む ✦' : '✦ 刻を刻む ✦';
+    const subEl = $('title-start-sub');
+    if (subEl) {
+      subEl.textContent = isUra
+        ? carried > 0
+          ? `— 持込 ${usedSlots}枠 · SHATTERED CHRONO —`
+          : '— SHATTERED CHRONO —'
+        : carried > 0
+        ? `— 持込 ${usedSlots}枠 · WIND THE CHRONO —`
+        : '— WIND THE CHRONO —';
+    }
 
     const shatekiBtn = $('btn-open-shateki');
     const canShootOrBuy =
@@ -497,8 +502,9 @@
     }
 
     if (!isForced) {
-      const canRefresh = isRun ? budget.spendable >= budget.refreshCost : (m.points || 0) >= cfg.refreshShelfCost;
-      $('shateki-refresh-price').textContent = isRun ? `${budget.refreshCost}点` : `${cfg.refreshShelfCost}PT`;
+      const metaRefreshCost = Engine.getMetaRefreshShelfCost(m);
+      const canRefresh = isRun ? budget.spendable >= budget.refreshCost : (m.points || 0) >= metaRefreshCost;
+      $('shateki-refresh-price').textContent = isRun ? `${budget.refreshCost}点` : `${metaRefreshCost}PT`;
       $('btn-refresh-shelves').disabled = !canRefresh;
     }
 
@@ -641,7 +647,7 @@
       showToast(`🔄 棚を入れ替え！（スコア -${res.costPaid}点 → ${res.stageScore}点）`);
       return;
     }
-    const cost = Data.SHATEKI_CONFIG.refreshShelfCost;
+    const cost = Engine.getMetaRefreshShelfCost(state.meta);
     if ((state.meta.points || 0) < cost) {
       showToast(`PT不足（${cost}PT）`);
       return;
@@ -828,7 +834,8 @@
         renderShatekiUi();
         showToast(`👑 ${last.charm.name} をリューズに装着！`);
       } else {
-        state.boxMode = 'equip';
+        state.boxMode = 'loadout';
+        state.invTab = 'caps';
         state.charmPage = 0;
         switchScreen('deck');
       }
@@ -845,7 +852,7 @@
     showToast(eq.usedUrCharmSlot ? `🎒 ${last.part.name} をセット！（👑キャップ1枠使用）` : `🎒 ${last.part.name} をセット！`);
   }
 
-  // ==================== CARD BOX, SLEEVES, EQUIPMENT BOX, URA BOX & MILESTONES ====================
+  // ==================== UNIFIED EQUIPMENT SCREEN (LOADOUT + INVENTORY) & MILESTONES ====================
   function renderBoxScreen() {
     const meta = state.meta;
     Engine.syncStarterDeckWithStock(meta);
@@ -854,11 +861,15 @@
     renderTopHud();
 
     const uraOpen = Engine.isUraUnlocked(meta);
-    $('btn-box-ura').style.display = uraOpen ? '' : 'none';
-    if (!uraOpen && state.boxMode === 'ura') {
-      state.boxMode = 'cards';
+    if (!uraOpen && state.invTab === 'ura') {
+      state.invTab = 'cards';
+    }
+    if (state.boxMode !== 'loadout' && state.boxMode !== 'milestones') {
+      state.boxMode = 'loadout';
     }
 
+    $('btn-inv-ura').style.display = uraOpen ? '' : 'none';
+    $('unified-ura-slots').style.display = uraOpen ? '' : 'none';
     $('box-cards-count').textContent = String(Engine.getTotalStockCount(meta));
     $('box-equip-count').textContent = String(meta.charmBox.length);
 
@@ -869,10 +880,21 @@
     const activeView = $(`box-view-${state.boxMode}`);
     if (activeView) activeView.classList.add('is-active');
 
-    if (state.boxMode === 'cards') renderCardBoxView();
-    else if (state.boxMode === 'equip') renderEquipBoxView();
-    else if (state.boxMode === 'ura') renderUraBoxView();
-    else renderMilestonesView();
+    if (state.boxMode === 'loadout') {
+      document.querySelectorAll('.inv-tab-btn').forEach((btn) => {
+        btn.classList.toggle('is-active', btn.dataset.inv === state.invTab);
+      });
+      document.querySelectorAll('.inv-pane').forEach((p) => p.classList.remove('is-active'));
+      const activePane = $(`inv-pane-${state.invTab}`);
+      if (activePane) activePane.classList.add('is-active');
+
+      // Always render ALL top loadout widgets live so Cards, Crown Caps, and Gems stay unified!
+      renderCardBoxView();
+      renderEquipBoxView();
+      if (uraOpen) renderUraBoxView();
+    } else {
+      renderMilestonesView();
+    }
   }
 
   function renderUraBoxView() {
@@ -4978,7 +5000,8 @@
     });
     $('btn-shateki-to-deck').addEventListener('click', () => {
       Audio.playUiClick();
-      state.boxMode = state.lastShatekiPrize && state.lastShatekiPrize.kind === 'charm' ? 'equip' : 'cards';
+      state.boxMode = 'loadout';
+      state.invTab = state.lastShatekiPrize && state.lastShatekiPrize.kind === 'charm' ? 'caps' : 'cards';
       state.deckTab = Engine.getTotalStockCount(state.meta) > 0 ? 'stock' : 'all';
       state.deckPage = 0;
       state.charmPage = 0;
@@ -5023,6 +5046,14 @@
       });
     });
 
+    document.querySelectorAll('.inv-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        Audio.playUiClick();
+        state.invTab = btn.dataset.inv;
+        renderBoxScreen();
+      });
+    });
+
     const watchPreview = $('charm-watch-preview');
     watchPreview.addEventListener('click', (e) => {
       const meta = state.meta;
@@ -5055,14 +5086,16 @@
 
     $('btn-open-deck').addEventListener('click', () => {
       Audio.playUiClick();
-      state.boxMode = 'cards';
+      state.boxMode = 'loadout';
+      state.invTab = 'cards';
       state.deckTab = Engine.getTotalStockCount(state.meta) > 0 ? 'stock' : 'all';
       state.deckPage = 0;
       switchScreen('deck');
     });
     $('btn-summary-deck').addEventListener('click', () => {
       Audio.playUiClick();
-      state.boxMode = 'cards';
+      state.boxMode = 'loadout';
+      state.invTab = 'cards';
       state.deckTab = Engine.getTotalStockCount(state.meta) > 0 ? 'stock' : 'all';
       state.deckPage = 0;
       switchScreen('deck');

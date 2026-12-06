@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=36" />
+  <link rel="stylesheet" href="css/style.css?v=37" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -168,7 +168,8 @@
 
         <div class="title-cta-stack">
           <button class="primary-cta title-start-cta" id="btn-start-run" type="button">
-            <span id="title-start-label">▶ スタート</span>
+            <span class="title-start-main" id="title-start-label">✦ 刻を刻む ✦</span>
+            <span class="title-start-sub" id="title-start-sub">— WIND THE CHRONO —</span>
           </button>
           <div class="title-sub-cta-row">
             <button class="gacha-open-btn" id="btn-open-shateki" type="button">
@@ -176,7 +177,7 @@
               <span class="deck-pill-meta" id="title-shateki-meta">0PT</span>
             </button>
             <button class="deck-open-btn" id="btn-open-deck" type="button">
-              <span>🎒 ボックス</span>
+              <span>⚙ 装備</span>
               <span class="deck-pill-meta" id="title-deck-meta">0</span>
             </button>
           </div>
@@ -191,7 +192,7 @@
             <span class="subpage-title" id="shateki-title"><img src="assets/pixel/shateki_emblem.png" alt="" class="px-sprite shateki-emblem-icon" />射的場</span>
             <span class="deck-m-pill shateki-ball-pill" id="shateki-balls-pill">自動払い</span>
           </div>
-          <button class="deck-open-btn subpage-btn" id="btn-shateki-to-deck" type="button">🎒 BOX</button>
+          <button class="deck-open-btn subpage-btn" id="btn-shateki-to-deck" type="button">⚙ 装備</button>
           <button class="rates-btn subpage-btn shateki-run-slots-btn" id="btn-shateki-run-slots" type="button" style="display:none;">⚡ 0/6枠</button>
         </div>
 
@@ -244,65 +245,25 @@
         </div>
       </section>
 
-      <!-- ==================== CARD BOX & EQUIPMENT BOX SCREEN (CLEAN TABBED) ==================== -->
+      <!-- ==================== UNIFIED WATCH EQUIPMENT SCREEN & MILESTONES ==================== -->
       <section class="screen deck-screen" id="screen-deck">
         <div class="subpage-bar">
           <button class="secondary-btn subpage-btn" id="btn-deck-back" type="button">← 戻る</button>
           <div class="box-mode-switch" id="box-mode-switch">
-            <button class="box-mode-btn is-active" id="btn-box-cards" data-box="cards" type="button">🃏 カード(<span id="box-cards-count">0</span>)</button>
-            <button class="box-mode-btn" id="btn-box-equip" data-box="equip" type="button">👑 キャップ(<span id="box-equip-count">0</span>)</button>
-            <button class="box-mode-btn box-mode-btn--ura" id="btn-box-ura" data-box="ura" type="button" style="display:none;">💎 機構</button>
+            <button class="box-mode-btn is-active" id="btn-box-loadout" data-box="loadout" type="button">⚙ 装備</button>
             <button class="box-mode-btn" id="btn-box-milestones" data-box="milestones" type="button">🏆 実績</button>
           </div>
           <div class="subpage-right-pair">
             <button class="gacha-open-btn subpage-btn" id="btn-deck-to-shateki" type="button" title="射的場へ"><img src="assets/pixel/shateki_emblem.png" alt="射的場" class="px-sprite shateki-emblem-icon" /></button>
-            <button class="primary-cta subpage-btn" id="btn-deck-start" type="button">▶ 出撃</button>
+            <button class="primary-cta subpage-btn" id="btn-deck-start" type="button">✦ 刻へ</button>
           </div>
         </div>
 
-        <!-- ========== MODE 1: CARD BOX + SLEEVED CARRY-IN DECK ========== -->
-        <div class="box-view is-active" id="box-view-cards">
-          <div class="panel deck-slots-panel">
-            <div class="deck-slot-bar-head">
-              <span class="deck-sec-label">🎒 初期枠 <strong id="slot-count-badge" style="color:var(--cyan);">0/3枠</strong></span>
-              <div class="sleeve-inventory-pills" id="sleeve-inventory-pills"></div>
-              <div class="deck-preset-row">
-                <button class="preset-btn" id="btn-deck-auto" type="button">自動</button>
-                <button class="preset-btn" id="btn-deck-clear" type="button">解除</button>
-              </div>
-            </div>
-            <div class="resonance-strip" id="deck-resonance-bar" style="display:none;"></div>
-            <div class="starter-slots-grid" id="starter-slots-grid"></div>
-          </div>
-
-          <div class="panel deck-cards-panel">
-            <div class="deck-controls-top">
-              <div class="deck-tabs" id="deck-tabs">
-                <button class="deck-tab is-active" data-tab="stock" type="button">在庫</button>
-                <button class="deck-tab" data-tab="all" type="button">全28</button>
-                <button class="deck-tab" data-tab="early" type="button">🟢初動</button>
-                <button class="deck-tab" data-tab="mid" type="button">🔵中盤</button>
-                <button class="deck-tab" data-tab="late" type="button">🟣終盤</button>
-                <button class="deck-tab" data-tab="precision" type="button">🟡技巧</button>
-                <button class="deck-tab" data-tab="risk" type="button">🔴心眼</button>
-              </div>
-              <div class="deck-pager-inline">
-                <button class="icon-btn icon-btn--xs" id="btn-deck-prev" type="button">◀</button>
-                <span class="deck-page-info" id="deck-page-info">1/1</span>
-                <button class="icon-btn icon-btn--xs" id="btn-deck-next" type="button">▶</button>
-              </div>
-            </div>
-
-            <div class="deck-body-area">
-              <div class="deck-cards-grid" id="deck-cards-grid"></div>
-            </div>
-          </div>
-        </div>
-
-        <!-- ========== MODE 2: CROWN CAPS BOX (FLUSH LEFT/RIGHT CROWN MOUNT) ========== -->
-        <div class="box-view" id="box-view-equip">
-          <div class="panel charm-mount-panel">
-            <div class="charm-mount-left">
+        <!-- ========== UNIFIED EQUIPMENT VIEW: WATCH LOADOUT (TOP) + INVENTORY BROWSER (BOTTOM) ========== -->
+        <div class="box-view is-active" id="box-view-loadout">
+          <div class="panel unified-loadout-panel">
+            <!-- Left: Live Pocket Watch Preview showing equipped Crown Caps -->
+            <div class="unified-watch-col">
               <div class="charm-watch-preview" id="charm-watch-preview" title="左・右リューズにキャップを装着">
                 <div class="preview-watch-stack">
                   <img src="assets/pixel/stopwatch_crown_center.png" alt="" class="px-sprite preview-watch-layer" />
@@ -314,68 +275,118 @@
               <div class="charm-mount-hint" id="charm-mount-hint">左・右リューズ換装</div>
             </div>
 
-            <div class="charm-mount-right">
-              <div class="deck-slot-bar-head" style="margin-bottom:2px;">
-                <span class="deck-sec-label">👑 リューズキャップ <strong id="charm-count-badge" style="color:var(--cyan);">0/2</strong></span>
+            <!-- Right: All Active Equipment Slots Unified (Cards + Crown Caps + Gems) -->
+            <div class="unified-slots-col">
+              <!-- Starter Cards & Sleeves -->
+              <div class="unified-slot-block">
+                <div class="deck-slot-bar-head">
+                  <span class="deck-sec-label">🃏 初期枠 <strong id="slot-count-badge" style="color:var(--cyan);">0/3枠</strong></span>
+                  <div class="sleeve-inventory-pills" id="sleeve-inventory-pills"></div>
+                  <div class="deck-preset-row">
+                    <button class="preset-btn" id="btn-deck-auto" type="button">自動</button>
+                    <button class="preset-btn" id="btn-deck-clear" type="button">解除</button>
+                  </div>
+                </div>
+                <div class="resonance-strip" id="deck-resonance-bar" style="display:none;"></div>
+                <div class="starter-slots-grid" id="starter-slots-grid"></div>
               </div>
-              <div class="equipped-charms-row" id="equipped-charms-row"></div>
-              <div class="charm-bonus-summary" id="charm-bonus-summary">リューズキャップ未装着</div>
+
+              <!-- Left & Right Crown Caps -->
+              <div class="unified-slot-block">
+                <div class="deck-slot-bar-head">
+                  <span class="deck-sec-label">👑 キャップ <strong id="charm-count-badge" style="color:var(--cyan);">0/2</strong></span>
+                  <span class="charm-bonus-summary" id="charm-bonus-summary">未装着</span>
+                </div>
+                <div class="equipped-charms-row" id="equipped-charms-row"></div>
+              </div>
+
+              <!-- Ura Watch Gem Slots (Shown once Ura is unlocked!) -->
+              <div class="unified-slot-block" id="unified-ura-slots" style="display:none;">
+                <div class="deck-slot-bar-head">
+                  <span class="deck-sec-label">💎 ジェム枠 <strong id="gem-slot-badge" style="color:#c084fc;">0/3枠</strong></span>
+                  <button class="rates-btn gem-drill-btn" id="btn-unlock-gem-slot" type="button">🔧 開孔 (100PT)</button>
+                </div>
+                <div class="equipped-gems-row" id="equipped-gems-row"></div>
+              </div>
             </div>
           </div>
 
-          <div class="panel deck-cards-panel">
-            <div class="deck-controls-top">
-              <div style="display:flex;align-items:center;gap:6px;">
-                <span class="deck-sec-label">📦 キャップ保管庫</span>
-                <button class="rates-btn synth-toggle-btn" id="btn-charm-synth-mode" type="button">⚗️ 合成</button>
-              </div>
-              <div class="deck-pager-inline">
-                <button class="icon-btn icon-btn--xs" id="btn-charm-prev" type="button">◀</button>
-                <span class="deck-page-info" id="charm-page-info">1/1</span>
-                <button class="icon-btn icon-btn--xs" id="btn-charm-next" type="button">▶</button>
+          <!-- Unified Inventory Browser (Cards / Crown Caps / Gems & Complications) -->
+          <div class="panel deck-cards-panel unified-inv-panel">
+            <div class="unified-inv-bar">
+              <div class="unified-inv-tabs" id="unified-inv-tabs">
+                <button class="inv-tab-btn is-active" id="btn-inv-cards" data-inv="cards" type="button">🃏 カード(<span id="box-cards-count">0</span>)</button>
+                <button class="inv-tab-btn" id="btn-inv-caps" data-inv="caps" type="button">👑 キャップ(<span id="box-equip-count">0</span>)</button>
+                <button class="inv-tab-btn inv-tab-btn--ura" id="btn-inv-ura" data-inv="ura" type="button" style="display:none;">💎 ジェム・機構</button>
               </div>
             </div>
 
-            <div class="charm-synth-bar" id="charm-synth-bar" style="display:none;">
-              <div class="synth-slots-pair">
-                <span class="synth-mat-chip" id="synth-slot-a">素材1を選択</span>
-                <span class="synth-plus">＋</span>
-                <span class="synth-mat-chip" id="synth-slot-b">素材2を選択</span>
+            <!-- Sub-Pane 1: Cards Stock -->
+            <div class="inv-pane is-active" id="inv-pane-cards">
+              <div class="deck-controls-top">
+                <div class="deck-tabs" id="deck-tabs">
+                  <button class="deck-tab is-active" data-tab="stock" type="button">在庫</button>
+                  <button class="deck-tab" data-tab="all" type="button">全28</button>
+                  <button class="deck-tab" data-tab="early" type="button">🟢初動</button>
+                  <button class="deck-tab" data-tab="mid" type="button">🔵中盤</button>
+                  <button class="deck-tab" data-tab="late" type="button">🟣終盤</button>
+                  <button class="deck-tab" data-tab="precision" type="button">🟡技巧</button>
+                  <button class="deck-tab" data-tab="risk" type="button">🔴心眼</button>
+                </div>
+                <div class="deck-pager-inline">
+                  <button class="icon-btn icon-btn--xs" id="btn-deck-prev" type="button">◀</button>
+                  <span class="deck-page-info" id="deck-page-info">1/1</span>
+                  <button class="icon-btn icon-btn--xs" id="btn-deck-next" type="button">▶</button>
+                </div>
               </div>
-              <div class="synth-action-row">
-                <span class="synth-preview-text" id="synth-preview-text">未装着キャップ2個選択（同レアで確定ランクUP！）</span>
-                <button class="primary-cta synth-exec-btn" id="btn-do-synth" type="button" disabled>⚗️ 合成</button>
+              <div class="deck-body-area">
+                <div class="deck-cards-grid" id="deck-cards-grid"></div>
               </div>
             </div>
 
-            <div class="deck-body-area">
-              <div class="charm-box-grid" id="charm-box-grid"></div>
+            <!-- Sub-Pane 2: Crown Caps Stock & Synthesis -->
+            <div class="inv-pane" id="inv-pane-caps">
+              <div class="deck-controls-top">
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <span class="deck-sec-label">📦 キャップ保管庫</span>
+                  <button class="rates-btn synth-toggle-btn" id="btn-charm-synth-mode" type="button">⚗️ 合成</button>
+                </div>
+                <div class="deck-pager-inline">
+                  <button class="icon-btn icon-btn--xs" id="btn-charm-prev" type="button">◀</button>
+                  <span class="deck-page-info" id="charm-page-info">1/1</span>
+                  <button class="icon-btn icon-btn--xs" id="btn-charm-next" type="button">▶</button>
+                </div>
+              </div>
+              <div class="charm-synth-bar" id="charm-synth-bar" style="display:none;">
+                <div class="synth-slots-pair">
+                  <span class="synth-mat-chip" id="synth-slot-a">素材1を選択</span>
+                  <span class="synth-plus">＋</span>
+                  <span class="synth-mat-chip" id="synth-slot-b">素材2を選択</span>
+                </div>
+                <div class="synth-action-row">
+                  <span class="synth-preview-text" id="synth-preview-text">未装着キャップ2個選択（同レアで確定ランクUP！）</span>
+                  <button class="primary-cta synth-exec-btn" id="btn-do-synth" type="button" disabled>⚗️ 合成</button>
+                </div>
+              </div>
+              <div class="deck-body-area">
+                <div class="charm-box-grid" id="charm-box-grid"></div>
+              </div>
+            </div>
+
+            <!-- Sub-Pane 3: Ura Gems & 3 Grand Complications -->
+            <div class="inv-pane" id="inv-pane-ura">
+              <div class="deck-body-area inv-ura-scroll">
+                <div class="gem-stock-grid" id="gem-stock-grid"></div>
+                <div class="deck-controls-top" style="margin-top:4px;">
+                  <span class="deck-sec-label">⚙️ 三大機構 <strong id="complications-progress-badge" style="color:var(--amber);">ギミック 0/10</strong></span>
+                </div>
+                <div class="complications-list" id="complications-list"></div>
+              </div>
             </div>
           </div>
         </div>
 
-        <!-- ========== MODE 3: GEMS & GRAND COMPLICATIONS (UNLOCKED AFTER STAGE 10 CLEAR!) ========== -->
-        <div class="box-view" id="box-view-ura">
-          <div class="panel ura-gem-panel">
-            <div class="deck-slot-bar-head">
-              <span class="deck-sec-label">💎 時計ジェム枠 <strong id="gem-slot-badge" style="color:#c084fc;">0/3枠</strong></span>
-              <button class="rates-btn gem-drill-btn" id="btn-unlock-gem-slot" type="button">🔧 スロット開孔 (100PT)</button>
-            </div>
-            <div class="equipped-gems-row" id="equipped-gems-row"></div>
-            <div class="gem-stock-grid" id="gem-stock-grid"></div>
-          </div>
-
-          <div class="panel deck-cards-panel ura-comp-panel">
-            <div class="deck-controls-top">
-              <span class="deck-sec-label">⚙️ 三大機構 <strong id="complications-progress-badge" style="color:var(--amber);">ギミック 0/10</strong></span>
-            </div>
-            <div class="deck-body-area">
-              <div class="complications-list" id="complications-list"></div>
-            </div>
-          </div>
-        </div>
-
-        <!-- ========== MODE 4: MILESTONES & SLEEVE UNLOCKS ========== -->
+        <!-- ========== MILESTONES & FEATURE UNLOCKS VIEW ========== -->
         <div class="box-view" id="box-view-milestones">
           <div class="panel deck-cards-panel">
             <div class="deck-controls-top">
@@ -605,7 +616,7 @@
           <div class="summary-actions">
             <button class="primary-cta" id="btn-new-run" type="button">▶ もう1回</button>
             <button class="gacha-open-btn" id="btn-summary-shateki" type="button"><img src="assets/pixel/shateki_emblem.png" alt="" class="px-sprite shateki-emblem-icon" />射的</button>
-            <button class="deck-open-btn" id="btn-summary-deck" type="button">🎒 BOX</button>
+            <button class="deck-open-btn" id="btn-summary-deck" type="button">⚙ 装備</button>
             <button class="secondary-btn" id="btn-summary-title" type="button">タイトル</button>
           </div>
         </div>
@@ -739,11 +750,11 @@
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
 
-  <script defer src="js/data.js?v=36"></script>
-  <script defer src="js/engine.js?v=36"></script>
-  <script defer src="js/audio.js?v=36"></script>
-  <script defer src="js/effects.js?v=36"></script>
-  <script defer src="js/shateki.js?v=36"></script>
-  <script defer src="js/app.js?v=36"></script>
+  <script defer src="js/data.js?v=37"></script>
+  <script defer src="js/engine.js?v=37"></script>
+  <script defer src="js/audio.js?v=37"></script>
+  <script defer src="js/effects.js?v=37"></script>
+  <script defer src="js/shateki.js?v=37"></script>
+  <script defer src="js/app.js?v=37"></script>
 </body>
 </html>

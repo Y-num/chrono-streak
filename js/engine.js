@@ -1240,7 +1240,10 @@
     const sameRarity = iA === iB;
     const baseTargetIdx = sameRarity ? Math.min(3, iA + 1) : Math.max(iA, iB);
     const targetRarity = order[baseTargetIdx];
-    const cost = (Data.CHARM_SYNTH_COST && Data.CHARM_SYNTH_COST[targetRarity]) || 60;
+    const rawCost = (Data.CHARM_SYNTH_COST && Data.CHARM_SYNTH_COST[targetRarity]) || 60;
+    const cost = hasUnlockedFeature(meta, 'alchemist_discount')
+      ? Math.max(10, Math.round((rawCost * 0.75) / 5) * 5)
+      : rawCost;
     const canAfford = (meta.points || 0) >= cost;
 
     return {
@@ -1338,6 +1341,18 @@
     return m ? m.conditionText : '初期から解放済み';
   }
 
+  function hasUnlockedFeature(meta, featureId) {
+    if (!meta || !Array.isArray(meta.unlockedMilestones)) return false;
+    return Data.UNLOCK_MILESTONES.some(
+      (m) => m.unlockFeature === featureId && meta.unlockedMilestones.includes(m.id)
+    );
+  }
+
+  function getMetaRefreshShelfCost(meta) {
+    const base = (Data.SHATEKI_CONFIG && Data.SHATEKI_CONFIG.refreshShelfCost) || 30;
+    return hasUnlockedFeature(meta, 'shateki_half_refresh') ? Math.max(10, Math.round(base * 0.5)) : base;
+  }
+
   function evaluateUnlocks(run, meta) {
     const newlyUnlocked = [];
     for (const m of Data.UNLOCK_MILESTONES) {
@@ -1348,6 +1363,27 @@
           for (const pid of m.unlockParts) {
             if (!meta.unlockedParts.includes(pid)) meta.unlockedParts.push(pid);
           }
+        }
+        if (m.grantCards) {
+          if (!meta.stock) meta.stock = {};
+          for (const pid of m.grantCards) {
+            if (!Data.PART_MAP[pid]) continue;
+            if (!meta.unlockedParts.includes(pid)) meta.unlockedParts.push(pid);
+            meta.stock[pid] = (meta.stock[pid] || 0) + 1;
+          }
+        }
+        if (m.grantTickets) {
+          meta.freeTickets = (meta.freeTickets || 0) + m.grantTickets;
+        }
+        if (m.grantAllGems) {
+          for (const g of Data.GEMS || []) awardGem(meta, g.id);
+        }
+        if (m.grantCharm) {
+          awardShatekiCharm(meta, {
+            rarity: m.grantCharm.rarity || 'UR',
+            templateId: m.grantCharm.templateId || 'charm_crown',
+            shelfRow: 0,
+          });
         }
         if (m.bonusPt) meta.points = (meta.points || 0) + m.bonusPt;
         if (m.unlockFeature === 'ura_mode') meta.uraUnlocked = true;
@@ -1574,11 +1610,15 @@
     const volleysTaken = Math.max(0, Math.floor(run.stageBonusShotsTaken || 0));
     const volleyMult = getBonusShatekiVolleyMult(volleysTaken);
     const base1 = getBonusBaseCostForQuota(quota, 1);
-    const minShotCost = Math.round((base1 * volleyMult) / 10) * 10;
-    const refreshCost = Math.max(
+    const gamblerMult = run.gamblerDiscount ? 0.8 : 1;
+    const minShotCost = Math.max(20, Math.round((base1 * volleyMult * gamblerMult) / 10) * 10);
+    const rawRefresh = Math.max(
       midCfg.refreshCost || 60,
       Math.round((quota * (midCfg.refreshQuotaRatio || 0.45)) / 10) * 10
     );
+    const refreshCost = run.shatekiHalfRefresh
+      ? Math.max(20, Math.round((rawRefresh * 0.5) / 10) * 10)
+      : rawRefresh;
     return {
       currentScore,
       quota,
@@ -1600,7 +1640,8 @@
     const unlocked = bonusUnlocked && isSpreadModeUnlocked(meta, mode.count);
     const budget = getRunShatekiBudget(run);
     const baseCost = getBonusBaseCostForQuota(budget.quota, mode.count);
-    const scoreCost = Math.round((baseCost * budget.volleyMult) / 10) * 10;
+    const gamblerMult = (run && run.gamblerDiscount) || hasUnlockedFeature(meta, 'gambler_discount') ? 0.8 : 1;
+    const scoreCost = Math.max(20, Math.round((baseCost * budget.volleyMult * gamblerMult) / 10) * 10);
     const canAfford = unlocked && budget.spendable >= scoreCost;
     const afterScore = Math.max(0, budget.currentScore - scoreCost);
     const wouldDropBelowQuota = canAfford && afterScore < budget.quota;
@@ -1814,12 +1855,18 @@
 
     const charmBonus = computeEquippedCharmBonuses(meta);
     rewindCharges += charmBonus.startRewind;
+    if (hasUnlockedFeature(meta, 'survivor_shield')) rewindCharges += 1;
+    if (meta && consumeDeck && hasUnlockedFeature(meta, 'shateki_vip')) {
+      meta.balls = (meta.balls || 0) + 1;
+    }
 
     const baseLives = getInitialLivesForMeta(meta);
     const startLives = Math.min(Data.SHATEKI_CONFIG.maxLives, baseLives + charmBonus.startLife);
+    const extraSlot = hasUnlockedFeature(meta, 'extra_run_slot') ? 1 : 0;
     const slotCapacity =
       (urCharmPledged ? (Data.SHATEKI_CONFIG.baseStarterSlots || 3) + 1 : Data.SHATEKI_CONFIG.baseStarterSlots || 3) +
-      (Data.SHATEKI_CONFIG.runBonusSlots || 3);
+      (Data.SHATEKI_CONFIG.runBonusSlots || 3) +
+      extraSlot;
 
     const compsUnlocked = areGrandComplicationsUnlocked(meta);
     const complications = {
@@ -1864,6 +1911,8 @@
       midShatekiHits: 0,
       urCharmPledged,
       slotCapacity,
+      gamblerDiscount: hasUnlockedFeature(meta, 'gambler_discount'),
+      shatekiHalfRefresh: hasUnlockedFeature(meta, 'shateki_half_refresh'),
       guardedCount,
       goldCount,
       stagePicks: 0,
@@ -3808,6 +3857,8 @@
     synthesizeCharms,
     computeEquippedCharmBonuses,
     getUnlockConditionForPart,
+    hasUnlockedFeature,
+    getMetaRefreshShelfCost,
     evaluateUnlocks,
     rollUraGimmick,
     recomputeStageScore,

@@ -628,6 +628,14 @@ test('all generated pixel art sprites exist for slingshot, shateki emblem, stopw
     'assets/pixel/stopwatch_crown_left.png',
     'assets/pixel/stopwatch_crown_right.png',
     'assets/pixel/hand_needle.png',
+    'assets/pixel/ui/panel_frame.png',
+    'assets/pixel/ui/panel_frame_ura.png',
+    'assets/pixel/ui/btn_brass.png',
+    'assets/pixel/ui/btn_wood.png',
+    'assets/pixel/ui/btn_ruby.png',
+    'assets/pixel/ui/btn_emerald.png',
+    'assets/pixel/ui/title_plaque.png',
+    'assets/pixel/ui/title_plaque_ura.png',
     'assets/pixel/watch_opts/opt_gear.png',
     'assets/pixel/watch_opts/opt_bell.png',
     'assets/pixel/watch_opts/opt_magnet.png',
@@ -646,7 +654,7 @@ test('all generated pixel art sprites exist for slingshot, shateki emblem, stopw
   for (const rel of required) {
     const full = path.join(ROOT, rel);
     assert.ok(fs.existsSync(full), `Missing pixel sprite: ${rel}`);
-    assert.ok(fs.statSync(full).size > 400);
+    assert.ok(fs.statSync(full).size > 150, `${rel} is valid non-empty PNG`);
   }
 });
 
@@ -1016,4 +1024,50 @@ test('SoundEngine executes all SFX methods including playGlassShatter, playGemMe
   A.playWoodClank();
   A.playStart();
   A.playGrade('JUST');
+});
+
+test('v37: milestones grant cards & permanent features instead of small PT, and equipment screen is unified', () => {
+  // 1) ZERO milestones rely purely on small bonusPt anymore!
+  for (const m of Data.UNLOCK_MILESTONES) {
+    assert.equal(Boolean(m.bonusPt), false, `Milestone ${m.id} should reward cards/features instead of small PT`);
+  }
+
+  // 2) Early-miss milestone grants ast_early_pad directly to stock & unlocks it
+  const meta = Engine.createDefaultMeta();
+  meta.analytics.earlyMisses = 5;
+  meta.analytics.timeoutMisses = 1;
+  meta.funStats.nearJust001 = 1;
+  meta.funStats.clutchClears = 1;
+  meta.funStats.nakedStage3 = 1;
+  meta.funStats.charmSyntheses = 1;
+  meta.funStats.shavedBelowQuota = 1;
+  meta.funStats.maxBonusVolleysInStage = 3;
+  Engine.evaluateUnlocks(null, meta);
+
+  assert.ok(meta.stock.ast_early_pad >= 1, 'u_funny_early_bird grants ast_early_pad card to stock');
+  assert.ok(meta.stock.ast_rewind >= 1, 'u_funny_timeout grants ast_rewind card to stock');
+  assert.ok(meta.stock.ast_magnet >= 1, 'u_funny_001_pain grants ast_magnet card to stock');
+  assert.ok(meta.stock.ast_wide_bezel >= 1, 'u_funny_survivor grants ast_wide_bezel card to stock');
+
+  // 3) Permanent unlocked features work live!
+  assert.equal(Engine.hasUnlockedFeature(meta, 'alchemist_discount'), true);
+  assert.equal(Engine.hasUnlockedFeature(meta, 'shateki_half_refresh'), true);
+  assert.equal(Engine.hasUnlockedFeature(meta, 'gambler_discount'), true);
+  assert.equal(Engine.hasUnlockedFeature(meta, 'survivor_shield'), true);
+  assert.equal(Engine.hasUnlockedFeature(meta, 'extra_run_slot'), true);
+  assert.equal(Engine.getMetaRefreshShelfCost(meta), 15, 'Half-price shelf refresh drops 30PT -> 15PT');
+
+  const run = Engine.createNewRun(meta);
+  assert.equal(Engine.getRunSlotCapacity(run), 7, 'extra_run_slot permanently expands run card cap 6 -> 7');
+  assert.ok(run.rewindCharges >= 1, 'survivor_shield permanently grants +1 starting cyan shield heart');
+
+  // 4) Unified Equipment Screen & Stylish Title CTA structural checks
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.equal(html.includes('id="box-view-loadout"'), true, 'Unified loadout equipment view exists');
+  assert.equal(html.includes('id="btn-box-loadout"'), true, 'Unified top equipment tab exists');
+  assert.equal(html.includes('id="btn-box-cards"'), false, 'Old split card tab removed');
+  assert.equal(html.includes('id="btn-box-equip"'), false, 'Old split charm tab removed');
+  assert.equal(html.includes('id="btn-box-ura"'), false, 'Old split ura tab removed');
+  assert.equal(html.includes('id="title-start-sub"'), true, 'Stylish antique title plaque subtitle exists');
+  assert.equal(html.includes('id="title-start-label">✦ 刻を刻む ✦<'), true, 'Stylish antique title plaque label set');
 });

@@ -7340,3 +7340,412 @@ body::after {
 .ura-orbit-gem.is-front {
   z-index: 8;
 }
+
+
+/* ==========================================================================
+   V37: 16-BIT PIXEL 9-SLICE WINDOWS & BUTTONS, STYLISH TITLE PLAQUE, UNIFIED EQUIPMENT
+   ========================================================================== */
+
+/* ---- 1. Real 16-bit Stepped-Corner Pixel RPG Window Frames (NO boring rectangles!) ---- */
+.panel,
+.modal-card,
+.vs-choice-card,
+.summary-box,
+.floating-tooltip,
+.toast {
+  background: transparent !important;
+  border-style: solid !important;
+  border-color: transparent !important;
+  border-width: 7px !important;
+  border-image-source: url("../assets/pixel/ui/panel_frame.png?v=37") !important;
+  border-image-slice: 21 fill !important;
+  border-image-width: 15px !important;
+  border-image-repeat: stretch !important;
+  box-shadow: none !important;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 4px 0 #090604);
+}
+
+.panel::before,
+.panel::after,
+.modal-card::before,
+.modal-card::after,
+.vs-choice-card::before,
+.vs-choice-card::after,
+.summary-box::before,
+.summary-box::after {
+  display: none !important;
+}
+
+.screen.is-ura-run .panel,
+.screen.is-ura-mode .panel {
+  border-image-source: url("../assets/pixel/ui/panel_frame_ura.png?v=37") !important;
+}
+
+/* ---- 2. Stepped-Corner Pixel Buttons (Brass / Wood / Ruby / Emerald 9-Slice!) ---- */
+.primary-cta,
+.secondary-btn,
+.gacha-open-btn,
+.deck-open-btn,
+.icon-btn,
+.trigger-btn,
+.tool-btn,
+.pull-btn,
+.free-ticket-btn,
+.rates-btn,
+.preset-btn,
+.deck-tab,
+.dc-btn,
+.mode-switch-btn,
+.box-mode-btn,
+.inv-tab-btn,
+.spread-mode-btn,
+.stage-advance-btn,
+.stage-shateki-btn {
+  background: transparent !important;
+  border-style: solid !important;
+  border-color: transparent !important;
+  border-width: 4px !important;
+  border-image-slice: 18 fill !important;
+  border-image-width: 11px !important;
+  border-image-repeat: stretch !important;
+  box-shadow: none !important;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 3px 0 #090604);
+  transition: transform 0.06s ease, filter 0.08s ease;
+}
+
+.icon-btn,
+.rates-btn,
+.preset-btn,
+.deck-tab,
+.dc-btn {
+  border-width: 3px !important;
+  border-image-width: 8px !important;
+  filter: drop-shadow(0 2px 0 #090604);
+}
+
+/* Default Carved Wood & Bronze Pixel Button */
+.secondary-btn,
+.icon-btn,
+.rates-btn,
+.preset-btn,
+.deck-tab,
+.dc-btn,
+.mode-switch-btn,
+.box-mode-btn,
+.inv-tab-btn,
+.spread-mode-btn,
+.tool-btn {
+  border-image-source: url("../assets/pixel/ui/btn_wood.png?v=37") !important;
+  color: #f4e6cc !important;
+  text-shadow: 1px 1px 0 #090604;
+}
+
+/* Burnished Gold-Brass Pixel Button */
+.primary-cta,
+.trigger-btn--start,
+.stage-shateki-btn,
+.box-mode-btn.is-active,
+.inv-tab-btn.is-active,
+.mode-switch-btn.is-active,
+.spread-mode-btn.is-active,
+.deck-tab.is-active,
+.dc-btn.is-on,
+.rates-btn.is-affordable,
+.synth-toggle-btn.is-active {
+  border-image-source: url("../assets/pixel/ui/btn_brass.png?v=37") !important;
+  color: #1f1306 !important;
+  text-shadow: 0 1px 0 rgba(255, 246, 200, 0.72) !important;
+  font-weight: 700;
+}
+
+/* Faceted Ruby Crimson Pixel Button */
+.trigger-btn--stop,
+.gacha-open-btn,
+.mode-switch-btn--ura.is-active,
+.inv-tab-btn--ura.is-active,
+.rates-btn--danger {
+  border-image-source: url("../assets/pixel/ui/btn_ruby.png?v=37") !important;
+  color: #fff2f4 !important;
+  text-shadow: 1px 1px 0 #1c050a !important;
+}
+
+/* Antique Verdigris-Emerald Pixel Button */
+.stage-advance-btn,
+.deck-open-btn,
+.dc-btn.is-equipped {
+  border-image-source: url("../assets/pixel/ui/btn_emerald.png?v=37") !important;
+  color: #e6ffef !important;
+  text-shadow: 1px 1px 0 #061c12 !important;
+}
+
+/* Tactile Arcade/SNES Pixel Button Depress */
+.primary-cta:hover:not(:disabled),
+.secondary-btn:hover:not(:disabled),
+.gacha-open-btn:hover:not(:disabled),
+.deck-open-btn:hover:not(:disabled),
+.icon-btn:hover:not(:disabled),
+.trigger-btn:hover:not(:disabled),
+.rates-btn:hover:not(:disabled),
+.box-mode-btn:hover:not(:disabled),
+.inv-tab-btn:hover:not(:disabled),
+.mode-switch-btn:hover:not(:disabled),
+.spread-mode-btn:hover:not(:disabled),
+.stage-advance-btn:hover:not(:disabled),
+.stage-shateki-btn:hover:not(:disabled),
+.dc-btn:hover:not(:disabled) {
+  filter: drop-shadow(0 3px 0 #090604) brightness(1.1);
+}
+
+.primary-cta:active:not(:disabled),
+.secondary-btn:active:not(:disabled),
+.gacha-open-btn:active:not(:disabled),
+.deck-open-btn:active:not(:disabled),
+.icon-btn:active:not(:disabled),
+.trigger-btn:active:not(:disabled),
+.rates-btn:active:not(:disabled),
+.box-mode-btn:active:not(:disabled),
+.inv-tab-btn:active:not(:disabled),
+.mode-switch-btn:active:not(:disabled),
+.spread-mode-btn:active:not(:disabled),
+.stage-advance-btn:active:not(:disabled),
+.stage-shateki-btn:active:not(:disabled),
+.dc-btn:active:not(:disabled) {
+  transform: translateY(2px) !important;
+  filter: drop-shadow(0 1px 0 #090604) brightness(0.96);
+}
+
+/* ---- 3. Stylish Antique Horological Title Plaque CTA (Replaces plain "スタート"!) ---- */
+.title-start-cta {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 3px !important;
+  padding: 11px 22px 13px !important;
+  border-width: 5px !important;
+  border-image-source: url("../assets/pixel/ui/title_plaque.png?v=37") !important;
+  border-image-slice: 21 fill !important;
+  border-image-width: 18px !important;
+  filter: drop-shadow(0 4px 0 #090604) drop-shadow(0 0 14px rgba(232, 185, 89, 0.28)) !important;
+}
+
+.title-screen.is-ura-mode .title-start-cta {
+  border-image-source: url("../assets/pixel/ui/title_plaque_ura.png?v=37") !important;
+  color: #fff2f4 !important;
+  text-shadow: 1px 2px 0 #1f050b !important;
+  filter: drop-shadow(0 4px 0 #090604) drop-shadow(0 0 18px rgba(244, 63, 94, 0.42)) !important;
+}
+
+.title-start-main {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1.15;
+}
+
+.title-start-sub {
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  opacity: 0.85;
+  line-height: 1.1;
+}
+
+.title-screen.is-ura-mode .title-start-sub {
+  color: #fecdd3;
+}
+
+/* Subtle Pixel-Chamfered Corners on Inner Chips & Strips (Zero flat sharp squares!) */
+.stat-pill,
+.title-mini-strip,
+.title-demo-clock,
+.quota-strip,
+.target-above-trigger,
+.gimmick-banner,
+.shateki-run-banner,
+.starter-slot,
+.eq-charm-slot,
+.gem-slot-box,
+.gem-stock-card,
+.milestone-item,
+.comp-row,
+.buff-row {
+  clip-path: polygon(
+    4px 0, calc(100% - 4px) 0,
+    100% 4px, 100% calc(100% - 4px),
+    calc(100% - 4px) 100%, 4px 100%,
+    0 calc(100% - 4px), 0 4px
+  );
+}
+
+/* ---- 4. UNIFIED WATCH EQUIPMENT SCREEN LAYOUT ---- */
+#screen-deck .subpage-bar {
+  flex-wrap: nowrap !important;
+  gap: 6px;
+}
+
+#screen-deck .box-mode-switch {
+  display: inline-flex !important;
+  flex: 0 1 auto !important;
+  order: 0 !important;
+  gap: 5px;
+}
+
+#screen-deck .box-mode-btn {
+  padding: 5px 12px !important;
+  font-size: 11.5px !important;
+  width: auto !important;
+}
+
+.unified-loadout-panel {
+  flex-shrink: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  padding: 7px 9px !important;
+}
+
+.unified-watch-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  flex-shrink: 0;
+  width: 108px;
+}
+
+.unified-watch-col .charm-watch-preview {
+  width: 96px;
+  height: 96px;
+}
+
+.unified-watch-col .charm-mount-hint {
+  font-size: 9px;
+  text-align: center;
+  color: #e6cfa0;
+  line-height: 1.2;
+  max-width: 108px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.unified-slots-col {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.unified-slot-block {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.unified-slot-block .charm-bonus-summary {
+  font-size: 9.5px;
+  color: #d7c097;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 60%;
+}
+
+.unified-inv-panel {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.unified-inv-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.unified-inv-tabs {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.inv-tab-btn {
+  padding: 4px 10px !important;
+  font-size: 11px !important;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.inv-pane {
+  display: none;
+  flex: 1 1 0;
+  min-height: 0;
+  flex-direction: column;
+  gap: 5px;
+  overflow: hidden;
+}
+
+.inv-pane.is-active {
+  display: flex;
+}
+
+.inv-ura-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto !important;
+  padding-right: 2px;
+}
+
+@media (max-width: 880px) {
+  .title-start-main {
+    font-size: 14.5px;
+  }
+  .title-start-sub {
+    font-size: 7.5px;
+  }
+  #screen-deck .box-mode-btn {
+    padding: 4px 9px !important;
+    font-size: 10.5px !important;
+  }
+  .unified-loadout-panel {
+    gap: 6px;
+    padding: 5px 6px !important;
+  }
+  .unified-watch-col {
+    width: 68px;
+  }
+  .unified-watch-col .charm-watch-preview {
+    width: 66px;
+    height: 66px;
+  }
+  .unified-watch-col .charm-mount-hint {
+    font-size: 8px;
+    max-width: 68px;
+  }
+  .unified-slots-col {
+    gap: 4px;
+  }
+  .inv-tab-btn {
+    padding: 3px 7px !important;
+    font-size: 10px !important;
+  }
+  .unified-slot-block .equipped-gems-row {
+    gap: 4px;
+  }
+  .unified-slot-block .gem-slot-box {
+    padding: 3px 4px;
+    min-height: 36px;
+  }
+}
