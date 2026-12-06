@@ -62,6 +62,8 @@
     crownTimers: { center: null, left: null, right: null },
     tempoTuneTimer: null,
     zoneScanTimer: null,
+    watchDropAnim: { play: null, title: null },
+    watchDropDir: 1,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -281,6 +283,10 @@
     }
     if (state.screen === 'play' && name !== 'play') {
       setBuffDrawerOpen(false);
+      settleWatchDrop('play');
+    }
+    if (state.screen === 'title' && name !== 'title') {
+      settleWatchDrop('title');
     }
 
     if (state.screen !== name && (name === 'shateki' || name === 'deck')) {
@@ -299,6 +305,7 @@
     if (name === 'title') {
       startTitleClock();
       renderTitleScreen();
+      triggerWatchDropSwing('title', { light: true });
     } else {
       stopTitleClock();
     }
@@ -2339,6 +2346,148 @@
     });
   }
 
+  // ==================== POCKET-WATCH DROP & CENTER-RING PENDULUM ("ぶらんぶらん") ====================
+  function settleWatchDrop(which) {
+    const anim = state.watchDropAnim[which];
+    if (anim && anim.rafId) {
+      cancelAnimationFrame(anim.rafId);
+    }
+    state.watchDropAnim[which] = null;
+    const rig = $(which === 'title' ? 'title-pendulum-rig' : 'dial-pendulum-rig');
+    const chain = $(which === 'title' ? 'title-drop-chain' : 'dial-drop-chain');
+    if (rig) {
+      rig.style.transform = '';
+      rig.style.opacity = '';
+    }
+    if (chain) {
+      chain.style.opacity = '0';
+      chain.style.transform = 'translateX(-50%)';
+    }
+  }
+
+  function triggerWatchDropSwing(which, { light = false, silent = false } = {}) {
+    settleWatchDrop(which);
+    const rig = $(which === 'title' ? 'title-pendulum-rig' : 'dial-pendulum-rig');
+    const chain = $(which === 'title' ? 'title-drop-chain' : 'dial-drop-chain');
+    const shell = $(which === 'title' ? 'title-watch-shell' : 'dial-drop-shell');
+    if (!rig) return;
+
+    const isTitle = which === 'title';
+    const dir = state.watchDropDir;
+    state.watchDropDir = -dir;
+
+    const fallDur = isTitle ? 0.23 : light ? 0.2 : 0.25;
+    const dropPx = isTitle ? 145 : light ? 165 : 255;
+    const startAngle = -dir * (isTitle ? 14 : light ? 13 : 16);
+
+    const anim = {
+      rafId: null,
+      phase: 'fall',
+      t: 0,
+      lastTs: performance.now(),
+      y: -dropPx,
+      yVel: 0,
+      angle: startAngle,
+      angVel: 0,
+      chainAlpha: 0,
+      chainRetract: 0,
+    };
+    state.watchDropAnim[which] = anim;
+
+    const applyFrame = () => {
+      rig.style.transform = `translateY(${anim.y.toFixed(2)}px) rotate(${anim.angle.toFixed(2)}deg)`;
+      if (chain) {
+        const cy = anim.y - anim.chainRetract;
+        chain.style.opacity = anim.chainAlpha.toFixed(3);
+        chain.style.transform = `translateX(-50%) translateY(${cy.toFixed(2)}px)`;
+      }
+    };
+
+    applyFrame();
+
+    const step = (now) => {
+      if (state.watchDropAnim[which] !== anim) return;
+      const dt = Math.min(0.04, Math.max(0.001, (now - anim.lastTs) / 1000));
+      anim.lastTs = now;
+      anim.t += dt;
+
+      if (anim.phase === 'fall') {
+        const p = Math.min(1, anim.t / fallDur);
+        anim.y = -dropPx * (1 - p * p);
+        anim.angle = startAngle * (1 - p * 0.22);
+        anim.chainAlpha = Math.min(1, p * 3.8);
+
+        if (p >= 1) {
+          // Center bow ring catches taut on the brass hook -> bouncy downward tug + juicy pendulum swing!
+          anim.phase = 'swing';
+          anim.y = 0;
+          anim.yVel = isTitle ? 220 : light ? 235 : 340;
+          anim.angVel = dir * (isTitle ? 235 : light ? 225 : 295);
+          anim.chainAlpha = 1;
+          if (!silent) {
+            Audio.playWatchDropCatch(light || isTitle);
+          }
+          if (!isTitle && shell) {
+            const rect = shell.getBoundingClientRect();
+            if (rect.width > 0) {
+              FX.burst(rect.left + rect.width * 0.5, rect.top + rect.height * 0.085, '#ffd670', light ? 7 : 11, 95);
+            }
+          }
+        }
+      } else {
+        // Vertical catch bounce spring on the center ring
+        const yAcc = -340 * anim.y - 21 * anim.yVel;
+        anim.yVel += yAcc * dt;
+        anim.y += anim.yVel * dt;
+
+        // True gravity pendulum pivoting strictly around the center bow ring (transform-origin: 50% 8.5%)
+        const omegaSq = isTitle ? 96 : 82;
+        const damp = isTitle ? 2.15 : 1.9;
+        const rad = (anim.angle * Math.PI) / 180;
+        const angAcc = -omegaSq * Math.sin(rad) * (180 / Math.PI) - damp * anim.angVel;
+        anim.angVel += angAcc * dt;
+        anim.angle = Engine.clamp(anim.angle + anim.angVel * dt, -34, 34);
+
+        const nearlyStill = Math.abs(anim.angle) < 2.4 && Math.abs(anim.angVel) < 18 && Math.abs(anim.y) < 0.9;
+        if (nearlyStill) {
+          anim.chainAlpha = Math.max(0, anim.chainAlpha - dt * 3.6);
+          anim.chainRetract += dt * 42;
+        }
+
+        if (
+          Math.abs(anim.angle) < 0.14 &&
+          Math.abs(anim.angVel) < 1.6 &&
+          Math.abs(anim.y) < 0.22 &&
+          Math.abs(anim.yVel) < 2 &&
+          anim.chainAlpha <= 0.01
+        ) {
+          settleWatchDrop(which);
+          return;
+        }
+      }
+
+      applyFrame();
+      anim.rafId = requestAnimationFrame(step);
+    };
+
+    anim.rafId = requestAnimationFrame(step);
+  }
+
+  function kickWatchPendulum(which) {
+    const existing = state.watchDropAnim[which];
+    if (existing && existing.phase === 'swing') {
+      const dir = state.watchDropDir;
+      state.watchDropDir = -dir;
+      existing.angVel = Engine.clamp(existing.angVel + dir * 240, -340, 340);
+      existing.yVel = Math.max(existing.yVel, 140);
+      existing.chainAlpha = 1;
+      existing.chainRetract = 0;
+      Audio.playWatchDropCatch(true);
+      return;
+    }
+    triggerWatchDropSwing(which, { light: true, silent: false });
+  }
+
   // ==================== RUN & STAGE FLOW ====================
   function startNewRun() {
     cancelStopwatchLoop();
@@ -2355,10 +2504,10 @@
 
     Audio.playStart();
     switchScreen('play');
-    prepareRound(1, false, { resetStage: true });
+    prepareRound(1, false, { resetStage: true, dropWatch: 'full' });
   }
 
-  function prepareRound(roundNum, preserveLastReadout = false, { resetStage = true } = {}) {
+  function prepareRound(roundNum, preserveLastReadout = false, { resetStage = true, dropWatch = null } = {}) {
     const run = state.run;
     if (resetStage) {
       Engine.initStageState(run, roundNum);
@@ -2395,6 +2544,9 @@
     }
 
     renderPlayUi(preserveLastReadout);
+    if (state.screen === 'play' && (dropWatch || resetStage)) {
+      triggerWatchDropSwing('play', { light: dropWatch !== 'full' });
+    }
   }
 
   function renderQuotaStrip() {
@@ -3597,6 +3749,7 @@
   function startStopwatch() {
     if (state.phase !== 'ready') return;
     cancelTempoTune();
+    settleWatchDrop('play');
     state.phase = 'running';
     state.elapsed = 0;
     state.activeEffects.realElapsed = 0;
@@ -4666,6 +4819,7 @@
     });
 
     $('btn-new-run').addEventListener('click', startNewRun);
+    $('title-emblem').addEventListener('click', () => kickWatchPendulum('title'));
     $('btn-summary-title').addEventListener('click', () => {
       cancelStopwatchLoop();
       switchScreen('title');
@@ -4805,6 +4959,7 @@
     updateMuteButton();
     bindEvents();
     startTitleClock();
+    triggerWatchDropSwing('title', { silent: true });
   }
 
   if (document.readyState === 'loading') {

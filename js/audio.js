@@ -301,6 +301,15 @@
       this._tone({ freq: 3136, duration: 0.1, type: 'sine', gain: 0.045, delay: 0.065 });
     }
 
+    playWatchDropCatch(light = false) {
+      // Antique brass pocket-watch catching taut on its top bow ring: metallic weight + ring clink!
+      const vol = light ? 0.72 : 1.0;
+      this._tone({ freq: 210, endFreq: 98, duration: 0.075, type: 'triangle', gain: 0.14 * vol });
+      this._tone({ freq: 1480, endFreq: 1390, duration: 0.14, type: 'sine', gain: 0.085 * vol, delay: 0.01 });
+      this._tone({ freq: 2217, endFreq: 2093, duration: 0.16, type: 'triangle', gain: 0.055 * vol, delay: 0.025 });
+      this._tone({ freq: 2793, duration: 0.1, type: 'sine', gain: 0.038 * vol, delay: 0.08 });
+    }
+
     playWoodClank() {
       // Hollow wooden festival booth knock when missing a target
       this._tone({ freq: 260, endFreq: 120, duration: 0.065, type: 'triangle', gain: 0.14 });

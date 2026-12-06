@@ -6977,3 +6977,110 @@ body::after {
     min-width: 15px;
   }
 }
+
+
+/* ==========================================================================
+   V31: POCKET-WATCH DROP & CENTER-RING PENDULUM SWING ("ぶらんぶらん")
+   ========================================================================== */
+.dial-arena {
+  overflow: visible !important;
+}
+
+.watch-drop-shell {
+  position: relative;
+  display: block;
+}
+
+.watch-drop-shell--play {
+  width: min(92cqw, 92cqh, 248px);
+  height: min(92cqw, 92cqh, 248px);
+  z-index: 4;
+}
+
+.watch-drop-shell--play .dial-frame {
+  width: 100% !important;
+  height: 100% !important;
+  container-type: size;
+}
+
+.watch-drop-shell--title {
+  width: clamp(74px, 14dvh, 108px);
+  height: clamp(74px, 14dvh, 108px);
+  z-index: 2;
+}
+
+.watch-drop-shell--title .title-hero-sprite {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.title-emblem {
+  cursor: pointer;
+}
+
+.watch-pendulum-rig {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  /* Exact inner top arch of the center bow ring in stopwatch.png & stopwatch_crown_center.png */
+  transform-origin: 50% 8.5%;
+  will-change: transform;
+}
+
+.watch-drop-chain {
+  position: absolute;
+  left: 50%;
+  bottom: 91.5%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  z-index: 10;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.watch-chain-links {
+  display: block;
+  width: 6px;
+  height: 360px;
+  background: repeating-linear-gradient(
+    to bottom,
+    #ffe394 0px,
+    #d49b38 3px,
+    #090604 3px,
+    #090604 5px,
+    #a87424 5px,
+    #ffd670 8px,
+    #090604 8px,
+    #090604 10px
+  );
+  border-left: 1px solid #090604;
+  border-right: 1px solid #090604;
+  box-shadow: 0 0 6px rgba(232, 185, 89, 0.35);
+}
+
+.watch-chain-hook {
+  display: block;
+  width: 10px;
+  height: 10px;
+  margin-top: -2px;
+  margin-bottom: -5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff5cc 0%, #f0b844 55%, #7c4d12 100%);
+  border: 2px solid #090604;
+  box-shadow: 0 0 8px rgba(255, 214, 112, 0.72);
+}
+
+.watch-drop-shell--title .watch-chain-links {
+  width: 4px;
+  height: 220px;
+}
+
+.watch-drop-shell--title .watch-chain-hook {
+  width: 8px;
+  height: 8px;
+  margin-bottom: -4px;
+}

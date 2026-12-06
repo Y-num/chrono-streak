@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=30" />
+  <link rel="stylesheet" href="css/style.css?v=31" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -48,8 +48,16 @@
       <!-- ==================== TITLE SCREEN (MINIMAL & ICONIC) ==================== -->
       <section class="screen title-screen is-active" id="screen-title">
         <div class="title-hero">
-          <div class="title-emblem">
-            <img src="assets/pixel/stopwatch.png" alt="ストップウォッチ" class="px-sprite title-hero-sprite" />
+          <div class="title-emblem" id="title-emblem" title="タップで揺れる">
+            <div class="watch-drop-shell watch-drop-shell--title" id="title-watch-shell">
+              <div class="watch-drop-chain" id="title-drop-chain" aria-hidden="true">
+                <span class="watch-chain-links"></span>
+                <span class="watch-chain-hook"></span>
+              </div>
+              <div class="watch-pendulum-rig" id="title-pendulum-rig">
+                <img src="assets/pixel/stopwatch.png" alt="ストップウォッチ" class="px-sprite title-hero-sprite" />
+              </div>
+            </div>
           </div>
           <h1 class="title-main">CHRONO STREAK</h1>
           <div class="title-demo-clock" id="title-demo-clock">--.--</div>
@@ -344,7 +352,13 @@
             <!-- ZONE 2: CLEAN PIXEL STOPWATCH + 3 INTERACTIVE CROWNS (ZERO OVERLAP!) -->
             <div class="dial-arena">
               <div class="dial-stage-slot">
-                <div class="dial-frame" id="dial-frame">
+                <div class="watch-drop-shell watch-drop-shell--play" id="dial-drop-shell">
+                  <div class="watch-drop-chain" id="dial-drop-chain" aria-hidden="true">
+                    <span class="watch-chain-links"></span>
+                    <span class="watch-chain-hook"></span>
+                  </div>
+                  <div class="watch-pendulum-rig" id="dial-pendulum-rig">
+                    <div class="dial-frame" id="dial-frame">
                   <!-- Mechanical Watch Shell + 3 Independently Sinking Crowns / Pushers -->
                   <div class="dial-watch-shell-wrap" id="dial-watch-shell-wrap" aria-hidden="true">
                     <div class="dial-crowns-layer" id="dial-crowns-layer">
@@ -384,10 +398,12 @@
                   <!-- Real 16-bit Pixel Art Rotating Watch Hand! -->
                   <img src="assets/pixel/hand_needle.png" alt="" class="px-sprite dial-pixel-hand" id="dial-pixel-hand" aria-hidden="true" />
 
-                  <div class="dial-center-readout" id="dial-center-readout">
-                    <div class="dial-mode-tag" id="dial-mode-tag">非表示</div>
-                    <div class="dial-digits" id="dial-digits">--.--</div>
-                    <div class="dial-subreadout" id="dial-subreadout"></div>
+                    <div class="dial-center-readout" id="dial-center-readout">
+                      <div class="dial-mode-tag" id="dial-mode-tag">非表示</div>
+                      <div class="dial-digits" id="dial-digits">--.--</div>
+                      <div class="dial-subreadout" id="dial-subreadout"></div>
+                    </div>
+                  </div>
                   </div>
                 </div>
               </div>
@@ -633,11 +649,11 @@
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
 
-  <script defer src="js/data.js?v=30"></script>
-  <script defer src="js/engine.js?v=30"></script>
-  <script defer src="js/audio.js?v=30"></script>
-  <script defer src="js/effects.js?v=30"></script>
-  <script defer src="js/shateki.js?v=30"></script>
-  <script defer src="js/app.js?v=30"></script>
+  <script defer src="js/data.js?v=31"></script>
+  <script defer src="js/engine.js?v=31"></script>
+  <script defer src="js/audio.js?v=31"></script>
+  <script defer src="js/effects.js?v=31"></script>
+  <script defer src="js/shateki.js?v=31"></script>
+  <script defer src="js/app.js?v=31"></script>
 </body>
 </html>
