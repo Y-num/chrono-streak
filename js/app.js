@@ -3228,6 +3228,12 @@
       }
     }
 
+    if (!preserveLastReadout) {
+      $('dial-grade-badge').classList.remove('is-shown');
+      $('dial-subreadout').textContent = '';
+      $('pbar-needle').classList.remove('is-visible');
+      $('breakdown-chips').innerHTML = '';
+    }
     renderPlayUi(preserveLastReadout);
     if (state.screen === 'play' && (dropWatch || resetStage)) {
       triggerWatchDropSwing('play', { light: dropWatch !== 'full' });
