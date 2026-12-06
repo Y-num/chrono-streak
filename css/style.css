@@ -7303,3 +7303,40 @@ body::after {
 .watch-drop-shell--title.is-shatter-flash .title-watch-dial {
   filter: brightness(2.1) contrast(1.25);
 }
+
+
+/* ==========================================================================
+   V36: 5 ORBITING GEMS HALO AROUND SHATTERED URA TITLE WATCH
+   ========================================================================== */
+#title-pendulum-rig {
+  z-index: 4;
+}
+
+/* No z-index / transform on wrapper so child gems interleave cleanly BEHIND (z:1) and IN FRONT OF (z:8) the watch (z:4)! */
+.title-ura-gem-orbit {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.ura-orbit-gem {
+  position: absolute;
+  left: 50%;
+  top: 58.8%;
+  width: clamp(20px, 3.8dvh, 27px);
+  height: clamp(20px, 3.8dvh, 27px);
+  object-fit: contain;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+  filter: drop-shadow(0 0 6px var(--gem-glow, #c084fc)) drop-shadow(0 2px 0 #090604);
+}
+
+.ura-orbit-gem.is-back {
+  z-index: 1;
+}
+
+.ura-orbit-gem.is-front {
+  z-index: 8;
+}

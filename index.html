@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=35" />
+  <link rel="stylesheet" href="css/style.css?v=36" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -50,6 +50,13 @@
         <div class="title-hero">
           <div class="title-emblem" id="title-emblem" title="タップで揺れる">
             <div class="watch-drop-shell watch-drop-shell--title" id="title-watch-shell">
+              <div class="title-ura-gem-orbit" id="title-ura-gem-orbit" aria-hidden="true">
+                <img src="assets/pixel/gems/gem_point.png" alt="" class="px-sprite ura-orbit-gem" data-gem-orbit="0" style="--gem-glow:#fbbf24;" />
+                <img src="assets/pixel/gems/gem_antigravity.png" alt="" class="px-sprite ura-orbit-gem" data-gem-orbit="1" style="--gem-glow:#38bdf8;" />
+                <img src="assets/pixel/gems/gem_paradigm.png" alt="" class="px-sprite ura-orbit-gem" data-gem-orbit="2" style="--gem-glow:#c084fc;" />
+                <img src="assets/pixel/gems/gem_max.png" alt="" class="px-sprite ura-orbit-gem" data-gem-orbit="3" style="--gem-glow:#fb7185;" />
+                <img src="assets/pixel/gems/gem_time.png" alt="" class="px-sprite ura-orbit-gem" data-gem-orbit="4" style="--gem-glow:#2dd4bf;" />
+              </div>
               <div class="title-falling-gem" id="title-falling-gem" aria-hidden="true">
                 <span class="title-falling-gem-trail"></span>
                 <img src="assets/pixel/gems/gem_point.png" alt="" class="px-sprite title-falling-gem-img" id="title-falling-gem-img" />
@@ -732,11 +739,11 @@
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
 
-  <script defer src="js/data.js?v=35"></script>
-  <script defer src="js/engine.js?v=35"></script>
-  <script defer src="js/audio.js?v=35"></script>
-  <script defer src="js/effects.js?v=35"></script>
-  <script defer src="js/shateki.js?v=35"></script>
-  <script defer src="js/app.js?v=35"></script>
+  <script defer src="js/data.js?v=36"></script>
+  <script defer src="js/engine.js?v=36"></script>
+  <script defer src="js/audio.js?v=36"></script>
+  <script defer src="js/effects.js?v=36"></script>
+  <script defer src="js/shateki.js?v=36"></script>
+  <script defer src="js/app.js?v=36"></script>
 </body>
 </html>

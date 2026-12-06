@@ -66,6 +66,7 @@
     watchDropDir: 1,
     titleShatterAnim: null,
     uraGemCycleIdx: 0,
+    titleOrbitReveal: 0,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -261,6 +262,9 @@
     const titleShell = $('title-watch-shell');
     if (titleShell && !deferShatter) {
       titleShell.classList.toggle('is-glass-shattered', isUra);
+      state.titleOrbitReveal = isUra ? 1 : 0;
+    } else if (!isUra) {
+      state.titleOrbitReveal = 0;
     }
 
     $('title-start-label').textContent = isUra
@@ -2159,11 +2163,21 @@
   function startTitleClock() {
     stopTitleClock();
     const startTs = performance.now();
+    let lastTs = startTs;
     const hourHand = $('title-hand-hour');
     const minHand = $('title-hand-min');
     const secHand = $('title-hand-sec');
+    const orbitHost = $('title-ura-gem-orbit');
+    const orbitGems = orbitHost ? Array.from(orbitHost.querySelectorAll('.ura-orbit-gem')) : [];
+    const tiltRad = (-13 * Math.PI) / 180;
+    const cosTilt = Math.cos(tiltRad);
+    const sinTilt = Math.sin(tiltRad);
+
     const tick = (now) => {
-      const sec = ((now - startTs) / 1000) % 5;
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+      lastTs = now;
+      const elapsedSec = (now - startTs) / 1000;
+      const sec = elapsedSec % 5;
       const el = $('title-demo-clock');
       if (el) {
         if (sec < 1.7) {
@@ -2181,6 +2195,9 @@
         }
       }
 
+      const shellEl = $('title-watch-shell');
+      const shattered = Boolean(shellEl && shellEl.classList.contains('is-glass-shattered'));
+
       // Live real-time mechanical pocket watch hands (5Hz classic escapement sweep; reversed in shattered Ura mode!)
       if (hourHand || minHand || secHand) {
         const d = new Date();
@@ -2188,13 +2205,49 @@
         const mechSec = d.getSeconds() + Math.floor(ms / 200) * 0.2;
         const mins = d.getMinutes() + mechSec / 60;
         const hrs = (d.getHours() % 12) + mins / 60;
-        const shellEl = $('title-watch-shell');
-        const shattered = Boolean(shellEl && shellEl.classList.contains('is-glass-shattered'));
         if (hourHand) hourHand.setAttribute('transform', `rotate(${(hrs * 30).toFixed(2)} 60 60)`);
         if (minHand) minHand.setAttribute('transform', `rotate(${(mins * 6).toFixed(2)} 60 60)`);
         if (secHand) {
           const secDeg = shattered ? -(mechSec * 6) : mechSec * 6;
           secHand.setAttribute('transform', `rotate(${secDeg.toFixed(2)} 60 60)`);
+        }
+      }
+
+      // 5 Gems 3D Halo Orbit around the shattered Ura pocket watch!
+      if (orbitGems.length > 0 && shellEl) {
+        if (shattered) {
+          state.titleOrbitReveal = Math.min(1, state.titleOrbitReveal + dt * 2.4);
+          // Smooth overshoot ease-out so gems burst outward into orbit right after glass shatter
+          const p = state.titleOrbitReveal;
+          const ease = 1 - Math.pow(1 - p, 3);
+          const w = shellEl.offsetWidth || 120;
+          const rx = w * 0.64 * ease;
+          const ry = w * 0.24 * ease;
+          const baseAng = elapsedSec * 1.45;
+          // Follow current vertical watch offset subtly if watch is still dropping/bouncing
+          const dropY = state.titleShatterAnim ? state.titleShatterAnim.y : 0;
+
+          for (let i = 0; i < orbitGems.length; i++) {
+            const gEl = orbitGems[i];
+            const theta = baseAng + (i * Math.PI * 2) / orbitGems.length;
+            const lx = Math.cos(theta) * rx;
+            const ly = Math.sin(theta) * ry;
+            const ox = lx * cosTilt - ly * sinTilt;
+            const oy = lx * sinTilt + ly * cosTilt + dropY;
+            const depth = Math.sin(theta); // -1 (behind watch) .. +1 (in front of watch)
+            const scale = (0.76 + (depth + 1) * 0.2) * (0.45 + 0.55 * ease);
+            const alpha = (depth > 0 ? 1.0 : 0.72 + (depth + 1) * 0.14) * Math.min(1, p * 2.2);
+            const isFront = depth >= 0;
+            gEl.classList.toggle('is-front', isFront);
+            gEl.classList.toggle('is-back', !isFront);
+            gEl.style.opacity = alpha.toFixed(3);
+            gEl.style.transform = `translate(calc(-50% + ${ox.toFixed(1)}px), calc(-50% + ${oy.toFixed(1)}px)) scale(${scale.toFixed(3)})`;
+          }
+        } else if (state.titleOrbitReveal > 0 || orbitGems[0].style.opacity !== '0') {
+          state.titleOrbitReveal = 0;
+          for (const gEl of orbitGems) {
+            gEl.style.opacity = '0';
+          }
         }
       }
 
@@ -2587,6 +2640,7 @@
 
     // Start unbroken high up so the falling Gem visibly SHATTERS the glass and knocks the watch down!
     shell.classList.remove('is-glass-shattered', 'is-shatter-flash');
+    state.titleOrbitReveal = 0;
     if (shardHost) shardHost.innerHTML = '';
 
     const dir = state.watchDropDir;
@@ -2702,7 +2756,10 @@
           }, 95);
 
           spawnShards(anim.y);
-          if (!silent) Audio.playGlassShatter();
+          state.titleOrbitReveal = 0.01;
+          if (!silent) {
+            try { Audio.playGlassShatter(); } catch (_) {}
+          }
 
           const rect = shell.getBoundingClientRect();
           if (rect.width > 0) {

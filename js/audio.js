@@ -319,7 +319,7 @@
     playGlassShatter() {
       // Dramatic pocket-watch crystal shatter: high-pass crack burst + falling glass shard tinkles + shadow thud!
       if (this.muted) return;
-      const ctx = this.ensureContext();
+      const ctx = this.ensure();
       if (!ctx) return;
       try {
         const now = ctx.currentTime;

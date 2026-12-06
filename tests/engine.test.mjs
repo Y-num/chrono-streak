@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 import '../js/data.js';
@@ -979,4 +980,40 @@ test('v29 polish: mid-run Shateki excludes crown caps, slow speed shows 1s intro
   const prepMatch = appJs.match(/function prepareRound\([\s\S]*?\n  \}/);
   assert.ok(prepMatch, 'prepareRound found');
   assert.equal(prepMatch[0].includes("pulseCrown('left'"), false, 'prepareRound must NOT phantom-click left crown!');
+});
+
+test('SoundEngine executes all SFX methods including playGlassShatter, playGemMeteorDrop, and playWatchDropCatch without error', () => {
+  const makeNode = () => ({
+    connect() {},
+    start() {},
+    stop() {},
+    frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} },
+    gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} },
+    type: 'sine',
+  });
+  class FakeAudioContext {
+    constructor() { this.sampleRate = 44100; this.currentTime = 0; this.state = 'running'; this.destination = {}; }
+    resume() { return Promise.resolve(); }
+    createOscillator() { return makeNode(); }
+    createGain() { return makeNode(); }
+    createBiquadFilter() { return makeNode(); }
+    createBuffer(_ch, len) { return { getChannelData: () => new Float32Array(len) }; }
+    createBufferSource() { return makeNode(); }
+  }
+  const audioSandbox = {
+    AudioContext: FakeAudioContext,
+    localStorage: { getItem: () => null, setItem: () => {} },
+  };
+  audioSandbox.window = audioSandbox;
+  audioSandbox.globalThis = audioSandbox;
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/audio.js'), 'utf8'), audioSandbox);
+  const A = audioSandbox.ChronoAudio;
+  assert.ok(A);
+  A.playWatchDropCatch(false);
+  A.playGemMeteorDrop();
+  A.playGlassShatter();
+  A.playTargetHit('UR');
+  A.playWoodClank();
+  A.playStart();
+  A.playGrade('JUST');
 });
