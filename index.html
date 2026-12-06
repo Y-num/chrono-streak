@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=48" />
+  <link rel="stylesheet" href="css/style.css?v=49" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -198,7 +198,7 @@
             <span class="deck-m-pill shateki-ball-pill" id="shateki-balls-pill">自動払い</span>
           </div>
           <button class="deck-open-btn subpage-btn" id="btn-shateki-to-deck" type="button">⚙ 装備</button>
-          <button class="rates-btn subpage-btn shateki-run-slots-btn" id="btn-shateki-run-slots" type="button" style="display:none;">⚡ 0/6枠</button>
+          <button class="rates-btn subpage-btn shateki-run-slots-btn" id="btn-shateki-run-slots" type="button" style="display:none;">🃏 0/6枠</button>
         </div>
 
         <div class="shateki-run-banner" id="shateki-run-banner" style="display:none;">
@@ -426,7 +426,7 @@
               <div class="round-badge-row">
                 <span class="round-chip" id="round-chip">STAGE 1/10</span>
                 <span class="trial-chip is-interactive" id="trial-chip" style="display:none;" role="button" tabindex="0">⚡</span>
-                <span class="speed-chip is-interactive" id="clock-speed-pill" style="display:none;" role="button" tabindex="0">⚡<span id="clock-speed-text">1.00倍</span></span>
+                <span class="speed-chip is-interactive" id="clock-speed-pill" style="display:none;" role="button" tabindex="0">⏱<span id="clock-speed-text">1.00倍</span></span>
               </div>
             </div>
 
@@ -588,7 +588,7 @@
           <!-- COMPACT ACTIVE BUILD DOCK -->
           <aside class="panel build-panel" id="build-panel">
             <div class="inventory-head">
-              <span>⚡ 構築 (<span id="owned-count">0</span>)</span>
+              <span>🃏 構築 (<span id="owned-count">0</span>)</span>
               <div style="display:flex;gap:5px;align-items:center;">
                 <button class="rates-btn" id="btn-open-owned" type="button" style="display:none;">一覧</button>
                 <button class="rates-btn" id="btn-play-shateki-peek" type="button" style="display:none;"><img src="assets/pixel/shateki_emblem.png" alt="" class="px-sprite shateki-emblem-icon shateki-emblem-icon--xs" />ボーナス射的</button>
@@ -658,7 +658,7 @@
   <div class="modal-backdrop" id="owned-modal" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-head">
-        <h2 class="modal-title">⚡ 発動中のカード</h2>
+        <h2 class="modal-title">🃏 発動中のカード</h2>
         <button class="icon-btn" id="btn-close-owned" type="button">✕</button>
       </div>
       <div class="rates-list" id="owned-modal-list"></div>
@@ -777,11 +777,11 @@
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
 
-  <script defer src="js/data.js?v=48"></script>
-  <script defer src="js/engine.js?v=48"></script>
-  <script defer src="js/audio.js?v=48"></script>
-  <script defer src="js/effects.js?v=48"></script>
-  <script defer src="js/shateki.js?v=48"></script>
-  <script defer src="js/app.js?v=48"></script>
+  <script defer src="js/data.js?v=49"></script>
+  <script defer src="js/engine.js?v=49"></script>
+  <script defer src="js/audio.js?v=49"></script>
+  <script defer src="js/effects.js?v=49"></script>
+  <script defer src="js/shateki.js?v=49"></script>
+  <script defer src="js/app.js?v=49"></script>
 </body>
 </html>

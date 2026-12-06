@@ -460,7 +460,7 @@
       const total = Math.max(left, state.run.forcedShatekiTotalBalls || left);
       const readyNext = left === 0 && !state.forcedShatekiInFlight;
       $('shateki-balls-pill').textContent = left > 0 ? `🌑 一括 ${left}玉` : '✅ 発射完了';
-      $('btn-shateki-run-slots').textContent = `⚡ ${Engine.getRunUsedSlots(state.run)}/${Engine.getRunSlotCapacity(state.run)}枠`;
+      $('btn-shateki-run-slots').textContent = `🃏 ${Engine.getRunUsedSlots(state.run)}/${Engine.getRunSlotCapacity(state.run)}枠`;
       $('shateki-forced-status').textContent = readyNext
         ? '✅ 一括発射完了！次の裏ステージへ進もう'
         : left === 0
@@ -469,7 +469,7 @@
       $('btn-shateki-forced-next').style.display = readyNext ? 'inline-flex' : 'none';
     } else if (isRun) {
       $('shateki-balls-pill').textContent = `⚡ 削れる ${budget.spendable}点`;
-      $('btn-shateki-run-slots').textContent = `⚡ ${Engine.getRunUsedSlots(state.run)}/${Engine.getRunSlotCapacity(state.run)}枠`;
+      $('btn-shateki-run-slots').textContent = `🃏 ${Engine.getRunUsedSlots(state.run)}/${Engine.getRunSlotCapacity(state.run)}枠`;
       const banner = $('shateki-run-banner');
       banner.classList.toggle('is-below-quota', !budget.isQuotaMet);
       const volleyTag = `第${budget.volleysTaken + 1}射目${budget.volleyMult > 1 ? `(×${budget.volleyMult})` : ''}`;
@@ -2770,7 +2770,7 @@
           ? Engine.computeClockSpeed(state.roundConfig, state.elapsed, state.run, state.activeEffects)
           : 1;
       return {
-        name: '⚡ 現在の時計スピード',
+        name: '⏱ 現在の時計スピード',
         tag: `${spd.toFixed(2)}倍速`,
         tagColor: '#00e5ff',
         desc: '1.00倍が通常速度。スロー系カードで遅くなり、トライアルや禁断の全知眼で速くなります。',
