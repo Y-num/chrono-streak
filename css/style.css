@@ -8282,3 +8282,199 @@ body::after {
     font-size: 9px;
   }
 }
+
+/* ==========================================================================
+   V47: SPACIOUS, UNCRUSHED EQUIPMENT SLOTS & CARD/CAP SELECTION GRID
+   ========================================================================== */
+
+.deck-body-area {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 2px;
+}
+
+.deck-cards-grid,
+.charm-box-grid {
+  grid-template-rows: none;
+  grid-auto-rows: minmax(194px, auto);
+  align-content: start;
+}
+
+.starter-slot .slot-sleeve-btn,
+.starter-slot .slot-label {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.deck-card .dc-btn {
+  min-height: 26px;
+}
+
+@media (max-width: 880px) {
+  /* Single clean native scroll pane below the pinned top subpage bar so NO slot or card is ever squashed */
+  #box-view-loadout {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 14px;
+    gap: 6px;
+  }
+
+  /* Give the 3 Starter Slots & 2 Crown Cap Slots 100% full width by turning the watch preview into a compact top strip */
+  .unified-loadout-panel {
+    flex-direction: column;
+    gap: 6px;
+    padding: 7px 8px !important;
+  }
+
+  .unified-watch-col {
+    width: 100%;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 8px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid rgba(201, 154, 75, 0.25);
+  }
+
+  .unified-watch-col .charm-watch-preview {
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+  }
+
+  .unified-watch-col .charm-mount-hint {
+    font-size: 10px;
+    max-width: none;
+    text-align: left;
+  }
+
+  .unified-slots-col {
+    gap: 6px;
+  }
+
+  .starter-slots-grid {
+    gap: 5px;
+  }
+
+  .starter-slot {
+    padding: 5px 6px;
+    min-height: 54px;
+    gap: 4px;
+  }
+
+  .starter-slot .slot-sleeve-btn {
+    font-size: 9px;
+    padding: 2px 5px;
+  }
+
+  .starter-slot .slot-label {
+    font-size: 9px;
+  }
+
+  .starter-slot .slot-card-name {
+    font-size: 10.5px;
+    line-height: 1.2;
+  }
+
+  .eq-charm-slot {
+    min-height: 44px;
+    padding: 5px 7px;
+  }
+
+  /* Un-crush bottom inventory panel: natural height inside #box-view-loadout scroll (no nested double-scroll trap) */
+  #box-view-loadout .unified-inv-panel {
+    flex: 1 0 auto;
+    overflow: visible;
+    padding: 7px;
+    gap: 6px;
+  }
+
+  #box-view-loadout .inv-pane {
+    flex: 0 0 auto;
+    overflow: visible;
+    gap: 6px;
+  }
+
+  #box-view-loadout .deck-body-area {
+    flex: 0 0 auto;
+    overflow: visible;
+    padding-right: 0;
+  }
+
+  /* Clean swipeable 1-row filter strip so all 7 filter tabs stay accessible next to pager */
+  #box-view-loadout .deck-controls-top {
+    flex-wrap: nowrap;
+    gap: 5px;
+    align-items: center;
+  }
+
+  #box-view-loadout .deck-tabs {
+    flex: 1 1 0;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    gap: 4px;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+
+  #box-view-loadout .deck-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  #box-view-loadout .deck-tab {
+    flex-shrink: 0;
+    white-space: nowrap;
+    padding: 4px 7px;
+    font-size: 10px;
+  }
+
+  /* Full, readable, comfortably tappable 2-column card & cap cards */
+  .deck-cards-grid,
+  .charm-box-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+    grid-auto-rows: minmax(176px, auto);
+    align-content: start;
+    gap: 7px;
+  }
+
+  .deck-card.mtg-card {
+    padding: 6px !important;
+    gap: 4px !important;
+    overflow: visible;
+  }
+
+  .deck-card.mtg-card .mtg-art {
+    height: 46px;
+  }
+
+  .deck-card.mtg-card .mtg-rules-wrap {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+
+  .deck-card.mtg-card .mtg-rules-box {
+    min-height: 42px;
+    max-height: 70px;
+    font-size: 9.5px;
+    line-height: 1.32;
+  }
+
+  .deck-card.mtg-card .mtg-footer {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .deck-card.mtg-card .dc-btn,
+  .deck-card.collect-card .dc-btn {
+    min-height: 28px;
+    padding: 4px 6px !important;
+    font-size: 10.5px !important;
+  }
+
+  .deck-card.collect-card {
+    min-height: 176px;
+    padding: 6px !important;
+  }
+}

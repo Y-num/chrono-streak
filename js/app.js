@@ -1457,8 +1457,7 @@
       return;
     }
 
-    const isMobile = window.innerWidth <= 880;
-    const pageSize = isMobile ? 4 : 8;
+    const pageSize = 8;
     const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
     state.deckPage = Engine.clamp(state.deckPage, 0, totalPages - 1);
     const pageItems = filtered.slice(state.deckPage * pageSize, (state.deckPage + 1) * pageSize);
@@ -1752,8 +1751,7 @@
       return;
     }
 
-    const isMobile = window.innerWidth <= 880;
-    const pageSize = isMobile ? 4 : 8;
+    const pageSize = 8;
     const totalPages = Math.max(1, Math.ceil(meta.charmBox.length / pageSize));
     state.charmPage = Engine.clamp(state.charmPage, 0, totalPages - 1);
     const pageItems = meta.charmBox.slice(state.charmPage * pageSize, (state.charmPage + 1) * pageSize);
