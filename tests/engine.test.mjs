@@ -158,7 +158,7 @@ test('5-color build archetypes trigger resonance synergies across early, mid, la
   assert.ok(Engine.getEffectiveWindows(1, runGreed).early < 0.5, 'Greed contract narrows safe window');
 });
 
-test('streak milestones unlock Guard Sleeves (3/6/9), Gold Sleeves (4/8), +1 Initial Life (5), and Gold Guard Sleeve (10)', () => {
+test('streak milestones unlock Guard Sleeves (3/6/9), Gold Sleeves (4/8), +1 Initial Life (5), and Ura S10 unlocks Gold Guard Sleeve', () => {
   const meta = Engine.createDefaultMeta();
   const makeRun = (maxStreak) => ({
     maxStreak,
@@ -179,7 +179,9 @@ test('streak milestones unlock Guard Sleeves (3/6/9), Gold Sleeves (4/8), +1 Ini
   Engine.evaluateUnlocks(makeRun(9), meta);
   assert.equal(Engine.getUnlockedSleeveCounts(meta).guard, 3);
   Engine.evaluateUnlocks(makeRun(10), meta);
-  assert.equal(Engine.getUnlockedSleeveCounts(meta).gold_guard, 1);
+  assert.equal(Engine.getUnlockedSleeveCounts(meta).gold_guard, 0, 'Normal 10-streak does NOT unlock Gold Guard (moved to Ura S10!)');
+  Engine.evaluateUnlocks({ mode: 'ura', victory: true, maxStreak: 10, streak: 10, stats: { maxBlindStreak: 0, bestError: 0.2, justCount: 0 } }, meta);
+  assert.equal(Engine.getUnlockedSleeveCounts(meta).gold_guard, 1, 'Ura Stage 10 clear unlocks Gold Guard Sleeve!');
 
   // Retroactive unlock check: loading an existing save with bestStreak: 6 automatically unlocks guard:2, gold:1, lives:4, slots:3!
   const migrated = Engine.normalizeMeta({ bestStreak: 6, unlockedMilestones: [] });
@@ -189,13 +191,13 @@ test('streak milestones unlock Guard Sleeves (3/6/9), Gold Sleeves (4/8), +1 Ini
   assert.equal(Engine.getStarterSlotLimit(migrated), 3, 'Retroactive 6-streak unlocks 3 carry-in slots');
 });
 
-test('Guard, Gold (5x), and Gold Guard sleeves start at 0 unlocked and work with slot-cost system (R:1/SR:2/SSR:3/UR:4) and UR 1-charm-slot rule', () => {
+test('Guard, Gold (2x), and Gold Guard sleeves start at 0 unlocked and work with slot-cost system (R:1/SR:2/SSR:3/UR:4) and UR 1-charm-slot rule', () => {
   const meta = Engine.createDefaultMeta();
   // Starts with 0 sleeves unlocked until earned via achievements!
   assert.deepEqual(Engine.getUnlockedSleeveCounts(meta), { guard: 0, gold: 0, gold_guard: 0 });
   assert.equal(Engine.isBonusShatekiUnlocked(meta), false, 'Bonus shateki starts locked until achievement');
 
-  Engine.evaluateUnlocks({ maxStreak: 10, streak: 10, victory: true, stats: { maxBlindStreak: 0, bestError: 0.2, justCount: 0 } }, meta);
+  Engine.evaluateUnlocks({ mode: 'ura', maxStreak: 10, streak: 10, victory: true, stats: { maxBlindStreak: 0, bestError: 0.2, justCount: 0 } }, meta);
 
   meta.stock.ast_wide_bezel = 1; // R (1枠)
   meta.stock.eco_even_pt = 1; // R (1枠)
@@ -246,7 +248,7 @@ test('Guard, Gold (5x), and Gold Guard sleeves start at 0 unlocked and work with
   assert.equal(Engine.hasPart(urRun, 'mod_full_display'), false, 'Initial card can be replaced mid-run');
   assert.equal(Engine.hasPart(urRun, 'ast_magnet'), true);
 
-  // Clean deck -> test 3x R cards with Guard, Gold (5x), and Gold Guard sleeves!
+  // Clean deck -> test 3x R cards with Guard, Gold (2x), and Gold Guard sleeves!
   Engine.removeDeckSlot(meta, 0);
   Engine.unequipCharm(meta, c1.uid);
   assert.equal(Engine.setSlotSleeve(meta, 0, 'guard').ok, true);
@@ -260,9 +262,10 @@ test('Guard, Gold (5x), and Gold Guard sleeves start at 0 unlocked and work with
   assert.equal(run.lives, 4);
   assert.equal(Engine.getRunSlotCapacity(run), 6);
   assert.equal(Engine.getRunUsedSlots(run), 3);
-  assert.equal(Engine.getPartEffectivePower(run, 'eco_even_pt'), 5, 'Gold Sleeve grants 5x power');
-  assert.equal(Engine.getPartEffectivePower(run, 'ast_wide_bezel'), 5);
-  assert.equal(Engine.getEffectiveWindows(1, run).early, 0.63);
+  assert.equal(Engine.getPartEffectivePower(run, 'eco_even_pt'), 2, 'Gold Sleeve grants 2x power');
+  assert.equal(Engine.getPartEffectivePower(run, 'ast_wide_bezel'), 2);
+  // base 0.48 + wide(2*0.024=0.048) + early bonus 0.03 + early resonance 0.04 = 0.598 -> 0.60
+  assert.equal(Engine.getEffectiveWindows(1, run).early, 0.6);
   // Leveling up already-owned card costs 0 extra slots!
   assert.equal(Engine.canFitCardInRun(run, 'ast_magnet'), true);
   assert.equal(Engine.applyStageChoice(run, 'ast_magnet').ok, true);
@@ -372,25 +375,27 @@ test('bonus shateki unlocks via achievement, escalates cost per volley with big 
   assert.equal(Engine.isSpreadModeUnlocked(meta, 5), true);
   assert.equal(Engine.isSpreadModeUnlocked(meta, 10), true);
 
-  // Stop 1 + Stop 2 on STAGE 1: JUST (100) + JUST x2 (200) = 300/100 (1 try left)
+  // Stop 1 + Stop 2 + Stop 3 on STAGE 1: JUST (100) + JUST x2 (200) + JUST x4 (400) = 700/80
   const hit1 = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc1, run });
   assert.equal(Engine.applyStageAttempt(run, hit1, meta).outcome, 'quota_met_continue');
   const hit2 = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc1, run });
   assert.equal(Engine.applyStageAttempt(run, hit2, meta).outcome, 'quota_met_continue');
-  assert.equal(run.stageScore, 300);
+  const hit3 = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc1, run });
+  assert.equal(Engine.applyStageAttempt(run, hit3, meta).outcome, 'quota_met_final');
+  assert.equal(run.stageScore, 700);
 
-  // Verify 1st volley costs on STAGE 1 (quota=80): 1=90, 5=310 (62/ball), 10=500 (50/ball -> big discount!)
-  assert.equal(Engine.getRunShatekiShotCost(run, meta, 1).scoreCost, 90);
-  assert.equal(Engine.getRunShatekiShotCost(run, meta, 5).scoreCost, 310);
-  assert.equal(Engine.getRunShatekiShotCost(run, meta, 10).scoreCost, 500);
+  // Verify 1st volley costs on STAGE 1 (quota=80): steep high-cost tuning 1=350, 5=1900, 10=4800!
+  assert.equal(Engine.getRunShatekiShotCost(run, meta, 1).scoreCost, 350);
+  assert.equal(Engine.getRunShatekiShotCost(run, meta, 5).scoreCost, 1900);
+  assert.equal(Engine.getRunShatekiShotCost(run, meta, 10).scoreCost, 4800);
 
-  // 1st volley (1-ball = 90) -> 210/80; 2nd volley (x1.8) escalates to 160!
+  // 1st volley (1-ball = 350) -> 350/80; 2nd volley (x1.8) escalates to 630!
   const shot1 = Engine.payAndConsumeRunShatekiShot(run, meta, 1);
   assert.equal(shot1.ok, true);
-  assert.equal(shot1.scorePaid, 90);
-  assert.equal(run.stageScore, 210);
-  assert.equal(Engine.getRunShatekiShotCost(run, meta, 1).scoreCost, 160, '2nd volley cost escalates (x1.8)!');
-  assert.equal(Engine.getRunShatekiShotCost(run, meta, 10).scoreCost, 900);
+  assert.equal(shot1.scorePaid, 350);
+  assert.equal(run.stageScore, 350);
+  assert.equal(Engine.getRunShatekiShotCost(run, meta, 1).scoreCost, 630, '2nd volley cost escalates (x1.8)!');
+  assert.equal(Engine.getRunShatekiShotCost(run, meta, 10).scoreCost, 8640);
 
   // Instant card & charm apply to run ONLY, leaving meta.stock & meta.charmBox untouched!
   const instCard = Engine.awardInstantRunCard(run, 'ast_magnet');
@@ -402,18 +407,13 @@ test('bonus shateki unlocks via achievement, escalates cost per volley with big 
   assert.equal(instCharm.charm.isInstant, true);
   assert.equal(meta.charmBox.length, 0);
 
-  // Greedy 3rd stop misses -> surplus = 210 - 80 = 130 < 160 (2nd volley min cost) -> auto stage_clear!
-  const miss3 = Engine.evaluateAttempt({ rawElapsed: 0.5, roundConfig: rc1, run });
-  const st3 = Engine.applyStageAttempt(run, miss3, meta);
-  assert.equal(st3.outcome, 'stage_clear');
-
-  // Next stage resets volley count back to 1st volley AND scales with Stage 2 quota (160 * 0.65 = 100)!
+  // Next stage resets volley count back to 1st volley AND scales with Stage 2 quota (floor 350)!
   Engine.initStageState(run, 2);
   assert.equal(run.stageBonusShotsTaken, 0);
-  assert.equal(Engine.getRunShatekiShotCost(run, meta, 1).scoreCost, 100);
+  assert.equal(Engine.getRunShatekiShotCost(run, meta, 1).scoreCost, 350);
 
-  // Risky shave below quota triggers funny gambler stat! (S2 quota=160, 1-ball=100)
-  run.stageHitScores = [220];
+  // Risky shave below quota triggers funny gambler stat! (S2 quota=160, 1-ball=350)
+  run.stageHitScores = [420];
   Engine.recomputeStageScore(run);
   const risky = Engine.payAndConsumeRunShatekiShot(run, meta, 1);
   assert.equal(risky.ok, true);
@@ -422,20 +422,25 @@ test('bonus shateki unlocks via achievement, escalates cost per volley with big 
   assert.equal(Engine.completeCurrentStage(run, meta).reason, 'below_quota');
 
   // Verify once-cleared stage loses clear status if shaved below quota, and results in GAME OVER if not recovered!
+  meta.nextRunConditionId = 'calm';
   const runRevoke = Engine.createNewRun(meta);
   const rc1r = { round: 1, target: 3.0, baseSpeed: 1.0, speedMode: 'constant', isTrial: false };
-  // Hit 1: JUST (100/80) -> quota met!
+  // Hit 1: JUST (100) + Hit 2: JUST x2 (200) -> boost to 400/80 (2 tries left) -> quota met!
   const rHit1 = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc1r, run: runRevoke });
   assert.equal(Engine.applyStageAttempt(runRevoke, rHit1, meta).outcome, 'quota_met_continue');
+  const rHit2 = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc1r, run: runRevoke });
+  assert.equal(Engine.applyStageAttempt(runRevoke, rHit2, meta).outcome, 'quota_met_continue');
+  runRevoke.stageHitScores = [400];
+  Engine.recomputeStageScore(runRevoke);
   assert.equal(Engine.getRunShatekiBudget(runRevoke).isQuotaMet, true);
-  // Shave 90 points in Bonus Shateki -> drops to 10/80 -> NO LONGER CLEARED!
-  assert.equal(Engine.payAndConsumeRunShatekiShot(runRevoke, meta, 1).droppedBelowQuota, true);
-  assert.equal(runRevoke.stageScore, 10);
+  // Shave 350 points in Bonus Shateki -> drops to 50/80 -> NO LONGER CLEARED!
+  const shaved = Engine.payAndConsumeRunShatekiShot(runRevoke, meta, 1);
+  assert.equal(shaved.droppedBelowQuota, true);
+  assert.equal(runRevoke.stageScore, 400 - shaved.scorePaid);
   assert.equal(Engine.getRunShatekiBudget(runRevoke).isQuotaMet, false);
   assert.equal(Engine.completeCurrentStage(runRevoke, meta).reason, 'below_quota');
-  // Miss all remaining tries (initialLives=4 after 5-streak unlock -> 3 tries left) -> GAME OVER!
+  // Miss all remaining tries (initialLives=4 after 5-streak unlock -> 2 tries left) -> GAME OVER!
   const rMiss = Engine.evaluateAttempt({ rawElapsed: 0.5, roundConfig: rc1r, run: runRevoke });
-  assert.equal(Engine.applyStageAttempt(runRevoke, rMiss, meta).outcome, 'miss_continue');
   assert.equal(Engine.applyStageAttempt(runRevoke, rMiss, meta).outcome, 'miss_continue');
   assert.equal(Engine.applyStageAttempt(runRevoke, rMiss, meta).outcome, 'game_over');
 
@@ -505,12 +510,12 @@ test('random-stat watch charms equip up to 2 at any angle, apply bonuses, and di
 
 test('shateki shelves keep wide gaps on lower rows (3 items each) so 3rd row is reachable', () => {
   const meta = Engine.createDefaultMeta();
-  const shelves = Engine.generateShelfLineup(meta);
+  const shelves = Engine.generateShelfLineup(meta, () => 0.95);
   assert.equal(shelves.length, 3);
-  assert.equal(shelves[0].length, 4, '3rd row (top) has 4 high-rarity prizes');
+  assert.equal(shelves[0].length, 4, '3rd row (top) has 4 slots');
   assert.equal(shelves[1].length, 3, '2nd row (mid) has only 3 widely-spaced items');
   assert.equal(shelves[2].length, 3, '1st row (bottom) has only 3 widely-spaced items');
-  assert.ok(shelves[0].some((it) => it.kind === 'charm'));
+  assert.ok(shelves.flat().some((it) => it.kind === 'charm' || it.kind === 'card'), 'Shelf contains at least 1 real prize');
 });
 
 test('shateki auto-pay uses free balls first, deducts PT automatically, and unlocks 3/5/10 spread modes', () => {
@@ -711,15 +716,16 @@ test('Grand Complications unlock after 10 gimmick clears and power Minute Repeat
 
   // Toggle Perpetual Calendar OFF vs ON -> affects ×1.1 base multiplier!
   Engine.setSelectedMode(meta, 'normal');
+  meta.nextRunConditionId = 'calm';
   meta.complicationsEnabled = { minute_repeater: true, perpetual_calendar: true, tourbillon: false };
-  const runCalOn = Engine.createNewRun(meta);
+  const runCalOn = Engine.createNewRun(meta, { consumeDeck: false });
   const rc1 = { round: 1, target: 3.0, splitTarget: 1.5, isTrial: false, baseSpeed: 1.0, speedMode: 'constant', countdown: false };
   const evalCalOn = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc1, run: runCalOn, wasBlinded: true });
 
   const tog = Engine.toggleComplication(meta, 'perpetual_calendar');
   assert.equal(tog.ok, true);
   assert.equal(tog.enabled, false);
-  const runCalOff = Engine.createNewRun(meta);
+  const runCalOff = Engine.createNewRun(meta, { consumeDeck: false });
   const evalCalOff = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc1, run: runCalOff, wasBlinded: true });
   assert.equal(evalCalOn.stagePointsEarned, Math.round(evalCalOff.stagePointsEarned * 1.1));
 
@@ -920,14 +926,14 @@ test('v29 polish: mid-run Shateki excludes crown caps, slow speed shows 1s intro
     for (const it of items) counts[it.kind === 'dud' ? 'DUD' : it.rarity] += 1;
     assert.deepEqual(counts, { DUD: 3, R: 3, SR: 2, SSR: 1, UR: 1 }, 'Mid-run Shateki obeys exact 3:3:2:1:1 ratio');
   }
+  // Title Shateki shelf obeys 90% DUD (9 DUD + 1 prize at R:5 / SR:3 / SSR:2 / UR:1)
   const metaShelves = Engine.generateShelfLineup(fullMeta, () => 0.2);
   const metaFlat = metaShelves.flat();
   assert.ok(metaFlat.some((it) => it.kind === 'charm'), 'Title Shateki still spawns crown caps');
-  const metaCounts = { DUD: 0, R: 0, SR: 0, SSR: 0, UR: 0 };
-  for (const it of metaFlat) metaCounts[it.kind === 'dud' ? 'DUD' : it.rarity] += 1;
-  assert.deepEqual(metaCounts, { DUD: 3, R: 3, SR: 2, SSR: 1, UR: 1 }, 'Title Shateki obeys exact 3:3:2:1:1 ratio');
+  assert.equal(metaFlat.filter((it) => it.kind === 'dud').length, 9, 'Title Shateki shelf has 9 DUD (90%) + 1 prize');
+  assert.equal(metaFlat.filter((it) => it.kind !== 'dud').length, 1);
 
-  // Respawn replacement strictly obeys 30% DUD / 30% R / 20% SR / 10% SSR / 10% UR
+  // Title Shateki respawn replacement strictly obeys 89% DUD / 5% R / 3% SR / 2% SSR / 1% UR
   const repCounts = { DUD: 0, R: 0, SR: 0, SSR: 0, UR: 0 };
   for (let i = 0; i < 100; i++) {
     const fixedRng = (() => {
@@ -940,7 +946,7 @@ test('v29 polish: mid-run Shateki excludes crown caps, slow speed shows 1s intro
     const rep = Engine.rollShatekiReplacementItem(fullMeta, 0, fixedRng, { includeCharms: true });
     repCounts[rep.kind === 'dud' ? 'DUD' : rep.rarity] += 1;
   }
-  assert.deepEqual(repCounts, { DUD: 30, R: 30, SR: 20, SSR: 10, UR: 10 }, 'Respawn replacements obey exact 3:3:2:1:1 distribution');
+  assert.deepEqual(repCounts, { DUD: 89, R: 5, SR: 3, SSR: 2, UR: 1 }, 'Title respawn obeys exact 89/5/3/2/1 distribution');
 
   // 2) Slow-speed 1-second intro needle preview
   const run = Engine.createNewRun(meta);
@@ -1286,4 +1292,59 @@ test('v40: ~50% collected-card balance tuning (0.845 OK shrink, S6-10 tempo ramp
   const res6 = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc6, run: runSpd, speedAtStop: 0.95, rng: () => 0.5 });
   assert.equal(res1.triggeredParts.includes('mod_speedometer'), false, 'mod_speedometer does not self-trigger on constant S1');
   assert.equal(res6.triggeredParts.includes('mod_speedometer'), true, 'mod_speedometer triggers on S6+ accelerated stage');
+});
+
+test('v41: Run Conditions rotate per run, affect targets/speed/scoring, Gold Guard on Ura S10, 2x Gold, 90% DUD Title Shateki, high Bonus Shateki 10-ball cost', () => {
+  assert.equal(Data.RUN_CONDITIONS.length, 6);
+  assert.equal(Data.SLEEVE_TYPES.gold.effectMult, 2);
+  assert.equal(Data.SLEEVE_TYPES.gold_guard.effectMult, 2);
+
+  // Run Condition rotates automatically to a DIFFERENT condition on every real run start
+  const meta = Engine.createDefaultMeta();
+  meta.nextRunConditionId = 'longhand';
+  const run1 = Engine.createNewRun(meta, { consumeDeck: true });
+  assert.equal(run1.runCondition.id, 'longhand');
+  assert.notEqual(meta.nextRunConditionId, 'longhand', 'Next run condition rotates away from previous run');
+
+  // Verify Longhand extends target range & OK window
+  const rcLong = Engine.generateRoundConfig(2, run1, () => 0.5);
+  assert.ok(rcLong.target >= 3.2 && rcLong.target <= 5.2, `Longhand target in [3.2, 5.2], got ${rcLong.target}`);
+  const runCalm = Engine.createNewRun(Engine.createDefaultMeta());
+  assert.ok(Engine.getEffectiveWindows(2, run1).early > Engine.getEffectiveWindows(2, runCalm).early, 'Longhand grants +0.02s OK');
+
+  // Verify Tempest raises quota (+12%) and boosts 3rd+ combo base score (+22)
+  const metaTemp = Engine.createDefaultMeta();
+  metaTemp.nextRunConditionId = 'tempest';
+  const runTemp = Engine.createNewRun(metaTemp, { consumeDeck: false });
+  Engine.initStageState(runTemp, 3);
+  assert.ok(runTemp.stageQuota > Engine.getStageQuota(3), 'Tempest raises quota by +12%');
+  runTemp.stageCombo = 2;
+  const rcTemp = { round: 3, target: 3.0, baseSpeed: 1.0, speedMode: 'constant', isTrial: false };
+  const tempRes = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rcTemp, run: runTemp, rng: () => 0.5 });
+  assert.ok(tempRes.breakdown.some((b) => b.value === '+22'), 'Tempest awards +22 base on 3rd+ combo');
+
+  // Verify Title Shateki 10-target shelf prize rarity ratio approximates 5:3:2:1 across 1100 shelves (90% DUD)
+  const fullMeta = Engine.createDefaultMeta();
+  fullMeta.unlockedParts = Data.PARTS.map((p) => p.id);
+  const shelfCounts = { DUD: 0, R: 0, SR: 0, SSR: 0, UR: 0 };
+  for (let i = 0; i < 110; i++) {
+    let called = false;
+    const rng = () => {
+      if (!called) { called = true; return (i + 0.5) / 110; }
+      return 0.5;
+    };
+    const sh = Engine.generateShelfLineup(fullMeta, rng, { includeCharms: true }).flat();
+    for (const it of sh) shelfCounts[it.kind === 'dud' ? 'DUD' : it.rarity] += 1;
+  }
+  assert.deepEqual(shelfCounts, { DUD: 990, R: 50, SR: 30, SSR: 20, UR: 10 }, 'Title shelf strictly matches 90% DUD + 5:3:2:1 prize split');
+
+  // High Bonus Shateki 10-ball cost makes 10-ball rare luxury
+  const runS5 = Engine.createNewRun();
+  Engine.initStageState(runS5, 5);
+  assert.ok(Engine.getRunShatekiShotCost(runS5, fullMeta, 10).scoreCost >= 8000, 'S5 10-ball Bonus Shateki is >=8,000 pts');
+
+  // Structural check: Run condition strips exist in index.html
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.equal(html.includes('id="title-run-condition"'), true);
+  assert.equal(html.includes('id="deck-run-condition"'), true);
 });

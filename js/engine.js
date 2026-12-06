@@ -393,9 +393,24 @@
       gemSlotsUnlocked: 0,
       gemStock: {},
       equippedGems: [],
+      nextRunConditionId: 'calm',
       analytics: createDefaultAnalytics(),
       funStats: createDefaultFunStats(),
     };
+  }
+
+  function getRunCondition(metaOrId) {
+    const map = Data.RUN_CONDITION_MAP || {};
+    const list = Data.RUN_CONDITIONS || [];
+    const id = typeof metaOrId === 'string' ? metaOrId : metaOrId && metaOrId.nextRunConditionId;
+    return (id && map[id]) || list[0] || { id: 'calm', icon: '☀️', name: '平穏の刻', shortDesc: '標準計測', quotaMult: 1, speedMult: 1, okOffset: 0, targetRange: null, blackoutExtra: 0, blindMult: 1, greatBaseBonus: 0, combo3BaseBonus: 0 };
+  }
+
+  function rollNextRunCondition(prevId = null, rng = Math.random) {
+    const list = Data.RUN_CONDITIONS || [];
+    if (list.length === 0) return getRunCondition('calm');
+    const pool = prevId && list.length > 1 ? list.filter((c) => c.id !== prevId) : list;
+    return pool[Math.floor(rng() * pool.length)] || list[0];
   }
 
   function isUraUnlocked(meta) {
@@ -716,7 +731,7 @@
     const part = typeof partOrId === 'string' ? Data.PART_MAP[partOrId] : partOrId;
     if (!part || (part.rarity !== 'SSR' && part.rarity !== 'UR')) return 0;
     const cnt = getStockCount(meta, part.id);
-    return cnt > 0 ? Math.min(180, cnt * 60) : 0;
+    return cnt > 0 ? Math.min(30, cnt * 10) : 0;
   }
 
   function dismantleStockCard(meta, partId) {
@@ -915,6 +930,10 @@
       gemSlotsUnlocked: clamp(Math.floor(Number(raw.gemSlotsUnlocked) || 0), 0, (Data.URA_CONFIG && Data.URA_CONFIG.maxGemSlots) || 3),
       gemStock,
       equippedGems: Array.isArray(raw.equippedGems) ? [...raw.equippedGems] : [],
+      nextRunConditionId:
+        raw.nextRunConditionId && Data.RUN_CONDITION_MAP && Data.RUN_CONDITION_MAP[raw.nextRunConditionId]
+          ? raw.nextRunConditionId
+          : 'calm',
       analytics: normalizeAnalytics(raw.analytics),
       funStats: normalizeFunStats(raw.funStats),
     };
@@ -1466,7 +1485,9 @@
       run.stageQuota = Math.round(q / 10) * 10;
     } else {
       run.uraGimmick = null;
-      run.stageQuota = getStageQuota(clampedStage);
+      const condQuotaMult = (run.runCondition && run.runCondition.quotaMult) || 1.0;
+      const rawQ = getStageQuota(clampedStage) * condQuotaMult;
+      run.stageQuota = condQuotaMult === 1.0 ? getStageQuota(clampedStage) : Math.round(rawQ / 10) * 10;
     }
     return run;
   }
@@ -1838,7 +1859,7 @@
 
         const sleeveDef = slot.sleeve ? Data.SLEEVE_TYPES[slot.sleeve] : null;
         const shouldConsume = consumeDeck && (!sleeveDef || sleeveDef.consumesStock);
-        const isGold = Boolean(sleeveDef && sleeveDef.effectMult >= 5);
+        const isGold = Boolean(sleeveDef && sleeveDef.effectMult >= 2);
 
         if (shouldConsume) {
           meta.stock[pid] = Math.max(0, avail - 1);
@@ -1853,8 +1874,8 @@
           goldCount += 1;
           if (part.maxLv === 1 && pid !== 'eco_golden_all') goldToggleInstruments += 1;
         }
-        if (pid === 'ast_rewind') rewindCharges += isGold ? 5 : 1;
-        if (pid === 'eco_golden_all') rewindCharges += isGold ? 3 : 1;
+        if (pid === 'ast_rewind') rewindCharges += isGold ? 2 : 1;
+        if (pid === 'eco_golden_all') rewindCharges += isGold ? 2 : 1;
         carriedIn.push({ partId: pid, sleeve: slot.sleeve || null });
       }
       if (consumeDeck) syncStarterDeckWithStock(meta);
@@ -1887,8 +1908,14 @@
         ? meta.equippedGems.slice(0, meta.gemSlotsUnlocked || 0).map((gid) => ({ id: gid, used: false }))
         : [];
 
+    const runCondition = runMode === 'normal' ? getRunCondition(meta) : null;
+    if (meta && consumeDeck && runMode === 'normal') {
+      meta.nextRunConditionId = rollNextRunCondition(runCondition ? runCondition.id : null).id;
+    }
+
     const run = {
       mode: runMode,
+      runCondition,
       round: 1,
       maxStages: Data.SHATEKI_CONFIG.maxStages || 10,
       victory: false,
@@ -2292,7 +2319,7 @@
     const lv = getPartLevel(run, partId);
     if (lv <= 0) return 0;
     const goldCopies = (run && run.goldParts && run.goldParts[partId]) || 0;
-    return lv + goldCopies * 4;
+    return goldCopies > 0 ? lv * Math.pow(2, goldCopies) : lv;
   }
 
   function hasPart(run, partId) {
@@ -2337,7 +2364,7 @@
     const midExtra = (run && run.round >= 5) ? 1 : 0; // 【中盤】STAGE 5+ extra charge!
     return {
       unlocked: true,
-      charges: (gold ? Math.min(9, 4 + Math.floor(pow / 2)) : Math.min(3, 1 + Math.floor((pow - 1) / 2))) + midExtra,
+      charges: (gold ? Math.min(5, 2 + Math.floor(pow / 2)) : Math.min(3, 1 + Math.floor((pow - 1) / 2))) + midExtra,
       duration: round2(0.32 + (pow - 1) * 0.16),
     };
   }
@@ -2349,7 +2376,7 @@
     const lateBoost = (run && run.round >= 7) ? 1 : 0; // 【覚醒】STAGE 7+ bonus!
     return {
       unlocked: true,
-      charges: (gold ? 4 : 1) + lateBoost,
+      charges: (gold ? 2 : 1) + lateBoost,
       duration: round2(1.3 + (pow - 1) * 0.4 + lateBoost * 0.5),
     };
   }
@@ -2401,7 +2428,8 @@
       if (syn.has('risk') && !hasPart(run, 'mod_full_display')) flat += 0.02;
 
       const charmSafe = getEffectiveCharmBonus(run).safeWindowSec || 0;
-      const goldInstSafe = isNakedActive(run) ? 0 : ((run && run.goldToggleInstruments) || 0) * 0.035;
+      const goldInstSafe = isNakedActive(run) ? 0 : ((run && run.goldToggleInstruments) || 0) * 0.02;
+      const condOkOffset = (run && run.mode === 'normal' && run.runCondition && run.runCondition.okOffset) || 0;
       const heavyCurse = getDemeritLevel(run, 'cur_heavy_hand') * 0.035;
 
       // Diminishing returns above +0.13s positive flat OK bonus so stacked starters/caps remain tense in late stages
@@ -2410,8 +2438,8 @@
       const lateNet = flat + lateExtra + charmSafe + goldInstSafe;
 
       return {
-        early: Math.max(0.02, round2(b + capPositive(earlyNet) - heavyCurse)),
-        late: Math.max(0.02, round2(b + capPositive(lateNet) - heavyCurse)),
+        early: Math.max(0.02, round2(b + capPositive(earlyNet) + condOkOffset - heavyCurse)),
+        late: Math.max(0.02, round2(b + capPositive(lateNet) + condOkOffset - heavyCurse)),
       };
     };
 
@@ -2430,9 +2458,14 @@
   }
 
   function generateRoundConfig(round, run, rng = Math.random) {
+    const cond = run && run.mode === 'normal' ? run.runCondition : null;
     let target;
-    if (round === 1) {
+    if (round === 1 && !(cond && cond.targetRange)) {
       target = 3.0;
+    } else if (cond && Array.isArray(cond.targetRange)) {
+      const [lo, hi] = cond.targetRange;
+      const raw = lo + rng() * (hi - lo);
+      target = round2(Math.round(raw * 20) / 20);
     } else if (round <= 4) {
       const steps = [2.0, 2.5, 3.0, 3.5, 4.0];
       target = steps[Math.floor(rng() * steps.length)];
@@ -2476,6 +2509,9 @@
       // Progressive late-stage tempo ramp (S6: 1.06x -> S7: 1.11x -> S8: 1.16x -> S9: 1.22x)
       const lateSpeedTable = { 6: 1.06, 7: 1.11, 8: 1.16, 9: 1.22 };
       baseSpeed = lateSpeedTable[round] || 1.22;
+    }
+    if (cond && cond.speedMult && cond.speedMult !== 1.0) {
+      baseSpeed = round2(baseSpeed * cond.speedMult);
     }
 
     return {
@@ -2633,12 +2669,13 @@
     const firstWindow = roundConfig.round <= 4 ? round2(firstBase * 2) : firstBase;
     const inInitialWindow = firstWindow > 0 && elapsed <= firstWindow;
 
+    const condBlackoutExtra = (run && run.mode === 'normal' && run.runCondition && run.runCondition.blackoutExtra) || 0;
     const wholePow = getPartEffectivePower(run, 'mod_whole_sec');
-    const wholeBlackoutSec = wholePow > 0 ? Math.max(0.55, round2(1.0 - (wholePow - 1) * 0.15)) : 1.0;
+    const wholeBlackoutSec = wholePow > 0 ? Math.max(0.55, round2(1.0 - (wholePow - 1) * 0.15 + condBlackoutExtra)) : 1.0;
     const wholeBlackedOut = wholePow > 0 && remaining <= wholeBlackoutSec;
 
     const hasTenth = hasPart(run, 'mod_tenth_digit');
-    const tenthBlackedOut = hasTenth && remaining <= 0.55;
+    const tenthBlackedOut = hasTenth && remaining <= round2(0.55 + condBlackoutExtra);
 
     let precision = 'hidden';
     let visibility = 'hidden';
@@ -3098,6 +3135,17 @@
         }
       }
 
+      // Run Condition ("時の気流") base-score bonuses!
+      const runCond = run && run.mode === 'normal' ? run.runCondition : null;
+      if (runCond && runCond.greatBaseBonus > 0 && (grade === 'JUST' || grade === 'PERFECT' || grade === 'GREAT')) {
+        subtotal += runCond.greatBaseBonus;
+        breakdown.push({ label: `${runCond.icon}気流`, value: `+${runCond.greatBaseBonus}`, type: 'relic' });
+      }
+      if (runCond && runCond.combo3BaseBonus > 0 && nextStageCombo >= 3) {
+        subtotal += runCond.combo3BaseBonus;
+        breakdown.push({ label: `${runCond.icon}連撃`, value: `+${runCond.combo3BaseBonus}`, type: 'relic' });
+      }
+
       subtotal = Math.max(5, subtotal);
 
       let mult = 1.0;
@@ -3164,13 +3212,19 @@
         }
       }
 
-      // 🟣UR 終焉の黄金王冠 (1.65x -> S6+ 2.0x -> Gold Sleeve 3.0x)
+      // 🟣UR 終焉の黄金王冠 (1.65x -> S6+ 2.0x -> Gold Sleeve 2.4x)
       if (hasPart(run, 'eco_golden_all')) {
         const isGold = isGoldPart(run, 'eco_golden_all');
-        const gMult = isGold ? 3.0 : roundConfig.round >= 6 ? 2.0 : 1.65;
+        const gMult = isGold ? 2.4 : roundConfig.round >= 6 ? 2.0 : 1.65;
         mult *= gMult;
         triggeredParts.push('eco_golden_all');
         if (isGold || nextStreak % 2 === 0) freeTicketsEarned += 1;
+      }
+
+      // Run Condition ("時の気流") blind bonus multiplier (静寂の刻 +18%)
+      if (runCond && runCond.blindMult && runCond.blindMult > 1.0 && wasBlinded) {
+        mult *= runCond.blindMult;
+        breakdown.push({ label: `${runCond.icon}心眼`, value: `×${runCond.blindMult}`, type: 'relic' });
       }
 
       // 5-Color Archetype Resonance score multipliers!
@@ -3179,9 +3233,9 @@
       if (syn.has('late') && (roundConfig.round >= 7 || nextStreak >= 5)) mult *= 1.25;
       if (syn.has('risk') && wasBlinded) mult *= 1.2;
 
-      // Gold Sleeve bonus on maxLv:1 instrument cards
+      // Gold Sleeve bonus on maxLv:1 instrument cards (2x sleeve balanced)
       if (!isNakedActive(run) && (run.goldToggleInstruments || 0) > 0) {
-        mult *= round2(1 + run.goldToggleInstruments * 0.35);
+        mult *= round2(1 + run.goldToggleInstruments * 0.22);
       }
 
       // Charm PT% bonus
@@ -3668,13 +3722,13 @@
     if (greedPow > 0) passMult *= round2(1 + greedPow * 0.42);
     if (hasPart(run, 'eco_golden_all')) {
       const isGold = isGoldPart(run, 'eco_golden_all');
-      passMult *= isGold ? 3.0 : round >= 6 ? 2.0 : 1.65;
+      passMult *= isGold ? 2.4 : round >= 6 ? 2.0 : 1.65;
     }
     if (syn.has('early') && round <= 4) passMult *= 1.15;
     if (syn.has('mid') && cfg.isTrial) passMult *= 1.25;
     if (syn.has('late') && (round >= 7 || (run.streak || 0) >= 5)) passMult *= 1.25;
     if (!naked && (run.goldToggleInstruments || 0) > 0) {
-      passMult *= round2(1 + run.goldToggleInstruments * 0.35);
+      passMult *= round2(1 + run.goldToggleInstruments * 0.22);
     }
     if (charmBonus.ptPct > 0) passMult *= round2(1 + charmBonus.ptPct / 100);
     if (run.mode === 'ura' && run.uraGimmick && run.uraGimmick.id === 'downer_param') {
@@ -3827,6 +3881,17 @@
     }
 
     const activeCount = categories.filter((c) => c.active && c.key !== 'curses').length;
+    if (run.mode === 'normal' && run.runCondition && run.runCondition.id !== 'calm') {
+      categories.unshift({
+        key: 'runCondition',
+        icon: run.runCondition.icon,
+        label: '時の気流',
+        totalText: run.runCondition.name,
+        detail: run.runCondition.shortDesc,
+        tone: 'warn',
+      });
+    }
+
     return {
       naked,
       activeCount,
@@ -3835,7 +3900,19 @@
     };
   }
 
+  // Title Shateki (通常射的): ~90% DUD / 5% R / 3% SR / 2% SSR / 1% UR (respawns exact 89/5/3/2/1; 10-target shelf 9 DUD + 1 prize at 5:3:2:1!)
+  const TITLE_SHATEKI_DROP_WEIGHTS = Object.freeze({ DUD: 89, R: 5, SR: 3, SSR: 2, UR: 1 });
+  // Bonus Shateki (道中ボーナス射的): high-cost run-only card shelf keeps 3:3:2:1:1
   const SHATEKI_TIER_WEIGHTS = Object.freeze({ DUD: 3, R: 3, SR: 2, SSR: 1, UR: 1 });
+
+  function rollTitlePrizeRarity(rng) {
+    // Exact 5:3:2:1 rarity ratio among hits (~R 4.55% / SR 2.73% / SSR 1.82% / UR 0.91% of 10-slot shelf!)
+    const r = rng() * 11;
+    if (r < 5) return 'R';
+    if (r < 8) return 'SR';
+    if (r < 10) return 'SSR';
+    return 'UR';
+  }
 
   function shuffleWithRng(list, rng) {
     const arr = list.slice();
@@ -3902,9 +3979,9 @@
   }
 
   /**
-   * Generates 3 shooting shelves (4 + 3 + 3 = 10 targets total) strictly obeying:
-   *   ハズレ(DUD) 3 : R 3 : SR 2 : SSR 1 : UR 1
-   * - Avoids repeating the same card ID across all 3 shelves whenever distinct cards exist!
+   * Generates 3 shooting shelves (4 + 3 + 3 = 10 targets total):
+   * - Title Shateki (includeCharms !== false): 9 DUD (90%) + 1 Prize rolled at R:5 / SR:3 / SSR:2 / UR:1!
+   * - Bonus Shateki (includeCharms === false): 3 DUD : 3 R : 2 SR : 1 SSR : 1 UR (run-only cards, deduped!)
    */
   function generateShelfLineup(meta, rng = Math.random, options = {}) {
     const includeCharms = options.includeCharms !== false;
@@ -3912,59 +3989,94 @@
     const unlocked = Data.PARTS.filter((p) => unlockedSet.has(p.id));
     const usedCardIds = new Set();
 
+    if (includeCharms) {
+      const prizeTier = rollTitlePrizeRarity(rng);
+      // Place rare UR/SSR on top row (0), SR on row 0 or 1, R on row 1 or 2
+      const prizeRow =
+        prizeTier === 'UR' || prizeTier === 'SSR'
+          ? 0
+          : prizeTier === 'SR'
+          ? rng() < 0.45
+            ? 0
+            : 1
+          : rng() < 0.45
+          ? 1
+          : 2;
+
+      const rowSizes = [4, 3, 3];
+      const hasCardForTier = unlocked.some((p) => p.rarity === prizeTier);
+      const preferCharm = !hasCardForTier || rng() < 0.3;
+
+      return rowSizes.map((sz, rowIdx) => {
+        const tiers = Array(sz).fill('DUD');
+        if (rowIdx === prizeRow) {
+          tiers[0] = prizeTier;
+        }
+        const shuffled = shuffleWithRng(tiers, rng);
+        return shuffled.map((tier, slotIdx) =>
+          makeShatekiTargetForTier({
+            tier,
+            unlocked,
+            rowIdx,
+            slotIdx,
+            rng,
+            includeCharms: true,
+            preferCharm: tier !== 'DUD' && preferCharm,
+            usedCardIds,
+          })
+        );
+      });
+    }
+
     const rowTierSpecs = [
       shuffleWithRng(['UR', 'SSR', 'SR', 'DUD'], rng),
       shuffleWithRng(['SR', 'R', 'DUD'], rng),
       shuffleWithRng(['R', 'R', 'DUD'], rng),
     ];
 
-    return rowTierSpecs.map((tiers, rowIdx) => {
-      let charmSlotIdx = -1;
-      if (includeCharms) {
-        const prizeIndices = tiers
-          .map((t, idx) => (t !== 'DUD' ? idx : -1))
-          .filter((idx) => idx !== -1);
-        if (rowIdx === 0 && prizeIndices.length > 0) {
-          const urIdx = tiers.indexOf('UR');
-          const hasUrCard = unlocked.some((p) => p.rarity === 'UR');
-          charmSlotIdx = !hasUrCard && urIdx !== -1 ? urIdx : prizeIndices[Math.floor(rng() * prizeIndices.length)];
-        } else if (rowIdx === 1 && prizeIndices.length > 0 && rng() < 0.45) {
-          charmSlotIdx = prizeIndices[Math.floor(rng() * prizeIndices.length)];
-        }
-      }
-
-      return tiers.map((tier, slotIdx) =>
+    return rowTierSpecs.map((tiers, rowIdx) =>
+      tiers.map((tier, slotIdx) =>
         makeShatekiTargetForTier({
           tier,
           unlocked,
           rowIdx,
           slotIdx,
           rng,
-          includeCharms,
-          preferCharm: slotIdx === charmSlotIdx,
+          includeCharms: false,
+          preferCharm: false,
           usedCardIds,
         })
-      );
-    });
+      )
+    );
   }
 
   /**
-   * Rolls a single respawn target strictly obeying the 3:3:2:1:1 probability table:
-   *   ハズレ(DUD) 30% / R 30% / SR 20% / SSR 10% / UR 10%
+   * Rolls a single respawn target:
+   * - Title Shateki (includeCharms !== false): 89% DUD / 5% R / 3% SR / 2% SSR / 1% UR
+   * - Bonus Shateki (includeCharms === false): 30% DUD / 30% R / 20% SR / 10% SSR / 10% UR
    */
   function rollShatekiReplacementItem(meta, rowIdx = 0, rng = Math.random, options = {}) {
     const includeCharms = options.includeCharms !== false;
     const unlockedSet = new Set(meta && meta.unlockedParts ? meta.unlockedParts : getDefaultUnlockedPartIds());
     const unlocked = Data.PARTS.filter((p) => unlockedSet.has(p.id));
 
-    const roll = rng() * 10;
     let tier = 'UR';
-    if (roll < 3) tier = 'DUD';
-    else if (roll < 6) tier = 'R';
-    else if (roll < 8) tier = 'SR';
-    else if (roll < 9) tier = 'SSR';
+    if (includeCharms) {
+      const roll = rng() * 100;
+      if (roll < 89) tier = 'DUD';
+      else if (roll < 94) tier = 'R';
+      else if (roll < 97) tier = 'SR';
+      else if (roll < 99) tier = 'SSR';
+      else tier = 'UR';
+    } else {
+      const roll = rng() * 10;
+      if (roll < 3) tier = 'DUD';
+      else if (roll < 6) tier = 'R';
+      else if (roll < 8) tier = 'SR';
+      else if (roll < 9) tier = 'SSR';
+    }
 
-    const preferCharm = includeCharms && tier !== 'DUD' && rng() < 0.22;
+    const preferCharm = includeCharms && tier !== 'DUD' && rng() < 0.3;
     return makeShatekiTargetForTier({
       tier,
       unlocked,
@@ -4158,7 +4270,10 @@
     redeemFreeBallTicket,
     consumeShootingBall,
     awardShatekiPrize,
+    TITLE_SHATEKI_DROP_WEIGHTS,
     SHATEKI_TIER_WEIGHTS,
+    getRunCondition,
+    rollNextRunCondition,
     generateShelfLineup,
     rollShatekiReplacementItem,
     generateUraForcedShelfLineup,

@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=40" />
+  <link rel="stylesheet" href="css/style.css?v=41" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -166,6 +166,11 @@
           <button class="mode-switch-btn mode-switch-btn--ura" id="btn-mode-ura" data-mode="ura" type="button">🌑 裏ステージ</button>
         </div>
 
+        <div class="run-cond-strip" id="title-run-condition" title="毎回変わる今回のラン環境。装備画面で構成を合わせよう！">
+          <span class="run-cond-badge" id="title-run-cond-badge">☀️ 平穏の刻</span>
+          <span class="run-cond-desc" id="title-run-cond-desc">標準計測（全ビルド等倍・バランス型）</span>
+        </div>
+
         <div class="title-cta-stack">
           <button class="primary-cta title-start-cta" id="btn-start-run" type="button">
             <span class="title-start-main" id="title-start-label">✦ 刻を刻む ✦</span>
@@ -264,6 +269,10 @@
 
         <!-- ========== UNIFIED EQUIPMENT VIEW: WATCH LOADOUT (TOP) + INVENTORY BROWSER (BOTTOM) ========== -->
         <div class="box-view is-active" id="box-view-loadout">
+          <div class="run-cond-strip run-cond-strip--deck" id="deck-run-condition" title="次のランの時の気流に合わせて構成を組もう">
+            <span class="run-cond-badge" id="deck-run-cond-badge">☀️ 平穏の刻</span>
+            <span class="run-cond-desc" id="deck-run-cond-desc">標準計測（全ビルド等倍・バランス型）</span>
+          </div>
           <div class="panel unified-loadout-panel">
             <!-- Left: Live Pocket Watch Preview showing equipped Crown Caps -->
             <div class="unified-watch-col">
@@ -768,11 +777,11 @@
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
 
-  <script defer src="js/data.js?v=40"></script>
-  <script defer src="js/engine.js?v=40"></script>
-  <script defer src="js/audio.js?v=40"></script>
-  <script defer src="js/effects.js?v=40"></script>
-  <script defer src="js/shateki.js?v=40"></script>
-  <script defer src="js/app.js?v=40"></script>
+  <script defer src="js/data.js?v=41"></script>
+  <script defer src="js/engine.js?v=41"></script>
+  <script defer src="js/audio.js?v=41"></script>
+  <script defer src="js/effects.js?v=41"></script>
+  <script defer src="js/shateki.js?v=41"></script>
+  <script defer src="js/app.js?v=41"></script>
 </body>
 </html>

@@ -8189,3 +8189,59 @@ body::after {
   padding: 2px 6px !important;
   white-space: nowrap;
 }
+
+/* ==========================================================================
+   V41: PER-RUN CONDITION ("時の気流") FORECAST STRIP (TITLE & EQUIPMENT)
+   ========================================================================== */
+.run-cond-strip {
+  width: min(100%, 420px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 9px;
+  background: linear-gradient(180deg, #271e15 0%, #16100b 100%);
+  border: 2px solid #c99a4b;
+  border-radius: 3px;
+  box-shadow: 0 2px 0 #090604;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.run-cond-strip--deck {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 4px 8px;
+}
+
+.run-cond-badge {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #fde68a;
+  text-shadow: 1px 1px 0 #090604;
+  white-space: nowrap;
+}
+
+.run-cond-desc {
+  font-size: 10px;
+  color: #e6d4b3;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+@media (max-width: 880px) {
+  .run-cond-strip {
+    padding: 4px 7px;
+    gap: 5px;
+  }
+  .run-cond-badge {
+    font-size: 9.5px;
+  }
+  .run-cond-desc {
+    font-size: 9px;
+  }
+}

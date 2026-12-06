@@ -272,6 +272,19 @@
     }
 
     $('title-start-label').textContent = isUra ? '✦ 影刻へ挑む ✦' : '✦ 刻を刻む ✦';
+    const condStrip = $('title-run-condition');
+    if (condStrip) {
+      if (isUra) {
+        condStrip.style.display = 'none';
+      } else {
+        const cond = Engine.getRunCondition(m);
+        condStrip.style.display = 'flex';
+        condStrip.style.borderColor = cond.color || '#c99a4b';
+        $('title-run-cond-badge').textContent = `${cond.icon} ${cond.name}`;
+        $('title-run-cond-badge').style.color = cond.color || '#fde68a';
+        $('title-run-cond-desc').textContent = cond.shortDesc;
+      }
+    }
     const subEl = $('title-start-sub');
     if (subEl) {
       subEl.textContent = isUra
@@ -1071,6 +1084,25 @@
     $('box-cards-count').textContent = String(Engine.getTotalStockCount(meta));
     $('box-equip-count').textContent = String(meta.charmBox.length);
 
+    const deckCondEl = $('deck-run-condition');
+    if (deckCondEl) {
+      const isUraSelected = uraOpen && meta.selectedMode === 'ura';
+      if (isUraSelected) {
+        deckCondEl.style.display = 'flex';
+        deckCondEl.style.borderColor = '#e05263';
+        $('deck-run-cond-badge').textContent = '🌑 裏ステージ';
+        $('deck-run-cond-badge').style.color = '#fda4af';
+        $('deck-run-cond-desc').textContent = '毎面ランダム裏ギミック＆強制射的（ジェム・三大機構を活かそう）';
+      } else {
+        const cond = Engine.getRunCondition(meta);
+        deckCondEl.style.display = 'flex';
+        deckCondEl.style.borderColor = cond.color || '#c99a4b';
+        $('deck-run-cond-badge').textContent = `次回：${cond.icon} ${cond.name}`;
+        $('deck-run-cond-badge').style.color = cond.color || '#fde68a';
+        $('deck-run-cond-desc').textContent = cond.shortDesc;
+      }
+    }
+
     document.querySelectorAll('.box-mode-btn').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.box === state.boxMode);
     });
@@ -1336,9 +1368,9 @@
       if (part) {
         box.addEventListener('click', (e) => {
           if (e.target.closest('button')) return;
-          const isGold = Boolean(sleeveDef && sleeveDef.effectMult >= 5);
+          const isGold = Boolean(sleeveDef && sleeveDef.effectMult >= 2);
           openCardCloseup(part, {
-            lv: isGold ? 5 : 1,
+            lv: isGold ? 2 : 1,
             displayLv: 1,
             isGold,
             sleeveDef,
@@ -2665,6 +2697,15 @@
         };
       }
       const tr = state.roundConfig && state.roundConfig.trial;
+      if (!tr && state.run && state.run.mode === 'normal' && state.run.runCondition) {
+        const c = state.run.runCondition;
+        return {
+          name: `${c.icon} 時の気流：${c.name}`,
+          tag: '今回のラン環境',
+          tagColor: c.color || '#e8b959',
+          desc: `${c.shortDesc}\n💡 ${c.hint}`,
+        };
+      }
       return {
         name: tr ? `⚡ ギミック戦：${tr.label}` : '⚡ ギミック戦',
         tag: '恒久PT+20 & 無料券',
@@ -3254,6 +3295,13 @@
       gDesc.textContent = trialDescMap[rc.trial.id] || '特殊ルールステージ！';
     } else {
       gBanner.style.display = 'none';
+      if (!isUra && run.runCondition && run.runCondition.id !== 'calm') {
+        const cond = run.runCondition;
+        const tc = $('trial-chip');
+        tc.style.display = 'inline-flex';
+        tc.textContent = `${cond.icon} ${cond.name}`;
+        tc.title = cond.shortDesc;
+      }
     }
 
     const spd = Engine.computeClockSpeed(rc, state.elapsed, run, state.activeEffects);
@@ -3468,9 +3516,9 @@
       chip.style.borderColor = rar.color;
       if (naked) chip.style.opacity = '0.45';
       chip.innerHTML = `${cardSpriteHtml(part, 'px-icon-xs')}<span>${part.name}</span><span class="slot-cost-pip">${cost}枠</span><span class="part-lv">${lv}</span>${
-        isGold ? '<span class="gold-x5-tag">×5</span>' : ''
+        isGold ? '<span class="gold-x5-tag">×2</span>' : ''
       }`;
-      const extra = `${cost}枠${isGold ? ' ／ ✨ ゴールド効果×5' : ''}${naked ? ' ／ 🚫 ネイキッド中無効' : ''}`;
+      const extra = `${cost}枠${isGold ? ' ／ ✨ ゴールド効果×2' : ''}${naked ? ' ／ 🚫 ネイキッド中無効' : ''}`;
       chip.addEventListener('mouseenter', (e) => showTooltip(part, effPow, e, extra));
       chip.addEventListener('mousemove', (e) => moveTooltip(e));
       chip.addEventListener('mouseleave', hideTooltip);
@@ -3549,7 +3597,7 @@
             ${cardSpriteHtml(p, 'px-icon-sm')}
             <div class="rate-item-left">
               <strong>${p.name} <span style="color:${rar.color};font-family:var(--mono);font-size:10px;">[${p.rarity}·${cost}枠]</span> <span class="swap-origin-tag${originCls}">${originTxt}</span> ${
-                isGold ? '<span class="gold-x5-tag">×5</span>' : ''
+                isGold ? '<span class="gold-x5-tag">×2</span>' : ''
               }</strong>
               <span class="rate-item-sub" style="color:#ffffff;">${p.mainEffect(effPow)}</span>
               <span class="rate-item-sub" style="color:${p.hasConstraint ? '#fda4af' : '#a5f3fc'};">${p.subEffect(effPow)}</span>
@@ -3605,7 +3653,7 @@
     let cornerBadge = `在庫 ×${stockCnt}・${cost}枠`;
     if (locked) cornerBadge = `🔒 未解放・${cost}枠`;
     else if (opts.sleeveDef) cornerBadge = `${opts.sleeveDef.icon} ${opts.sleeveDef.name}`;
-    else if (isGold) cornerBadge = '✨ ゴールド効果×5';
+    else if (isGold) cornerBadge = '✨ ゴールド効果×2';
     else if (opts.isNew) cornerBadge = `✨ NEW・${cost}枠`;
     else if (opts.onPick || state.screen === 'play') cornerBadge = `Lv.${dispLv} / MAX ${part.maxLv}・${cost}枠`;
 
