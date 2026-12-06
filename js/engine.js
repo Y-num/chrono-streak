@@ -4142,18 +4142,41 @@
     };
   }
 
-  // Title Shateki (通常射的 Plan A): fun 60% DUD / 20% R / 11% SR / 6% SSR / 3% UR (10-target shelf = 6 DUD + 4 prizes!)
-  const TITLE_SHATEKI_DROP_WEIGHTS = Object.freeze({ DUD: 60, R: 20, SR: 11, SSR: 6, UR: 3 });
-  // Bonus Shateki (道中ボーナス射的): high-cost run-only card shelf keeps 3:3:2:1:1
-  const SHATEKI_TIER_WEIGHTS = Object.freeze({ DUD: 3, R: 3, SR: 2, SSR: 1, UR: 1 });
+  // Title Shateki (通常射的): 60.0% DUD / 28.5% R / 9.7% SR / 1.5% SSR / 0.3% UR (per 1000; 10-target shelf = 6 DUD + 4 prizes)
+  // -> Fresh shelf chance (4 prizes): SSR ~14.2%, UR ~3.0% (genuinely rare chase targets!)
+  const TITLE_SHATEKI_DROP_WEIGHTS = Object.freeze({ DUD: 600, R: 285, SR: 97, SSR: 15, UR: 3 });
+  // Bonus Shateki (道中ボーナス射的): 30.0% DUD / 47.0% R / 20.0% SR / 2.5% SSR / 0.5% UR (per 1000; 10-target shelf = 3 DUD + 7 prizes)
+  // -> Fresh shelf chance (7 prizes): SSR ~22.5%, UR ~4.9% (no longer guaranteed every shelf!)
+  const SHATEKI_TIER_WEIGHTS = Object.freeze({ DUD: 300, R: 470, SR: 200, SSR: 25, UR: 5 });
+  // Ura Forced Shateki (裏・強制射的 メリット5枠): 58.0% R / 34.0% SR / 6.5% SSR / 1.5% UR (per 1000)
+  // -> Fresh shelf chance (5 merit slots): SSR ~28.5%, UR ~7.3% (no longer guaranteed 2x UR/SSR!)
+  const URA_FORCED_MERIT_WEIGHTS = Object.freeze({ R: 580, SR: 340, SSR: 65, UR: 15 });
+
+  function rollWeightedRarity(weights, rng, { excludeDud = false } = {}) {
+    const order = excludeDud ? ['R', 'SR', 'SSR', 'UR'] : ['DUD', 'R', 'SR', 'SSR', 'UR'];
+    let total = 0;
+    for (const key of order) {
+      total += weights[key] || 0;
+    }
+    if (total <= 0) return 'R';
+    let roll = rng() * total;
+    for (const key of order) {
+      const w = weights[key] || 0;
+      if (w <= 0) continue;
+      if (roll < w) return key;
+      roll -= w;
+    }
+    return order[order.length - 1];
+  }
 
   function rollTitlePrizeRarity(rng) {
-    // Exact 20:11:6:3 rarity ratio among hits (40% prize rate -> 20% R / 11% SR / 6% SSR / 3% UR!)
-    const r = rng() * 40;
-    if (r < 20) return 'R';
-    if (r < 31) return 'SR';
-    if (r < 37) return 'SSR';
-    return 'UR';
+    // Exact 285:97:15:3 rarity ratio among hits (40% prize rate -> 28.5% R / 9.7% SR / 1.5% SSR / 0.3% UR)
+    return rollWeightedRarity(TITLE_SHATEKI_DROP_WEIGHTS, rng, { excludeDud: true });
+  }
+
+  function rollBonusPrizeRarity(rng) {
+    // Exact 470:200:25:5 rarity ratio among hits (70% prize rate -> 47.0% R / 20.0% SR / 2.5% SSR / 0.5% UR)
+    return rollWeightedRarity(SHATEKI_TIER_WEIGHTS, rng, { excludeDud: true });
   }
 
   function shuffleWithRng(list, rng) {
@@ -4222,17 +4245,17 @@
 
   /**
    * Generates 3 shooting shelves (4 + 3 + 3 = 10 targets total):
-   * - Title Shateki (includeCharms !== false): 6 DUD (60%) + 4 Prizes rolled at R:20 / SR:11 / SSR:6 / UR:3 (deduped!)
-   * - Bonus Shateki (includeCharms === false): 3 DUD : 3 R : 2 SR : 1 SSR : 1 UR (run-only cards, deduped!)
+   * - Title Shateki (includeCharms !== false): 6 DUD (60%) + 4 Prizes rolled at R:285 / SR:97 / SSR:15 / UR:3 (deduped!)
+   * - Bonus Shateki (includeCharms === false): 3 DUD (30%) + 7 Card Prizes rolled at R:470 / SR:200 / SSR:25 / UR:5 (deduped!)
    */
   function generateShelfLineup(meta, rng = Math.random, options = {}) {
     const includeCharms = options.includeCharms !== false;
     const unlockedSet = new Set(meta && meta.unlockedParts ? meta.unlockedParts : getDefaultUnlockedPartIds());
     const unlocked = Data.PARTS.filter((p) => unlockedSet.has(p.id));
     const usedCardIds = new Set();
+    const tierRank = { UR: 4, SSR: 3, SR: 2, R: 1 };
 
     if (includeCharms) {
-      const tierRank = { UR: 4, SSR: 3, SR: 2, R: 1 };
       const prizes = [
         rollTitlePrizeRarity(rng),
         rollTitlePrizeRarity(rng),
@@ -4265,10 +4288,17 @@
       );
     }
 
+    const prizes = [];
+    for (let i = 0; i < 7; i++) {
+      prizes.push(rollBonusPrizeRarity(rng));
+    }
+    prizes.sort((a, b) => (tierRank[b] || 0) - (tierRank[a] || 0));
+
+    // Place top 3 rarest cards on top shelf (4 slots), next 2 on middle (3 slots), remaining 2 on lower (3 slots) -> 3 DUD + 7 Cards!
     const rowTierSpecs = [
-      shuffleWithRng(['UR', 'SSR', 'SR', 'DUD'], rng),
-      shuffleWithRng(['SR', 'R', 'DUD'], rng),
-      shuffleWithRng(['R', 'R', 'DUD'], rng),
+      shuffleWithRng([prizes[0], prizes[1], prizes[2], 'DUD'], rng),
+      shuffleWithRng([prizes[3], prizes[4], 'DUD'], rng),
+      shuffleWithRng([prizes[5], prizes[6], 'DUD'], rng),
     ];
 
     return rowTierSpecs.map((tiers, rowIdx) =>
@@ -4289,29 +4319,18 @@
 
   /**
    * Rolls a single respawn target:
-   * - Title Shateki (includeCharms !== false): 60% DUD / 20% R / 11% SR / 6% SSR / 3% UR
-   * - Bonus Shateki (includeCharms === false): 30% DUD / 30% R / 20% SR / 10% SSR / 10% UR
+   * - Title Shateki (includeCharms !== false): 60.0% DUD / 28.5% R / 9.7% SR / 1.5% SSR / 0.3% UR
+   * - Bonus Shateki (includeCharms === false): 30.0% DUD / 47.0% R / 20.0% SR / 2.5% SSR / 0.5% UR
    */
   function rollShatekiReplacementItem(meta, rowIdx = 0, rng = Math.random, options = {}) {
     const includeCharms = options.includeCharms !== false;
     const unlockedSet = new Set(meta && meta.unlockedParts ? meta.unlockedParts : getDefaultUnlockedPartIds());
     const unlocked = Data.PARTS.filter((p) => unlockedSet.has(p.id));
 
-    let tier = 'UR';
-    if (includeCharms) {
-      const roll = rng() * 100;
-      if (roll < 60) tier = 'DUD';
-      else if (roll < 80) tier = 'R';
-      else if (roll < 91) tier = 'SR';
-      else if (roll < 97) tier = 'SSR';
-      else tier = 'UR';
-    } else {
-      const roll = rng() * 10;
-      if (roll < 3) tier = 'DUD';
-      else if (roll < 6) tier = 'R';
-      else if (roll < 8) tier = 'SR';
-      else if (roll < 9) tier = 'SSR';
-    }
+    const tier = rollWeightedRarity(
+      includeCharms ? TITLE_SHATEKI_DROP_WEIGHTS : SHATEKI_TIER_WEIGHTS,
+      rng
+    );
 
     const preferCharm = includeCharms && tier !== 'DUD' && rng() < 0.3;
     return makeShatekiTargetForTier({
@@ -4327,25 +4346,30 @@
 
   /**
    * Ura Mode Forced Shateki shelf lineup:
-   * Exactly 50% Merit Cards (5 targets) and 50% Demerit Curse Cards (5 targets) mixed across 3 shelves!
+   * Exactly 50% Merit Cards (5 targets, R:58% / SR:34% / SSR:6.5% / UR:1.5%, deduped) and 50% Demerit Curse Cards (5 targets)!
    */
   function generateUraForcedShelfLineup(meta, rng = Math.random) {
     const unlockedSet = new Set(meta && meta.unlockedParts ? meta.unlockedParts : getDefaultUnlockedPartIds());
     const unlocked = Data.PARTS.filter((p) => unlockedSet.has(p.id));
     const demerits = Data.DEMERIT_CARDS || [];
+    const usedCardIds = new Set();
 
     const entries = [];
-    // 5 Merit Cards (biased toward useful/high rarity for strategic risk-reward)
+    // 5 Merit Cards rolled cleanly with rare-gated UR/SSR weights & card deduplication
     for (let i = 0; i < 5; i++) {
-      const pref = i < 2 ? [['UR', 'SSR'], ['SR'], ['R']] : [['SR', 'SSR'], ['R', 'UR']];
-      const part = pickFromRarityPreference(unlocked, pref, rng);
-      entries.push({
-        uid: `um_${i}_${Math.floor(rng() * 99999)}`,
-        kind: 'card',
-        part,
-        rarity: part.rarity,
-        alive: true,
+      const tier = rollWeightedRarity(URA_FORCED_MERIT_WEIGHTS, rng);
+      const target = makeShatekiTargetForTier({
+        tier,
+        unlocked,
+        rowIdx: 0,
+        slotIdx: i,
+        rng,
+        includeCharms: false,
+        preferCharm: false,
+        usedCardIds,
       });
+      target.uid = `um_${i}_${Math.floor(rng() * 99999)}`;
+      entries.push(target);
     }
     // 5 Demerit Curse Cards!
     for (let i = 0; i < 5; i++) {
@@ -4515,6 +4539,7 @@
     awardShatekiPrize,
     TITLE_SHATEKI_DROP_WEIGHTS,
     SHATEKI_TIER_WEIGHTS,
+    URA_FORCED_MERIT_WEIGHTS,
     getRunCondition,
     rollNextRunCondition,
     generateShelfLineup,

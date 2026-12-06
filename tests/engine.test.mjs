@@ -914,7 +914,7 @@ test('Ura mode applies 4 weighted gimmicks, Naked full suppression, 8 Demerit cu
 test('v29 polish: mid-run Shateki excludes crown caps, slow speed shows 1s intro needle, buff summary aggregates cleanly, guide removed, delete-save added, left crown fixed', () => {
   const meta = Engine.createDefaultMeta();
 
-  // 1) Mid-run Shateki (includeCharms: false) NEVER spawns charms/crown caps AND obeys DUD:3, R:3, SR:2, SSR:1, UR:1!
+  // 1) Mid-run Shateki (includeCharms: false) NEVER spawns charms/crown caps AND obeys 3 DUD + 7 weighted run-only cards!
   const fullMeta = Engine.createDefaultMeta();
   fullMeta.unlockedParts = Data.PARTS.map((p) => p.id);
   for (let trial = 0; trial < 20; trial++) {
@@ -922,31 +922,30 @@ test('v29 polish: mid-run Shateki excludes crown caps, slow speed shows 1s intro
     const items = runShelves.flat();
     assert.equal(items.length, 10);
     assert.equal(items.every((it) => it.kind !== 'charm'), true, 'Mid-run Shateki must never spawn crown caps');
-    const counts = { DUD: 0, R: 0, SR: 0, SSR: 0, UR: 0 };
-    for (const it of items) counts[it.kind === 'dud' ? 'DUD' : it.rarity] += 1;
-    assert.deepEqual(counts, { DUD: 3, R: 3, SR: 2, SSR: 1, UR: 1 }, 'Mid-run Shateki obeys exact 3:3:2:1:1 ratio');
+    assert.equal(items.filter((it) => it.kind === 'dud').length, 3, 'Mid-run Shateki keeps 3 DUD targets');
+    assert.equal(items.filter((it) => it.kind === 'card').length, 7, 'Mid-run Shateki has 7 card prizes');
   }
-  // Title Shateki shelf obeys Plan A fun rate: 60% DUD (6 DUD + 4 prizes at R:20 / SR:11 / SSR:6 / UR:3)
+  // Title Shateki shelf obeys 60% DUD (6 DUD + 4 prizes at R:285 / SR:97 / SSR:15 / UR:3)
   const metaShelves = Engine.generateShelfLineup(fullMeta, () => 0.2);
   const metaFlat = metaShelves.flat();
   assert.ok(metaFlat.some((it) => it.kind === 'charm'), 'Title Shateki still spawns crown caps');
   assert.equal(metaFlat.filter((it) => it.kind === 'dud').length, 6, 'Title Shateki shelf has 6 DUD (60%) + 4 prizes');
   assert.equal(metaFlat.filter((it) => it.kind !== 'dud').length, 4);
 
-  // Title Shateki respawn replacement strictly obeys 60% DUD / 20% R / 11% SR / 6% SSR / 3% UR
+  // Title Shateki respawn replacement strictly obeys 60.0% DUD / 28.5% R / 9.7% SR / 1.5% SSR / 0.3% UR
   const repCounts = { DUD: 0, R: 0, SR: 0, SSR: 0, UR: 0 };
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 1000; i++) {
     const fixedRng = (() => {
       let called = false;
       return () => {
-        if (!called) { called = true; return (i + 0.5) / 100; }
+        if (!called) { called = true; return (i + 0.5) / 1000; }
         return 0.5;
       };
     })();
     const rep = Engine.rollShatekiReplacementItem(fullMeta, 0, fixedRng, { includeCharms: true });
     repCounts[rep.kind === 'dud' ? 'DUD' : rep.rarity] += 1;
   }
-  assert.deepEqual(repCounts, { DUD: 60, R: 20, SR: 11, SSR: 6, UR: 3 }, 'Title respawn obeys exact 60/20/11/6/3 distribution');
+  assert.deepEqual(repCounts, { DUD: 600, R: 285, SR: 97, SSR: 15, UR: 3 }, 'Title respawn obeys exact 600/285/97/15/3 distribution');
 
   // 2) Slow-speed 1-second intro needle preview
   const run = Engine.createNewRun(meta);
@@ -1322,20 +1321,20 @@ test('v41/v43: Run Conditions rotate per run, affect targets/speed/scoring, Gold
   const tempRes = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rcTemp, run: runTemp, rng: () => 0.5 });
   assert.ok(tempRes.breakdown.some((b) => b.value === '+22'), 'Tempest awards +22 base on 3rd+ combo');
 
-  // Verify Title Shateki 10-target shelf obeys Plan A 60% DUD + 20:11:6:3 prize distribution across 40 deterministic sweeps!
+  // Verify Title Shateki 10-target shelf obeys 60% DUD + 285:97:15:3 prize distribution across 400 deterministic sweeps!
   const fullMeta = Engine.createDefaultMeta();
   fullMeta.unlockedParts = Data.PARTS.map((p) => p.id);
   const shelfCounts = { DUD: 0, R: 0, SR: 0, SSR: 0, UR: 0 };
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 400; i++) {
     let calls = 0;
     const rng = () => {
-      if (calls < 4) { calls += 1; return (i + 0.5) / 40; }
+      if (calls < 4) { calls += 1; return (i + 0.5) / 400; }
       return 0.5;
     };
     const sh = Engine.generateShelfLineup(fullMeta, rng, { includeCharms: true }).flat();
     for (const it of sh) shelfCounts[it.kind === 'dud' ? 'DUD' : it.rarity] += 1;
   }
-  assert.deepEqual(shelfCounts, { DUD: 240, R: 80, SR: 44, SSR: 24, UR: 12 }, 'Title shelf matches 60% DUD + 20:11:6:3 prize split');
+  assert.deepEqual(shelfCounts, { DUD: 2400, R: 1140, SR: 388, SSR: 60, UR: 12 }, 'Title shelf matches 60% DUD + 285:97:15:3 prize split');
 
   // High Bonus Shateki 10-ball cost makes 10-ball rare luxury
   const runS5 = Engine.createNewRun();
@@ -1600,4 +1599,70 @@ test('v53: Ura Mode One-Wing gimmick (片翼の刻) bans early or late side at f
   assert.equal(appJs.includes('getEquippedPartIds'), true, 'app.js supplies active/starter equipped card IDs to Shateki');
   assert.equal(appJs.includes('equip-e-ribbon'), true, 'Stage clear 4-choice modal renders E equipped ribbon');
   assert.equal(appJs.includes('equip-e-inline'), true, 'Rewards modal & card headers render inline E badge');
+});
+
+test('v55: UR & SSR spawn rates are genuinely rare across Title, Bonus, and Ura Forced Shateki (no guaranteed UR/SSR shelves)', () => {
+  const fullMeta = Engine.createDefaultMeta();
+  fullMeta.unlockedParts = Data.PARTS.map((p) => p.id);
+
+  // 1) Bonus Shateki shelf deterministic sweep (700 sweeps): exact 3 DUD + 7 prizes at 470:200:25:5
+  const bonusShelfCounts = { DUD: 0, R: 0, SR: 0, SSR: 0, UR: 0 };
+  let bonusShelvesWithNoSsrUr = 0;
+  for (let i = 0; i < 700; i++) {
+    let calls = 0;
+    const rng = () => {
+      if (calls < 7) { calls += 1; return (i + 0.5) / 700; }
+      return 0.5;
+    };
+    const flat = Engine.generateShelfLineup(fullMeta, rng, { includeCharms: false }).flat();
+    let hasHigh = false;
+    for (const it of flat) {
+      const k = it.kind === 'dud' ? 'DUD' : it.rarity;
+      bonusShelfCounts[k] += 1;
+      if (k === 'SSR' || k === 'UR') hasHigh = true;
+    }
+    if (!hasHigh) bonusShelvesWithNoSsrUr += 1;
+  }
+  assert.deepEqual(bonusShelfCounts, { DUD: 2100, R: 3290, SR: 1400, SSR: 175, UR: 35 }, 'Bonus shelf obeys 30% DUD + 470:200:25:5');
+  assert.equal(bonusShelvesWithNoSsrUr, 670, 'Most Bonus Shateki shelves contain only R/SR instead of guaranteed UR+SSR');
+
+  // 2) Bonus Shateki respawn deterministic sweep (1000 sweeps): exact 300/470/200/25/5
+  const bonusRepCounts = { DUD: 0, R: 0, SR: 0, SSR: 0, UR: 0 };
+  for (let i = 0; i < 1000; i++) {
+    let called = false;
+    const rng = () => {
+      if (!called) { called = true; return (i + 0.5) / 1000; }
+      return 0.5;
+    };
+    const rep = Engine.rollShatekiReplacementItem(fullMeta, 0, rng, { includeCharms: false });
+    bonusRepCounts[rep.kind === 'dud' ? 'DUD' : rep.rarity] += 1;
+  }
+  assert.deepEqual(bonusRepCounts, { DUD: 300, R: 470, SR: 200, SSR: 25, UR: 5 }, 'Bonus respawn obeys 30/47/20/2.5/0.5%');
+
+  // 3) Ura Forced Shateki shelf: exact 5 Merit + 5 Demerit, weighted R:58% / SR:34% / SSR:6.5% / UR:1.5%, deduped cards!
+  let seed = 1337;
+  const seededRng = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const uraMeritCounts = { R: 0, SR: 0, SSR: 0, UR: 0 };
+  let uraShelvesWithoutHigh = 0;
+  for (let s = 0; s < 400; s++) {
+    const flat = Engine.generateUraForcedShelfLineup(fullMeta, seededRng).flat();
+    const merits = flat.filter((it) => it.kind === 'card');
+    const curses = flat.filter((it) => it.kind === 'demerit');
+    assert.equal(merits.length, 5, 'Ura Forced Shateki always has 5 merit cards');
+    assert.equal(curses.length, 5, 'Ura Forced Shateki always has 5 demerit curses');
+    const uniqIds = new Set(merits.map((it) => it.part.id));
+    assert.equal(uniqIds.size, 5, 'Ura Forced Shateki deduplicates merit cards on the shelf');
+    let hasHigh = false;
+    for (const m of merits) {
+      uraMeritCounts[m.rarity] += 1;
+      if (m.rarity === 'SSR' || m.rarity === 'UR') hasHigh = true;
+    }
+    if (!hasHigh) uraShelvesWithoutHigh += 1;
+  }
+  assert.ok(uraMeritCounts.UR <= 60, `Ura UR count across 2000 merit slots should be rare (~30), got ${uraMeritCounts.UR}`);
+  assert.ok(uraMeritCounts.SSR <= 180, `Ura SSR count across 2000 merit slots should be rare (~130), got ${uraMeritCounts.SSR}`);
+  assert.ok(uraShelvesWithoutHigh >= 200, `Most Ura Forced shelves should have no UR/SSR (~260/400), got ${uraShelvesWithoutHigh}`);
 });
