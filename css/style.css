@@ -8442,7 +8442,7 @@ body::after {
   .deck-card.mtg-card {
     padding: 6px !important;
     gap: 4px !important;
-    overflow: visible;
+    overflow: hidden;
   }
 
   .deck-card.mtg-card .mtg-art {
@@ -8464,13 +8464,33 @@ body::after {
   .deck-card.mtg-card .mtg-footer {
     flex-shrink: 0;
     margin-top: 2px;
+    width: 100%;
+    min-width: 0;
+    gap: 4px;
   }
 
   .deck-card.mtg-card .dc-btn,
   .deck-card.collect-card .dc-btn {
+    flex: 1 1 0;
+    min-width: 0;
     min-height: 28px;
-    padding: 4px 6px !important;
-    font-size: 10.5px !important;
+    padding: 4px 5px !important;
+    font-size: 10px !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .deck-card.mtg-card .mtg-pt-box {
+    font-family: var(--font);
+    font-size: 9px;
+    padding: 1px 4px;
+    max-width: 46%;
+    min-width: 0;
+    flex-shrink: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .deck-card.collect-card {
