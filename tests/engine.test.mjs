@@ -462,6 +462,16 @@ test('charm synthesis fuses 2 unequipped charms with PT into ranked-up charm and
   const r2 = Engine.awardShatekiCharm(meta, { rarity: 'R', templateId: 'charm_bell', shelfRow: 2, rng: () => 0.2 });
 
   // Equipped charm rejected from synthesis
+  // v64: Charm Synthesis is locked until Clone Company Synthesizer Research Lv.1!
+  assert.equal(Engine.isCharmSynthUnlocked(meta), false);
+  assert.equal(Engine.getCharmSynthesisPreview(meta, r1.uid, r2.uid).reason, 'synth_locked');
+  assert.equal(Engine.synthesizeCharms(meta, r1.uid, r2.uid, () => 0.5).reason, 'synth_locked');
+
+  // Unlock Clone Company + Synthesizer Research Lv.1
+  meta.unlockedMilestones.push('u_secret_card_clone');
+  meta.cloneCompany.research.synthesizer = 1;
+  assert.equal(Engine.isCharmSynthUnlocked(meta), true);
+
   Engine.equipCharm(meta, r1.uid);
   assert.equal(Engine.getCharmSynthesisPreview(meta, r1.uid, r2.uid).reason, 'equipped');
   Engine.unequipCharm(meta, r1.uid);
@@ -1858,86 +1868,88 @@ test('v59: secret achievements 爆破技師 (8.98s -> 5-min 360° bomb) & カー
   assert.ok(unlocked2.some((m) => m.id === 'u_secret_card_clone'), '10.00s unlocks カード複製会社設立 even on MISS');
   assert.equal(Engine.isCardCloneUnlocked(meta), true);
 
-  // 6) v60/v62 Card Cloning Company: starts at 1 line, fitting 1 Original mold stays installed & prints Cloned copies using PT + RP + duration!
+  // 6) v60/v62/v64 Card Cloning Company: starts at 1 line (PT-only, poor Lv.0 efficiency) -> Research unlocks Recycler, RP mode, 5 lines!
   const rPart = Data.PARTS.find((p) => p.rarity === 'R');
   const srPart = Data.PARTS.find((p) => p.rarity === 'SR');
   const urPart = Data.PARTS.find((p) => p.rarity === 'UR');
-  assert.equal(meta.cloneCompany.linesUnlocked, 1, 'Starts with 1 production line unlocked');
-  assert.equal(Engine.getCloneRecipe(rPart).ptCost, 120);
-  assert.equal(Engine.getCloneRecipe(rPart).rpCost, 20);
-  assert.equal(Engine.getCloneRecipe(rPart).durationSec, 180);
-  assert.equal(Engine.getCloneRecipe(rPart).outputCount, 1);
-  assert.equal(Engine.getCloneRecipe(urPart).ptCost, 1500);
-  assert.equal(Engine.getCloneRecipe(urPart).rpCost, 280);
-  assert.equal(Engine.getCloneRecipe(urPart).durationSec, 2700);
+  assert.equal(Engine.getUnlockedCloneLines(meta), 1, 'Starts with 1 production line unlocked');
+  assert.equal(Engine.isRecyclerUnlocked(meta), false, 'Recycler starts locked before Recycler Research Lv.1');
+  assert.equal(Engine.getCloneRecipe(rPart, meta).ptCost, 240);
+  assert.equal(Engine.getCloneRecipe(rPart, meta).rpCost, 50);
+  assert.equal(Engine.getCloneRecipe(rPart, meta).durationSec, 240);
+  assert.equal(Engine.getCloneRecipe(rPart, meta).outputCount, 1);
+  assert.equal(Engine.getCloneRecipe(urPart, meta).ptCost, 3000);
+  assert.equal(Engine.getCloneRecipe(urPart, meta).rpCost, 700);
+  assert.equal(Engine.getCloneRecipe(urPart, meta).durationSec, 3600);
 
-  // Recycle an Original R card (takes 60s -> yields 20 RP)
+  // Unlock Recycler Research Lv.1 (500 PT) to test Recycler & RP mode!
   meta.stock = { [rPart.id]: 2, [srPart.id]: 1 };
   meta.clonedStock = {};
-  meta.points = 500;
+  meta.points = 1000;
   meta.recyclePoints = 0;
+  assert.equal(Engine.startCardRecycle(meta, rPart.id, 'original', t0).reason, 'recycler_locked');
+  assert.equal(Engine.upgradeCloneResearch(meta, 'recycler', t0).ok, true);
+  assert.equal(Engine.isRecyclerUnlocked(meta), true);
 
   const recStart = Engine.startCardRecycle(meta, rPart.id, 'original', t0);
   assert.equal(recStart.ok, true);
   assert.equal(Engine.getOriginalStockCount(meta, rPart.id), 1, 'Recycling consumes 1 original');
-  assert.equal(recStart.job.rpYield, 20);
-  assert.equal(recStart.job.durationMs, 60_000);
+  assert.equal(recStart.job.rpYield, 25);
+  assert.equal(recStart.job.durationMs, 90_000);
 
-  // Recycler full at 1/1 line until expanded!
+  // Recycler full at 1/1 furnace until Recycler Research Lv.2!
   const recFull = Engine.startCardRecycle(meta, srPart.id, 'original', t0 + 10_000);
   assert.equal(recFull.ok, false);
   assert.equal(recFull.reason, 'recycler_full');
 
-  // Fit 1 Original rPart into Line 1 Mold Slot (consumes the 1 Original permanently into the press; autoEnabled defaults ON!)
+  // Fit 1 Original rPart into Line 1 Mold Slot (consumes 1 Original once; defaults to PT mode & autoEnabled ON!)
   const moldRes = Engine.installCloneMold(meta, 0, rPart.id, t0 + 10_000);
   assert.equal(moldRes.ok, true);
   assert.equal(Engine.getOriginalStockCount(meta, rPart.id), 0, 'Fitting mold consumes 1 Original card once');
   assert.equal(meta.cloneCompany.lines[0].moldPartId, rPart.id);
+  assert.equal(meta.cloneCompany.lines[0].fuelMode, 'pt');
   assert.equal(meta.cloneCompany.lines[0].autoEnabled, true);
   Engine.setCloneAutoSettings(meta, { autoPtPercent: 50, autoRpEnabled: true }, t0 + 10_000);
 
-  // Award 240 PT -> 50% (120 PT) automatically routes into Line 1 PT hopper! (RP still 0 so not started yet)
-  const awPt = Engine.awardMetaPoints(meta, 240, t0 + 20_000);
-  assert.equal(awPt.routedToLines, 120);
-  assert.equal(awPt.addedToWallet, 120);
-  assert.equal(meta.cloneCompany.lines[0].allocatedPt, 120);
-  assert.equal(meta.cloneCompany.lines[0].job, null, 'Waiting for RP before auto-starting');
+  // Award 480 PT -> 50% (240 PT) routes into Line 1 PT hopper -> AUTO-STARTS CLONING immediately in PT mode (0 RP needed!)
+  const awPt = Engine.awardMetaPoints(meta, 480, t0 + 20_000);
+  assert.equal(awPt.routedToLines, 240);
+  assert.equal(awPt.addedToWallet, 240);
+  assert.ok(meta.cloneCompany.lines[0].job, 'Line 1 auto-started cloning in PT mode once PT filled!');
+  assert.equal(meta.cloneCompany.lines[0].job.finishAt, t0 + 20_000 + 240_000);
 
-  // At t0 + 60s: Recycle completes (+20 RP) -> auto-routes 20 RP to Line 1 -> AUTO-STARTS CLONING immediately!
-  const tick1 = Engine.tickCloneCompany(meta, t0 + 60_000);
+  // At t0 + 90s: Recycle completes (+25 RP to wallet because Line 1 is in PT mode!)
+  const tick1 = Engine.tickCloneCompany(meta, t0 + 90_000);
   assert.equal(tick1.completedRecycles.length, 1);
-  assert.equal(tick1.autoStartedClones.length, 1, 'Line 1 auto-started cloning as soon as PT & RP filled!');
-  assert.equal(Engine.getOriginalStockCount(meta, rPart.id), 0, 'Original stock stays 0');
-  assert.ok(meta.cloneCompany.lines[0].job, 'Cloning job is running');
-  assert.equal(meta.cloneCompany.lines[0].job.finishAt, t0 + 60_000 + 180_000);
+  assert.equal(meta.recyclePoints, 25);
 
-  // At t0 + 60s + 180s: Cloning completes -> yields +1 CLONED card strictly in meta.clonedStock (mold stays installed!)
-  const tick2 = Engine.tickCloneCompany(meta, t0 + 240_000);
+  // At t0 + 260s: Cloning completes -> yields +1 CLONED card strictly in meta.clonedStock (mold stays installed!)
+  const tick2 = Engine.tickCloneCompany(meta, t0 + 260_000);
   assert.equal(tick2.completedClones.length, 1);
   assert.equal(Engine.getOriginalStockCount(meta, rPart.id), 0, 'Original stock stays 0');
   assert.equal(Engine.getClonedStockCount(meta, rPart.id), 1, 'Cloned stock gained +1 copy');
   assert.equal(Engine.getStockCount(meta, rPart.id), 1, 'Total usable stock = 1');
   assert.equal(meta.cloneCompany.lines[0].moldPartId, rPart.id, 'Mold stays locked in Line 1 for continuous cloning!');
 
-  // Produce a second clone manually with PT & RP (NO extra Original needed!), then recycle one & test Cloned-only mold rejection!
+  // Produce a second clone manually with PT (NO extra Original needed!)
   meta.points = 5000;
-  meta.recyclePoints = 500;
-  const secondRun = Engine.startCloneLineManual(meta, 0, t0 + 245_000);
-  assert.equal(secondRun.ok, true, 'Fitted mold can keep producing clones using only PT & RP');
-  Engine.tickCloneCompany(meta, t0 + 245_000 + 180_000);
+  const secondRun = Engine.startCloneLineManual(meta, 0, t0 + 265_000);
+  assert.equal(secondRun.ok, true, 'Fitted mold can keep producing clones using PT');
+  Engine.tickCloneCompany(meta, t0 + 265_000 + 240_000);
   assert.equal(Engine.getClonedStockCount(meta, rPart.id), 2);
   assert.equal(meta.cloneCompany.lines[0].totalProduced, 2);
 
   // STRICT RULE: Cloned cards CANNOT be installed as a mold!
-  meta.cloneCompany.linesUnlocked = 2;
-  const recloneAttempt = Engine.installCloneMold(meta, 1, rPart.id, t0 + 430_000);
+  meta.cloneCompany.research.slots = 1; // 2 lines
+  const recloneAttempt = Engine.installCloneMold(meta, 1, rPart.id, t0 + 510_000);
   assert.equal(recloneAttempt.ok, false);
   assert.equal(recloneAttempt.reason, 'cloned_cannot_reclone', 'Cloned cards cannot be fitted as a mold!');
-  meta.cloneCompany.linesUnlocked = 1;
+  meta.cloneCompany.research.slots = 0;
 
-  // Cloned cards CAN be recycled!
-  const recClone = Engine.startCardRecycle(meta, rPart.id, 'cloned', t0 + 430_000);
+  // Cloned cards CAN be recycled (at Lv.1 yields lower RP than Originals: 13 RP vs 25 RP!)
+  const recClone = Engine.startCardRecycle(meta, rPart.id, 'cloned', t0 + 510_000);
   assert.equal(recClone.ok, true, 'Cloned cards can be fed into the Recycler');
+  assert.equal(recClone.job.rpYield, 13, 'Cloned card recycle yield is poor (50%) at Recycler Lv.1');
   assert.equal(Engine.getClonedStockCount(meta, rPart.id), 1);
 
   // Cloned cards CAN be equipped to starter deck and are consumed BEFORE Originals on run start!
@@ -1947,19 +1959,21 @@ test('v59: secret achievements 爆破技師 (8.98s -> 5-min 360° bomb) & カー
   assert.equal(Engine.getClonedStockCount(meta, rPart.id), 0, 'Run start consumes Cloned copy first');
   assert.equal(Engine.getOriginalStockCount(meta, rPart.id), 1, 'Original copy is preserved!');
 
-  // Massive PT line expansion: 1 -> 2 (1,500) -> 3 (4,000) -> 4 (10,000) -> 5 (25,000) -> MAX!
-  meta.points = 41000;
-  assert.equal(Engine.unlockNextCloneLine(meta).costPaid, 1500);
-  assert.equal(Engine.unlockNextCloneLine(meta).costPaid, 4000);
-  assert.equal(Engine.unlockNextCloneLine(meta).costPaid, 10000);
-  assert.equal(Engine.unlockNextCloneLine(meta).costPaid, 25000);
-  assert.equal(meta.cloneCompany.linesUnlocked, 5);
-  assert.equal(meta.points, 500);
-  assert.equal(Engine.unlockNextCloneLine(meta).reason, 'max_lines');
+  // Slots Research expansion: Lv.0->5 unlocks 1->2->3->4->5 lines & 0->1->1->2->2->3 sleeves!
+  meta.points = 60000;
+  assert.equal(Engine.upgradeCloneResearch(meta, 'slots', t0 + 520_000).costPaid, 800);
+  assert.equal(Engine.upgradeCloneResearch(meta, 'slots', t0 + 520_000).costPaid, 2500);
+  assert.equal(Engine.upgradeCloneResearch(meta, 'slots', t0 + 520_000).costPaid, 6000);
+  assert.equal(Engine.upgradeCloneResearch(meta, 'slots', t0 + 520_000).costPaid, 14000);
+  assert.equal(Engine.upgradeCloneResearch(meta, 'slots', t0 + 520_000).costPaid, 28000);
+  assert.equal(Engine.getUnlockedCloneLines(meta), 5);
+  assert.equal(Engine.getMaxRecycleSleeves(meta), 3);
+  assert.equal(Engine.upgradeCloneResearch(meta, 'slots', t0 + 520_000).reason, 'max_level');
 
   // Persistence check across normalizeMeta
   const ccReloaded = Engine.normalizeMeta(JSON.parse(JSON.stringify(meta)));
   assert.equal(ccReloaded.cloneCompany.linesUnlocked, 5);
+  assert.equal(ccReloaded.cloneCompany.research.slots, 5);
   assert.equal(ccReloaded.cloneCompany.recycleJobs.length, 1);
   assert.equal(ccReloaded.cloneCompany.lines[0].moldPartId, rPart.id);
   assert.equal(ccReloaded.cloneCompany.lines[0].totalProduced, 2);
@@ -2005,6 +2019,8 @@ test('v59: secret achievements 爆破技師 (8.98s -> 5-min 360° bomb) & カー
 test('v61: Recycle Sleeve designates cards to auto-feed into Recycler while protecting equipped cards & supporting all/cloned_only/original_only modes', () => {
   const meta = Engine.createDefaultMeta();
   meta.unlockedMilestones.push('u_secret_card_clone');
+  meta.cloneCompany.research.recycler = 2; // 2 furnaces unlocked
+  meta.cloneCompany.research.slots = 3; // 2 recycle sleeves unlocked
   const rPart = Data.PARTS.find((p) => p.rarity === 'R');
   const srPart = Data.PARTS.find((p) => p.rarity === 'SR');
   const t0 = 1_700_100_000_000;
@@ -2026,7 +2042,6 @@ test('v61: Recycle Sleeve designates cards to auto-feed into Recycler while prot
   assert.equal(meta.cloneCompany.recycleJobs.length, 1);
 
   // 3) Mode 'cloned_only' skips Originals and ONLY auto-recycles Cloned copies!
-  meta.cloneCompany.linesUnlocked = 2; // 2 recycler slots
   meta.stock[srPart.id] = 2;
   meta.clonedStock[srPart.id] = 0;
   Engine.setCardRecycleSleeve(meta, srPart.id, true, { mode: 'cloned_only', nowMs: t0 + 2000 });
@@ -2064,8 +2079,8 @@ test('v62: Persistent Mold-Slot Factory continuously clones without re-consuming
   meta.unlockedMilestones.push('u_secret_card_clone');
   const rPart = Data.PARTS.find((p) => p.rarity === 'R');
   const srPart = Data.PARTS.find((p) => p.rarity === 'SR');
-  const recR = Engine.getCloneRecipe(rPart);
-  const capsR = Engine.getLineHopperCaps(rPart);
+  const recR = Engine.getCloneRecipe(rPart, meta);
+  const capsR = Engine.getLineHopperCaps(rPart, meta);
   const t0 = 1_700_200_000_000;
 
   assert.equal(capsR.maxCycles, 5);
@@ -2076,21 +2091,19 @@ test('v62: Persistent Mold-Slot Factory continuously clones without re-consuming
   meta.stock = { [rPart.id]: 1 };
   meta.clonedStock = {};
   meta.points = recR.ptCost * 10;
-  meta.recyclePoints = recR.rpCost * 10;
   const inst = Engine.installCloneMold(meta, 0, rPart.id, t0);
   assert.equal(inst.ok, true);
   assert.equal(Engine.getOriginalStockCount(meta, rPart.id), 0);
   assert.equal(meta.cloneCompany.lines[0].moldPartId, rPart.id);
+  assert.equal(meta.cloneCompany.lines[0].fuelMode, 'pt');
   assert.equal(meta.cloneCompany.lines[0].autoEnabled, true);
 
-  // 2) Pre-load 4 cycles worth of PT & RP into hopper -> Cycle 1 starts immediately, leaving 3 cycles queued in hopper!
-  const alloc = Engine.allocateToCloneLine(meta, 0, { pt: recR.ptCost * 4, rp: recR.rpCost * 4 }, t0);
+  // 2) Pre-load 4 cycles worth of PT into hopper -> Cycle 1 starts immediately, leaving 3 cycles queued in hopper!
+  const alloc = Engine.allocateToCloneLine(meta, 0, { pt: recR.ptCost * 4 }, t0);
   assert.equal(alloc.ok, true);
   assert.equal(alloc.movedPt, recR.ptCost * 4);
-  assert.equal(alloc.movedRp, recR.rpCost * 4);
   assert.ok(meta.cloneCompany.lines[0].job, 'Cycle 1 auto-started');
   assert.equal(meta.cloneCompany.lines[0].allocatedPt, recR.ptCost * 3, '3 cycles of PT remain queued in hopper');
-  assert.equal(meta.cloneCompany.lines[0].allocatedRp, recR.rpCost * 3, '3 cycles of RP remain queued in hopper');
 
   // 3) Auto-PT routing continues filling hopper EVEN WHILE Line 1 is running (capped at 5x hopper)!
   Engine.setCloneAutoSettings(meta, { autoPtPercent: 100, autoRpEnabled: true }, t0 + 1000);
@@ -2098,27 +2111,27 @@ test('v62: Persistent Mold-Slot Factory continuously clones without re-consuming
   assert.equal(routed.routedToLines, recR.ptCost * 2, 'Refilled remaining 2x hopper capacity while running');
   assert.equal(meta.cloneCompany.lines[0].allocatedPt, capsR.ptCap, 'Hopper capped cleanly at 5x cycles');
 
-  // 4) Offline catch-up: advance time by 4 full cycles -> all 4 cycles chain & finish without consuming ANY additional Originals!
+  // 4) Offline catch-up: advance time by 6 full cycles -> all 6 cycles (1 running + 5 hopper) settle with ZERO extra Originals!
   const durMs = recR.durationSec * 1000;
-  const catchup = Engine.tickCloneCompany(meta, t0 + durMs * 4);
-  assert.equal(catchup.completedClones.length, 4, 'All 4 consecutive factory cycles settled automatically');
-  assert.equal(Engine.getClonedStockCount(meta, rPart.id), 4, 'Produced 4 Cloned copies from 1 fitted mold');
+  const catchup = Engine.tickCloneCompany(meta, t0 + durMs * 6);
+  assert.equal(catchup.completedClones.length, 6, 'All 6 consecutive factory cycles settled automatically');
+  assert.equal(Engine.getClonedStockCount(meta, rPart.id), 6, 'Produced 6 Cloned copies from 1 fitted mold');
   assert.equal(Engine.getOriginalStockCount(meta, rPart.id), 0, 'Zero additional Originals required');
-  assert.equal(meta.cloneCompany.lines[0].totalProduced, 4);
-  assert.equal(meta.cloneCompany.lines[0].job, null, 'Stops cleanly once RP hopper runs out');
-  assert.equal(meta.cloneCompany.lines[0].allocatedPt, recR.ptCost * 2, 'Unused excess PT stays in hopper');
-  assert.equal(meta.cloneCompany.lines[0].allocatedRp, 0);
+  assert.equal(meta.cloneCompany.lines[0].totalProduced, 6);
+  assert.equal(meta.cloneCompany.lines[0].job, null, 'Stops cleanly once PT hopper empties');
+  assert.equal(meta.cloneCompany.lines[0].allocatedPt, 0);
 
-  // 5) Clearing fitted mold when busy is blocked; clearing when idle scraps mold & refunds unspent PT/RP (never returns Original!)
-  meta.recyclePoints = recR.rpCost;
-  Engine.startCloneLineManual(meta, 0, t0 + durMs * 4 + 1000);
+  // 5) Clearing fitted mold when busy is blocked; clearing when idle scraps mold & refunds unspent PT (never returns Original!)
+  meta.points = recR.ptCost * 3;
+  Engine.allocateToCloneLine(meta, 0, { pt: recR.ptCost * 2 }, t0 + durMs * 6 + 1000); // 1 starts, 1 stays buffered!
   const busyClear = Engine.clearCloneMold(meta, 0);
   assert.equal(busyClear.ok, false);
   assert.equal(busyClear.reason, 'busy');
 
-  // Finish that 5th cycle, then clear mold
-  Engine.tickCloneCompany(meta, t0 + durMs * 5 + 2000);
-  assert.equal(Engine.getClonedStockCount(meta, rPart.id), 5);
+  // Turn off auto so after 7th cycle completes, 1x PT remains buffered for refund test
+  Engine.toggleCloneLineAuto(meta, 0, t0 + durMs * 6 + 2000);
+  Engine.tickCloneCompany(meta, t0 + durMs * 7 + 2000);
+  assert.equal(Engine.getClonedStockCount(meta, rPart.id), 7);
   const ptBeforeClear = meta.points;
   const leftoverPt = meta.cloneCompany.lines[0].allocatedPt;
   assert.equal(leftoverPt, recR.ptCost, '1x PT still buffered in hopper');
@@ -2133,6 +2146,7 @@ test('v62: Persistent Mold-Slot Factory continuously clones without re-consuming
 
   // 6) Legacy save migration: an active v60/v61 job without moldPartId migrates cleanly into moldPartId
   const legacyRaw = JSON.parse(JSON.stringify(meta));
+  delete legacyRaw.cloneCompany.research;
   legacyRaw.cloneCompany.lines[0] = {
     id: 0,
     targetPartId: srPart.id,
@@ -2155,12 +2169,13 @@ test('v62: Persistent Mold-Slot Factory continuously clones without re-consuming
 test('v63: Recycle Sleeves enforce max 3 cap and route exact ratio (10/25/50/75/100%) on existing stock, 1-by-1 arrivals, and clone factory output', () => {
   const meta = Engine.createDefaultMeta();
   meta.unlockedMilestones.push('u_secret_card_clone');
-  meta.cloneCompany.linesUnlocked = 3; // 3 recycler slots so queued items feed right away
+  meta.cloneCompany.research.recycler = 3; // 3 furnaces unlocked
+  meta.cloneCompany.research.slots = 5; // max 3 recycle sleeves unlocked
   const parts = Data.PARTS.filter((p) => p.rarity === 'R');
   const [p1, p2, p3, p4] = parts;
   const t0 = 1_700_300_000_000;
 
-  assert.equal(Engine.getMaxRecycleSleeves(), 3);
+  assert.equal(Engine.getMaxRecycleSleeves(meta), 3);
 
   // 1) Initial stock ratio: 4 spare copies at 50% -> recycles 2 and keeps 2!
   meta.stock = { [p1.id]: 4 };
@@ -2172,7 +2187,8 @@ test('v63: Recycle Sleeves enforce max 3 cap and route exact ratio (10/25/50/75/
   assert.equal(Engine.getOriginalStockCount(meta, p1.id), 2, 'Remaining 2 copies kept untouched in stock');
 
   // Calling tick again does NOT eat the kept 2 copies!
-  const settle1 = Engine.tickCloneCompany(meta, t0 + 60_000);
+  const recDurMs = Engine.getRecycleRecipe(p1, meta, 'original').durationSec * 1000;
+  const settle1 = Engine.tickCloneCompany(meta, t0 + recDurMs + 1000);
   assert.equal(settle1.completedRecycles.length, 2);
   assert.equal(settle1.autoStartedRecycles.length, 0, 'Must NOT over-recycle kept copies!');
   assert.equal(Engine.getOriginalStockCount(meta, p1.id), 2);
@@ -2180,30 +2196,30 @@ test('v63: Recycle Sleeves enforce max 3 cap and route exact ratio (10/25/50/75/
   // 2) 1-by-1 arrivals at 50% (including equipped copy protection — no double counting!)
   meta.stock[p2.id] = 1;
   Engine.equipStockCardToDeck(meta, p2.id); // 1 equipped Original (protected)
-  const s2 = Engine.setCardRecycleSleeve(meta, p2.id, true, { mode: 'all', percent: 50, nowMs: t0 + 61_000 });
+  const s2 = Engine.setCardRecycleSleeve(meta, p2.id, true, { mode: 'all', percent: 50, nowMs: t0 + recDurMs + 2000 });
   assert.equal(s2.ok, true);
   assert.equal(s2.tickRes.autoStartedRecycles.length, 0);
 
   // Arrival #1 (Cloned copy): acc = 50 -> kept! (Must NOT double-count original + cloned freeTotal!)
   meta.clonedStock[p2.id] = 1;
-  const arr1 = Engine.tickCloneCompany(meta, t0 + 62_000);
+  const arr1 = Engine.tickCloneCompany(meta, t0 + recDurMs + 3000);
   assert.equal(arr1.autoStartedRecycles.length, 0, '1st arrival kept (ratioAcc = 50)');
   assert.equal(Engine.getRecycleSleeveEntry(meta, p2.id).ratioAcc, 50);
 
   // Arrival #2 (Cloned copy): acc = 100 -> 1 recycled, 1 kept!
   meta.clonedStock[p2.id] = 2;
-  const arr2 = Engine.tickCloneCompany(meta, t0 + 63_000);
+  const arr2 = Engine.tickCloneCompany(meta, t0 + recDurMs + 4000);
   assert.equal(arr2.autoStartedRecycles.length, 1, '2nd arrival triggers exact 50% recycle');
   assert.equal(Engine.getClonedStockCount(meta, p2.id), 1, '1 cloned copy kept alongside equipped original');
   assert.equal(Engine.getOriginalStockCount(meta, p2.id), 1, 'Equipped original untouched');
 
   // 3) 25% ratio on 1-by-1 arrivals (p3): recycles every 4th copy!
-  const s3 = Engine.setCardRecycleSleeve(meta, p3.id, true, { mode: 'cloned_only', percent: 25, nowMs: t0 + 64_000 });
+  const s3 = Engine.setCardRecycleSleeve(meta, p3.id, true, { mode: 'cloned_only', percent: 25, nowMs: t0 + recDurMs + 5000 });
   assert.equal(s3.ok, true);
   let recycledP3 = 0;
   for (let n = 1; n <= 4; n++) {
     meta.clonedStock[p3.id] = Engine.getClonedStockCount(meta, p3.id) + 1;
-    const tk = Engine.tickCloneCompany(meta, t0 + 64_000 + n * 1000);
+    const tk = Engine.tickCloneCompany(meta, t0 + recDurMs + 5000 + n * 1000);
     recycledP3 += tk.autoStartedRecycles.length;
   }
   assert.equal(recycledP3, 1, '25% of 4 clones = exactly 1 recycled');
@@ -2211,20 +2227,20 @@ test('v63: Recycle Sleeves enforce max 3 cap and route exact ratio (10/25/50/75/
 
   // 4) Max 3 Recycle Sleeves strictly enforced! Adding 4th card fails cleanly with max_sleeves!
   assert.equal(meta.cloneCompany.recycleSleeves.length, 3);
-  const s4 = Engine.setCardRecycleSleeve(meta, p4.id, true, { mode: 'all', percent: 100, nowMs: t0 + 70_000 });
+  const s4 = Engine.setCardRecycleSleeve(meta, p4.id, true, { mode: 'all', percent: 100, nowMs: t0 + recDurMs + 10_000 });
   assert.equal(s4.ok, false);
   assert.equal(s4.reason, 'max_sleeves');
   assert.equal(meta.cloneCompany.recycleSleeves.length, 3);
 
   // Updating ratio on an EXISTING sleeve while at 3/3 succeeds cleanly!
-  const upd = Engine.setRecycleSleevePercent(meta, p3.id, 75, t0 + 71_000);
+  const upd = Engine.setRecycleSleevePercent(meta, p3.id, 75, t0 + recDurMs + 11_000);
   assert.equal(upd.ok, true);
   assert.equal(Engine.getRecycleSleeveEntry(meta, p3.id).percent, 75);
 
   // Removing 1 sleeve frees a slot so p4 can now be added!
-  Engine.setCardRecycleSleeve(meta, p1.id, false, { nowMs: t0 + 72_000 });
+  Engine.setCardRecycleSleeve(meta, p1.id, false, { nowMs: t0 + recDurMs + 12_000 });
   assert.equal(meta.cloneCompany.recycleSleeves.length, 2);
-  const s4Ok = Engine.setCardRecycleSleeve(meta, p4.id, true, { mode: 'all', percent: 50, nowMs: t0 + 73_000 });
+  const s4Ok = Engine.setCardRecycleSleeve(meta, p4.id, true, { mode: 'all', percent: 50, nowMs: t0 + recDurMs + 13_000 });
   assert.equal(s4Ok.ok, true);
   assert.equal(meta.cloneCompany.recycleSleeves.length, 3);
 
@@ -2237,7 +2253,130 @@ test('v63: Recycle Sleeves enforce max 3 cap and route exact ratio (10/25/50/75/
 
   // 6) UI & cache-buster sanity checks
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.equal(html.includes('js/app.js?v=63'), true);
+  assert.equal(html.includes('js/app.js?v='), true);
   assert.equal(html.includes('id="cc-sleeve-count-badge"'), true);
   assert.equal(html.includes('id="cc-recycle-sleeve-pct"'), true);
+});
+
+test('v64: 4 Research Trees (Efficiency, Slots, Recycler, Synthesizer), Ura huge PT boost, early clone-recycle deficit -> endgame 0-PT self-sustaining RP factory', () => {
+  const meta = Engine.createDefaultMeta();
+  meta.unlockedMilestones.push('u_secret_card_clone', 'u_ura_unlock');
+  meta.uraUnlocked = true;
+  const rPart = Data.PARTS.find((p) => p.rarity === 'R');
+  const urPart = Data.PARTS.find((p) => p.rarity === 'UR');
+  const t0 = 1_700_400_000_000;
+
+  // 1) Initial Lv.0 state: 1 line, 0 sleeves, Recycler locked, Synthesizer locked, PT-only cloning with poor efficiency!
+  assert.equal(Engine.getUnlockedCloneLines(meta), 1);
+  assert.equal(Engine.getMaxRecycleSleeves(meta), 0);
+  assert.equal(Engine.isRecyclerUnlocked(meta), false);
+  assert.equal(Engine.getRecyclerSlotCount(meta), 0);
+  assert.equal(Engine.isCharmSynthUnlocked(meta), false);
+  assert.equal(Engine.setCloneLineFuelMode(meta, 0, 'rp', t0).reason, 'recycler_locked');
+  assert.equal(Engine.startCardRecycle(meta, rPart.id, 'original', t0).reason, 'recycler_locked');
+  const recLv0 = Engine.getCloneRecipe(rPart, meta);
+  assert.equal(recLv0.ptCost, 240);
+  assert.equal(recLv0.durationSec, 240);
+
+  // 2) Ura Mode grants massively boosted Play Points (PT) compared to Normal Mode!
+  meta.selectedMode = 'normal';
+  const normRun = Engine.createNewRun(meta, { consumeDeck: false, mode: 'normal' });
+  Engine.initStageState(normRun, 10);
+  normRun.stageHitScores = [3500];
+  Engine.recomputeStageScore(normRun);
+  const normS10 = Engine.completeCurrentStage(normRun, meta);
+  assert.equal(normS10.ok, true);
+
+  const uraRun = Engine.createNewRun(meta, { consumeDeck: false, mode: 'ura' });
+  Engine.initStageState(uraRun, 10);
+  uraRun.stageHitScores = [Math.max(3500, uraRun.stageQuota + 200)];
+  Engine.recomputeStageScore(uraRun);
+  const uraS10 = Engine.completeCurrentStage(uraRun, meta);
+  assert.equal(uraS10.ok, true);
+  assert.ok(uraS10.shatekiPtEarned >= normS10.shatekiPtEarned * 8, `Ura S10 PT (${uraS10.shatekiPtEarned}) should dwarf Normal S10 PT (${normS10.shatekiPtEarned})`);
+  assert.ok(uraS10.shatekiPtEarned >= 2000, `Ura S10 victory grants >= 2000 PT (got ${uraS10.shatekiPtEarned})`);
+
+  // 3) Early Recycler Lv.1: cloning in RP mode costs MORE RP than recycling a cloned card (deficit)!
+  meta.points = 200_000;
+  assert.equal(Engine.upgradeCloneResearch(meta, 'recycler', t0).ok, true);
+  assert.equal(Engine.isRecyclerUnlocked(meta), true);
+  assert.equal(Engine.getRecyclerSlotCount(meta), 1);
+  const earlySustainR = Engine.getSelfSustainMetrics(rPart, meta);
+  const earlySustainUR = Engine.getSelfSustainMetrics(urPart, meta);
+  assert.equal(earlySustainR.isSelfSustaining, false, 'Early cloned recycle MUST be deficit (cost > yield)');
+  assert.equal(earlySustainUR.isSelfSustaining, false, 'Early UR cloned recycle MUST be deficit');
+  assert.ok(earlySustainR.clonedRecycleRp < earlySustainR.rpCost);
+
+  // 4) Synthesizer Research unlocks Charm Synthesis at Lv.1 and improves cost & bonus rank-up at Lv.2..3!
+  const c1 = Engine.awardShatekiCharm(meta, { rarity: 'R', templateId: 'charm_bell', shelfRow: 0, rng: () => 0.31 });
+  const c2 = Engine.awardShatekiCharm(meta, { rarity: 'SR', templateId: 'charm_star', shelfRow: 0, rng: () => 0.62 });
+  assert.equal(Engine.getCharmSynthesisPreview(meta, c1.uid, c2.uid).reason, 'synth_locked');
+  assert.equal(Engine.upgradeCloneResearch(meta, 'synthesizer', t0).ok, true); // Lv.1
+  const prevLv1 = Engine.getCharmSynthesisPreview(meta, c1.uid, c2.uid);
+  assert.equal(prevLv1.ok, true);
+  assert.equal(prevLv1.bonusRankUpChancePct, 35);
+  assert.equal(Engine.upgradeCloneResearch(meta, 'synthesizer', t0).ok, true); // Lv.2
+  assert.equal(Engine.upgradeCloneResearch(meta, 'synthesizer', t0).ok, true); // Lv.3
+  const prevLv3 = Engine.getCharmSynthesisPreview(meta, c1.uid, c2.uid);
+  assert.ok(prevLv3.cost < prevLv1.cost, 'Synthesizer Lv.3 discounts synth PT cost');
+  assert.equal(prevLv3.bonusRankUpChancePct, 55, 'Synthesizer Lv.3 boosts cross-rarity rank-up to 55%');
+
+  // 5) Max out Efficiency (Lv.5), Slots (Lv.5), and Recycler (Lv.5) -> TRUE 0-PT SELF-SUSTAINING RP FACTORY!
+  for (let k = 0; k < 5; k++) Engine.upgradeCloneResearch(meta, 'efficiency', t0);
+  for (let k = 0; k < 5; k++) Engine.upgradeCloneResearch(meta, 'slots', t0);
+  for (let k = 0; k < 4; k++) Engine.upgradeCloneResearch(meta, 'recycler', t0); // already Lv.1 -> Lv.5
+
+  assert.equal(Engine.getUnlockedCloneLines(meta), 5);
+  assert.equal(Engine.getMaxRecycleSleeves(meta), 3);
+  assert.equal(Engine.getRecyclerSlotCount(meta), 5);
+
+  const maxRecR = Engine.getCloneRecipe(rPart, meta);
+  assert.ok(maxRecR.ptCost < recLv0.ptCost && maxRecR.durationSec < recLv0.durationSec, 'Efficiency Lv.5 slashes cost & duration');
+  const maxSustainR = Engine.getSelfSustainMetrics(rPart, meta);
+  const maxSustainUR = Engine.getSelfSustainMetrics(urPart, meta);
+  assert.equal(maxSustainR.isSurplus50Pct, true, 'At max research, R cloned recycle > 2x RP cost (50% sleeve = pure profit!)');
+  assert.equal(maxSustainUR.isSurplus50Pct, true, 'At max research, UR cloned recycle > 2x RP cost');
+
+  // Prove end-to-end ZERO-PT self-sustaining factory loop (meta.points = 0 throughout!!):
+  meta.points = 0;
+  meta.recyclePoints = 0;
+  meta.stock = { [rPart.id]: 1 };
+  meta.clonedStock = {};
+  Engine.installCloneMold(meta, 0, rPart.id, t0);
+  assert.equal(Engine.setCloneLineFuelMode(meta, 0, 'rp', t0).ok, true);
+  Engine.setCloneAutoSettings(meta, { autoPtPercent: 0, autoRpEnabled: true }, t0);
+  // Register 50% Recycle Sleeve (cloned_only): keep 1 of every 2 clones, recycle the other 1!
+  assert.equal(Engine.setCardRecycleSleeve(meta, rPart.id, true, { mode: 'cloned_only', percent: 50, nowMs: t0 }).ok, true);
+
+  // Seed ONLY 2 cycles of RP (40 RP) and 0 PT!
+  meta.recyclePoints = maxRecR.rpCost * 2;
+  Engine.allocateToCloneLine(meta, 0, { rp: maxRecR.rpCost * 2 }, t0);
+  const cloneMs = maxRecR.durationSec * 1000;
+  const recycleMs = Engine.getRecycleRecipe(rPart, meta, 'cloned').durationSec * 1000;
+
+  // Cycle 1 completes -> 1st clone KEPT (ratioAcc = 50), Cycle 2 starts automatically
+  let now = t0 + cloneMs;
+  Engine.tickCloneCompany(meta, now);
+  assert.equal(Engine.getClonedStockCount(meta, rPart.id), 1, '1st clone kept in hand');
+
+  // Cycle 2 completes -> 2nd clone auto-fed into Recycler by 50% Sleeve!
+  now += cloneMs;
+  const c2Tick = Engine.tickCloneCompany(meta, now);
+  assert.equal(c2Tick.autoStartedRecycles.length, 1, '2nd clone auto-recycled by 50% sleeve');
+  assert.equal(Engine.getClonedStockCount(meta, rPart.id), 1, '1st clone still kept safely');
+
+  // Recycler finishes (+43 RP!) -> auto-routes 43 RP into Line 1 (needs only 20 RP!) -> Cycle 3 starts + 23 RP surplus!!
+  now += recycleMs;
+  const rTick = Engine.tickCloneCompany(meta, now);
+  assert.equal(rTick.completedRecycles.length, 1);
+  assert.equal(rTick.autoStartedClones.length, 1, 'Cycle 3 auto-started purely from recycled clone RP!');
+  assert.equal(meta.points, 0, 'ZERO Play Points used!');
+  assert.ok(meta.cloneCompany.lines[0].allocatedRp >= maxRecR.rpCost, 'Surplus RP already covers Cycle 4 too — true perpetual self-sustaining factory!');
+
+  // 6) UI & cache-buster sanity checks
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.equal(html.includes('js/app.js?v=64'), true);
+  assert.equal(html.includes('id="cc-research-grid"'), true);
+  assert.equal(html.includes('id="cc-furnaces-badge"'), true);
+  assert.equal(html.includes('id="cc-recycler-locked-msg"'), true);
 });

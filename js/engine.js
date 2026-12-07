@@ -395,35 +395,23 @@
     for (const k of Object.keys(base)) {
       base[k] = Math.max(0, Math.floor(Number(raw[k]) || 0));
     }
-    if (Array.isArray(raw.recycleSleeves)) {
-      const seen = new Set();
-      const validModes = new Set(['all', 'cloned_only', 'original_only']);
-      const maxSleeves = (Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.maxRecycleSleeves) || 3;
-      base.recycleSleeves = [];
-      for (const entry of raw.recycleSleeves) {
-        if (base.recycleSleeves.length >= maxSleeves) break;
-        const pid = typeof entry === 'string' ? entry : entry && entry.partId;
-        if (!pid || !Data.PART_MAP[pid] || seen.has(pid)) continue;
-        seen.add(pid);
-        const mode = entry && validModes.has(entry.mode) ? entry.mode : 'all';
-        const rawPct = entry && typeof entry === 'object' && entry.percent !== undefined ? Number(entry.percent) : 100;
-        const percent = clamp(Math.floor(Number.isFinite(rawPct) ? rawPct : 100), 1, 100);
-        const ratioAcc = entry && typeof entry === 'object' ? clamp(Math.floor(Number(entry.ratioAcc) || 0), 0, 99) : 0;
-        const queuedCount = entry && typeof entry === 'object' ? Math.max(0, Math.floor(Number(entry.queuedCount) || 0)) : 0;
-        const lastAvail =
-          entry && typeof entry === 'object' && entry.lastAvail !== undefined && entry.lastAvail !== null
-            ? Math.max(0, Math.floor(Number(entry.lastAvail) || 0))
-            : null;
-        base.recycleSleeves.push({ partId: pid, mode, percent, ratioAcc, queuedCount, lastAvail });
-      }
-    }
     return base;
+  }
+
+  function createDefaultCloneResearch() {
+    return {
+      efficiency: 0,
+      slots: 0,
+      recycler: 0,
+      synthesizer: 0,
+    };
   }
 
   function createDefaultCloneLine(idx) {
     return {
       id: idx,
       moldPartId: null, // Original card permanently fitted as press mold (consumed on install; prints forever until cleared!)
+      fuelMode: 'pt', // 'pt' (Play Points ONLY) | 'rp' (Recycle Points ONLY — unlocked at Recycler Lv.1+)
       allocatedPt: 0,
       allocatedRp: 0,
       autoEnabled: true,
@@ -437,6 +425,7 @@
     const lines = [];
     for (let i = 0; i < maxLines; i++) lines.push(createDefaultCloneLine(i));
     return {
+      research: createDefaultCloneResearch(),
       linesUnlocked: 1,
       autoPtPercent: 0,
       autoRpEnabled: true,
@@ -449,8 +438,42 @@
   function normalizeCloneCompany(raw) {
     const base = createDefaultCloneCompany();
     if (!raw || typeof raw !== 'object') return base;
-    const maxLines = (Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.maxLines) || 5;
-    base.linesUnlocked = clamp(Math.floor(Number(raw.linesUnlocked) || 1), 1, maxLines);
+    const cfg = Data.CLONE_COMPANY_CONFIG || {};
+    const rCfg = cfg.research || {};
+    const maxLines = cfg.maxLines || 5;
+
+    if (raw.research && typeof raw.research === 'object') {
+      base.research = {
+        efficiency: clamp(Math.floor(Number(raw.research.efficiency) || 0), 0, (rCfg.efficiency && rCfg.efficiency.maxLv) || 5),
+        slots: clamp(Math.floor(Number(raw.research.slots) || 0), 0, (rCfg.slots && rCfg.slots.maxLv) || 5),
+        recycler: clamp(Math.floor(Number(raw.research.recycler) || 0), 0, (rCfg.recycler && rCfg.recycler.maxLv) || 5),
+        synthesizer: clamp(Math.floor(Number(raw.research.synthesizer) || 0), 0, (rCfg.synthesizer && rCfg.synthesizer.maxLv) || 3),
+      };
+    } else {
+      // Legacy v60-v63 migration: preserve previously purchased lines / active recycler state smoothly!
+      const prevLines = clamp(Math.floor(Number(raw.linesUnlocked) || 1), 1, maxLines);
+      const prevSleevesLen = Array.isArray(raw.recycleSleeves) ? raw.recycleSleeves.length : 0;
+      const inferredSlots = Math.max(
+        prevLines >= 5 ? 4 : Math.max(0, prevLines - 1),
+        prevSleevesLen >= 3 ? 5 : prevSleevesLen >= 2 ? 3 : prevSleevesLen >= 1 ? 1 : 0
+      );
+      const hasLegacyRecycler =
+        (Array.isArray(raw.recycleJobs) && raw.recycleJobs.length > 0) || prevSleevesLen > 0;
+      base.research = {
+        efficiency: 0,
+        slots: clamp(inferredSlots, 0, (rCfg.slots && rCfg.slots.maxLv) || 5),
+        recycler: hasLegacyRecycler ? 1 : 0,
+        synthesizer: 0,
+      };
+    }
+
+    const linesByLv = (rCfg.slots && rCfg.slots.linesByLv) || [1, 2, 3, 4, 5, 5];
+    const sleevesByLv = (rCfg.slots && rCfg.slots.sleevesByLv) || [0, 1, 1, 2, 2, 3];
+    const furnacesByLv = (rCfg.recycler && rCfg.recycler.furnacesByLv) || [0, 1, 2, 3, 4, 5];
+    base.linesUnlocked = clamp(linesByLv[base.research.slots] || 1, 1, maxLines);
+    const maxAllowedSleeves = sleevesByLv[base.research.slots] || 0;
+    const maxAllowedFurnaces = furnacesByLv[base.research.recycler] || 0;
+
     const pct = Math.floor(Number(raw.autoPtPercent) || 0);
     base.autoPtPercent = [0, 25, 50, 100].includes(pct) ? pct : clamp(pct, 0, 100);
     base.autoRpEnabled = raw.autoRpEnabled !== undefined ? Boolean(raw.autoRpEnabled) : true;
@@ -468,18 +491,20 @@
           job = {
             partId: p.id,
             rarity: p.rarity,
+            fuelMode: src.job.fuelMode === 'rp' ? 'rp' : 'pt',
             startedAt,
             finishAt,
             durationMs,
             outputCount: Math.max(1, Math.floor(Number(src.job.outputCount) || rec.outputCount || 1)),
           };
         }
-        // Preserve installed mold; migrate any active v60 job into an installed mold seamlessly!
         const rawMold = src.moldPartId && Data.PART_MAP[src.moldPartId] ? src.moldPartId : null;
         const moldPartId = rawMold || (job ? job.partId : null);
+        const fuelMode = src.fuelMode === 'rp' && base.research.recycler >= 1 ? 'rp' : 'pt';
         base.lines[i] = {
           id: i,
           moldPartId,
+          fuelMode,
           allocatedPt: moldPartId ? Math.max(0, Math.floor(Number(src.allocatedPt) || 0)) : 0,
           allocatedRp: moldPartId ? Math.max(0, Math.floor(Number(src.allocatedRp) || 0)) : 0,
           autoEnabled: src.autoEnabled !== undefined ? Boolean(src.autoEnabled) : true,
@@ -488,13 +513,14 @@
         };
       }
     }
-    if (Array.isArray(raw.recycleJobs)) {
+    if (Array.isArray(raw.recycleJobs) && maxAllowedFurnaces > 0) {
       base.recycleJobs = raw.recycleJobs
         .filter((j) => j && typeof j === 'object' && Data.PART_MAP[j.partId])
-        .slice(0, maxLines)
+        .slice(0, maxAllowedFurnaces)
         .map((j, idx) => {
           const p = Data.PART_MAP[j.partId];
-          const rec = getRecycleRecipe(p);
+          const src = j.source === 'original' ? 'original' : 'cloned';
+          const rec = getRecycleRecipe(p, null, src);
           const durationMs = Math.max(1000, Math.floor(Number(j.durationMs) || rec.durationSec * 1000));
           const startedAt = Math.max(0, Math.floor(Number(j.startedAt) || 0));
           const finishAt = Math.max(startedAt, Math.floor(Number(j.finishAt) || startedAt + durationMs));
@@ -502,7 +528,7 @@
             uid: String(j.uid || `rc_${startedAt}_${idx}`),
             partId: p.id,
             rarity: p.rarity,
-            source: j.source === 'original' ? 'original' : 'cloned',
+            source: src,
             startedAt,
             finishAt,
             durationMs,
@@ -510,13 +536,12 @@
           };
         });
     }
-    if (Array.isArray(raw.recycleSleeves)) {
+    if (Array.isArray(raw.recycleSleeves) && maxAllowedSleeves > 0) {
       const seen = new Set();
       const validModes = new Set(['all', 'cloned_only', 'original_only']);
-      const maxSleeves = (Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.maxRecycleSleeves) || 3;
       base.recycleSleeves = [];
       for (const entry of raw.recycleSleeves) {
-        if (base.recycleSleeves.length >= maxSleeves) break;
+        if (base.recycleSleeves.length >= maxAllowedSleeves) break;
         const pid = typeof entry === 'string' ? entry : entry && entry.partId;
         if (!pid || !Data.PART_MAP[pid] || seen.has(pid)) continue;
         seen.add(pid);
@@ -1627,6 +1652,13 @@
     if (!meta || !uidA || !uidB || uidA === uidB) return { ok: false, reason: 'need_two' };
     syncEquippedCharms(meta);
     const cA = (meta.charmBox || []).find((c) => c.uid === uidA);
+    if (!isCharmSynthUnlocked(meta)) {
+      return {
+        ok: false,
+        reason: 'synth_locked',
+        message: 'リューズキャップ合成はカード複製会社の「⚗️ 合成装置の研究 Lv.1」で解放されます！',
+      };
+    }
     const cB = (meta.charmBox || []).find((c) => c.uid === uidB);
     if (!cA || !cB) return { ok: false, reason: 'not_found' };
     const eqSet = new Set((meta.equippedCharms || []).map((e) => e.uid));
@@ -1641,9 +1673,12 @@
     const baseTargetIdx = sameRarity ? Math.min(3, iA + 1) : Math.max(iA, iB);
     const targetRarity = order[baseTargetIdx];
     const rawCost = (Data.CHARM_SYNTH_COST && Data.CHARM_SYNTH_COST[targetRarity]) || 60;
-    const cost = hasUnlockedFeature(meta, 'alchemist_discount')
-      ? Math.max(10, Math.round((rawCost * 0.75) / 5) * 5)
-      : rawCost;
+    const synthLv = getCloneResearchLevel(meta, 'synthesizer');
+    const synthCfg = (Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.research && Data.CLONE_COMPANY_CONFIG.research.synthesizer) || {};
+    const synthCostMult = (synthCfg.costMults && synthCfg.costMults[synthLv]) || 1.0;
+    const synthBonusAdd = (synthCfg.bonusRankUpAddPct && synthCfg.bonusRankUpAddPct[synthLv]) || 0;
+    const alchMult = hasUnlockedFeature(meta, 'alchemist_discount') ? 0.75 : 1.0;
+    const cost = Math.max(10, Math.round((rawCost * synthCostMult * alchMult) / 5) * 5);
     const canAfford = (meta.points || 0) >= cost;
 
     return {
@@ -1653,7 +1688,7 @@
       sameRarity,
       isRankUp: sameRarity && iA < 3,
       isUrReroll: sameRarity && iA === 3,
-      bonusRankUpChancePct: !sameRarity && baseTargetIdx < 3 ? 35 : 0,
+      bonusRankUpChancePct: !sameRarity && baseTargetIdx < 3 ? Math.min(90, 35 + synthBonusAdd) : 0,
       targetRarity,
       cost,
       canAfford,
@@ -1978,15 +2013,23 @@
     }
 
     const isTrialStage = run.round > 0 && run.round % 5 === 0;
-    const shatekiPtEarned = Math.round(
-      (4 +
-        run.round * 2 +
-        remainingTries * 2 +
-        Math.min(15, Math.floor((run.stageScore || 0) / 150)) +
-        (isTrialStage ? 20 : 0) +
-        (isVictory ? 120 : 0)) *
-        (isUra ? 1.5 : 1)
-    );
+    const baseStagePt =
+      4 +
+      run.round * 2 +
+      remainingTries * 2 +
+      Math.min(15, Math.floor((run.stageScore || 0) / 150)) +
+      (isTrialStage ? 20 : 0) +
+      (isVictory ? 120 : 0);
+    // Ura Mode showers players with generous permanent Play Points (PT) to fuel Clone Company Research!
+    const shatekiPtEarned = isUra
+      ? Math.round(
+          baseStagePt * 4 +
+            run.round * 25 +
+            Math.min(120, Math.floor((run.stageScore || 0) / 35)) +
+            (isTrialStage ? 150 : 0) +
+            (isVictory ? 1200 : 0)
+        )
+      : Math.round(baseStagePt);
     return {
       ok: true,
       outcome: isVictory ? 'victory' : 'stage_clear',
@@ -4803,34 +4846,178 @@
     if (!meta.cloneCompany || typeof meta.cloneCompany !== 'object' || !Array.isArray(meta.cloneCompany.lines)) {
       meta.cloneCompany = createDefaultCloneCompany();
     }
+    if (!meta.cloneCompany.research || typeof meta.cloneCompany.research !== 'object') {
+      meta.cloneCompany.research = createDefaultCloneResearch();
+    }
     if (!meta.clonedStock || typeof meta.clonedStock !== 'object') meta.clonedStock = {};
     if (typeof meta.recyclePoints !== 'number' || Number.isNaN(meta.recyclePoints)) meta.recyclePoints = 0;
+    const cfg = Data.CLONE_COMPANY_CONFIG || {};
+    const slotsCfg = (cfg.research && cfg.research.slots) || {};
+    const linesByLv = slotsCfg.linesByLv || [1, 2, 3, 4, 5, 5];
+    const slotsLv = clamp(Math.floor(Number(meta.cloneCompany.research.slots) || 0), 0, slotsCfg.maxLv || 5);
+    meta.cloneCompany.linesUnlocked = clamp(linesByLv[slotsLv] || 1, 1, cfg.maxLines || 5);
     return meta.cloneCompany;
   }
 
-  function getCloneRecipe(partOrId) {
-    const part = typeof partOrId === 'string' ? Data.PART_MAP[partOrId] : partOrId;
-    const recipes = Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.cloneRecipes;
-    const rar = (part && part.rarity) || 'R';
-    return (recipes && recipes[rar]) || { ptCost: 120, rpCost: 20, durationSec: 180, outputCount: 1 };
+  function getCloneResearchLevel(meta, key) {
+    if (!meta) return 0;
+    const cc = ensureCloneCompany(meta);
+    const cfg = Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.research && Data.CLONE_COMPANY_CONFIG.research[key];
+    const maxLv = (cfg && cfg.maxLv) || 5;
+    return clamp(Math.floor(Number(cc.research && cc.research[key]) || 0), 0, maxLv);
   }
 
-  function getRecycleRecipe(partOrId) {
-    const part = typeof partOrId === 'string' ? Data.PART_MAP[partOrId] : partOrId;
-    const recipes = Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.recycleRecipes;
-    const rar = (part && part.rarity) || 'R';
-    return (recipes && recipes[rar]) || { rpYield: 20, durationSec: 60 };
+  function getCloneResearchInfo(meta, key) {
+    const cfg = Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.research && Data.CLONE_COMPANY_CONFIG.research[key];
+    if (!cfg) return null;
+    const level = getCloneResearchLevel(meta, key);
+    const isMax = level >= cfg.maxLv;
+    const nextCost = isMax ? null : (cfg.costs && cfg.costs[level]) || 1000;
+    const canAfford = !isMax && isCardCloneUnlocked(meta) && Math.floor((meta && meta.points) || 0) >= nextCost;
+    return {
+      ...cfg,
+      level,
+      isMax,
+      nextCost,
+      canAfford,
+    };
   }
 
-  function getCardCloneCost(partOrId) {
-    return getCloneRecipe(partOrId).ptCost;
+  function getUnlockedCloneLines(meta) {
+    const cfg = Data.CLONE_COMPANY_CONFIG || {};
+    const slotsCfg = (cfg.research && cfg.research.slots) || {};
+    const linesByLv = slotsCfg.linesByLv || [1, 2, 3, 4, 5, 5];
+    const lv = getCloneResearchLevel(meta, 'slots');
+    return clamp(linesByLv[lv] || 1, 1, cfg.maxLines || 5);
+  }
+
+  function getMaxRecycleSleeves(meta = null) {
+    const cfg = Data.CLONE_COMPANY_CONFIG || {};
+    if (!meta) return cfg.maxRecycleSleeves || 3;
+    const slotsCfg = (cfg.research && cfg.research.slots) || {};
+    const sleevesByLv = slotsCfg.sleevesByLv || [0, 1, 1, 2, 2, 3];
+    const lv = getCloneResearchLevel(meta, 'slots');
+    return clamp(sleevesByLv[lv] || 0, 0, cfg.maxRecycleSleeves || 3);
+  }
+
+  function isRecyclerUnlocked(meta) {
+    return isCardCloneUnlocked(meta) && getCloneResearchLevel(meta, 'recycler') >= 1;
+  }
+
+  function getRecyclerSlotCount(meta) {
+    if (!isCardCloneUnlocked(meta)) return 0;
+    const cfg = Data.CLONE_COMPANY_CONFIG || {};
+    const recCfg = (cfg.research && cfg.research.recycler) || {};
+    const furnacesByLv = recCfg.furnacesByLv || [0, 1, 2, 3, 4, 5];
+    const lv = getCloneResearchLevel(meta, 'recycler');
+    return Math.max(0, furnacesByLv[lv] || 0);
+  }
+
+  function isCharmSynthUnlocked(meta) {
+    return isCardCloneUnlocked(meta) && getCloneResearchLevel(meta, 'synthesizer') >= 1;
+  }
+
+  function upgradeCloneResearch(meta, key, nowMs = Date.now()) {
+    if (!meta || !isCardCloneUnlocked(meta)) {
+      return { ok: false, reason: 'locked', message: '実績「カード複製会社設立」を解除してください' };
+    }
+    const info = getCloneResearchInfo(meta, key);
+    if (!info) return { ok: false, reason: 'invalid', message: '無効な研究項目です' };
+    if (info.isMax) {
+      return { ok: false, reason: 'max_level', message: `${info.name}はすでに最大レベル（Lv.${info.maxLv}）です！` };
+    }
+    const curPt = Math.max(0, Math.floor(meta.points || 0));
+    if (curPt < info.nextCost) {
+      return {
+        ok: false,
+        reason: 'insufficient_points',
+        cost: info.nextCost,
+        points: curPt,
+        message: `PT不足（${info.name} Lv.${info.level + 1} には ${info.nextCost.toLocaleString()}PT 必要）`,
+      };
+    }
+    const cc = ensureCloneCompany(meta);
+    meta.points = curPt - info.nextCost;
+    cc.research[key] = info.level + 1;
+    cc.linesUnlocked = getUnlockedCloneLines(meta);
+    const tickRes = tickCloneCompany(meta, nowMs);
+    return {
+      ok: true,
+      key,
+      def: info,
+      newLevel: cc.research[key],
+      maxLv: info.maxLv,
+      costPaid: info.nextCost,
+      pointsLeft: meta.points,
+      linesUnlocked: cc.linesUnlocked,
+      tickRes,
+    };
+  }
+
+  function getCloneRecipe(partOrId, meta = null) {
+    const part = typeof partOrId === 'string' ? Data.PART_MAP[partOrId] : partOrId;
+    const cfg = Data.CLONE_COMPANY_CONFIG || {};
+    const recipes = cfg.cloneRecipes;
+    const rar = (part && part.rarity) || 'R';
+    const base = (recipes && recipes[rar]) || { ptCost: 240, rpCost: 50, durationSec: 240, outputCount: 1 };
+    const effLv = getCloneResearchLevel(meta, 'efficiency');
+    const effCfg = (cfg.research && cfg.research.efficiency) || {};
+    const costMult = (effCfg.costMults && effCfg.costMults[effLv]) || 1.0;
+    const timeMult = (effCfg.timeMults && effCfg.timeMults[effLv]) || 1.0;
+    return {
+      ptCost: Math.max(10, Math.round(base.ptCost * costMult)),
+      rpCost: Math.max(5, Math.round(base.rpCost * costMult)),
+      durationSec: Math.max(15, Math.round(base.durationSec * timeMult)),
+      outputCount: base.outputCount || 1,
+      basePtCost: base.ptCost,
+      baseRpCost: base.rpCost,
+      baseDurationSec: base.durationSec,
+      effLv,
+    };
+  }
+
+  function getRecycleRecipe(partOrId, meta = null, source = 'original') {
+    const part = typeof partOrId === 'string' ? Data.PART_MAP[partOrId] : partOrId;
+    const cfg = Data.CLONE_COMPANY_CONFIG || {};
+    const recipes = cfg.recycleRecipes;
+    const rar = (part && part.rarity) || 'R';
+    const base = (recipes && recipes[rar]) || { rpYield: 25, durationSec: 90 };
+    const recLv = getCloneResearchLevel(meta, 'recycler');
+    const effLv = Math.max(1, recLv);
+    const recCfg = (cfg.research && cfg.research.recycler) || {};
+    const multList = source === 'cloned' ? recCfg.clonedYieldMults : recCfg.origYieldMults;
+    const mult = (multList && multList[effLv]) || (source === 'cloned' ? 0.5 : 1.0);
+    const speed = (recCfg.speedMults && recCfg.speedMults[effLv]) || 1.0;
+    return {
+      rpYield: Math.max(1, Math.round(base.rpYield * mult)),
+      durationSec: Math.max(10, Math.round(base.durationSec / speed)),
+      unlocked: recLv >= 1,
+      recLv,
+      source: source === 'cloned' ? 'cloned' : 'original',
+    };
+  }
+
+  function getSelfSustainMetrics(partOrId, meta = null) {
+    const cloneRec = getCloneRecipe(partOrId, meta);
+    const clonedRec = getRecycleRecipe(partOrId, meta, 'cloned');
+    const netRp = clonedRec.rpYield - cloneRec.rpCost;
+    return {
+      rpCost: cloneRec.rpCost,
+      clonedRecycleRp: clonedRec.rpYield,
+      netRpPerRecycledClone: netRp,
+      ratio: round2(clonedRec.rpYield / Math.max(1, cloneRec.rpCost)),
+      isSelfSustaining: clonedRec.rpYield >= cloneRec.rpCost,
+      isSurplus50Pct: clonedRec.rpYield >= cloneRec.rpCost * 2,
+    };
+  }
+
+  function getCardCloneCost(partOrId, meta = null) {
+    return getCloneRecipe(partOrId, meta).ptCost;
   }
 
   function getNextCloneLineCost(meta) {
-    const cc = ensureCloneCompany(meta);
-    const cfg = Data.CLONE_COMPANY_CONFIG || { maxLines: 5, lineUnlockCosts: [0, 1500, 4000, 10000, 25000] };
-    if (cc.linesUnlocked >= cfg.maxLines) return null;
-    return cfg.lineUnlockCosts[cc.linesUnlocked] ?? 25000;
+    const info = getCloneResearchInfo(meta, 'slots');
+    return info ? info.nextCost : null;
   }
 
   function getAvailableOriginalForClone(meta, partId) {
@@ -4853,8 +5040,8 @@
     return Math.min(source === 'original' ? orig : cloned, freeTotal);
   }
 
-  function getLineHopperCaps(partOrId) {
-    const rec = getCloneRecipe(partOrId);
+  function getLineHopperCaps(partOrId, meta = null) {
+    const rec = getCloneRecipe(partOrId, meta);
     const mult = (Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.maxHopperCycles) || 5;
     return { ptCap: rec.ptCost * mult, rpCap: rec.rpCost * mult, cycles: mult, maxCycles: mult };
   }
@@ -4864,13 +5051,15 @@
     const cc = ensureCloneCompany(meta);
     let left = Math.floor(ptAmount);
     let routed = 0;
-    // Pass 1: prioritize automated lines that don't yet have 1 full cycle buffered; Pass 2: top up multi-cycle hopper!
+    // Pass 1: prioritize automated PT-mode lines needing 1 full cycle; Pass 2: top up 5x hopper!
+    // RP-mode lines take ZERO Play Points!
     for (let pass = 0; pass < 2 && left > 0; pass++) {
       for (let i = 0; i < cc.linesUnlocked && left > 0; i++) {
         const line = cc.lines[i];
         if (!line || !line.autoEnabled || !line.moldPartId) continue;
-        const rec = getCloneRecipe(line.moldPartId);
-        const targetCap = pass === 0 ? rec.ptCost : getLineHopperCaps(line.moldPartId).ptCap;
+        if ((line.fuelMode || 'pt') !== 'pt') continue;
+        const rec = getCloneRecipe(line.moldPartId, meta);
+        const targetCap = pass === 0 ? rec.ptCost : getLineHopperCaps(line.moldPartId, meta).ptCap;
         const need = Math.max(0, targetCap - (line.allocatedPt || 0));
         if (need <= 0) continue;
         const give = Math.min(left, need);
@@ -4883,17 +5072,19 @@
   }
 
   function routeRpToAutomatedLines(meta, rpAmount) {
-    if (!meta || rpAmount <= 0 || !isCardCloneUnlocked(meta)) return 0;
+    if (!meta || rpAmount <= 0 || !isRecyclerUnlocked(meta)) return 0;
     const cc = ensureCloneCompany(meta);
     if (!cc.autoRpEnabled) return 0;
     let left = Math.floor(rpAmount);
     let routed = 0;
+    // ONLY routes RP into RP-mode automated lines!
     for (let pass = 0; pass < 2 && left > 0; pass++) {
       for (let i = 0; i < cc.linesUnlocked && left > 0; i++) {
         const line = cc.lines[i];
         if (!line || !line.autoEnabled || !line.moldPartId) continue;
-        const rec = getCloneRecipe(line.moldPartId);
-        const targetCap = pass === 0 ? rec.rpCost : getLineHopperCaps(line.moldPartId).rpCap;
+        if (line.fuelMode !== 'rp') continue;
+        const rec = getCloneRecipe(line.moldPartId, meta);
+        const targetCap = pass === 0 ? rec.rpCost : getLineHopperCaps(line.moldPartId, meta).rpCap;
         const need = Math.max(0, targetCap - (line.allocatedRp || 0));
         if (need <= 0) continue;
         const give = Math.min(left, need);
@@ -4923,10 +5114,6 @@
     return { addedToWallet, routedToLines, tickRes };
   }
 
-  function getMaxRecycleSleeves() {
-    return (Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.maxRecycleSleeves) || 3;
-  }
-
   function getRecycleSleeveMatchingAvail(meta, partId, mode = 'all') {
     if (!meta || !partId) return 0;
     if (mode === 'cloned_only') return getAvailableCardsForRecycle(meta, partId, 'cloned');
@@ -4950,8 +5137,10 @@
 
   function feedRecycleSleevesIntoRecycler(meta, nowMs = Date.now()) {
     const started = [];
-    if (!meta || !isCardCloneUnlocked(meta)) return started;
+    if (!meta || !isRecyclerUnlocked(meta)) return started;
     const cc = ensureCloneCompany(meta);
+    const maxFurnaces = getRecyclerSlotCount(meta);
+    if (maxFurnaces <= 0) return started;
     if (!Array.isArray(cc.recycleJobs)) cc.recycleJobs = [];
     if (!Array.isArray(cc.recycleSleeves) || cc.recycleSleeves.length === 0) return started;
 
@@ -4986,13 +5175,13 @@
       }
     }
 
-    // 2) Feed queued copies into open Recycler Furnace slots (round-robin across up to 3 sleeves)
+    // 2) Feed queued copies into open Recycler Furnace slots (round-robin across unlocked sleeves)
     let guard = 0;
-    while (cc.recycleJobs.length < cc.linesUnlocked && guard < 20) {
+    while (cc.recycleJobs.length < maxFurnaces && guard < 20) {
       guard += 1;
       let fedThisPass = false;
       for (const entry of cc.recycleSleeves) {
-        if (cc.recycleJobs.length >= cc.linesUnlocked) break;
+        if (cc.recycleJobs.length >= maxFurnaces) break;
         if (!entry || !Data.PART_MAP[entry.partId]) continue;
         const pct = entry.percent || 100;
         if (pct < 100 && (entry.queuedCount || 0) <= 0) continue;
@@ -5004,7 +5193,6 @@
         } else if (mode === 'original_only') {
           if (getAvailableCardsForRecycle(meta, part.id, 'original') >= 1) src = 'original';
         } else {
-          // 'all': recycle free Cloned copies first, then free Original copies
           if (getAvailableCardsForRecycle(meta, part.id, 'cloned') >= 1) src = 'cloned';
           else if (getAvailableCardsForRecycle(meta, part.id, 'original') >= 1) src = 'original';
         }
@@ -5025,7 +5213,7 @@
           entry.queuedCount = afterAvail;
         }
 
-        const rec = getRecycleRecipe(part);
+        const rec = getRecycleRecipe(part, meta, src);
         const durationMs = rec.durationSec * 1000;
         const job = {
           uid: `rc_auto_${nowMs}_${started.length}_${Math.floor(Math.random() * 9999)}`,
@@ -5055,7 +5243,7 @@
     if (!part) return { ok: false, reason: 'invalid', message: '無効なカードです' };
     const cc = ensureCloneCompany(meta);
     if (!Array.isArray(cc.recycleSleeves)) cc.recycleSleeves = [];
-    const maxSleeves = getMaxRecycleSleeves();
+    const maxSleeves = getMaxRecycleSleeves(meta);
     const validModes = new Set(['all', 'cloned_only', 'original_only']);
 
     const idx = cc.recycleSleeves.findIndex((e) => e && e.partId === partId);
@@ -5063,13 +5251,31 @@
     let finalPercent = 100;
 
     if (enabled) {
+      if (!isRecyclerUnlocked(meta)) {
+        return {
+          ok: false,
+          reason: 'recycler_locked',
+          message: 'リサイクルスリーブを使うには「♻️ リサイクル装置の研究 Lv.1」が必要です！',
+        };
+      }
       if (idx === -1) {
+        if (maxSleeves <= 0) {
+          return {
+            ok: false,
+            reason: 'max_sleeves',
+            max: 0,
+            message: '「🏭 スロット研究 Lv.1」でリサイクルスリーブ枠を解放してください！',
+          };
+        }
         if (cc.recycleSleeves.length >= maxSleeves) {
           return {
             ok: false,
             reason: 'max_sleeves',
             max: maxSleeves,
-            message: `リサイクルスリーブは最大${maxSleeves}つまでです（他のカードを解除してから追加してください）`,
+            message:
+              maxSleeves < 3
+                ? `リサイクルスリーブ満枠（現在最大${maxSleeves}枠・スロット研究で最大3枠まで拡張可能）`
+                : `リサイクルスリーブは最大${maxSleeves}つまでです（他のカードを解除してください）`,
           };
         }
         finalMode = validModes.has(mode) ? mode : 'all';
@@ -5124,12 +5330,29 @@
     return setCardRecycleSleeve(meta, partId, true, { mode: nextMode, nowMs });
   }
 
+  function canLineAffordAutoStart(line, rec, recyclerOpen) {
+    const fuel = line.fuelMode === 'rp' && recyclerOpen ? 'rp' : 'pt';
+    if (fuel === 'rp') return (line.allocatedRp || 0) >= rec.rpCost;
+    return (line.allocatedPt || 0) >= rec.ptCost;
+  }
+
+  function deductLineAutoStart(line, rec, recyclerOpen) {
+    const fuel = line.fuelMode === 'rp' && recyclerOpen ? 'rp' : 'pt';
+    if (fuel === 'rp') {
+      line.allocatedRp = Math.max(0, (line.allocatedRp || 0) - rec.rpCost);
+    } else {
+      line.allocatedPt = Math.max(0, (line.allocatedPt || 0) - rec.ptCost);
+    }
+    return fuel;
+  }
+
   function tickCloneCompany(meta, nowMs = Date.now()) {
     const result = { completedRecycles: [], completedClones: [], autoStartedClones: [], autoStartedRecycles: [] };
     if (!meta || !isCardCloneUnlocked(meta)) return result;
     const cc = ensureCloneCompany(meta);
+    const recyclerOpen = isRecyclerUnlocked(meta);
 
-    // 1) Settle completed Recycling jobs -> grant RP (and auto-route into automated mold lines' hoppers if enabled!)
+    // 1) Settle completed Recycling jobs -> grant RP (auto-routing into RP-driven automated lines!)
     const stillRecycling = [];
     for (const rj of cc.recycleJobs || []) {
       if (nowMs >= rj.finishAt) {
@@ -5161,18 +5384,18 @@
           line.job = null;
           result.completedClones.push({ lineIdx: i, ...finishedJob, outputCount: qty });
 
-          // If auto-production is ON & hopper has PT + RP for another cycle, immediately chain next cycle from finishedJob.finishAt!
+          // If auto-production is ON & active fuel hopper has enough PT (or RP), immediately chain next cycle!
           if (line.autoEnabled && line.moldPartId && Data.PART_MAP[line.moldPartId]) {
             const part = Data.PART_MAP[line.moldPartId];
-            const rec = getCloneRecipe(part);
-            if ((line.allocatedPt || 0) >= rec.ptCost && (line.allocatedRp || 0) >= rec.rpCost) {
-              line.allocatedPt -= rec.ptCost;
-              line.allocatedRp -= rec.rpCost;
+            const rec = getCloneRecipe(part, meta);
+            if (canLineAffordAutoStart(line, rec, recyclerOpen)) {
+              const usedFuel = deductLineAutoStart(line, rec, recyclerOpen);
               const durationMs = rec.durationSec * 1000;
               const chainStart = finishedJob.finishAt;
               line.job = {
                 partId: part.id,
                 rarity: part.rarity,
+                fuelMode: usedFuel,
                 startedAt: chainStart,
                 finishAt: chainStart + durationMs,
                 durationMs,
@@ -5185,17 +5408,17 @@
           break;
         }
 
-        // 2b) Idle line with fitted Mold + autoEnabled + enough buffered PT & RP -> auto-start production!
+        // 2b) Idle line with fitted Mold + autoEnabled + enough buffered fuel -> auto-start production!
         if (!line.job && line.autoEnabled && line.moldPartId && Data.PART_MAP[line.moldPartId]) {
           const part = Data.PART_MAP[line.moldPartId];
-          const rec = getCloneRecipe(part);
-          if ((line.allocatedPt || 0) >= rec.ptCost && (line.allocatedRp || 0) >= rec.rpCost) {
-            line.allocatedPt -= rec.ptCost;
-            line.allocatedRp -= rec.rpCost;
+          const rec = getCloneRecipe(part, meta);
+          if (canLineAffordAutoStart(line, rec, recyclerOpen)) {
+            const usedFuel = deductLineAutoStart(line, rec, recyclerOpen);
             const durationMs = rec.durationSec * 1000;
             line.job = {
               partId: part.id,
               rarity: part.rarity,
+              fuelMode: usedFuel,
               startedAt: nowMs,
               finishAt: nowMs + durationMs,
               durationMs,
@@ -5215,27 +5438,36 @@
   }
 
   function unlockNextCloneLine(meta) {
-    if (!meta || !isCardCloneUnlocked(meta)) {
-      return { ok: false, reason: 'locked', message: '実績「カード複製会社設立」を解除してください' };
-    }
+    return upgradeCloneResearch(meta, 'slots');
+  }
+
+  function setCloneLineFuelMode(meta, lineIdx, fuelMode, nowMs = Date.now()) {
+    if (!meta || !isCardCloneUnlocked(meta)) return { ok: false, reason: 'locked' };
     const cc = ensureCloneCompany(meta);
-    const cost = getNextCloneLineCost(meta);
-    if (cost === null) {
-      return { ok: false, reason: 'max_lines', message: 'すでに最大（5ライン）まで増設済みです！' };
-    }
-    const curPt = Math.max(0, Math.floor(meta.points || 0));
-    if (curPt < cost) {
+    const line = cc.lines[lineIdx];
+    if (!line || lineIdx < 0 || lineIdx >= cc.linesUnlocked) return { ok: false, reason: 'line_locked' };
+    const nextFuel = fuelMode === 'rp' ? 'rp' : 'pt';
+    if (nextFuel === 'rp' && !isRecyclerUnlocked(meta)) {
       return {
         ok: false,
-        reason: 'insufficient_points',
-        cost,
-        points: curPt,
-        message: `PT不足（ライン${cc.linesUnlocked + 1}増設には ${cost.toLocaleString()}PT 必要）`,
+        reason: 'recycler_locked',
+        message: 'RP駆動複製は「♻️ リサイクル装置の研究 Lv.1」で解放されます！',
       };
     }
-    meta.points = curPt - cost;
-    cc.linesUnlocked += 1;
-    return { ok: true, linesUnlocked: cc.linesUnlocked, costPaid: cost, pointsLeft: meta.points };
+    let refundedPt = 0;
+    let refundedRp = 0;
+    if (nextFuel === 'rp' && (line.allocatedPt || 0) > 0) {
+      refundedPt = Math.floor(line.allocatedPt);
+      meta.points = (meta.points || 0) + refundedPt;
+      line.allocatedPt = 0;
+    } else if (nextFuel === 'pt' && (line.allocatedRp || 0) > 0) {
+      refundedRp = Math.floor(line.allocatedRp);
+      meta.recyclePoints = (meta.recyclePoints || 0) + refundedRp;
+      line.allocatedRp = 0;
+    }
+    line.fuelMode = nextFuel;
+    const tickRes = tickCloneCompany(meta, nowMs);
+    return { ok: true, fuelMode: nextFuel, refundedPt, refundedRp, tickRes };
   }
 
   function installCloneMold(meta, lineIdx, partId, nowMs = Date.now()) {
@@ -5341,12 +5573,13 @@
     if (!line.moldPartId || !Data.PART_MAP[line.moldPartId]) {
       return { ok: false, reason: 'no_mold', message: 'まずオリジナルカードを原版スロットにはめてください' };
     }
-    const caps = getLineHopperCaps(line.moldPartId);
+    const caps = getLineHopperCaps(line.moldPartId, meta);
+    const fuel = line.fuelMode === 'rp' && isRecyclerUnlocked(meta) ? 'rp' : 'pt';
     let movedPt = 0;
     let movedRp = 0;
     const wantPt = Math.max(0, Math.floor(Number(pt) || 0));
     const wantRp = Math.max(0, Math.floor(Number(rp) || 0));
-    if (wantPt > 0) {
+    if (fuel === 'pt' && wantPt > 0) {
       const capPt = Math.max(0, caps.ptCap - (line.allocatedPt || 0));
       movedPt = Math.min(wantPt, capPt, Math.max(0, Math.floor(meta.points || 0)));
       if (movedPt > 0) {
@@ -5354,7 +5587,7 @@
         line.allocatedPt = (line.allocatedPt || 0) + movedPt;
       }
     }
-    if (wantRp > 0) {
+    if (fuel === 'rp' && wantRp > 0) {
       const capRp = Math.max(0, caps.rpCap - (line.allocatedRp || 0));
       movedRp = Math.min(wantRp, capRp, Math.max(0, Math.floor(meta.recyclePoints || 0)));
       if (movedRp > 0) {
@@ -5363,7 +5596,7 @@
       }
     }
     const tickRes = tickCloneCompany(meta, nowMs);
-    return { ok: true, movedPt, movedRp, line, tickRes };
+    return { ok: true, movedPt, movedRp, fuelMode: fuel, line, tickRes };
   }
 
   function reclaimCloneLineAllocation(meta, lineIdx) {
@@ -5398,60 +5631,76 @@
       return { ok: false, reason: 'no_mold', message: 'まずオリジナルカードを原版スロットにはめてください' };
     }
 
-    const rec = getCloneRecipe(part);
-    const allocPt = Math.max(0, Math.floor(line.allocatedPt || 0));
-    const allocRp = Math.max(0, Math.floor(line.allocatedRp || 0));
-    const needWalletPt = Math.max(0, rec.ptCost - allocPt);
-    const needWalletRp = Math.max(0, rec.rpCost - allocRp);
-    const walletPt = Math.max(0, Math.floor(meta.points || 0));
-    const walletRp = Math.max(0, Math.floor(meta.recyclePoints || 0));
+    const rec = getCloneRecipe(part, meta);
+    const fuel = line.fuelMode === 'rp' && isRecyclerUnlocked(meta) ? 'rp' : 'pt';
+    let ptSpent = 0;
+    let rpSpent = 0;
 
-    if (walletPt < needWalletPt) {
-      return {
-        ok: false,
-        reason: 'insufficient_points',
-        cost: rec.ptCost,
-        message: `PT不足（あと ${needWalletPt - walletPt}PT 必要）`,
-      };
+    if (fuel === 'rp') {
+      const allocRp = Math.max(0, Math.floor(line.allocatedRp || 0));
+      const needWalletRp = Math.max(0, rec.rpCost - allocRp);
+      const walletRp = Math.max(0, Math.floor(meta.recyclePoints || 0));
+      if (walletRp < needWalletRp) {
+        return {
+          ok: false,
+          reason: 'insufficient_rp',
+          rpCost: rec.rpCost,
+          message: `リサイクルPT不足（あと ${needWalletRp - walletRp}RP 必要）`,
+        };
+      }
+      meta.recyclePoints = walletRp - needWalletRp;
+      line.allocatedRp = Math.max(0, allocRp - rec.rpCost);
+      rpSpent = rec.rpCost;
+    } else {
+      const allocPt = Math.max(0, Math.floor(line.allocatedPt || 0));
+      const needWalletPt = Math.max(0, rec.ptCost - allocPt);
+      const walletPt = Math.max(0, Math.floor(meta.points || 0));
+      if (walletPt < needWalletPt) {
+        return {
+          ok: false,
+          reason: 'insufficient_points',
+          cost: rec.ptCost,
+          message: `PT不足（あと ${needWalletPt - walletPt}PT 必要）`,
+        };
+      }
+      meta.points = walletPt - needWalletPt;
+      line.allocatedPt = Math.max(0, allocPt - rec.ptCost);
+      ptSpent = rec.ptCost;
     }
-    if (walletRp < needWalletRp) {
-      return {
-        ok: false,
-        reason: 'insufficient_rp',
-        rpCost: rec.rpCost,
-        message: `リサイクルPT不足（あと ${needWalletRp - walletRp}RP 必要）`,
-      };
-    }
 
-    // Fitted Original Mold stays installed! Only PT & RP are consumed per cycle!
-    meta.points = walletPt - needWalletPt;
-    meta.recyclePoints = walletRp - needWalletRp;
-    line.allocatedPt = Math.max(0, allocPt - rec.ptCost);
-    line.allocatedRp = Math.max(0, allocRp - rec.rpCost);
-
+    // Fitted Original Mold stays installed! Only active fuel (PT OR RP) is consumed!
     const durationMs = rec.durationSec * 1000;
     line.job = {
       partId: part.id,
       rarity: part.rarity,
+      fuelMode: fuel,
       startedAt: nowMs,
       finishAt: nowMs + durationMs,
       durationMs,
       outputCount: rec.outputCount || 1,
     };
-    return { ok: true, part, job: line.job, ptSpent: rec.ptCost, rpSpent: rec.rpCost };
+    return { ok: true, part, job: line.job, fuelMode: fuel, ptSpent, rpSpent };
   }
 
   function startCardRecycle(meta, partId, source = 'cloned', nowMs = Date.now()) {
     if (!meta || !isCardCloneUnlocked(meta)) {
       return { ok: false, reason: 'locked', message: '実績「カード複製会社設立」を解除してください' };
     }
+    if (!isRecyclerUnlocked(meta)) {
+      return {
+        ok: false,
+        reason: 'recycler_locked',
+        message: 'リサイクル装置は「♻️ リサイクル装置の研究 Lv.1」で開発できます！',
+      };
+    }
     tickCloneCompany(meta, nowMs);
     const cc = ensureCloneCompany(meta);
-    if ((cc.recycleJobs || []).length >= cc.linesUnlocked) {
+    const maxFurnaces = getRecyclerSlotCount(meta);
+    if ((cc.recycleJobs || []).length >= maxFurnaces) {
       return {
         ok: false,
         reason: 'recycler_full',
-        message: `リサイクル炉が満杯です（稼働 ${cc.recycleJobs.length}/${cc.linesUnlocked}枠・ライン増設で枠UP！）`,
+        message: `リサイクル炉が満杯です（稼働 ${cc.recycleJobs.length}/${maxFurnaces}炉・リサイクル装置の研究で炉数UP！）`,
       };
     }
     const part = Data.PART_MAP[partId];
@@ -5477,7 +5726,7 @@
       if (meta.clonedStock[part.id] <= 0) delete meta.clonedStock[part.id];
     }
 
-    const rec = getRecycleRecipe(part);
+    const rec = getRecycleRecipe(part, meta, src);
     const durationMs = rec.durationSec * 1000;
     const job = {
       uid: `rc_${nowMs}_${Math.floor(Math.random() * 99999)}`,
@@ -5644,9 +5893,17 @@
     consumeBombShatekiShot,
     formatCooldownMMSS,
     isCardCloneUnlocked,
+    getCloneResearchLevel,
+    getCloneResearchInfo,
+    getUnlockedCloneLines,
+    isRecyclerUnlocked,
+    getRecyclerSlotCount,
+    isCharmSynthUnlocked,
+    upgradeCloneResearch,
     getCardCloneCost,
     getCloneRecipe,
     getRecycleRecipe,
+    getSelfSustainMetrics,
     getLineHopperCaps,
     getNextCloneLineCost,
     getAvailableOriginalForClone,
@@ -5654,6 +5911,7 @@
     awardMetaPoints,
     tickCloneCompany,
     unlockNextCloneLine,
+    setCloneLineFuelMode,
     installCloneMold,
     clearCloneMold,
     toggleCloneLineAuto,

@@ -143,29 +143,76 @@
     ],
   };
 
-  // Card Cloning Company (カード複製会社): 1..5 lines, timed cloning consuming 1 ORIGINAL card + PT + RP -> 2 CLONED cards,
-  // plus timed Card Recycler (accepts both Original & Cloned cards -> yields RP)!
+  // Card Cloning Company (カード複製会社): 4 PT Research Trees (Efficiency, Slots, Recycler, Synthesizer),
+  // Dual-Fuel Persistent Mold Slots (PT-only initially -> RP-only self-sustaining endgame!),
+  // Timed Card Recycler (poor cloned yield early -> >2x self-sustaining yield at max research!).
   const CLONE_COMPANY_CONFIG = {
     maxLines: 5,
     maxHopperCycles: 5,
     maxRecycleSleeves: 3,
     recycleSleevePercents: [10, 25, 50, 75, 100],
-    lineUnlockCosts: [0, 1500, 4000, 10000, 25000],
-    // Fitting 1 ORIGINAL card as a mold consumes it once; then each cycle prints 1 CLONED card forever until changed!
-    cloneRecipes: {
-      R: { ptCost: 120, rpCost: 20, durationSec: 180, outputCount: 1 },
-      SR: { ptCost: 280, rpCost: 50, durationSec: 480, outputCount: 1 },
-      SSR: { ptCost: 650, rpCost: 120, durationSec: 1200, outputCount: 1 },
-      UR: { ptCost: 1500, rpCost: 280, durationSec: 2700, outputCount: 1 },
+    lineUnlockCosts: [0, 800, 2500, 6000, 14000],
+    research: {
+      efficiency: {
+        id: 'efficiency',
+        icon: '⚡',
+        name: '効率化の研究',
+        shortDesc: '複製コスト(PT/RP)＆所要時間を段階的に削減',
+        maxLv: 5,
+        costs: [400, 1000, 2400, 5500, 12000],
+        costMults: [1.0, 0.88, 0.76, 0.64, 0.52, 0.4],
+        timeMults: [1.0, 0.88, 0.76, 0.64, 0.52, 0.4],
+      },
+      slots: {
+        id: 'slots',
+        icon: '🏭',
+        name: 'スロット研究',
+        shortDesc: '複製ライン増設(1→5本)＆リサイクルスリーブ枠拡張(0→3枠)',
+        maxLv: 5,
+        costs: [800, 2500, 6000, 14000, 28000],
+        linesByLv: [1, 2, 3, 4, 5, 5],
+        sleevesByLv: [0, 1, 1, 2, 2, 3],
+      },
+      recycler: {
+        id: 'recycler',
+        icon: '♻️',
+        name: 'リサイクル装置の研究',
+        shortDesc: 'Lv1でリサイクル炉＆RP複製解放！強化で複製カードのRP効率＆炉数UP',
+        maxLv: 5,
+        costs: [500, 1400, 3500, 8000, 18000],
+        furnacesByLv: [0, 1, 2, 3, 4, 5],
+        origYieldMults: [0, 1.0, 1.2, 1.45, 1.75, 2.1],
+        clonedYieldMults: [0, 0.5, 0.72, 1.0, 1.32, 1.7],
+        speedMults: [1.0, 1.0, 1.2, 1.45, 1.75, 2.1],
+      },
+      synthesizer: {
+        id: 'synthesizer',
+        icon: '⚗️',
+        name: '合成装置の研究',
+        shortDesc: 'Lv1でリューズキャップ合成を解放！強化で合成PT割引＆昇格率UP',
+        maxLv: 3,
+        costs: [600, 2000, 6500],
+        costMults: [1.0, 1.0, 0.85, 0.7],
+        bonusRankUpAddPct: [0, 0, 10, 20],
+      },
     },
+    // Base recipes at Efficiency Lv.0 (intentionally steep & slow at start -> Research makes them fast & self-sustaining!)
+    // Each cycle uses EITHER ptCost (PT mode) OR rpCost (RP mode — 0 PT!).
+    cloneRecipes: {
+      R: { ptCost: 240, rpCost: 50, durationSec: 240, outputCount: 1 },
+      SR: { ptCost: 560, rpCost: 125, durationSec: 600, outputCount: 1 },
+      SSR: { ptCost: 1300, rpCost: 300, durationSec: 1500, outputCount: 1 },
+      UR: { ptCost: 3000, rpCost: 700, durationSec: 3600, outputCount: 1 },
+    },
+    // Base recycle yields at Recycler Lv.1 (Original=100%, Cloned=50% early -> rises up to 170% at Lv.5!)
     recycleRecipes: {
-      R: { rpYield: 20, durationSec: 60 },
-      SR: { rpYield: 50, durationSec: 180 },
-      SSR: { rpYield: 120, durationSec: 480 },
-      UR: { rpYield: 280, durationSec: 900 },
+      R: { rpYield: 25, durationSec: 90 },
+      SR: { rpYield: 65, durationSec: 240 },
+      SSR: { rpYield: 160, durationSec: 600 },
+      UR: { rpYield: 380, durationSec: 1200 },
     },
   };
-  const CARD_CLONE_COST = { R: 120, SR: 280, SSR: 650, UR: 1500 };
+  const CARD_CLONE_COST = { R: 240, SR: 560, SSR: 1300, UR: 3000 };
 
   // ~1% subtle secret graffiti clues appearing on Shateki DUD targets!
   const SHATEKI_DUD_CLUES = [
@@ -1706,7 +1753,7 @@
       secret: true,
       title: '🏢 カード複製会社設立',
       conditionText: 'ストップウォッチで 10.00秒ピッタリ を出す（ミスでもOK）',
-      rewardText: '🏢 機能解放：カード複製会社（初期1ライン・最大5ライン増設／原本1枚をはめ込むと変えない限りPT＆RPで連続複製！自動割当＆割合指定リサイクルスリーブ最大3枠対応）',
+      rewardText: '🏢 機能解放：カード複製会社（4大研究「効率化・スロット・リサイクル装置・合成装置」をPTで開発！初期1枠・PT複製から、最終的にはPT不要のRP完全自給自足工場へ）',
       unlockFeature: 'card_clone_co',
       check: (_run, meta) => ((meta && meta.funStats && meta.funStats.stoppedAt1000) || 0) >= 1,
     },

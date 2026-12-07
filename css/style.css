@@ -9664,3 +9664,207 @@ body::after {
   color: #ffffff !important;
   box-shadow: 0 0 10px rgba(255, 51, 85, 0.55);
 }
+
+/* ==================== v64: 4-BRANCH RESEARCH LAB & DUAL-FUEL SELF-SUSTAINING FACTORY ==================== */
+.cc-kpi--furnace strong {
+  color: #86efac;
+}
+
+.cc-research-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (max-width: 520px) {
+  .cc-research-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cc-research-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 3px;
+  border: 1.5px solid rgba(232, 185, 89, 0.35);
+  background: linear-gradient(180deg, rgba(24, 19, 14, 0.9), rgba(13, 10, 8, 0.95));
+}
+
+.cc-research-card.is-ready {
+  border-color: #fbbf24;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.25);
+}
+
+.cc-research-card.is-max {
+  border-color: #4ade80;
+  background: linear-gradient(180deg, rgba(13, 38, 25, 0.88), rgba(9, 20, 14, 0.94));
+}
+
+.cc-res-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.cc-res-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #fef3c7;
+}
+
+.cc-res-lv {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: rgba(255, 184, 0, 0.16);
+  border: 1px solid rgba(255, 184, 0, 0.45);
+  color: #fde68a;
+}
+
+.cc-res-cur {
+  font-size: 9.5px;
+  color: #e2e8f0;
+  line-height: 1.35;
+}
+
+.cc-res-sustain {
+  font-size: 9px;
+  font-weight: 700;
+  color: #86efac;
+  background: rgba(20, 83, 45, 0.65);
+  border: 1px solid #4ade80;
+  border-radius: 2px;
+  padding: 2px 5px;
+}
+
+.cc-res-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 3px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.cc-res-next {
+  font-size: 8.5px;
+  color: #94a3b8;
+  line-height: 1.3;
+  flex: 1;
+  min-width: 0;
+}
+
+.cc-res-btn {
+  padding: 3px 7px;
+  border-radius: 2px;
+  border: 1.5px solid rgba(232, 185, 89, 0.45);
+  background: #231911;
+  color: #fde68a;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.cc-res-btn.is-ready {
+  border-color: #fde047;
+  background: linear-gradient(180deg, #b45309, #78350f);
+  color: #fef9c3;
+}
+
+.cc-res-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.cc-fuel-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.cc-fuel-label {
+  font-size: 9.5px;
+  color: #94a3b8;
+  font-family: var(--mono);
+}
+
+.cc-fuel-btn {
+  padding: 2px 7px;
+  border-radius: 2px;
+  border: 1px solid rgba(232, 185, 89, 0.45);
+  background: #17120e;
+  color: #cbd5e1;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cc-fuel-btn.is-active {
+  border-color: #fbbf24;
+  background: rgba(180, 118, 24, 0.35);
+  color: #fef08a;
+}
+
+.cc-fuel-btn--rp.is-active {
+  border-color: #4ade80;
+  background: rgba(20, 83, 45, 0.65);
+  color: #bbf7d0;
+}
+
+.cc-fuel-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.cc-sustain-note {
+  font-size: 9px;
+  padding: 3px 6px;
+  border-radius: 2px;
+  line-height: 1.35;
+}
+
+.cc-sustain-note.is-deficit {
+  background: rgba(127, 29, 29, 0.42);
+  border: 1px solid rgba(248, 113, 113, 0.55);
+  color: #fecaca;
+}
+
+.cc-sustain-note.is-even {
+  background: rgba(20, 83, 45, 0.45);
+  border: 1px solid rgba(74, 222, 128, 0.6);
+  color: #bbf7d0;
+}
+
+.cc-sustain-note.is-surplus {
+  background: rgba(14, 116, 144, 0.38);
+  border: 1px solid #38bdf8;
+  color: #bae6fd;
+  font-weight: 700;
+}
+
+.cc-locked-banner {
+  padding: 10px 10px;
+  border-radius: 3px;
+  border: 1.5px dashed rgba(148, 163, 184, 0.45);
+  background: rgba(15, 19, 30, 0.72);
+  color: #cbd5e1;
+  font-size: 10.5px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+#btn-charm-synth-mode.is-locked {
+  opacity: 0.68;
+  border-style: dashed;
+}

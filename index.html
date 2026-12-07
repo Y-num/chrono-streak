@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=63" />
+  <link rel="stylesheet" href="css/style.css?v=64" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -410,20 +410,20 @@
             </div>
           </div>
 
-          <!-- Pane 4: Card Cloning Company (1..5 Automated Production Lines + Timed Card Recycler) -->
+          <!-- Pane 4: Card Cloning Company (4 Research Trees + Dual-Fuel Mold Lines + Timed Recycler) -->
           <div class="inv-pane" id="inv-pane-clone">
             <div class="panel equip-loadout-box cc-header-panel">
               <div class="cc-top-row">
                 <div class="cc-kpi-strip">
                   <span class="cc-kpi"><img src="assets/pixel/icons/ui_coin.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />所持 <strong id="cc-wallet-pt">0</strong>PT</span>
-                  <span class="cc-kpi cc-kpi--rp">♻ リサイクル <strong id="cc-wallet-rp">0</strong>RP</span>
+                  <span class="cc-kpi cc-kpi--rp">♻ 所持 <strong id="cc-wallet-rp">0</strong>RP</span>
                   <span class="cc-kpi cc-kpi--lines">🏭 ライン <strong id="cc-lines-badge">1/5</strong></span>
+                  <span class="cc-kpi cc-kpi--furnace">♻ 炉 <strong id="cc-furnaces-badge">0/5</strong></span>
                 </div>
-                <button class="rates-btn cc-expand-btn" id="btn-cc-expand-line" type="button">＋ライン増設 (1,500PT)</button>
               </div>
               <div class="cc-auto-bar">
                 <div class="cc-auto-group">
-                  <span class="cc-auto-label">獲得PT自動割当:</span>
+                  <span class="cc-auto-label">獲得PT自動割当(PT駆動用):</span>
                   <div class="cc-auto-pills" id="cc-auto-pt-pills">
                     <button class="cc-pill-btn is-active" data-pt-pct="0" type="button">0%</button>
                     <button class="cc-pill-btn" data-pt-pct="25" type="button">25%</button>
@@ -437,36 +437,49 @@
 
             <div class="panel deck-cards-panel unified-inv-panel">
               <div class="deck-controls-top">
-                <span class="deck-sec-label"><img src="assets/pixel/icons/ui_clone_co.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />複製ライン <span class="cc-rule-note">（原本1枚を原版セット→変えない限りPT＆RPで連続複製・複製カードは原版不可）</span></span>
+                <span class="deck-sec-label">🔬 研究開発ラボ <span class="cc-rule-note">（PTで4分野を研究！裏ステージは獲得PT大幅UP）</span></span>
+              </div>
+              <div class="cc-research-grid" id="cc-research-grid"></div>
+            </div>
+
+            <div class="panel deck-cards-panel unified-inv-panel">
+              <div class="deck-controls-top">
+                <span class="deck-sec-label"><img src="assets/pixel/icons/ui_clone_co.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />複製ライン <span class="cc-rule-note">（原本1枚を原版セット→変えない限りPTまたはRPで連続複製・複製カードは原版不可）</span></span>
               </div>
               <div class="cc-lines-list" id="cc-lines-list"></div>
             </div>
 
             <div class="panel deck-cards-panel unified-inv-panel">
               <div class="deck-controls-top">
-                <span class="deck-sec-label">♻ リサイクル炉 <strong id="cc-recycle-slots-badge" style="color:#86efac;">0/1稼働</strong></span>
-                <span class="cc-rule-note">オリジナル・複製どちらも廃棄可（R:1分/SR:3分/SSR:8分/UR:15分）</span>
+                <span class="deck-sec-label">♻ リサイクル炉 <strong id="cc-recycle-slots-badge" style="color:#86efac;">未開発</strong></span>
+                <span class="cc-rule-note" id="cc-recycle-rate-note">リサイクル装置の研究 Lv.1 で開発</span>
               </div>
-              <div class="cc-sleeve-box">
-                <div class="cc-sleeve-head">
-                  <span class="px-inline-label"><img src="assets/pixel/icons/ui_recycle_sleeve.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" /><strong>リサイクルスリーブ</strong> <strong id="cc-sleeve-count-badge" style="color:#86efac;">0/3枠</strong></span>
-                  <span class="cc-rule-note">最大3枚・指定割合だけ自動投入（装備中カードは保護）</span>
-                </div>
-                <div class="cc-sleeve-add-row">
-                  <select class="cc-select" id="cc-recycle-sleeve-select"></select>
-                  <select class="cc-select cc-sleeve-pct-select" id="cc-recycle-sleeve-pct" aria-label="自動リサイクル割合">
-                    <option value="100" selected>割合 100%</option>
-                    <option value="75">割合 75%</option>
-                    <option value="50">割合 50%</option>
-                    <option value="25">割合 25%</option>
-                    <option value="10">割合 10%</option>
-                  </select>
-                  <button class="cc-tiny-btn cc-tiny-btn--orig" id="btn-cc-add-recycle-sleeve" type="button">＋スリーブへ</button>
-                </div>
-                <div class="cc-sleeve-chips" id="cc-recycle-sleeves-list"></div>
+              <div class="cc-locked-banner" id="cc-recycler-locked-msg">
+                🔒 <strong>リサイクル装置 未開発</strong><br />
+                上の「♻️ リサイクル装置の研究 Lv.1 (500PT)」を完了すると、カード廃棄→RP変換＆PT不要の「RP駆動複製」が解放されます！
               </div>
-              <div class="cc-recycle-active" id="cc-recycle-active"></div>
-              <div class="cc-recycle-picker" id="cc-recycle-picker"></div>
+              <div id="cc-recycler-body">
+                <div class="cc-sleeve-box">
+                  <div class="cc-sleeve-head">
+                    <span class="px-inline-label"><img src="assets/pixel/icons/ui_recycle_sleeve.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" /><strong>リサイクルスリーブ</strong> <strong id="cc-sleeve-count-badge" style="color:#86efac;">0/0枠</strong></span>
+                    <span class="cc-rule-note">スロット研究で最大3枠・指定割合だけ自動投入（装備中保護）</span>
+                  </div>
+                  <div class="cc-sleeve-add-row">
+                    <select class="cc-select" id="cc-recycle-sleeve-select"></select>
+                    <select class="cc-select cc-sleeve-pct-select" id="cc-recycle-sleeve-pct" aria-label="自動リサイクル割合">
+                      <option value="100" selected>割合 100%</option>
+                      <option value="75">割合 75%</option>
+                      <option value="50">割合 50%</option>
+                      <option value="25">割合 25%</option>
+                      <option value="10">割合 10%</option>
+                    </select>
+                    <button class="cc-tiny-btn cc-tiny-btn--orig" id="btn-cc-add-recycle-sleeve" type="button">＋スリーブへ</button>
+                  </div>
+                  <div class="cc-sleeve-chips" id="cc-recycle-sleeves-list"></div>
+                </div>
+                <div class="cc-recycle-active" id="cc-recycle-active"></div>
+                <div class="cc-recycle-picker" id="cc-recycle-picker"></div>
+              </div>
             </div>
           </div>
         </div>
@@ -855,11 +868,11 @@
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
 
-  <script defer src="js/data.js?v=63"></script>
-  <script defer src="js/engine.js?v=63"></script>
-  <script defer src="js/audio.js?v=63"></script>
-  <script defer src="js/effects.js?v=63"></script>
-  <script defer src="js/shateki.js?v=63"></script>
-  <script defer src="js/app.js?v=63"></script>
+  <script defer src="js/data.js?v=64"></script>
+  <script defer src="js/engine.js?v=64"></script>
+  <script defer src="js/audio.js?v=64"></script>
+  <script defer src="js/effects.js?v=64"></script>
+  <script defer src="js/shateki.js?v=64"></script>
+  <script defer src="js/app.js?v=64"></script>
 </body>
 </html>
