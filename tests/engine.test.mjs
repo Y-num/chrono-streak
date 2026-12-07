@@ -2640,5 +2640,26 @@ test('v68: Unified golden gear-coin PT icon everywhere (0 mixed money emojis), z
     'Title buttons use clean 2-line vertical layout to prevent horizontal text collisions'
   );
   assert.equal(css.includes('#screen-deck .deck-tabs') && css.includes('flex-wrap: nowrap !important;'), true);
-  assert.equal(html.includes('css/style.css?v=68') && html.includes('js/app.js?v=68'), true);
+  assert.equal(html.includes('css/style.css?v=') && html.includes('js/app.js?v='), true);
+});
+
+test('v69: Visual hierarchy (メリハリ) & radical noise reduction across Title, Equipment, Play, and Clone Company', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+
+  // 1) Title noise hidden & condition pill wired with tap tooltip
+  assert.equal(css.includes('#title-demo-clock') && css.includes('.title-mini-strip'), true);
+  assert.equal(css.includes('#title-run-condition .run-cond-desc'), true);
+  assert.equal(appJs.includes("bindTooltipTrigger($('title-run-condition'), getCondTooltip)"), true);
+  assert.equal(appJs.includes("bindTooltipTrigger($('deck-run-condition'), getCondTooltip)"), true);
+
+  // 2) Clone Company noise stripped (no legend bar, no inventory prose header, concise node copy)
+  assert.equal(html.includes('cc-flow-legend'), false, 'Flow legend bar removed for clean blueprint canvas');
+  assert.equal(html.includes('cc-inv-header'), false, 'Verbose inventory header text removed');
+  assert.equal(css.includes('.cc-tree-node.is-locked') && css.includes('.cc-tree-node.is-buyable'), true);
+
+  // 3) Quiet secondary controls vs loud Primary CTA & v69 cache-busters
+  assert.equal(css.includes('v69: VISUAL HIERARCHY'), true);
+  assert.equal(html.includes('css/style.css?v=69') && html.includes('js/app.js?v=69'), true);
 });

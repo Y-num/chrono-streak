@@ -11484,3 +11484,315 @@ button .shateki-emblem-icon {
     font-size: 11.5px !important;
   }
 }
+
+/* ==================== v69: VISUAL HIERARCHY (メリハリ) & RADICAL NOISE REDUCTION ==================== */
+
+/* --- 1. Quiet Structural Chrome: Hairline Top HUD & Calm Secondary Controls --- */
+.hud-bar {
+  background: rgba(17, 12, 9, 0.9) !important;
+  border: none !important;
+  border-bottom: 1px solid rgba(214, 174, 102, 0.22) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.stat-pill {
+  background: rgba(28, 21, 16, 0.85) !important;
+  border: 1px solid rgba(214, 174, 102, 0.28) !important;
+  border-radius: 999px !important;
+  box-shadow: none !important;
+}
+
+/* Silence secondary buttons, tabs, and utility switches so ONLY the Primary CTA screams! */
+.secondary-btn,
+.icon-btn,
+.rates-btn,
+.preset-btn,
+.deck-tab,
+.mode-switch-btn,
+.box-mode-btn,
+.inv-tab-btn,
+.spread-mode-btn,
+.free-ticket-btn {
+  border-image-source: none !important;
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: rgba(214, 174, 102, 0.26) !important;
+  border-radius: 6px !important;
+  background: linear-gradient(180deg, rgba(36, 28, 22, 0.92) 0%, rgba(22, 17, 13, 0.95) 100%) !important;
+  color: #cabaa0 !important;
+  text-shadow: none !important;
+  filter: none !important;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45) !important;
+}
+
+.secondary-btn:hover:not(:disabled),
+.icon-btn:hover:not(:disabled),
+.rates-btn:hover:not(:disabled),
+.preset-btn:hover:not(:disabled),
+.deck-tab:hover:not(:disabled),
+.mode-switch-btn:hover:not(:disabled),
+.box-mode-btn:hover:not(:disabled),
+.inv-tab-btn:hover:not(:disabled),
+.spread-mode-btn:hover:not(:disabled) {
+  border-color: rgba(232, 185, 89, 0.55) !important;
+  color: #f7edd9 !important;
+  filter: none !important;
+}
+
+/* Active Tabs & Selected Modes: Crisp High-Contrast Gold/Crimson Pop! */
+.box-mode-btn.is-active,
+.inv-tab-btn.is-active,
+.mode-switch-btn.is-active,
+.spread-mode-btn.is-active,
+.deck-tab.is-active,
+.synth-toggle-btn.is-active {
+  background: linear-gradient(180deg, #f2c86b 0%, #c8912d 100%) !important;
+  border-color: #fef08a !important;
+  color: #1c1104 !important;
+  font-weight: 800 !important;
+  text-shadow: none !important;
+  box-shadow: 0 2px 0 #5c3a0a, 0 0 10px rgba(232, 185, 89, 0.28) !important;
+}
+
+.mode-switch-btn--ura.is-active,
+.inv-tab-btn--ura.is-active {
+  background: linear-gradient(180deg, #be123c 0%, #881337 100%) !important;
+  border-color: #fda4af !important;
+  color: #fff1f2 !important;
+  box-shadow: 0 2px 0 #4c0519, 0 0 12px rgba(244, 63, 94, 0.35) !important;
+}
+
+.rates-btn--danger {
+  border-color: rgba(244, 63, 94, 0.55) !important;
+  color: #fda4af !important;
+}
+
+/* --- 2. Title Screen: Iconic Hero Watch + Loud Gold START + Quiet 2x2 Menu Tiles --- */
+.title-screen {
+  gap: clamp(12px, 2.4dvh, 22px) !important;
+  padding: 10px 6px 14px !important;
+}
+
+/* Remove redundant noise from Title so the Watch & START CTA dominate! */
+#title-demo-clock,
+.title-mini-strip,
+#title-run-condition .run-cond-desc {
+  display: none !important;
+}
+
+.watch-drop-shell--title {
+  width: clamp(104px, 19dvh, 146px) !important;
+  height: clamp(104px, 19dvh, 146px) !important;
+}
+
+.title-hero {
+  gap: 6px !important;
+}
+
+.title-main {
+  font-size: clamp(19px, 5vw, 34px) !important;
+  margin-top: 2px;
+}
+
+/* Single Quiet Clickable Pill for Run Condition (tap for full effect tooltip!) */
+#title-run-condition {
+  width: auto !important;
+  max-width: 90% !important;
+  padding: 4px 12px !important;
+  border-radius: 999px !important;
+  border-width: 1px !important;
+  background: rgba(24, 18, 13, 0.8) !important;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+
+#title-run-condition::after {
+  content: 'ⓘ';
+  font-size: 10px;
+  opacity: 0.6;
+  margin-left: 3px;
+}
+
+.title-cta-stack {
+  gap: 12px !important;
+}
+
+/* #1 Hero CTA on Title: Bold, Luminous, Unmistakable */
+.title-start-cta {
+  min-height: 60px;
+  padding: 12px 24px !important;
+  filter: drop-shadow(0 5px 0 #090604) drop-shadow(0 0 18px rgba(232, 185, 89, 0.34)) !important;
+}
+
+/* Subordinate 2x2 Side Menu Tiles: Calm Dark Horology (NO box-in-box clutter, NO frantic glow!) */
+.title-sub-cta-row {
+  gap: 8px !important;
+}
+
+.title-sub-cta-row > button {
+  border-image-source: none !important;
+  background: linear-gradient(180deg, rgba(35, 27, 21, 0.92) 0%, rgba(21, 16, 12, 0.96) 100%) !important;
+  border: 1px solid rgba(214, 174, 102, 0.28) !important;
+  border-radius: 7px !important;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.55) !important;
+  color: #efe3cc !important;
+  text-shadow: none !important;
+  filter: none !important;
+  animation: none !important;
+  min-height: 54px !important;
+  padding: 8px 10px !important;
+  gap: 3px !important;
+}
+
+.title-sub-cta-row > button.is-ready {
+  border-color: rgba(232, 185, 89, 0.62) !important;
+  background: linear-gradient(180deg, rgba(48, 35, 22, 0.94) 0%, rgba(26, 19, 13, 0.96) 100%) !important;
+}
+
+.title-sub-cta-row > button:hover:not(:disabled) {
+  border-color: rgba(253, 224, 71, 0.72) !important;
+  filter: none !important;
+}
+
+.title-sub-cta-row .btn-emblem-row {
+  font-size: 12.5px !important;
+  font-weight: 800;
+  color: #f7edd9;
+}
+
+.title-sub-cta-row .deck-pill-meta {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  font-size: 10px !important;
+  font-weight: 600;
+  color: #b4a287 !important;
+}
+
+.title-sub-cta-row > button.is-ready .deck-pill-meta {
+  color: #fde68a !important;
+}
+
+/* --- 3. Play Screen: Watch & Trigger Dominant, Quiet Footer Build Dock --- */
+#screen-play .build-panel {
+  border-image-source: none !important;
+  border: 1px solid rgba(214, 174, 102, 0.2) !important;
+  border-radius: 6px !important;
+  background: rgba(16, 12, 9, 0.78) !important;
+  box-shadow: none !important;
+}
+
+@media (max-width: 560px) {
+  #screen-play #window-value {
+    display: none;
+  }
+}
+
+/* --- 4. Equipment Screen: Active Loadout Pops vs. Recessed Stock Tray --- */
+#screen-deck #deck-run-condition {
+  width: auto !important;
+  align-self: flex-start;
+  padding: 3px 10px !important;
+  border-radius: 999px !important;
+  border-width: 1px !important;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+
+#screen-deck #deck-run-condition .run-cond-desc,
+#screen-deck #clone-co-banner {
+  display: none !important;
+}
+
+#screen-deck .equip-loadout-box,
+#screen-deck .equip-loadout-caps {
+  border-image-source: none !important;
+  border: 1.5px solid rgba(232, 185, 89, 0.44) !important;
+  border-radius: 7px !important;
+  background: linear-gradient(180deg, rgba(38, 29, 21, 0.94) 0%, rgba(24, 18, 13, 0.96) 100%) !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35) !important;
+}
+
+#screen-deck .unified-inv-panel {
+  border-image-source: none !important;
+  border: 1px solid rgba(214, 174, 102, 0.16) !important;
+  border-radius: 7px !important;
+  background: rgba(15, 11, 8, 0.88) !important;
+  box-shadow: none !important;
+}
+
+/* --- 5. Shateki & 360° Bomb Arena: Clean Quiet Control Bars --- */
+.shateki-controls-bar,
+.bomb-controls-bar {
+  border-image-source: none !important;
+  border: 1px solid rgba(214, 174, 102, 0.24) !important;
+  border-radius: 7px !important;
+  background: rgba(17, 13, 10, 0.94) !important;
+  box-shadow: none !important;
+}
+
+.bomb-arena-hint {
+  top: 7px;
+  left: 8px;
+  transform: none;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  opacity: 0.85;
+}
+
+/* --- 6. Clone Company Blueprint & Research Tree: Crisp Focus Hierarchy --- */
+.cc-inventory-dock {
+  border: 1px solid rgba(56, 189, 248, 0.28) !important;
+  background: rgba(11, 17, 29, 0.9) !important;
+  box-shadow: none !important;
+}
+
+.cc-col-title {
+  font-size: 10px !important;
+  letter-spacing: 0.06em;
+  opacity: 0.78;
+}
+
+.cc-empty-col-drop {
+  padding: 10px 8px;
+  border-color: rgba(125, 211, 252, 0.28);
+  background: rgba(10, 16, 28, 0.42);
+}
+
+.cc-node-box--vault {
+  padding: 7px 10px !important;
+}
+
+/* Research Tree Contrast: Dim Locked, Calm Done, GLOWING Buyable Next! */
+.cc-tree-node.is-locked {
+  opacity: 0.42 !important;
+}
+
+.cc-tree-node.is-done {
+  opacity: 0.76 !important;
+}
+
+.cc-tree-node.is-buyable {
+  border-color: #fde047 !important;
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.42) !important;
+}
+
+.cc-tree-roadmap {
+  border-image-source: none !important;
+  border: 1px solid rgba(56, 189, 248, 0.24) !important;
+  border-radius: 7px !important;
+  background: rgba(12, 18, 30, 0.9) !important;
+  box-shadow: none !important;
+  padding: 7px 10px !important;
+}
+
+.cc-tree-inspector {
+  border-image-source: none !important;
+  border: 1.5px solid rgba(232, 185, 89, 0.4) !important;
+  border-radius: 7px !important;
+  background: rgba(20, 16, 13, 0.95) !important;
+  box-shadow: none !important;
+}

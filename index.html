@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=68" />
+  <link rel="stylesheet" href="css/style.css?v=69" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -279,7 +279,7 @@
 
         <div class="bomb-arena-wrap" id="bomb-arena-wrap">
           <canvas id="bomb-arena-canvas"></canvas>
-          <div class="bomb-arena-hint">全48枚・ハズレなし！ドラッグで狙って投擲</div>
+          <div class="bomb-arena-hint">全48枚・ハズレなし</div>
         </div>
 
         <div class="panel bomb-controls-bar">
@@ -500,19 +500,7 @@
         <!-- VIEW A: NODE-GRAPH FACTORY CANVAS -->
         <div class="cc-screen-view is-active" id="cc-view-factory">
           <div class="cc-inventory-dock" id="cc-inventory-dock">
-            <div class="cc-inv-header">
-              <span class="cc-inv-title">🧰 設備インベントリ</span>
-              <span class="cc-inv-hint">タップで設置・収納</span>
-            </div>
             <div class="cc-inv-items" id="cc-inv-items"></div>
-          </div>
-
-          <div class="cc-flow-legend">
-            <span class="cc-leg-chip cc-leg-chip--pt">● PT供給</span>
-            <span class="cc-leg-chip cc-leg-chip--rp">● RP循環</span>
-            <span class="cc-leg-chip cc-leg-chip--card">● 複製出力</span>
-            <span class="cc-leg-chip cc-leg-chip--rec">● 廃棄→RP</span>
-            <span class="cc-flow-scroll-hint">↔ 横スクロール</span>
           </div>
 
           <div class="cc-node-viewport" id="cc-node-viewport">
@@ -521,14 +509,13 @@
 
               <!-- STAGE 1: POWER / RESOURCE NODES -->
               <div class="cc-node-col cc-node-col--sources">
-                <div class="cc-col-title">① 燃料ノード</div>
+                <div class="cc-col-title">① 燃料</div>
 
                 <div class="cc-node-box cc-node-box--pt" id="cc-node-pt">
                   <div class="cc-node-head">
-                    <span class="cc-node-title"><img src="assets/pixel/icons/ui_coin.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />PT電源</span>
+                    <span class="cc-node-title"><img src="assets/pixel/icons/ui_coin.png" alt="PT" class="px-sprite px-ui-icon px-ui-icon--xs" />PT電源</span>
                     <strong class="cc-node-val" id="cc-node-pt-val">0 PT</strong>
                   </div>
-                  <div class="cc-node-desc">獲得PTをPT駆動ラインへ自動供給</div>
                   <div class="cc-auto-pills" id="cc-auto-pt-pills">
                     <button class="cc-pill-btn is-active" data-pt-pct="0" type="button">0%</button>
                     <button class="cc-pill-btn" data-pt-pct="25" type="button">25%</button>
@@ -544,49 +531,44 @@
                     <span class="cc-node-title">♻ RPタンク</span>
                     <strong class="cc-node-val" id="cc-node-rp-val">0 RP</strong>
                   </div>
-                  <div class="cc-node-desc" id="cc-node-rp-desc">炉からのRPをRP駆動ラインへ供給</div>
-                  <button class="cc-pill-btn cc-rp-auto-btn is-active" id="btn-cc-auto-rp" type="button">♻RP自動割当: ON</button>
-                  <div class="cc-node-sustain-pill" id="cc-node-sustain-chip">リサイクル研究 Lv.1 で解放</div>
+                  <div class="cc-node-desc" id="cc-node-rp-desc" style="display:none;"></div>
+                  <button class="cc-pill-btn cc-rp-auto-btn is-active" id="btn-cc-auto-rp" type="button">自動割当: ON</button>
+                  <div class="cc-node-sustain-pill" id="cc-node-sustain-chip">要研究 Lv.1</div>
                   <span class="cc-port cc-port--out cc-port--rp" data-port="rp-out"></span>
                 </div>
               </div>
 
               <!-- STAGE 2: CLONING PRESS NODES (LINES 1..5) -->
               <div class="cc-node-col cc-node-col--lines">
-                <div class="cc-col-title">② 複製スロット <strong id="cc-lines-badge">1/5</strong></div>
+                <div class="cc-col-title">② 複製 <strong id="cc-lines-badge">0/1</strong></div>
                 <div class="cc-lines-list" id="cc-lines-list"></div>
               </div>
 
               <!-- STAGE 3: RECYCLE SLEEVE SPLITTER NODES (0..3) -->
               <div class="cc-node-col cc-node-col--sleeves">
-                <div class="cc-col-title">③ 分配スリーブ <strong id="cc-sleeve-count-badge">0/0枠</strong></div>
+                <div class="cc-col-title">③ スリーブ <strong id="cc-sleeve-count-badge">0/0</strong></div>
                 <div class="cc-node-box cc-node-box--vault" id="cc-node-vault">
                   <span class="cc-port cc-port--in cc-port--card" data-port="vault-in"></span>
                   <div class="cc-node-head">
-                    <span class="cc-node-title">🎒 複製カード保管庫</span>
+                    <span class="cc-node-title">🎒 保管庫</span>
                   </div>
-                  <div class="cc-node-desc">完成した複製カードを自動保管</div>
                 </div>
                 <div class="cc-sleeve-nodes-list" id="cc-recycle-sleeves-list"></div>
               </div>
 
               <!-- STAGE 4: RECYCLER FURNACE NODES (0..5 PLACED FURNACES + MANUAL FEED) -->
               <div class="cc-node-col cc-node-col--furnace">
-                <div class="cc-col-title">④ リサイクル炉 <strong id="cc-furnaces-badge">0/0</strong></div>
+                <div class="cc-col-title">④ 炉 <strong id="cc-furnaces-badge">0/0</strong></div>
                 <div class="cc-furnaces-list" id="cc-furnaces-list"></div>
                 <div class="cc-node-box cc-node-box--furnace" id="cc-node-furnace">
                   <div class="cc-node-head">
-                    <span class="cc-node-title">🔥 手動投入パネル</span>
+                    <span class="cc-node-title">🔥 手動投入</span>
                     <strong class="cc-node-val" id="cc-recycle-slots-badge">未設置</strong>
                   </div>
-                  <div class="cc-node-desc" id="cc-recycle-rate-note">リサイクル装置の研究 Lv.1 で開発</div>
-                  <div class="cc-locked-banner" id="cc-recycler-locked-msg">
-                    🔒 リサイクル装置 未開発<br />
-                    「🔬 研究ツリー」で開発するとRP還元ループが稼働！
-                  </div>
+                  <div class="cc-node-desc" id="cc-recycle-rate-note">要研究 Lv.1</div>
+                  <div class="cc-locked-banner" id="cc-recycler-locked-msg">🔒 リサイクル研究 Lv.1 で解放</div>
                   <div id="cc-recycler-body">
                     <div class="cc-recycle-active" id="cc-recycle-active" style="display:none;"></div>
-                    <div class="cc-manual-feed-label">余剰カードを手動で空き炉へ投入</div>
                     <div class="cc-recycle-picker" id="cc-recycle-picker"></div>
                   </div>
                 </div>
@@ -606,12 +588,12 @@
           <div class="panel cc-tree-inspector" id="cc-tree-inspector">
             <div class="cc-insp-info">
               <div class="cc-insp-head">
-                <strong id="cc-insp-title">ノードをタップして詳細を確認</strong>
+                <strong id="cc-insp-title">ノードを選択</strong>
                 <span class="cc-insp-status" id="cc-insp-status"></span>
               </div>
-              <div class="cc-insp-desc" id="cc-insp-desc">上の研究ツリーから各レベルのノードをタップすると、効果と必要PTを確認して研究を進められます（裏ステージは獲得PT大幅UP！）。</div>
+              <div class="cc-insp-desc" id="cc-insp-desc">研究項目をタップして詳細を表示</div>
             </div>
-            <button class="primary-cta cc-insp-upgrade-btn" id="btn-cc-tree-upgrade" type="button" disabled>🔬 研究を進める</button>
+            <button class="primary-cta cc-insp-upgrade-btn" id="btn-cc-tree-upgrade" type="button" disabled>研究する</button>
           </div>
         </div>
       </section>
@@ -765,7 +747,7 @@
               </div>
 
               <div class="stage-clear-bar" id="stage-clear-bar" style="display:none;">
-                <button class="stage-advance-btn" id="btn-stage-advance" type="button">✅ 次ステージへ (4択)</button>
+                <button class="stage-advance-btn" id="btn-stage-advance" type="button">▶ 次ステージへ</button>
                 <button class="stage-shateki-btn" id="btn-stage-shateki" type="button" style="display:none;"><img src="assets/pixel/shateki_emblem.png" alt="" class="px-sprite shateki-emblem-icon" />ボーナス射的</button>
               </div>
 
@@ -981,12 +963,12 @@
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
 
-  <script defer src="js/data.js?v=68"></script>
-  <script defer src="js/engine.js?v=68"></script>
-  <script defer src="js/audio.js?v=68"></script>
-  <script defer src="js/effects.js?v=68"></script>
-  <script defer src="js/shateki.js?v=68"></script>
-  <script defer src="js/bomb_arena.js?v=68"></script>
-  <script defer src="js/app.js?v=68"></script>
+  <script defer src="js/data.js?v=69"></script>
+  <script defer src="js/engine.js?v=69"></script>
+  <script defer src="js/audio.js?v=69"></script>
+  <script defer src="js/effects.js?v=69"></script>
+  <script defer src="js/shateki.js?v=69"></script>
+  <script defer src="js/bomb_arena.js?v=69"></script>
+  <script defer src="js/app.js?v=69"></script>
 </body>
 </html>

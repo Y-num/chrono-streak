@@ -395,11 +395,11 @@
     if (subEl) {
       subEl.textContent = isUra
         ? carried > 0
-          ? `— 持込 ${usedSlots}枠 · SHATTERED CHRONO —`
-          : '— SHATTERED CHRONO —'
+          ? `持込 ${usedSlots}枠 · SHATTERED`
+          : 'SHATTERED CHRONO'
         : carried > 0
-        ? `— 持込 ${usedSlots}枠 · WIND THE CHRONO —`
-        : '— WIND THE CHRONO —';
+        ? `持込 ${usedSlots}枠`
+        : 'WIND THE CHRONO';
     }
 
     const shatekiBtn = $('btn-open-shateki');
@@ -639,10 +639,8 @@
       banner.classList.toggle('is-below-quota', !budget.isQuotaMet);
       const volleyTag = `第${budget.volleysTaken + 1}射目${budget.volleyMult > 1 ? `(×${budget.volleyMult})` : ''}`;
       $('shateki-run-banner-text').textContent = budget.stageQuotaBanked
-        ? `✅ ${volleyTag}・クリア確定済！所持${budget.spendable}点でボーナス射的OK`
-        : budget.isQuotaMet
-        ? `✅ ${volleyTag}・カード限定｜ノルマ済 (${budget.currentScore}/${budget.quota}点)`
-        : `⚠️ ${volleyTag}・カード限定｜ノルマ未満 (${budget.currentScore}/${budget.quota}点)`;
+        ? `${volleyTag} · クリア確定 (${budget.spendable}点)`
+        : `${volleyTag} · ${budget.currentScore}/${budget.quota}点`;
       $('shateki-run-tries').textContent = budget.stageQuotaBanked ? '残0回(確定)' : `残${budget.triesLeft}回`;
     } else {
       $('shateki-balls-pill').innerHTML =
@@ -1868,24 +1866,23 @@
     const roadHost = $('cc-tree-roadmap');
     if (roadHost) {
       const barPct = Math.min(100, Math.round((ratioPct / 200) * 100));
-      const statusTxt =
+      const badgeTxt =
         recLv === 0
-          ? 'まずは「♻️ リサイクル装置 Lv.1」を開発しよう！（裏ステージは獲得PT大幅UP）'
+          ? '未開発'
           : sustain && sustain.isSurplus50Pct
-          ? '✨ PT不要・RP完全自給自足 達成！（割合50%廃棄で手元に残しつつ黒字！）'
+          ? `${ratioPct}% ✨0PT自給OK`
           : sustain && sustain.isSelfSustaining
-          ? '✓ RP黒字到達！さらに効率化＆リサイクル研究で割合50%完全自給へ！'
-          : `複製廃棄効率 ${ratioPct}%（100%で黒字化・200%で50%スリーブ完全自給！）`;
+          ? `${ratioPct}% ✓黒字`
+          : `${ratioPct}% 赤字`;
       roadHost.innerHTML = `
         <div class="cc-road-top">
-          <span>⚡ 複製コスト/時間 <strong>-${cutPct}%</strong></span>
-          <span>♻ 複製廃棄RP効率 <strong style="color:${ratioPct >= 200 ? '#7dd3fc' : ratioPct >= 100 ? '#86efac' : '#fda4af'};">${recLv === 0 ? '未開発' : `${ratioPct}%`}</strong></span>
+          <span>コスト/時間 <strong>-${cutPct}%</strong></span>
+          <span>廃棄効率 <strong style="color:${ratioPct >= 200 ? '#7dd3fc' : ratioPct >= 100 ? '#86efac' : '#fda4af'};">${badgeTxt}</strong></span>
         </div>
         <div class="cc-road-bar">
           <div class="cc-road-fill" style="width:${barPct}%;"></div>
-          <span class="cc-road-mark" style="left:50%;" title="100% 黒字ライン">100%黒字</span>
+          <span class="cc-road-mark" style="left:50%;" title="100% 黒字ライン">100%</span>
         </div>
-        <div class="cc-road-note">${statusTxt}</div>
       `;
     }
 
@@ -2005,8 +2002,8 @@
     // Sync top bar wallets, tabs, & research-ready notification dot
     $('cc-wallet-pt').textContent = (meta.points || 0).toLocaleString();
     $('cc-wallet-rp').textContent = (meta.recyclePoints || 0).toLocaleString();
-    $('cc-lines-badge').textContent = `設置 ${inv.lines.placed}/${inv.lines.owned}`;
-    $('cc-furnaces-badge').textContent = `設置 ${inv.furnaces.placed}/${inv.furnaces.owned}`;
+    $('cc-lines-badge').textContent = `${inv.lines.placed}/${inv.lines.owned}`;
+    $('cc-furnaces-badge').textContent = `${inv.furnaces.placed}/${inv.furnaces.owned}`;
 
     const anyResearchReady = ['efficiency', 'slots', 'recycler', 'synthesizer'].some((k) => {
       const inf = Engine.getCloneResearchInfo(meta, k);
@@ -2087,7 +2084,7 @@
         {
           id: 'lines',
           icon: '🏭',
-          name: '複製ライン',
+          name: 'ライン',
           stat: inv.lines,
           maxTotal: maxLines,
           onPlace: doPlaceLine,
@@ -2097,22 +2094,22 @@
         {
           id: 'sleeves',
           icon: '♻',
-          name: '分配スリーブ',
+          name: 'スリーブ',
           stat: inv.sleeves,
           maxTotal: 3,
           onPlace: doPlaceSleeve,
           onResearch: () => jumpToResearch('slots', nextSleeveLv),
-          lockedMsg: '🔒 スロットLv.1',
+          lockedMsg: '🔒 要研究',
         },
         {
           id: 'furnaces',
           icon: '🔥',
-          name: 'リサイクル炉',
+          name: '炉',
           stat: inv.furnaces,
           maxTotal: 5,
           onPlace: doPlaceFurnace,
           onResearch: () => jumpToResearch('recycler', Math.min(5, recLv + 1)),
-          lockedMsg: '🔒 リサイクルLv.1',
+          lockedMsg: '🔒 要研究',
         },
       ];
 
@@ -2125,19 +2122,19 @@
 
         let btnHtml = '';
         if (isLocked) {
-          btnHtml = `<button class="cc-inv-btn cc-inv-btn--research" data-inv-act="research" type="button">${item.lockedMsg || '🔒 要研究'}</button>`;
+          btnHtml = `<button class="cc-inv-btn cc-inv-btn--research" data-inv-act="research" type="button">${item.lockedMsg || '🔒 研究'}</button>`;
         } else if (hasStock) {
-          btnHtml = `<button class="cc-inv-btn cc-inv-btn--place" data-inv-act="place" type="button">＋ 設置</button>`;
+          btnHtml = `<button class="cc-inv-btn cc-inv-btn--place" data-inv-act="place" type="button">＋設置</button>`;
         } else if (item.stat.owned < item.maxTotal) {
-          btnHtml = `<button class="cc-inv-btn cc-inv-btn--research" data-inv-act="research" type="button">🔬 増設</button>`;
+          btnHtml = `<button class="cc-inv-btn cc-inv-btn--research" data-inv-act="research" type="button">研究</button>`;
         } else {
-          btnHtml = `<button class="cc-inv-btn cc-inv-btn--done" type="button" disabled>✓ 全設置</button>`;
+          btnHtml = `<button class="cc-inv-btn cc-inv-btn--done" type="button" disabled>MAX</button>`;
         }
 
         chip.innerHTML = `
           <div class="cc-inv-chip-info">
             <span class="cc-inv-chip-name">${item.icon} ${item.name}</span>
-            <span class="cc-inv-chip-counts">在庫 <strong class="cc-inv-stock-num">${item.stat.inStock}</strong> <span class="cc-inv-sub">(設置 ${item.stat.placed}/${item.stat.owned})</span></span>
+            <span class="cc-inv-chip-counts">残 <strong class="cc-inv-stock-num">${item.stat.inStock}</strong>/${item.stat.owned}</span>
           </div>
           ${btnHtml}
         `;
@@ -2162,25 +2159,25 @@
     if (rpAutoBtn) {
       rpAutoBtn.style.display = recyclerOpen ? '' : 'none';
       rpAutoBtn.classList.toggle('is-active', Boolean(cc.autoRpEnabled));
-      rpAutoBtn.textContent = `♻RP自動割当: ${cc.autoRpEnabled ? 'ON' : 'OFF'}`;
+      rpAutoBtn.textContent = `自動割当: ${cc.autoRpEnabled ? 'ON' : 'OFF'}`;
     }
     const sampleR = Data.PARTS.find((p) => p.rarity === 'R');
     const sustainChip = $('cc-node-sustain-chip');
     if (sustainChip) {
       if (!recyclerOpen) {
         sustainChip.className = 'cc-node-sustain-pill is-locked';
-        sustainChip.textContent = '🔒 リサイクル研究 Lv.1 で解放';
+        sustainChip.textContent = '🔒 要研究 Lv.1';
       } else {
         const sm = sampleR ? Engine.getSelfSustainMetrics(sampleR, meta) : null;
         if (sm && sm.isSurplus50Pct) {
           sustainChip.className = 'cc-node-sustain-pill is-surplus';
-          sustainChip.textContent = '✨ 0PT完全自給OK!（50%廃棄で黒字）';
+          sustainChip.textContent = '✨ 0PT自給OK';
         } else if (sm && sm.isSelfSustaining) {
           sustainChip.className = 'cc-node-sustain-pill is-even';
-          sustainChip.textContent = '✓ RP黒字ライン到達！';
+          sustainChip.textContent = '✓ RP黒字';
         } else {
           sustainChip.className = 'cc-node-sustain-pill is-deficit';
-          sustainChip.textContent = '⚠ 複製廃棄は現在赤字（研究で改善）';
+          sustainChip.textContent = '⚠ 複製廃棄 赤字';
         }
       }
     }
@@ -2211,9 +2208,7 @@
       const emptyDrop = document.createElement('div');
       emptyDrop.className = 'cc-empty-col-drop';
       emptyDrop.innerHTML = `
-        <div class="cc-empty-drop-title">📦 複製ライン未設置</div>
-        <div class="cc-empty-drop-desc">設備インベントリから設置（所持 ${inv.lines.owned}台）</div>
-        <button class="cc-inv-btn cc-inv-btn--place" type="button">＋ 複製ラインを設置 (在庫 ${inv.lines.inStock})</button>
+        <button class="cc-inv-btn cc-inv-btn--place" type="button">＋ ライン設置 (残${inv.lines.inStock})</button>
       `;
       emptyDrop.querySelector('button').addEventListener('click', doPlaceLine);
       linesHost.appendChild(emptyDrop);
@@ -2262,12 +2257,8 @@
           activeFuel === 'rp'
             ? `<div class="cc-sustain-note ${
                 sustain.isSurplus50Pct ? 'is-surplus' : sustain.isSelfSustaining ? 'is-even' : 'is-deficit'
-              }">${
-                sustain.isSurplus50Pct
-                  ? `✨ 廃棄+${sustain.clonedRecycleRp}RP / 必要${sustain.rpCost}RP（50%で0PT黒字！）`
-                  : sustain.isSelfSustaining
-                  ? `✓ 廃棄+${sustain.clonedRecycleRp}RP / 必要${sustain.rpCost}RP（黒字）`
-                  : `⚠ 廃棄+${sustain.clonedRecycleRp}RP < 必要${sustain.rpCost}RP（赤字）`
+              }">廃棄+${sustain.clonedRecycleRp} / 消費${sustain.rpCost}RP${
+                sustain.isSurplus50Pct ? ' ✨自給' : sustain.isSelfSustaining ? ' ✓黒字' : ' ⚠赤字'
               }</div>`
             : '';
 
@@ -2286,7 +2277,7 @@
                 <strong style="color:${rar.color};">[${rar.label}] ${moldPart.name}</strong>
                 <span class="cc-produced-badge">累計${line.totalProduced || 0}</span>
               </div>
-              <div class="cc-mold-sub">🔒原版固定 · ${formatDurationLabel(rec.durationSec)} → 複製×1</div>
+              <div class="cc-mold-sub">${formatDurationLabel(rec.durationSec)} / 枚</div>
             </div>
           </div>
           <div class="cc-fuel-row">
@@ -2393,7 +2384,7 @@
             ${draftPart ? cardSpriteHtml(draftPart, 'px-icon-xs') : ''}
             <select class="cc-select" data-cc-act="mold-pick">${optionsHtml}</select>
           </div>
-          <button class="primary-cta cc-install-btn" data-cc-act="install-mold" type="button" ${draftOrigAvail >= 1 ? '' : 'disabled'}>🔧 原版セット（原本1枚消費→無限複製）</button>
+          <button class="primary-cta cc-install-btn" data-cc-act="install-mold" type="button" ${draftOrigAvail >= 1 ? '' : 'disabled'}>🔧 原版セット (原本-1)</button>
         `;
       }
 
@@ -2534,7 +2525,7 @@
     const sleevedSet = new Set(rSleeves.map((s) => s.partId));
     const sleeveBadgeEl = $('cc-sleeve-count-badge');
     if (sleeveBadgeEl) {
-      sleeveBadgeEl.textContent = `設置 ${inv.sleeves.placed}/${inv.sleeves.owned}`;
+      sleeveBadgeEl.textContent = `${inv.sleeves.placed}/${inv.sleeves.owned}`;
       sleeveBadgeEl.style.color = inv.sleeves.owned === 0 ? '#94a3b8' : inv.sleeves.placed >= inv.sleeves.owned ? '#fde047' : '#86efac';
     }
 
@@ -2547,10 +2538,9 @@
           lockNode.className = 'cc-node-box cc-sleeve-node is-locked';
           lockNode.innerHTML = `
             <div class="cc-node-head">
-              <span class="cc-node-title"><img src="assets/pixel/icons/ui_recycle_sleeve.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />分配スリーブ 未解放</span>
+              <span class="cc-node-title">🔒 スリーブ未解放</span>
+              <button class="cc-tiny-btn" type="button">研究 ›</button>
             </div>
-            <div class="cc-node-desc">スロット研究 Lv.1 で1枠目解放（最大3枠）</div>
-            <button class="cc-tiny-btn" type="button">🔬 研究ツリーへ ›</button>
           `;
           lockNode.querySelector('button').addEventListener('click', () => jumpToResearch('slots', 1));
           sleeveHost.appendChild(lockNode);
@@ -2558,9 +2548,7 @@
           const emptyDrop = document.createElement('div');
           emptyDrop.className = 'cc-empty-col-drop';
           emptyDrop.innerHTML = `
-            <div class="cc-empty-drop-title">📦 分配スリーブ未設置</div>
-            <div class="cc-empty-drop-desc">設備インベントリから設置（所持 ${inv.sleeves.owned}枠）</div>
-            <button class="cc-inv-btn cc-inv-btn--place" type="button">＋ スリーブを設置 (在庫 ${inv.sleeves.inStock})</button>
+            <button class="cc-inv-btn cc-inv-btn--place" type="button">＋ スリーブ設置 (残${inv.sleeves.inStock})</button>
           `;
           emptyDrop.querySelector('button').addEventListener('click', doPlaceSleeve);
           sleeveHost.appendChild(emptyDrop);
@@ -2743,9 +2731,7 @@
         const emptyDrop = document.createElement('div');
         emptyDrop.className = 'cc-empty-col-drop';
         emptyDrop.innerHTML = `
-          <div class="cc-empty-drop-title">📦 リサイクル炉未設置</div>
-          <div class="cc-empty-drop-desc">設備インベントリから設置（所持 ${inv.furnaces.owned}炉）</div>
-          <button class="cc-inv-btn cc-inv-btn--place" type="button">＋ リサイクル炉を設置 (在庫 ${inv.furnaces.inStock})</button>
+          <button class="cc-inv-btn cc-inv-btn--place" type="button">＋ 炉を設置 (残${inv.furnaces.inStock})</button>
         `;
         emptyDrop.querySelector('button').addEventListener('click', doPlaceFurnace);
         furnacesHost.appendChild(emptyDrop);
@@ -2783,10 +2769,9 @@
               <span class="cc-port cc-port--out cc-port--rp" data-port="furnace-out-${fIdx}"></span>
               <div class="cc-line-head">
                 <span class="cc-line-num">🔥 炉 #${fIdx + 1}</span>
-                <span class="cc-line-status">🟢 待機中</span>
+                <span class="cc-line-status">待機</span>
                 <button class="cc-retract-btn" data-fn-act="store" type="button" title="インベントリへ収納">📤 収納</button>
               </div>
-              <div class="cc-node-desc">自動搬入 / 下パネルから手動投入可</div>
             `;
             fNode.querySelector('[data-fn-act="store"]').addEventListener('click', () => {
               Audio.playUiClick();
@@ -4507,6 +4492,19 @@
         desc: '射的場の下部「+3玉」ボタンで無料パチンコ玉3個と交換できます。',
       };
     });
+
+    const getCondTooltip = () => {
+      const c = Engine.getRunCondition(state.meta);
+      return {
+        iconHtml: condIconHtml(c, 'px-ui-icon px-ui-icon--xs'),
+        name: `時の気流：${c.name}`,
+        tag: '今回のラン環境',
+        tagColor: c.color || '#e8b959',
+        desc: c.desc || c.shortDesc || '',
+      };
+    };
+    bindTooltipTrigger($('title-run-condition'), getCondTooltip);
+    bindTooltipTrigger($('deck-run-condition'), getCondTooltip);
 
     bindTooltipTrigger($('trial-chip'), () => {
       if (state.run && state.run.mode === 'ura' && state.run.uraGimmick) {
@@ -6821,37 +6819,33 @@
         }</span>`,
       ];
       if (stageRes.outcome === 'victory') {
-        chips.push(`<span class="b-chip b-chip--grade">🏆 制覇 +${stageRes.shatekiPtEarned}PT</span>`);
+        chips.push(`<span class="b-chip b-chip--grade">🏆 制覇 ${ptIconHtml()}+${stageRes.shatekiPtEarned}PT</span>`);
       } else if (stageRes.outcome === 'stage_clear') {
-        chips.push(`<span class="b-chip b-chip--grade">CLEAR! +${stageRes.shatekiPtEarned}PT</span>`);
+        chips.push(`<span class="b-chip b-chip--grade">CLEAR! ${ptIconHtml()}+${stageRes.shatekiPtEarned}PT</span>`);
       } else if (stageRes.outcome === 'quota_met_continue') {
-        chips.push(`<span class="b-chip b-chip--grade">✅ ノルマ達成！続行・ボーナス射的・次へOK</span>`);
+        chips.push(`<span class="b-chip b-chip--grade">✓ ノルマ達成</span>`);
       } else if (stageRes.outcome === 'quota_met_final') {
-        chips.push(
-          stageRes.canAffordBonusShot
-            ? `<span class="b-chip b-chip--grade">✅ ノルマ達成！所持${stageRes.stageScore}点でボーナス射的OK</span>`
-            : `<span class="b-chip b-chip--grade">✅ クリア確定！次へ進もう（射的1発 ${stageRes.minShotCost}点）</span>`
-        );
+        chips.push(`<span class="b-chip b-chip--grade">✓ クリア確定</span>`);
       } else if (stageRes.outcome === 'game_over') {
-        chips.push(`<span class="b-chip b-chip--skill">💔 ノルマ未達 (${stageRes.stageScore}/${stageRes.stageQuota})</span>`);
+        chips.push(`<span class="b-chip b-chip--skill">未達 ${stageRes.stageScore}/${stageRes.stageQuota}</span>`);
       }
       if (res.repeaterProc) chips.push(`<span class="b-chip b-chip--relic">${res.repeaterProc.label}</span>`);
       if (res.paradigmSaved) chips.push(`<span class="b-chip b-chip--relic">🛡️ パラダイム</span>`);
       if (stageRes.gemEarned) chips.push(`<span class="b-chip b-chip--relic">💎 ${stageRes.gemEarned.name}</span>`);
       if (res.magnetApplied > 0) chips.push(`<span class="b-chip b-chip--relic">🧲${res.magnetApplied.toFixed(2)}s</span>`);
-      for (const bd of (res.breakdown || []).slice(0, 3)) {
+      for (const bd of (res.breakdown || []).slice(0, 2)) {
         if (bd.label === '🛡️パラダイム' || bd.label === '🔔0.22倍増') continue;
         chips.push(`<span class="b-chip b-chip--${bd.type || 'relic'}">${bd.label}${bd.value}</span>`);
       }
       const synNow = Engine.getActiveArchetypes(run);
-      if (synNow.active.length > 0) {
+      if (synNow.active.length > 0 && chips.length < 4) {
         const a0 = synNow.active[0];
         chips.push(`<span class="b-chip b-chip--grade">${a0.mana}${a0.resonanceName}</span>`);
       }
       if (stageRes.gainedLife) chips.push(`<span class="b-chip b-chip--skill">♥ 1UP!</span>`);
-      if (res.bonusBallsEarned > 0) chips.push(`<span class="b-chip b-chip--split">⚪玉+${res.bonusBallsEarned}</span>`);
-      if (res.freeTicketsEarned > 0) chips.push(`<span class="b-chip b-chip--split">🎟無料券+${res.freeTicketsEarned}</span>`);
-      bEl.innerHTML = chips.join('');
+      if (res.bonusBallsEarned > 0) chips.push(`<span class="b-chip b-chip--split">玉+${res.bonusBallsEarned}</span>`);
+      if (res.freeTicketsEarned > 0) chips.push(`<span class="b-chip b-chip--split">無料券+${res.freeTicketsEarned}</span>`);
+      bEl.innerHTML = chips.slice(0, 4).join('');
 
       renderTopHud();
       renderRoundBanner();
@@ -6946,10 +6940,8 @@
           false
         );
         bEl.innerHTML = alreadyCleared
-          ? stageRes.outcome === 'quota_met_final' && stageRes.canAffordBonusShot === false
-            ? `<span class="b-chip b-chip--grade">✅ クリア確定！次へ進もう（射的1発 ${stageRes.minShotCost}点）</span>`
-            : `<span class="b-chip b-chip--grade">✅ ノルマ済！所持${stageRes.stageScore}点でボーナス射的 or 次へ</span>`
-          : `<span class="b-chip b-chip--skill">💔 0点・倍々リセット ／ 残${stageRes.stageTriesLeft}回</span>`;
+          ? `<span class="b-chip b-chip--grade">✓ クリア確定</span>`
+          : `<span class="b-chip b-chip--skill">0点 · 残${stageRes.stageTriesLeft}回</span>`;
 
         renderTopHud();
         renderQuotaStrip();
@@ -6964,7 +6956,7 @@
         }, 760);
       } else if (stageRes.outcome === 'stage_clear') {
         Audio.playCoin();
-        bEl.innerHTML = `<span class="b-chip b-chip--grade">✅ ノルマ済でCLEAR! +${stageRes.shatekiPtEarned}PT</span>`;
+        bEl.innerHTML = `<span class="b-chip b-chip--grade">CLEAR! ${ptIconHtml()}+${stageRes.shatekiPtEarned}PT</span>`;
         renderTopHud();
         renderRoundBanner();
         renderComplicationsDial();
