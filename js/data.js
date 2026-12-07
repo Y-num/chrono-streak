@@ -148,6 +148,8 @@
   const CLONE_COMPANY_CONFIG = {
     maxLines: 5,
     maxHopperCycles: 5,
+    maxRecycleSleeves: 3,
+    recycleSleevePercents: [10, 25, 50, 75, 100],
     lineUnlockCosts: [0, 1500, 4000, 10000, 25000],
     // Fitting 1 ORIGINAL card as a mold consumes it once; then each cycle prints 1 CLONED card forever until changed!
     cloneRecipes: {
@@ -1704,7 +1706,7 @@
       secret: true,
       title: '🏢 カード複製会社設立',
       conditionText: 'ストップウォッチで 10.00秒ピッタリ を出す（ミスでもOK）',
-      rewardText: '🏢 機能解放：カード複製会社（初期1ライン・最大5ライン増設／原本1枚をはめ込むと変えない限りPT＆RPで連続複製！自動割当＆リサイクルスリーブ対応）',
+      rewardText: '🏢 機能解放：カード複製会社（初期1ライン・最大5ライン増設／原本1枚をはめ込むと変えない限りPT＆RPで連続複製！自動割当＆割合指定リサイクルスリーブ最大3枠対応）',
       unlockFeature: 'card_clone_co',
       check: (_run, meta) => ((meta && meta.funStats && meta.funStats.stoppedAt1000) || 0) >= 1,
     },

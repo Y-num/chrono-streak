@@ -2147,7 +2147,97 @@ test('v62: Persistent Mold-Slot Factory continuously clones without re-consuming
   // 7) UI & cache-buster sanity checks
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
-  assert.equal(html.includes('js/app.js?v=62'), true);
+  assert.equal(html.includes('js/app.js?v='), true);
   assert.equal(appJs.includes('Engine.installCloneMold('), true);
   assert.equal(appJs.includes('Engine.clearCloneMold('), true);
+});
+
+test('v63: Recycle Sleeves enforce max 3 cap and route exact ratio (10/25/50/75/100%) on existing stock, 1-by-1 arrivals, and clone factory output', () => {
+  const meta = Engine.createDefaultMeta();
+  meta.unlockedMilestones.push('u_secret_card_clone');
+  meta.cloneCompany.linesUnlocked = 3; // 3 recycler slots so queued items feed right away
+  const parts = Data.PARTS.filter((p) => p.rarity === 'R');
+  const [p1, p2, p3, p4] = parts;
+  const t0 = 1_700_300_000_000;
+
+  assert.equal(Engine.getMaxRecycleSleeves(), 3);
+
+  // 1) Initial stock ratio: 4 spare copies at 50% -> recycles 2 and keeps 2!
+  meta.stock = { [p1.id]: 4 };
+  meta.clonedStock = {};
+  const s1 = Engine.setCardRecycleSleeve(meta, p1.id, true, { mode: 'all', percent: 50, nowMs: t0 });
+  assert.equal(s1.ok, true);
+  assert.equal(s1.percent, 50);
+  assert.equal(s1.tickRes.autoStartedRecycles.length, 2, '50% of 4 spare copies = 2 fed immediately');
+  assert.equal(Engine.getOriginalStockCount(meta, p1.id), 2, 'Remaining 2 copies kept untouched in stock');
+
+  // Calling tick again does NOT eat the kept 2 copies!
+  const settle1 = Engine.tickCloneCompany(meta, t0 + 60_000);
+  assert.equal(settle1.completedRecycles.length, 2);
+  assert.equal(settle1.autoStartedRecycles.length, 0, 'Must NOT over-recycle kept copies!');
+  assert.equal(Engine.getOriginalStockCount(meta, p1.id), 2);
+
+  // 2) 1-by-1 arrivals at 50% (including equipped copy protection — no double counting!)
+  meta.stock[p2.id] = 1;
+  Engine.equipStockCardToDeck(meta, p2.id); // 1 equipped Original (protected)
+  const s2 = Engine.setCardRecycleSleeve(meta, p2.id, true, { mode: 'all', percent: 50, nowMs: t0 + 61_000 });
+  assert.equal(s2.ok, true);
+  assert.equal(s2.tickRes.autoStartedRecycles.length, 0);
+
+  // Arrival #1 (Cloned copy): acc = 50 -> kept! (Must NOT double-count original + cloned freeTotal!)
+  meta.clonedStock[p2.id] = 1;
+  const arr1 = Engine.tickCloneCompany(meta, t0 + 62_000);
+  assert.equal(arr1.autoStartedRecycles.length, 0, '1st arrival kept (ratioAcc = 50)');
+  assert.equal(Engine.getRecycleSleeveEntry(meta, p2.id).ratioAcc, 50);
+
+  // Arrival #2 (Cloned copy): acc = 100 -> 1 recycled, 1 kept!
+  meta.clonedStock[p2.id] = 2;
+  const arr2 = Engine.tickCloneCompany(meta, t0 + 63_000);
+  assert.equal(arr2.autoStartedRecycles.length, 1, '2nd arrival triggers exact 50% recycle');
+  assert.equal(Engine.getClonedStockCount(meta, p2.id), 1, '1 cloned copy kept alongside equipped original');
+  assert.equal(Engine.getOriginalStockCount(meta, p2.id), 1, 'Equipped original untouched');
+
+  // 3) 25% ratio on 1-by-1 arrivals (p3): recycles every 4th copy!
+  const s3 = Engine.setCardRecycleSleeve(meta, p3.id, true, { mode: 'cloned_only', percent: 25, nowMs: t0 + 64_000 });
+  assert.equal(s3.ok, true);
+  let recycledP3 = 0;
+  for (let n = 1; n <= 4; n++) {
+    meta.clonedStock[p3.id] = Engine.getClonedStockCount(meta, p3.id) + 1;
+    const tk = Engine.tickCloneCompany(meta, t0 + 64_000 + n * 1000);
+    recycledP3 += tk.autoStartedRecycles.length;
+  }
+  assert.equal(recycledP3, 1, '25% of 4 clones = exactly 1 recycled');
+  assert.equal(Engine.getClonedStockCount(meta, p3.id), 3, '3 of 4 clones kept in stock');
+
+  // 4) Max 3 Recycle Sleeves strictly enforced! Adding 4th card fails cleanly with max_sleeves!
+  assert.equal(meta.cloneCompany.recycleSleeves.length, 3);
+  const s4 = Engine.setCardRecycleSleeve(meta, p4.id, true, { mode: 'all', percent: 100, nowMs: t0 + 70_000 });
+  assert.equal(s4.ok, false);
+  assert.equal(s4.reason, 'max_sleeves');
+  assert.equal(meta.cloneCompany.recycleSleeves.length, 3);
+
+  // Updating ratio on an EXISTING sleeve while at 3/3 succeeds cleanly!
+  const upd = Engine.setRecycleSleevePercent(meta, p3.id, 75, t0 + 71_000);
+  assert.equal(upd.ok, true);
+  assert.equal(Engine.getRecycleSleeveEntry(meta, p3.id).percent, 75);
+
+  // Removing 1 sleeve frees a slot so p4 can now be added!
+  Engine.setCardRecycleSleeve(meta, p1.id, false, { nowMs: t0 + 72_000 });
+  assert.equal(meta.cloneCompany.recycleSleeves.length, 2);
+  const s4Ok = Engine.setCardRecycleSleeve(meta, p4.id, true, { mode: 'all', percent: 50, nowMs: t0 + 73_000 });
+  assert.equal(s4Ok.ok, true);
+  assert.equal(meta.cloneCompany.recycleSleeves.length, 3);
+
+  // 5) Persistence & max-3 truncation in normalizeMeta
+  const rawOver = JSON.parse(JSON.stringify(meta));
+  rawOver.cloneCompany.recycleSleeves.push({ partId: p1.id, mode: 'all', percent: 25 }); // 4th entry in corrupted save
+  const norm = Engine.normalizeMeta(rawOver);
+  assert.equal(norm.cloneCompany.recycleSleeves.length, 3, 'normalizeMeta enforces max 3 Recycle Sleeves');
+  assert.equal(Engine.getRecycleSleeveEntry(norm, p4.id).percent, 50);
+
+  // 6) UI & cache-buster sanity checks
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.equal(html.includes('js/app.js?v=63'), true);
+  assert.equal(html.includes('id="cc-sleeve-count-badge"'), true);
+  assert.equal(html.includes('id="cc-recycle-sleeve-pct"'), true);
 });

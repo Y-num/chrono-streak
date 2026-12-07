@@ -174,13 +174,23 @@
     if (Array.isArray(raw.recycleSleeves)) {
       const seen = new Set();
       const validModes = new Set(['all', 'cloned_only', 'original_only']);
+      const maxSleeves = (Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.maxRecycleSleeves) || 3;
       base.recycleSleeves = [];
       for (const entry of raw.recycleSleeves) {
+        if (base.recycleSleeves.length >= maxSleeves) break;
         const pid = typeof entry === 'string' ? entry : entry && entry.partId;
         if (!pid || !Data.PART_MAP[pid] || seen.has(pid)) continue;
         seen.add(pid);
         const mode = entry && validModes.has(entry.mode) ? entry.mode : 'all';
-        base.recycleSleeves.push({ partId: pid, mode });
+        const rawPct = entry && typeof entry === 'object' && entry.percent !== undefined ? Number(entry.percent) : 100;
+        const percent = clamp(Math.floor(Number.isFinite(rawPct) ? rawPct : 100), 1, 100);
+        const ratioAcc = entry && typeof entry === 'object' ? clamp(Math.floor(Number(entry.ratioAcc) || 0), 0, 99) : 0;
+        const queuedCount = entry && typeof entry === 'object' ? Math.max(0, Math.floor(Number(entry.queuedCount) || 0)) : 0;
+        const lastAvail =
+          entry && typeof entry === 'object' && entry.lastAvail !== undefined && entry.lastAvail !== null
+            ? Math.max(0, Math.floor(Number(entry.lastAvail) || 0))
+            : null;
+        base.recycleSleeves.push({ partId: pid, mode, percent, ratioAcc, queuedCount, lastAvail });
       }
     }
     return base;
@@ -388,13 +398,23 @@
     if (Array.isArray(raw.recycleSleeves)) {
       const seen = new Set();
       const validModes = new Set(['all', 'cloned_only', 'original_only']);
+      const maxSleeves = (Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.maxRecycleSleeves) || 3;
       base.recycleSleeves = [];
       for (const entry of raw.recycleSleeves) {
+        if (base.recycleSleeves.length >= maxSleeves) break;
         const pid = typeof entry === 'string' ? entry : entry && entry.partId;
         if (!pid || !Data.PART_MAP[pid] || seen.has(pid)) continue;
         seen.add(pid);
         const mode = entry && validModes.has(entry.mode) ? entry.mode : 'all';
-        base.recycleSleeves.push({ partId: pid, mode });
+        const rawPct = entry && typeof entry === 'object' && entry.percent !== undefined ? Number(entry.percent) : 100;
+        const percent = clamp(Math.floor(Number.isFinite(rawPct) ? rawPct : 100), 1, 100);
+        const ratioAcc = entry && typeof entry === 'object' ? clamp(Math.floor(Number(entry.ratioAcc) || 0), 0, 99) : 0;
+        const queuedCount = entry && typeof entry === 'object' ? Math.max(0, Math.floor(Number(entry.queuedCount) || 0)) : 0;
+        const lastAvail =
+          entry && typeof entry === 'object' && entry.lastAvail !== undefined && entry.lastAvail !== null
+            ? Math.max(0, Math.floor(Number(entry.lastAvail) || 0))
+            : null;
+        base.recycleSleeves.push({ partId: pid, mode, percent, ratioAcc, queuedCount, lastAvail });
       }
     }
     return base;
@@ -493,13 +513,23 @@
     if (Array.isArray(raw.recycleSleeves)) {
       const seen = new Set();
       const validModes = new Set(['all', 'cloned_only', 'original_only']);
+      const maxSleeves = (Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.maxRecycleSleeves) || 3;
       base.recycleSleeves = [];
       for (const entry of raw.recycleSleeves) {
+        if (base.recycleSleeves.length >= maxSleeves) break;
         const pid = typeof entry === 'string' ? entry : entry && entry.partId;
         if (!pid || !Data.PART_MAP[pid] || seen.has(pid)) continue;
         seen.add(pid);
         const mode = entry && validModes.has(entry.mode) ? entry.mode : 'all';
-        base.recycleSleeves.push({ partId: pid, mode });
+        const rawPct = entry && typeof entry === 'object' && entry.percent !== undefined ? Number(entry.percent) : 100;
+        const percent = clamp(Math.floor(Number.isFinite(rawPct) ? rawPct : 100), 1, 100);
+        const ratioAcc = entry && typeof entry === 'object' ? clamp(Math.floor(Number(entry.ratioAcc) || 0), 0, 99) : 0;
+        const queuedCount = entry && typeof entry === 'object' ? Math.max(0, Math.floor(Number(entry.queuedCount) || 0)) : 0;
+        const lastAvail =
+          entry && typeof entry === 'object' && entry.lastAvail !== undefined && entry.lastAvail !== null
+            ? Math.max(0, Math.floor(Number(entry.lastAvail) || 0))
+            : null;
+        base.recycleSleeves.push({ partId: pid, mode, percent, ratioAcc, queuedCount, lastAvail });
       }
     }
     return base;
@@ -4893,6 +4923,20 @@
     return { addedToWallet, routedToLines, tickRes };
   }
 
+  function getMaxRecycleSleeves() {
+    return (Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.maxRecycleSleeves) || 3;
+  }
+
+  function getRecycleSleeveMatchingAvail(meta, partId, mode = 'all') {
+    if (!meta || !partId) return 0;
+    if (mode === 'cloned_only') return getAvailableCardsForRecycle(meta, partId, 'cloned');
+    if (mode === 'original_only') return getAvailableCardsForRecycle(meta, partId, 'original');
+    const orig = getOriginalStockCount(meta, partId);
+    const cloned = getClonedStockCount(meta, partId);
+    const equipped = getEquippedCountInDeck(meta, partId);
+    return Math.max(0, orig + cloned - equipped);
+  }
+
   function getRecycleSleeveEntry(meta, partId) {
     if (!meta || !partId) return null;
     const cc = ensureCloneCompany(meta);
@@ -4911,6 +4955,38 @@
     if (!Array.isArray(cc.recycleJobs)) cc.recycleJobs = [];
     if (!Array.isArray(cc.recycleSleeves) || cc.recycleSleeves.length === 0) return started;
 
+    // 1) Track inflows per sleeve using deterministic ratio splitter (works even when Recycler is full!)
+    for (const entry of cc.recycleSleeves) {
+      if (!entry || !Data.PART_MAP[entry.partId]) continue;
+      const mode = entry.mode || 'all';
+      const pct = clamp(Math.floor(entry.percent !== undefined ? Number(entry.percent) : 100), 1, 100);
+      entry.percent = pct;
+      const curAvail = getRecycleSleeveMatchingAvail(meta, entry.partId, mode);
+      if (entry.lastAvail === null || entry.lastAvail === undefined) {
+        entry.lastAvail = curAvail;
+      } else if (curAvail > entry.lastAvail) {
+        const delta = curAvail - entry.lastAvail;
+        if (pct >= 100) {
+          entry.queuedCount = curAvail;
+          entry.ratioAcc = 0;
+        } else {
+          const totalAcc = (entry.ratioAcc || 0) + delta * pct;
+          entry.queuedCount = (entry.queuedCount || 0) + Math.floor(totalAcc / 100);
+          entry.ratioAcc = totalAcc % 100;
+        }
+        entry.lastAvail = curAvail;
+      } else if (curAvail < entry.lastAvail) {
+        entry.lastAvail = curAvail;
+      }
+      if (pct >= 100) {
+        entry.queuedCount = curAvail;
+        entry.ratioAcc = 0;
+      } else {
+        entry.queuedCount = Math.min(Math.max(0, Math.floor(entry.queuedCount || 0)), curAvail);
+      }
+    }
+
+    // 2) Feed queued copies into open Recycler Furnace slots (round-robin across up to 3 sleeves)
     let guard = 0;
     while (cc.recycleJobs.length < cc.linesUnlocked && guard < 20) {
       guard += 1;
@@ -4918,6 +4994,8 @@
       for (const entry of cc.recycleSleeves) {
         if (cc.recycleJobs.length >= cc.linesUnlocked) break;
         if (!entry || !Data.PART_MAP[entry.partId]) continue;
+        const pct = entry.percent || 100;
+        if (pct < 100 && (entry.queuedCount || 0) <= 0) continue;
         const part = Data.PART_MAP[entry.partId];
         const mode = entry.mode || 'all';
         let src = null;
@@ -4939,6 +5017,14 @@
           meta.clonedStock[part.id] = getClonedStockCount(meta, part.id) - 1;
           if (meta.clonedStock[part.id] <= 0) delete meta.clonedStock[part.id];
         }
+        const afterAvail = getRecycleSleeveMatchingAvail(meta, part.id, mode);
+        entry.lastAvail = afterAvail;
+        if (pct < 100) {
+          entry.queuedCount = Math.max(0, Math.min((entry.queuedCount || 1) - 1, afterAvail));
+        } else {
+          entry.queuedCount = afterAvail;
+        }
+
         const rec = getRecycleRecipe(part);
         const durationMs = rec.durationSec * 1000;
         const job = {
@@ -4961,7 +5047,7 @@
     return started;
   }
 
-  function setCardRecycleSleeve(meta, partId, enabled, { mode = 'all', nowMs = Date.now() } = {}) {
+  function setCardRecycleSleeve(meta, partId, enabled, { mode, percent, nowMs = Date.now() } = {}) {
     if (!meta || !isCardCloneUnlocked(meta)) {
       return { ok: false, reason: 'locked', message: '実績「カード複製会社設立」を解除してください' };
     }
@@ -4969,21 +5055,65 @@
     if (!part) return { ok: false, reason: 'invalid', message: '無効なカードです' };
     const cc = ensureCloneCompany(meta);
     if (!Array.isArray(cc.recycleSleeves)) cc.recycleSleeves = [];
+    const maxSleeves = getMaxRecycleSleeves();
     const validModes = new Set(['all', 'cloned_only', 'original_only']);
-    const cleanMode = validModes.has(mode) ? mode : 'all';
 
     const idx = cc.recycleSleeves.findIndex((e) => e && e.partId === partId);
+    let finalMode = 'all';
+    let finalPercent = 100;
+
     if (enabled) {
       if (idx === -1) {
-        cc.recycleSleeves.push({ partId, mode: cleanMode });
+        if (cc.recycleSleeves.length >= maxSleeves) {
+          return {
+            ok: false,
+            reason: 'max_sleeves',
+            max: maxSleeves,
+            message: `リサイクルスリーブは最大${maxSleeves}つまでです（他のカードを解除してから追加してください）`,
+          };
+        }
+        finalMode = validModes.has(mode) ? mode : 'all';
+        finalPercent = clamp(Math.floor(percent !== undefined ? Number(percent) : 100), 1, 100);
+        const avail = getRecycleSleeveMatchingAvail(meta, partId, finalMode);
+        const totalPts = avail * finalPercent;
+        const queuedCount = finalPercent >= 100 ? avail : Math.floor(totalPts / 100);
+        const ratioAcc = finalPercent >= 100 ? 0 : totalPts % 100;
+        cc.recycleSleeves.push({
+          partId,
+          mode: finalMode,
+          percent: finalPercent,
+          ratioAcc,
+          queuedCount,
+          lastAvail: avail,
+        });
       } else {
-        cc.recycleSleeves[idx].mode = cleanMode;
+        const cur = cc.recycleSleeves[idx];
+        finalMode = mode !== undefined && validModes.has(mode) ? mode : cur.mode || 'all';
+        finalPercent =
+          percent !== undefined
+            ? clamp(Math.floor(Number(percent) || 100), 1, 100)
+            : clamp(Math.floor(cur.percent !== undefined ? Number(cur.percent) : 100), 1, 100);
+        if (finalMode !== cur.mode || finalPercent !== cur.percent) {
+          const avail = getRecycleSleeveMatchingAvail(meta, partId, finalMode);
+          const totalPts = avail * finalPercent;
+          cur.mode = finalMode;
+          cur.percent = finalPercent;
+          cur.lastAvail = avail;
+          cur.queuedCount = finalPercent >= 100 ? avail : Math.floor(totalPts / 100);
+          cur.ratioAcc = finalPercent >= 100 ? 0 : totalPts % 100;
+        }
       }
     } else if (idx !== -1) {
       cc.recycleSleeves.splice(idx, 1);
     }
     const tickRes = tickCloneCompany(meta, nowMs);
-    return { ok: true, enabled: Boolean(enabled), part, mode: cleanMode, tickRes };
+    return { ok: true, enabled: Boolean(enabled), part, mode: finalMode, percent: finalPercent, tickRes };
+  }
+
+  function setRecycleSleevePercent(meta, partId, percent, nowMs = Date.now()) {
+    const entry = getRecycleSleeveEntry(meta, partId);
+    if (!entry) return { ok: false, reason: 'not_in_sleeve' };
+    return setCardRecycleSleeve(meta, partId, true, { percent, nowMs });
   }
 
   function cycleRecycleSleeveMode(meta, partId, nowMs = Date.now()) {
@@ -5532,9 +5662,12 @@
     reclaimCloneLineAllocation,
     startCloneLineManual,
     startCardRecycle,
+    getMaxRecycleSleeves,
+    getRecycleSleeveMatchingAvail,
     getRecycleSleeveEntry,
     isCardInRecycleSleeve,
     setCardRecycleSleeve,
+    setRecycleSleevePercent,
     cycleRecycleSleeveMode,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

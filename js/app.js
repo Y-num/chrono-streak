@@ -1810,47 +1810,81 @@
     $('cc-recycle-slots-badge').textContent = `${rJobs.length}/${linesUnlocked}稼働`;
 
     const rSleeves = Array.isArray(cc.recycleSleeves) ? cc.recycleSleeves : [];
+    const maxSleeves = Engine.getMaxRecycleSleeves();
+    const sleevesFull = rSleeves.length >= maxSleeves;
+    const sleeveBadgeEl = $('cc-sleeve-count-badge');
+    if (sleeveBadgeEl) {
+      sleeveBadgeEl.textContent = `${rSleeves.length}/${maxSleeves}枠`;
+      sleeveBadgeEl.style.color = sleevesFull ? '#fde047' : '#86efac';
+    }
     const sleevedSet = new Set(rSleeves.map((s) => s.partId));
     const sleeveSel = $('cc-recycle-sleeve-select');
+    const sleevePctSel = $('cc-recycle-sleeve-pct');
     if (sleeveSel) {
       const addable = selectableParts.filter((p) => !sleevedSet.has(p.id));
-      sleeveSel.innerHTML =
-        addable.length === 0
-          ? '<option value="">全解放カードを指定済み</option>'
-          : [
-              '<option value="">-- 自動リサイクルしたいカードを選択 --</option>',
-              ...addable.map((p) => {
-                const rRec = Engine.getRecycleRecipe(p);
-                return `<option value="${p.id}">[${p.rarity}] ${p.name}（+${rRec.rpYield}RP / ${formatDurationLabel(rRec.durationSec)}）</option>`;
-              }),
-            ].join('');
+      sleeveSel.innerHTML = sleevesFull
+        ? `<option value="">満枠（最大${maxSleeves}つまで・解除して変更）</option>`
+        : addable.length === 0
+        ? '<option value="">全解放カードを指定済み</option>'
+        : [
+            '<option value="">-- 自動リサイクルしたいカードを選択 --</option>',
+            ...addable.map((p) => {
+              const rRec = Engine.getRecycleRecipe(p);
+              return `<option value="${p.id}">[${p.rarity}] ${p.name}（+${rRec.rpYield}RP / ${formatDurationLabel(rRec.durationSec)}）</option>`;
+            }),
+          ].join('');
+      sleeveSel.disabled = sleevesFull || addable.length === 0;
+      if (sleevePctSel) sleevePctSel.disabled = sleevesFull || addable.length === 0;
       const addBtn = $('btn-cc-add-recycle-sleeve');
-      if (addBtn) addBtn.disabled = addable.length === 0;
+      if (addBtn) addBtn.disabled = sleevesFull || addable.length === 0;
     }
 
     const sleeveHost = $('cc-recycle-sleeves-list');
     if (sleeveHost) {
       sleeveHost.innerHTML = '';
       if (rSleeves.length === 0) {
-        sleeveHost.innerHTML = '<div class="cc-empty-hint">リサイクルスリーブ未指定（入れたカードは自動でリサイクル炉に回ります）</div>';
+        sleeveHost.innerHTML = `<div class="cc-empty-hint">リサイクルスリーブ未指定（最大${maxSleeves}つまで・指定した割合だけ自動でリサイクル炉に回ります）</div>`;
       } else {
         const modeLabels = {
           all: '全在庫(複→原)',
           cloned_only: '複製のみ',
           original_only: '原本のみ',
         };
+        const pctChoices = (Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.recycleSleevePercents) || [10, 25, 50, 75, 100];
         for (const entry of rSleeves) {
           const sp = Data.PART_MAP[entry.partId];
           if (!sp) continue;
+          const pct = entry.percent !== undefined ? entry.percent : 100;
+          const qCnt = entry.queuedCount || 0;
+          const acc = entry.ratioAcc || 0;
+          const statusSub =
+            pct >= 100
+              ? '余剰をすべて自動投入'
+              : qCnt > 0
+              ? `投入予約 ${qCnt}枚待機中（次ゲージ ${acc}%）`
+              : `割合ゲージ ${acc}/100%（100%到達で1枚自動投入）`;
           const chip = document.createElement('div');
-          chip.className = 'cc-sleeve-chip';
+          chip.className = 'cc-sleeve-card';
           chip.innerHTML = `
-            ${cardSpriteHtml(sp, 'px-icon-xs')}
-            <span class="cc-sleeve-chip-name">${sp.name}</span>
-            <button class="cc-sleeve-mode-btn" data-sl-act="mode" type="button" title="タップで対象切替（全在庫 / 複製のみ / 原本のみ）">${
-              modeLabels[entry.mode || 'all'] || '全在庫'
-            }</button>
-            <button class="cc-sleeve-rm-btn" data-sl-act="remove" type="button" title="スリーブ解除">✕</button>
+            <div class="cc-sleeve-card-top">
+              ${cardSpriteHtml(sp, 'px-icon-xs')}
+              <span class="cc-sleeve-chip-name">${sp.name}</span>
+              <button class="cc-sleeve-mode-btn" data-sl-act="mode" type="button" title="タップで対象切替（全在庫 / 複製のみ / 原本のみ）">${
+                modeLabels[entry.mode || 'all'] || '全在庫'
+              }</button>
+              <button class="cc-sleeve-rm-btn" data-sl-act="remove" type="button" title="スリーブ解除">✕</button>
+            </div>
+            <div class="cc-sleeve-card-bottom">
+              <div class="cc-sleeve-pct-pills">
+                ${pctChoices
+                  .map(
+                    (val) =>
+                      `<button class="cc-sleeve-pct-btn${pct === val ? ' is-active' : ''}" data-sl-pct="${val}" type="button">${val}%</button>`
+                  )
+                  .join('')}
+              </div>
+              <span class="cc-sleeve-ratio-note">${statusSub}</span>
+            </div>
           `;
           chip.querySelector('[data-sl-act="mode"]').addEventListener('click', () => {
             Audio.playUiClick();
@@ -1860,6 +1894,21 @@
               saveMeta();
               renderBoxScreen();
             }
+          });
+          chip.querySelectorAll('[data-sl-pct]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const nextPct = Number(btn.dataset.slPct);
+              Audio.playUiClick();
+              const res = Engine.setRecycleSleevePercent(meta, sp.id, nextPct, Date.now());
+              if (res.ok) {
+                const notified = announceCloneCompanyEvents(res.tickRes);
+                saveMeta();
+                if (!notified) {
+                  showToast(`♻ ${sp.name} の自動リサイクル割合を ${nextPct}% に変更！`);
+                }
+                renderBoxScreen();
+              }
+            });
           });
           chip.querySelector('[data-sl-act="remove"]').addEventListener('click', () => {
             Audio.playUiClick();
@@ -2346,7 +2395,7 @@
               : `複×${clonedCnt}`
             : `×${stockCnt}`;
 
-        const isInRecSleeve = Engine.isCardCloneUnlocked(meta) && Engine.isCardInRecycleSleeve(meta, p.id);
+        const recSleeveEntry = Engine.isCardCloneUnlocked(meta) ? Engine.getRecycleSleeveEntry(meta, p.id) : null;
         card.innerHTML = `
           <div class="mtg-head">
             <span class="mtg-name">${p.name}</span>
@@ -2355,7 +2404,7 @@
           <div class="mtg-art">
             ${cardSpriteHtml(p, 'px-icon-md')}
             ${equippedCnt > 0 ? '<span class="mtg-e-corner" title="初期枠に装備中">E</span>' : cd > 0 ? `<span class="mtg-cd-corner">⏳ あと${cd}戦</span>` : ''}
-            ${isInRecSleeve ? '<span class="mtg-rc-corner" title="リサイクルスリーブ指定中（自動廃棄）">♻自動</span>' : ''}
+            ${recSleeveEntry ? `<span class="mtg-rc-corner" title="リサイクルスリーブ指定中（割合${recSleeveEntry.percent || 100}%）">♻${recSleeveEntry.percent || 100}%</span>` : ''}
             <span class="mtg-stock-corner${stockCnt === 0 ? ' is-zero' : clonedCnt > 0 ? ' has-clones' : ''}" title="${
               clonedCnt > 0 ? `オリジナル×${origCnt} ／ 複製×${clonedCnt}` : `在庫×${stockCnt}`
             }">${stockCornerLabel}</span>
@@ -4730,29 +4779,40 @@
       actions.appendChild(eqBtn);
 
       if (Engine.isCardCloneUnlocked(meta)) {
-        const inRecSleeve = Engine.isCardInRecycleSleeve(meta, part.id);
+        const recEntry = Engine.getRecycleSleeveEntry(meta, part.id);
+        const inRecSleeve = Boolean(recEntry);
+        const curSleeves = (meta.cloneCompany && Array.isArray(meta.cloneCompany.recycleSleeves) ? meta.cloneCompany.recycleSleeves.length : 0);
+        const maxSleeves = Engine.getMaxRecycleSleeves();
+        const isFull = !inRecSleeve && curSleeves >= maxSleeves;
         const recSleeveBtn = document.createElement('button');
         recSleeveBtn.type = 'button';
         recSleeveBtn.className = `secondary-btn closeup-recycle-sleeve-btn${inRecSleeve ? ' is-on' : ''}`;
+        recSleeveBtn.disabled = isFull;
         recSleeveBtn.innerHTML = `${uiIconHtml('ui_recycle_sleeve', 'px-ui-icon px-ui-icon--xs')}${
-          inRecSleeve ? '✓ リサイクルスリーブ中（解除）' : 'リサイクルスリーブに入れる（自動廃棄）'
+          inRecSleeve
+            ? `✓ リサイクルスリーブ中（割合${recEntry.percent || 100}%・解除）`
+            : isFull
+            ? `リサイクルスリーブ満枠 (${curSleeves}/${maxSleeves})`
+            : `リサイクルスリーブに入れる (${curSleeves}/${maxSleeves})`
         }`;
         recSleeveBtn.addEventListener('click', () => {
           Audio.playUiClick();
-          const res = Engine.setCardRecycleSleeve(meta, part.id, !inRecSleeve, { mode: 'all', nowMs: Date.now() });
-          if (res.ok) {
-            const notified = announceCloneCompanyEvents(res.tickRes);
-            saveMeta();
-            renderBoxScreen();
-            if (!notified) {
-              showToast(
-                !inRecSleeve
-                  ? `♻ ${part.name} をリサイクルスリーブへ登録！（自動でリサイクル炉へ投入）`
-                  : `♻ ${part.name} のリサイクルスリーブを解除しました`
-              );
-            }
-            openCardCloseup(part, { lv: 1, displayLv: 1, showDeckAction: true });
+          const res = Engine.setCardRecycleSleeve(meta, part.id, !inRecSleeve, { mode: 'all', percent: 100, nowMs: Date.now() });
+          if (!res.ok) {
+            showToast(res.message || 'リサイクルスリーブに登録できません');
+            return;
           }
+          const notified = announceCloneCompanyEvents(res.tickRes);
+          saveMeta();
+          renderBoxScreen();
+          if (!notified) {
+            showToast(
+              !inRecSleeve
+                ? `♻ ${part.name} をリサイクルスリーブ登録！（割合は複製会社タブで10〜100%変更可）`
+                : `♻ ${part.name} のリサイクルスリーブを解除しました`
+            );
+          }
+          openCardCloseup(part, { lv: 1, displayLv: 1, showDeckAction: true });
         });
         actions.appendChild(recSleeveBtn);
       }
@@ -6484,22 +6544,27 @@
     });
     $('btn-cc-add-recycle-sleeve').addEventListener('click', () => {
       const sel = $('cc-recycle-sleeve-select');
+      const pctSel = $('cc-recycle-sleeve-pct');
       const pid = sel ? sel.value : '';
+      const pct = pctSel ? Number(pctSel.value) || 100 : 100;
       if (!pid) {
         Audio.playUiClick();
         showToast('自動リサイクルしたいカードを選択してください');
         return;
       }
-      Audio.playCoin();
-      const res = Engine.setCardRecycleSleeve(state.meta, pid, true, { mode: 'all', nowMs: Date.now() });
-      if (res.ok) {
-        const notified = announceCloneCompanyEvents(res.tickRes);
-        saveMeta();
-        if (!notified) {
-          showToast(`♻ ${res.part.name} をリサイクルスリーブへ登録！（空き次第で自動投入）`);
-        }
-        renderBoxScreen();
+      const res = Engine.setCardRecycleSleeve(state.meta, pid, true, { mode: 'all', percent: pct, nowMs: Date.now() });
+      if (!res.ok) {
+        Audio.playUiClick();
+        showToast(res.message || 'リサイクルスリーブに追加できません');
+        return;
       }
+      Audio.playCoin();
+      const notified = announceCloneCompanyEvents(res.tickRes);
+      saveMeta();
+      if (!notified) {
+        showToast(`♻ ${res.part.name} をリサイクルスリーブへ登録（割合 ${res.percent}%）！`);
+      }
+      renderBoxScreen();
     });
 
     const watchPreview = $('charm-watch-preview');
