@@ -26,6 +26,10 @@
     shatekiBombMode: false,
     bombCooldownTimer: null,
     cloneCompanyTimer: null,
+    armedClearMoldLine: null,
+    armedClearMoldTimer: null,
+    pendingMoldPartId: null,
+    lineMoldDrafts: {},
     buffDrawerOpen: false,
     deleteSaveArmed: false,
     deleteSaveTimer: null,
@@ -1310,7 +1314,7 @@
         showToast(`♻ リサイクル完了！+${totalRp}RP 獲得`);
       } else if (tickRes.autoStartedClones.length > 0) {
         const names = tickRes.autoStartedClones.map((a) => a.part.name).join(' / ');
-        showToast(`🤖 自動複製開始：${names}（原本1枚消費）`);
+        showToast(`🤖 自動複製稼働：${names}`);
       } else if (tickRes.autoStartedRecycles && tickRes.autoStartedRecycles.length > 0) {
         const names = tickRes.autoStartedRecycles.map((a) => a.part.name).join(' / ');
         showToast(`♻ リサイクルスリーブ作動：${names} を自動投入！`);
@@ -1350,7 +1354,12 @@
         return;
       }
       const changed = settleCloneCompanyAndNotify({ quiet: false });
-      renderCloneCompanyView();
+      const activeEl = document.activeElement;
+      const isPickingSelect =
+        activeEl && activeEl.tagName === 'SELECT' && $('inv-pane-clone') && $('inv-pane-clone').contains(activeEl);
+      if (!isPickingSelect || changed) {
+        renderCloneCompanyView();
+      }
       if (changed) {
         renderTopHud();
         $('box-cards-count').textContent = String(Engine.getTotalStockCount(state.meta));
@@ -1363,24 +1372,29 @@
     }, 1000);
   }
 
+  function disarmClearMold() {
+    state.armedClearMoldLine = null;
+    if (state.armedClearMoldTimer) {
+      clearTimeout(state.armedClearMoldTimer);
+      state.armedClearMoldTimer = null;
+    }
+  }
+
   function jumpToCloneCompanyWithCard(partId = null) {
     if (!Engine.isCardCloneUnlocked(state.meta)) {
       showToast('🔒 実績「カード複製会社設立」を解除してください');
       return;
     }
+    disarmClearMold();
     state.boxMode = 'loadout';
     state.invTab = 'clone';
     if (partId) {
+      state.pendingMoldPartId = partId;
       const cc = state.meta.cloneCompany;
       if (cc && Array.isArray(cc.lines)) {
-        const alreadyIdx = cc.lines.slice(0, cc.linesUnlocked).findIndex((l) => l && l.targetPartId === partId);
-        if (alreadyIdx === -1) {
-          const idleIdx = cc.lines.slice(0, cc.linesUnlocked).findIndex((l) => l && !l.job && !l.targetPartId);
-          const pickIdx = idleIdx !== -1 ? idleIdx : cc.lines.slice(0, cc.linesUnlocked).findIndex((l) => l && !l.job);
-          if (pickIdx !== -1) {
-            Engine.setCloneLineTarget(state.meta, pickIdx, partId);
-            saveMeta();
-          }
+        const emptyIdx = cc.lines.slice(0, cc.linesUnlocked).findIndex((l) => l && !l.moldPartId && !l.job);
+        if (emptyIdx !== -1) {
+          state.lineMoldDrafts[emptyIdx] = partId;
         }
       }
     }
@@ -1509,7 +1523,15 @@
 
     for (let i = 0; i < maxLines; i++) {
       const isLocked = i >= linesUnlocked;
-      const line = (cc.lines && cc.lines[i]) || { id: i, targetPartId: null, allocatedPt: 0, allocatedRp: 0, autoEnabled: false, job: null };
+      const line = (cc.lines && cc.lines[i]) || {
+        id: i,
+        moldPartId: null,
+        allocatedPt: 0,
+        allocatedRp: 0,
+        autoEnabled: true,
+        totalProduced: 0,
+        job: null,
+      };
       const box = document.createElement('div');
 
       if (isLocked) {
@@ -1527,104 +1549,156 @@
       }
 
       const job = line.job;
-      box.className = `cc-line-card${job ? ' is-running' : line.autoEnabled ? ' is-auto' : ''}`;
+      const moldPart = line.moldPartId ? Data.PART_MAP[line.moldPartId] : null;
+      box.className = `cc-line-card${job ? ' is-running' : moldPart && line.autoEnabled ? ' is-auto' : ''}`;
 
-      if (job) {
-        const jp = Data.PART_MAP[job.partId];
-        const rar = jp ? Data.RARITY[jp.rarity] : Data.RARITY.R;
-        const remSec = Math.max(0, Math.ceil((job.finishAt - now) / 1000));
-        const pct = Engine.clamp(Math.round(((now - job.startedAt) / Math.max(1, job.durationMs)) * 100), 0, 100);
+      if (moldPart) {
+        const rar = Data.RARITY[moldPart.rarity] || Data.RARITY.R;
+        const rec = Engine.getCloneRecipe(moldPart);
+        const caps = Engine.getLineHopperCaps(moldPart);
+        const allocPt = line.allocatedPt || 0;
+        const allocRp = line.allocatedRp || 0;
+        const ptPct = Math.min(100, Math.round((allocPt / rec.ptCost) * 100));
+        const rpPct = Math.min(100, Math.round((allocRp / rec.rpCost) * 100));
+        const readyCycles = Math.floor(Math.min(allocPt / rec.ptCost, allocRp / rec.rpCost));
+        const canStartManual =
+          !job &&
+          allocPt + (meta.points || 0) >= rec.ptCost &&
+          allocRp + (meta.recyclePoints || 0) >= rec.rpCost;
+        const isArmedClear = state.armedClearMoldLine === i;
+
+        let jobHtml = '';
+        let statusText = line.autoEnabled ? '🤖 自動待機（PT＆RPで即稼働）' : '⏸ 手動待機中';
+        if (job) {
+          const remSec = Math.max(0, Math.ceil((job.finishAt - now) / 1000));
+          const pct = Engine.clamp(Math.round(((now - job.startedAt) / Math.max(1, job.durationMs)) * 100), 0, 100);
+          statusText = `⚙ 生産中 あと ${Engine.formatCooldownMMSS(remSec)}`;
+          jobHtml = `
+            <div class="cc-job-bar-wrap">
+              <div class="cc-progress-track"><div class="cc-progress-fill" style="width:${pct}%;"></div></div>
+              <span class="cc-job-pct">${pct}%</span>
+            </div>
+          `;
+        }
+
         box.innerHTML = `
           <div class="cc-line-head">
             <span class="cc-line-num">🏭 LINE ${i + 1}</span>
-            <span class="cc-line-status is-running">⚙ 複製中 あと ${Engine.formatCooldownMMSS(remSec)}</span>
+            <span class="cc-line-status${job ? ' is-running' : ''}">${statusText}</span>
             <button class="cc-pill-btn${line.autoEnabled ? ' is-active' : ''}" data-cc-act="auto" type="button">🤖 自動:${line.autoEnabled ? 'ON' : 'OFF'}</button>
           </div>
-          <div class="cc-job-row">
-            ${jp ? cardSpriteHtml(jp, 'px-icon-sm') : ''}
-            <div class="cc-job-info">
-              <div class="cc-job-title"><strong style="color:${rar.color};">[${rar.label}] ${jp ? jp.name : job.partId}</strong> → <span style="color:#7dd3fc;">複製×${job.outputCount}枚</span></div>
-              <div class="cc-progress-track"><div class="cc-progress-fill" style="width:${pct}%;"></div></div>
+          <div class="cc-mold-header">
+            ${cardSpriteHtml(moldPart, 'px-icon-sm')}
+            <div class="cc-mold-info">
+              <div class="cc-mold-title-row">
+                <strong style="color:${rar.color};">[${rar.label}] ${moldPart.name}</strong>
+                <span class="cc-mold-badge">🔒 原版固定</span>
+                <span class="cc-produced-badge">累計 ${line.totalProduced || 0}枚</span>
+              </div>
+              <div class="cc-mold-sub">1回: ${rec.ptCost}PT + ${rec.rpCost}RP · ${formatDurationLabel(rec.durationSec)} → <strong style="color:#7dd3fc;">複製×${rec.outputCount}</strong>（原本追加消費なし）</div>
             </div>
           </div>
+          ${jobHtml}
+          <div class="cc-hopper-note">
+            <span>📦 ホッパー予約: <strong style="color:${readyCycles > 0 ? '#86efac' : '#cbd5e1'};">${readyCycles}回分待機</strong>（最大${caps.maxCycles}回分貯蓄）</span>
+          </div>
+          <div class="cc-alloc-grid">
+            <div class="cc-alloc-row">
+              <span class="cc-alloc-label">PT <strong${allocPt >= rec.ptCost ? ' style="color:#fde047;"' : ''}>${allocPt}</strong>/${rec.ptCost}</span>
+              <div class="cc-mini-track"><div class="cc-mini-fill cc-mini-fill--pt" style="width:${ptPct}%;"></div></div>
+              <div class="cc-alloc-btns">
+                <button class="cc-tiny-btn" data-cc-act="alloc-pt-1x" type="button" ${(meta.points || 0) <= 0 || allocPt >= caps.ptCap ? 'disabled' : ''}>+1回分</button>
+                <button class="cc-tiny-btn" data-cc-act="alloc-pt-max" type="button" ${(meta.points || 0) <= 0 || allocPt >= caps.ptCap ? 'disabled' : ''}>最大</button>
+              </div>
+            </div>
+            <div class="cc-alloc-row">
+              <span class="cc-alloc-label">RP <strong${allocRp >= rec.rpCost ? ' style="color:#86efac;"' : ''}>${allocRp}</strong>/${rec.rpCost}</span>
+              <div class="cc-mini-track"><div class="cc-mini-fill cc-mini-fill--rp" style="width:${rpPct}%;"></div></div>
+              <div class="cc-alloc-btns">
+                <button class="cc-tiny-btn" data-cc-act="alloc-rp-1x" type="button" ${(meta.recyclePoints || 0) <= 0 || allocRp >= caps.rpCap ? 'disabled' : ''}>+1回分</button>
+                <button class="cc-tiny-btn" data-cc-act="alloc-rp-max" type="button" ${(meta.recyclePoints || 0) <= 0 || allocRp >= caps.rpCap ? 'disabled' : ''}>最大</button>
+              </div>
+            </div>
+          </div>
+          <div class="cc-line-actions">
+            ${
+              !job
+                ? `<button class="primary-cta cc-start-btn" data-cc-act="start" type="button" ${canStartManual ? '' : 'disabled'}>▶ 今すぐ1枚複製</button>`
+                : ''
+            }
+            ${
+              allocPt > 0 || allocRp > 0
+                ? '<button class="secondary-btn cc-reclaim-btn" data-cc-act="reclaim" type="button">↩ ホッパー回収</button>'
+                : ''
+            }
+            <button class="secondary-btn cc-clear-mold-btn${isArmedClear ? ' is-armed' : ''}" data-cc-act="clear-mold" type="button" ${job ? 'disabled' : ''}>${
+              job ? '🔄 稼働中は変更不可' : isArmedClear ? '⚠ 本当に原版破棄して外す' : '🔄 原版破棄して変更'
+            }</button>
+          </div>
         `;
+
+        const bindAlloc = (selector, payload) => {
+          const btn = box.querySelector(selector);
+          if (!btn) return;
+          btn.addEventListener('click', () => {
+            disarmClearMold();
+            Audio.playCoin();
+            const res = Engine.allocateToCloneLine(meta, i, payload, Date.now());
+            if (res.ok) {
+              announceCloneCompanyEvents(res.tickRes);
+              saveMeta();
+              renderBoxScreen();
+            }
+          });
+        };
+        bindAlloc('[data-cc-act="alloc-pt-1x"]', { pt: rec.ptCost });
+        bindAlloc('[data-cc-act="alloc-pt-max"]', { pt: caps.ptCap });
+        bindAlloc('[data-cc-act="alloc-rp-1x"]', { rp: rec.rpCost });
+        bindAlloc('[data-cc-act="alloc-rp-max"]', { rp: caps.rpCap });
       } else {
-        const targetPart = line.targetPartId ? Data.PART_MAP[line.targetPartId] : null;
-        const rec = targetPart ? Engine.getCloneRecipe(targetPart) : null;
-        const origAvail = targetPart ? Engine.getAvailableOriginalForClone(meta, targetPart.id) : 0;
-        const origTotal = targetPart ? Engine.getOriginalStockCount(meta, targetPart.id) : 0;
-        const cloneTotal = targetPart ? Engine.getClonedStockCount(meta, targetPart.id) : 0;
-        const allocPt = line.allocatedPt || 0;
-        const allocRp = line.allocatedRp || 0;
-        const ptPct = rec ? Math.min(100, Math.round((allocPt / rec.ptCost) * 100)) : 0;
-        const rpPct = rec ? Math.min(100, Math.round((allocRp / rec.rpCost) * 100)) : 0;
-        const canStartManual =
-          Boolean(targetPart && rec) &&
-          origAvail >= 1 &&
-          allocPt + (meta.points || 0) >= rec.ptCost &&
-          allocRp + (meta.recyclePoints || 0) >= rec.rpCost;
+        const draftId = state.lineMoldDrafts[i] || '';
+        const draftPart = draftId ? Data.PART_MAP[draftId] : null;
+        const draftOrigAvail = draftPart ? Engine.getAvailableOriginalForClone(meta, draftPart.id) : 0;
 
         const optionsHtml = [
-          `<option value="">-- 複製対象カードを選択 --</option>`,
+          `<option value="">-- 原版にするオリジナルカードを選択 --</option>`,
           ...selectableParts.map((p) => {
-            const o = Engine.getOriginalStockCount(meta, p.id);
+            const oAvail = Engine.getAvailableOriginalForClone(meta, p.id);
+            const oTotal = Engine.getOriginalStockCount(meta, p.id);
             const c = Engine.getClonedStockCount(meta, p.id);
             const r = Engine.getCloneRecipe(p);
-            const sel = line.targetPartId === p.id ? ' selected' : '';
-            return `<option value="${p.id}"${sel}>[${p.rarity}] ${p.name}（原×${o} / 複×${c}｜${r.ptCost}PT+${r.rpCost}RP·${formatDurationLabel(r.durationSec)}）</option>`;
+            const sel = draftId === p.id ? ' selected' : '';
+            const statusTag =
+              oAvail >= 1
+                ? `原本×${oAvail}`
+                : oTotal > 0
+                ? `原本装備中`
+                : c > 0
+                ? `複×${c}・原版不可`
+                : `原本なし`;
+            return `<option value="${p.id}"${sel}>[${p.rarity}] ${p.name}（${statusTag}｜${r.ptCost}PT+${r.rpCost}RP·${formatDurationLabel(r.durationSec)}）</option>`;
           }),
         ].join('');
 
         box.innerHTML = `
           <div class="cc-line-head">
             <span class="cc-line-num">🏭 LINE ${i + 1}</span>
-            <span class="cc-line-status">${line.autoEnabled ? '🤖 自動待機（必要量で即作成）' : '待機中'}</span>
+            <span class="cc-line-status">原版スロット空き</span>
             <button class="cc-pill-btn${line.autoEnabled ? ' is-active' : ''}" data-cc-act="auto" type="button">🤖 自動:${line.autoEnabled ? 'ON' : 'OFF'}</button>
           </div>
-          <div class="cc-target-row">
-            ${targetPart ? cardSpriteHtml(targetPart, 'px-icon-xs') : ''}
-            <select class="cc-select" data-cc-act="target">${optionsHtml}</select>
+          <div class="cc-install-row">
+            ${draftPart ? cardSpriteHtml(draftPart, 'px-icon-xs') : ''}
+            <select class="cc-select" data-cc-act="mold-pick">${optionsHtml}</select>
+            <button class="primary-cta cc-install-btn" data-cc-act="install-mold" type="button" ${draftOrigAvail >= 1 ? '' : 'disabled'}>🔧 原版セット</button>
           </div>
-          ${
-            targetPart && rec
-              ? `<div class="cc-recipe-meta">
-                  <span>原本消費:1枚（可: <strong style="color:${origAvail > 0 ? '#86efac' : '#fda4af'};">原×${origAvail}</strong>${origTotal !== origAvail ? `/全原${origTotal}` : ''}${cloneTotal > 0 ? ` · 複×${cloneTotal}[再複製不可]` : ''}）</span>
-                  <span>所要 <strong>${formatDurationLabel(rec.durationSec)}</strong> → <strong style="color:#7dd3fc;">複製×${rec.outputCount}</strong></span>
-                </div>
-                <div class="cc-alloc-grid">
-                  <div class="cc-alloc-row">
-                    <span class="cc-alloc-label">PT割当 <strong>${allocPt}/${rec.ptCost}</strong></span>
-                    <div class="cc-mini-track"><div class="cc-mini-fill cc-mini-fill--pt" style="width:${ptPct}%;"></div></div>
-                    <div class="cc-alloc-btns">
-                      <button class="cc-tiny-btn" data-cc-act="alloc-pt-50" type="button" ${(meta.points || 0) <= 0 || allocPt >= rec.ptCost ? 'disabled' : ''}>+50</button>
-                      <button class="cc-tiny-btn" data-cc-act="alloc-pt-max" type="button" ${(meta.points || 0) <= 0 || allocPt >= rec.ptCost ? 'disabled' : ''}>満額</button>
-                    </div>
-                  </div>
-                  <div class="cc-alloc-row">
-                    <span class="cc-alloc-label">RP割当 <strong>${allocRp}/${rec.rpCost}</strong></span>
-                    <div class="cc-mini-track"><div class="cc-mini-fill cc-mini-fill--rp" style="width:${rpPct}%;"></div></div>
-                    <div class="cc-alloc-btns">
-                      <button class="cc-tiny-btn" data-cc-act="alloc-rp-20" type="button" ${(meta.recyclePoints || 0) <= 0 || allocRp >= rec.rpCost ? 'disabled' : ''}>+20</button>
-                      <button class="cc-tiny-btn" data-cc-act="alloc-rp-max" type="button" ${(meta.recyclePoints || 0) <= 0 || allocRp >= rec.rpCost ? 'disabled' : ''}>満額</button>
-                    </div>
-                  </div>
-                </div>
-                <div class="cc-line-actions">
-                  <button class="primary-cta cc-start-btn" data-cc-act="start" type="button" ${canStartManual ? '' : 'disabled'}>▶ 今すぐ複製開始</button>
-                  ${
-                    allocPt > 0 || allocRp > 0
-                      ? '<button class="secondary-btn cc-reclaim-btn" data-cc-act="reclaim" type="button">↩ 割当回収</button>'
-                      : ''
-                  }
-                </div>`
-              : '<div class="cc-empty-hint">対象カードを選ぶと、PT・RP割当＆自動複製を設定できます</div>'
-          }
+          <div class="cc-empty-hint">原本1枚をはめ込むと変えない限り、PT＆RPが貯まるたび何度でも連続複製します！（複製カードは原版不可）</div>
         `;
       }
 
       const autoBtn = box.querySelector('[data-cc-act="auto"]');
       if (autoBtn) {
         autoBtn.addEventListener('click', () => {
+          disarmClearMold();
           Audio.playUiClick();
           const res = Engine.toggleCloneLineAuto(meta, i, Date.now());
           if (res.ok) {
@@ -1635,37 +1709,40 @@
         });
       }
 
-      const sel = box.querySelector('[data-cc-act="target"]');
-      if (sel) {
-        sel.addEventListener('change', () => {
+      const moldSel = box.querySelector('[data-cc-act="mold-pick"]');
+      if (moldSel) {
+        moldSel.addEventListener('change', () => {
           Audio.playUiClick();
-          Engine.setCloneLineTarget(meta, i, sel.value || null);
+          state.lineMoldDrafts[i] = moldSel.value || '';
+          renderCloneCompanyView();
+        });
+      }
+
+      const installBtn = box.querySelector('[data-cc-act="install-mold"]');
+      if (installBtn) {
+        installBtn.addEventListener('click', () => {
+          disarmClearMold();
+          const pid = state.lineMoldDrafts[i] || '';
+          const res = Engine.installCloneMold(meta, i, pid, Date.now());
+          if (!res.ok) {
+            Audio.playUiClick();
+            showToast(res.message || '原版をセットできません');
+            return;
+          }
+          delete state.lineMoldDrafts[i];
+          if (state.pendingMoldPartId === pid) state.pendingMoldPartId = null;
+          Audio.playModuleUnlock();
+          announceCloneCompanyEvents(res.tickRes, { quiet: true });
           saveMeta();
+          showToast(`🏭 LINE ${i + 1} に ${res.part.name} を原版セット！（外すまで連続複製！）`);
           renderBoxScreen();
         });
       }
 
-      const bindAlloc = (selector, payload) => {
-        const btn = box.querySelector(selector);
-        if (!btn) return;
-        btn.addEventListener('click', () => {
-          Audio.playCoin();
-          const res = Engine.allocateToCloneLine(meta, i, payload, Date.now());
-          if (res.ok) {
-            announceCloneCompanyEvents(res.tickRes);
-            saveMeta();
-            renderBoxScreen();
-          }
-        });
-      };
-      bindAlloc('[data-cc-act="alloc-pt-50"]', { pt: 50 });
-      bindAlloc('[data-cc-act="alloc-pt-max"]', { pt: 999999 });
-      bindAlloc('[data-cc-act="alloc-rp-20"]', { rp: 20 });
-      bindAlloc('[data-cc-act="alloc-rp-max"]', { rp: 999999 });
-
       const startBtn = box.querySelector('[data-cc-act="start"]');
       if (startBtn) {
         startBtn.addEventListener('click', () => {
+          disarmClearMold();
           const res = Engine.startCloneLineManual(meta, i, Date.now());
           if (!res.ok) {
             Audio.playUiClick();
@@ -1674,7 +1751,7 @@
           }
           Audio.playCardClone();
           saveMeta();
-          showToast(`🏭 LINE ${i + 1}：${res.part.name} の複製開始（原本-1枚・完成まで${formatDurationLabel(res.job.durationMs / 1000)}）`);
+          showToast(`🏭 LINE ${i + 1}：${res.part.name} の複製開始（完成まで${formatDurationLabel(res.job.durationMs / 1000)}）`);
           renderBoxScreen();
         });
       }
@@ -1682,13 +1759,46 @@
       const reclaimBtn = box.querySelector('[data-cc-act="reclaim"]');
       if (reclaimBtn) {
         reclaimBtn.addEventListener('click', () => {
+          disarmClearMold();
           Audio.playUiClick();
           const res = Engine.reclaimCloneLineAllocation(meta, i);
           if (res.ok) {
             saveMeta();
-            showToast(`↩ 割当回収（+${res.refundedPt}PT / +${res.refundedRp}RP）`);
+            showToast(`↩ ホッパー回収（+${res.refundedPt}PT / +${res.refundedRp}RP）`);
             renderBoxScreen();
           }
+        });
+      }
+
+      const clearBtn = box.querySelector('[data-cc-act="clear-mold"]');
+      if (clearBtn) {
+        clearBtn.addEventListener('click', () => {
+          Audio.playUiClick();
+          if (state.armedClearMoldLine !== i) {
+            disarmClearMold();
+            state.armedClearMoldLine = i;
+            state.armedClearMoldTimer = setTimeout(() => {
+              state.armedClearMoldLine = null;
+              state.armedClearMoldTimer = null;
+              if (state.screen === 'deck' && state.invTab === 'clone') renderCloneCompanyView();
+            }, 4500);
+            showToast('⚠ もう一度タップすると原版を破棄してスロットを空にします（原本は戻りません）');
+            renderCloneCompanyView();
+            return;
+          }
+          disarmClearMold();
+          const res = Engine.clearCloneMold(meta, i);
+          if (!res.ok) {
+            showToast(res.message || '原版を外せません');
+            return;
+          }
+          saveMeta();
+          const refundStr =
+            res.refundedPt > 0 || res.refundedRp > 0
+              ? `（ホッパー返却 +${res.refundedPt}PT / +${res.refundedRp}RP）`
+              : '';
+          showToast(`🔄 LINE ${i + 1} の原版を破棄して空きスロットにしました${refundStr}`);
+          renderBoxScreen();
         });
       }
 
@@ -4652,7 +4762,7 @@
         cloneBtn.type = 'button';
         cloneBtn.className = 'secondary-btn closeup-clone-btn';
         cloneBtn.innerHTML = `${uiIconHtml('ui_clone_co', 'px-ui-icon px-ui-icon--xs')}${
-          origCnt >= 1 ? '複製会社で複製 / リサイクル' : '複製会社でリサイクル（複製は再複製不可）'
+          origCnt >= 1 ? '複製会社で原版セット / リサイクル' : '複製会社でリサイクル（複製は原版不可）'
         }`;
         cloneBtn.addEventListener('click', () => {
           closeCloseupModal();

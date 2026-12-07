@@ -147,12 +147,14 @@
   // plus timed Card Recycler (accepts both Original & Cloned cards -> yields RP)!
   const CLONE_COMPANY_CONFIG = {
     maxLines: 5,
+    maxHopperCycles: 5,
     lineUnlockCosts: [0, 1500, 4000, 10000, 25000],
+    // Fitting 1 ORIGINAL card as a mold consumes it once; then each cycle prints 1 CLONED card forever until changed!
     cloneRecipes: {
-      R: { ptCost: 120, rpCost: 20, durationSec: 180, outputCount: 2 },
-      SR: { ptCost: 280, rpCost: 50, durationSec: 480, outputCount: 2 },
-      SSR: { ptCost: 650, rpCost: 120, durationSec: 1200, outputCount: 2 },
-      UR: { ptCost: 1500, rpCost: 280, durationSec: 2700, outputCount: 2 },
+      R: { ptCost: 120, rpCost: 20, durationSec: 180, outputCount: 1 },
+      SR: { ptCost: 280, rpCost: 50, durationSec: 480, outputCount: 1 },
+      SSR: { ptCost: 650, rpCost: 120, durationSec: 1200, outputCount: 1 },
+      UR: { ptCost: 1500, rpCost: 280, durationSec: 2700, outputCount: 1 },
     },
     recycleRecipes: {
       R: { rpYield: 20, durationSec: 60 },
@@ -1702,7 +1704,7 @@
       secret: true,
       title: '🏢 カード複製会社設立',
       conditionText: 'ストップウォッチで 10.00秒ピッタリ を出す（ミスでもOK）',
-      rewardText: '🏢 機能解放：カード複製会社（1ライン初期解放・最大5ライン増設／原本消費＋PT＆リサイクルPTで時間複製・自動割当可！）',
+      rewardText: '🏢 機能解放：カード複製会社（初期1ライン・最大5ライン増設／原本1枚をはめ込むと変えない限りPT＆RPで連続複製！自動割当＆リサイクルスリーブ対応）',
       unlockFeature: 'card_clone_co',
       check: (_run, meta) => ((meta && meta.funStats && meta.funStats.stoppedAt1000) || 0) >= 1,
     },
