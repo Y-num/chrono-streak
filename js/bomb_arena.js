@@ -65,7 +65,7 @@
     }
 
     _getSprite(src) {
-      if (!src) return null;
+      if (!src || typeof Image === 'undefined') return null;
       if (this.sprites[src]) return this.sprites[src];
       const img = new Image();
       img.src = src;
@@ -153,44 +153,96 @@
       }
     }
 
-    populateRing(meta, { includeCharms = true } = {}) {
+    _rollNoDudRarity(rng = Math.random) {
+      const r = rng() * 100;
+      if (r < 2.5) return 'UR';
+      if (r < 13.0) return 'SSR';
+      if (r < 46.0) return 'SR';
+      return 'R';
+    }
+
+    populateRing(meta, { includeCharms = true, rng = Math.random } = {}) {
       this.targets = [];
+      const unlockedSet = new Set(
+        meta && Array.isArray(meta.unlockedParts) && meta.unlockedParts.length > 0
+          ? meta.unlockedParts
+          : (Data.PARTS || []).map((p) => p.id)
+      );
+      const unlockedCards = (Data.PARTS || []).filter((p) => unlockedSet.has(p.id));
+      const fallbackCards = unlockedCards.length > 0 ? unlockedCards : (Data.PARTS || []);
+      const charmTemplates = Data.CHARM_TEMPLATES || [];
+
       const seenPartIds = new Set();
       const seenCharmTpls = new Set();
 
-      // Build 24 rich targets across 360° (Inner ring: 10, Outer ring: 14) with 2 guaranteed Crown Caps & balanced rarity!
+      // v67: 48 dense targets across 3 concentric 360° rings — ZERO DUDs (はずれなし)!
+      // Inner: 10, Middle: 16, Outer: 22 => 48 real Cards & Crown Caps!
       const ringSpecs = [
-        { count: 10, radius: 0.47, omega: 0.19, ringIdx: 0 },
-        { count: 14, radius: 0.82, omega: -0.14, ringIdx: 1 },
+        { count: 10, radius: 0.34, omega: 0.20, ringIdx: 0, charmSlots: [2, 7] },
+        { count: 16, radius: 0.62, omega: -0.15, ringIdx: 1, charmSlots: [3, 11] },
+        { count: 22, radius: 0.88, omega: 0.11, ringIdx: 2, charmSlots: [2, 9, 17] },
       ];
 
       let uidCounter = 0;
-      let charmCount = 0;
       for (const ring of ringSpecs) {
+        const charmSlotSet = new Set(ring.charmSlots);
         for (let i = 0; i < ring.count; i++) {
-          const angle = (i / ring.count) * Math.PI * 2 + (ring.ringIdx === 1 ? Math.PI / ring.count : 0);
-          const forceCharm = includeCharms && charmCount < 3 && ((ring.ringIdx === 0 && i === 2) || (ring.ringIdx === 1 && (i === 5 || i === 11)));
-          let rolled = Engine.rollShatekiReplacementItem(meta, ring.ringIdx === 1 ? 0 : 1, Math.random, {
-            includeCharms,
-            excludePartIds: seenPartIds,
-            excludeCharmTemplateIds: seenCharmTpls,
-          });
-          if (forceCharm && rolled.kind !== 'charm') {
-            const charm = Engine.rollRandomCharm({ shelfRow: ring.ringIdx === 1 ? 0 : 1 });
+          const angle =
+            (i / ring.count) * Math.PI * 2 +
+            (ring.ringIdx === 1 ? Math.PI / ring.count : ring.ringIdx === 2 ? Math.PI / (ring.count * 2) : 0);
+          const tier = this._rollNoDudRarity(rng);
+          const isCharm = includeCharms && charmTemplates.length > 0 && charmSlotSet.has(i);
+
+          let rolled;
+          if (isCharm) {
+            const freshTpls = charmTemplates.filter((tpl) => !seenCharmTpls.has(tpl.id));
+            const tplPool = freshTpls.length > 0 ? freshTpls : charmTemplates;
+            const tpl = tplPool[Math.floor(rng() * tplPool.length)];
+            if (tpl) seenCharmTpls.add(tpl.id);
+            const charm = Engine.rollRandomCharm({
+              rarity: tier,
+              templateId: tpl ? tpl.id : null,
+              shelfRow: ring.ringIdx === 2 ? 0 : 1,
+              rng,
+            });
             rolled = {
               kind: 'charm',
               charm,
+              charmTemplate: tpl || null,
               rarity: charm.rarity,
               name: charm.name,
               icon: charm.icon,
               sprite: `assets/pixel/charms/${charm.templateId}.png`,
             };
+          } else {
+            let tierCards = fallbackCards.filter((p) => p.rarity === tier);
+            if (tierCards.length === 0) {
+              const order = tier === 'UR' ? ['SSR', 'SR', 'R'] : tier === 'SSR' ? ['SR', 'R'] : ['R', 'SR'];
+              for (const fb of order) {
+                tierCards = fallbackCards.filter((p) => p.rarity === fb);
+                if (tierCards.length > 0) break;
+              }
+            }
+            if (tierCards.length === 0) tierCards = fallbackCards;
+            let fresh = tierCards.filter((p) => !seenPartIds.has(p.id));
+            if (fresh.length === 0) {
+              // All unique cards in this tier placed once — cycle cleanly without ever spawning a DUD!
+              for (const p of tierCards) seenPartIds.delete(p.id);
+              fresh = tierCards;
+            }
+            const part = fresh[Math.floor(rng() * fresh.length)];
+            if (part) seenPartIds.add(part.id);
+            rolled = {
+              kind: 'card',
+              part,
+              partId: part.id,
+              rarity: part.rarity,
+              name: part.name,
+              icon: part.icon,
+              sprite: `assets/pixel/cards/${part.id}.png`,
+            };
           }
-          if (rolled.kind === 'card' && rolled.partId) seenPartIds.add(rolled.partId);
-          if (rolled.kind === 'charm' && rolled.charm) {
-            seenCharmTpls.add(rolled.charm.templateId);
-            charmCount += 1;
-          }
+
           if (rolled.sprite) this._getSprite(rolled.sprite);
 
           this.targets.push({
@@ -203,7 +255,7 @@
             wy: Math.sin(angle) * ring.radius,
             item: rolled,
             hit: false,
-            bobPhase: Math.random() * Math.PI * 2,
+            bobPhase: rng() * Math.PI * 2,
           });
         }
       }
@@ -562,10 +614,11 @@
         stroke: '#e8b959',
         lineWidth: 2.5,
       });
-      // Concentric orbit tracks & 12 clock-face radial spokes
-      this._drawFloorEllipse(ctx, 0, 0, 0.82, L, { stroke: 'rgba(232, 185, 89, 0.26)', lineWidth: 1.2, dash: [4, 5] });
-      this._drawFloorEllipse(ctx, 0, 0, 0.47, L, { stroke: 'rgba(232, 185, 89, 0.30)', lineWidth: 1.2, dash: [4, 5] });
-      this._drawFloorEllipse(ctx, 0, 0, 0.16, L, { fill: '#2c1e12', stroke: '#f59e0b', lineWidth: 2 });
+      // Concentric 3-ring orbit tracks & 12 clock-face radial spokes
+      this._drawFloorEllipse(ctx, 0, 0, 0.88, L, { stroke: 'rgba(232, 185, 89, 0.25)', lineWidth: 1.2, dash: [4, 5] });
+      this._drawFloorEllipse(ctx, 0, 0, 0.62, L, { stroke: 'rgba(232, 185, 89, 0.28)', lineWidth: 1.2, dash: [4, 5] });
+      this._drawFloorEllipse(ctx, 0, 0, 0.34, L, { stroke: 'rgba(232, 185, 89, 0.32)', lineWidth: 1.2, dash: [4, 5] });
+      this._drawFloorEllipse(ctx, 0, 0, 0.14, L, { fill: '#2c1e12', stroke: '#f59e0b', lineWidth: 2 });
 
       const cPt = this._project(0, 0, 0, L);
       ctx.strokeStyle = 'rgba(232, 185, 89, 0.16)';
@@ -748,8 +801,9 @@
       const bob = Math.sin(this.clockSec * 3.1 + t.bobPhase) * 0.012;
       const s = basePt.scale;
       const isDud = t.item.kind === 'dud';
-      const cardW = (isDud ? 26 : 30) * s;
-      const cardH = (isDud ? 30 : 38) * s;
+      const isHighlight = t.item.kind === 'charm' || t.item.rarity === 'UR' || t.item.rarity === 'SSR';
+      const cardW = (isDud ? 22 : isHighlight ? 26 : 24) * s;
+      const cardH = (isDud ? 26 : isHighlight ? 34 : 31) * s;
       const topY = basePt.sy - cardH - bob * L.zScale;
 
       // Ground shadow

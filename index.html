@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=66" />
+  <link rel="stylesheet" href="css/style.css?v=67" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -279,7 +279,7 @@
 
         <div class="bomb-arena-wrap" id="bomb-arena-wrap">
           <canvas id="bomb-arena-canvas"></canvas>
-          <div class="bomb-arena-hint">360°フロアをドラッグして3D放物線＆着弾点を狙い、投擲ボタンで着弾即爆破！</div>
+          <div class="bomb-arena-hint">全48枚・ハズレなし！360°フロアをドラッグして3D放物線で狙い、着弾即爆破で一網打尽！</div>
         </div>
 
         <div class="panel bomb-controls-bar">
@@ -499,6 +499,14 @@
 
         <!-- VIEW A: NODE-GRAPH FACTORY CANVAS -->
         <div class="cc-screen-view is-active" id="cc-view-factory">
+          <div class="cc-inventory-dock" id="cc-inventory-dock">
+            <div class="cc-inv-header">
+              <span class="cc-inv-title">🧰 設備インベントリ</span>
+              <span class="cc-inv-hint">解放した設備を自由に設置・収納できます</span>
+            </div>
+            <div class="cc-inv-items" id="cc-inv-items"></div>
+          </div>
+
           <div class="cc-flow-legend">
             <span>左→右の自動化工場：</span>
             <span class="cc-leg-chip cc-leg-chip--pt">● PT供給</span>
@@ -563,14 +571,14 @@
                 <div class="cc-sleeve-nodes-list" id="cc-recycle-sleeves-list"></div>
               </div>
 
-              <!-- STAGE 4: RECYCLER FURNACE NODE (0..5 FURNACES) -->
+              <!-- STAGE 4: RECYCLER FURNACE NODES (0..5 PLACED FURNACES + MANUAL FEED) -->
               <div class="cc-node-col cc-node-col--furnace">
-                <div class="cc-col-title">④ リサイクル炉 <strong id="cc-furnaces-badge">0/5</strong></div>
+                <div class="cc-col-title">④ リサイクル炉 <strong id="cc-furnaces-badge">0/0</strong></div>
+                <div class="cc-furnaces-list" id="cc-furnaces-list"></div>
                 <div class="cc-node-box cc-node-box--furnace" id="cc-node-furnace">
-                  <span class="cc-port cc-port--in cc-port--rec" data-port="furnace-in"></span>
                   <div class="cc-node-head">
-                    <span class="cc-node-title">🔥 リサイクル炉</span>
-                    <strong class="cc-node-val" id="cc-recycle-slots-badge">未開発</strong>
+                    <span class="cc-node-title">🔥 手動投入パネル</span>
+                    <strong class="cc-node-val" id="cc-recycle-slots-badge">未設置</strong>
                   </div>
                   <div class="cc-node-desc" id="cc-recycle-rate-note">リサイクル装置の研究 Lv.1 で開発</div>
                   <div class="cc-locked-banner" id="cc-recycler-locked-msg">
@@ -578,11 +586,10 @@
                     「🔬 研究ツリー」で開発するとRP還元ループが稼働！
                   </div>
                   <div id="cc-recycler-body">
-                    <div class="cc-recycle-active" id="cc-recycle-active"></div>
-                    <div class="cc-manual-feed-label">手動投入（余剰カード）</div>
+                    <div class="cc-recycle-active" id="cc-recycle-active" style="display:none;"></div>
+                    <div class="cc-manual-feed-label">余剰カードを手動で空き炉へ投入</div>
                     <div class="cc-recycle-picker" id="cc-recycle-picker"></div>
                   </div>
-                  <span class="cc-port cc-port--out cc-port--rp" data-port="furnace-out"></span>
                 </div>
               </div>
             </div>
@@ -975,12 +982,12 @@
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
 
-  <script defer src="js/data.js?v=66"></script>
-  <script defer src="js/engine.js?v=66"></script>
-  <script defer src="js/audio.js?v=66"></script>
-  <script defer src="js/effects.js?v=66"></script>
-  <script defer src="js/shateki.js?v=66"></script>
-  <script defer src="js/bomb_arena.js?v=66"></script>
-  <script defer src="js/app.js?v=66"></script>
+  <script defer src="js/data.js?v=67"></script>
+  <script defer src="js/engine.js?v=67"></script>
+  <script defer src="js/audio.js?v=67"></script>
+  <script defer src="js/effects.js?v=67"></script>
+  <script defer src="js/shateki.js?v=67"></script>
+  <script defer src="js/bomb_arena.js?v=67"></script>
+  <script defer src="js/app.js?v=67"></script>
 </body>
 </html>

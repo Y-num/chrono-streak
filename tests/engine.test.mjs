@@ -1890,6 +1890,9 @@ test('v59: secret achievements 爆破技師 (8.98s -> 5-min 360° bomb) & カー
   assert.equal(Engine.startCardRecycle(meta, rPart.id, 'original', t0).reason, 'recycler_locked');
   assert.equal(Engine.upgradeCloneResearch(meta, 'recycler', t0).ok, true);
   assert.equal(Engine.isRecyclerUnlocked(meta), true);
+  // v67: Place 1 Cloning Line & 1 Recycler Furnace from Equipment Inventory!
+  assert.equal(Engine.placeCloneLineFromInventory(meta).ok, true);
+  assert.equal(Engine.placeFurnaceFromInventory(meta, t0).ok, true);
 
   const recStart = Engine.startCardRecycle(meta, rPart.id, 'original', t0);
   assert.equal(recStart.ok, true);
@@ -1941,9 +1944,11 @@ test('v59: secret achievements 爆破技師 (8.98s -> 5-min 360° bomb) & カー
 
   // STRICT RULE: Cloned cards CANNOT be installed as a mold!
   meta.cloneCompany.research.slots = 1; // 2 lines
+  assert.equal(Engine.placeCloneLineFromInventory(meta, 1).ok, true);
   const recloneAttempt = Engine.installCloneMold(meta, 1, rPart.id, t0 + 510_000);
   assert.equal(recloneAttempt.ok, false);
   assert.equal(recloneAttempt.reason, 'cloned_cannot_reclone', 'Cloned cards cannot be fitted as a mold!');
+  assert.equal(Engine.storeCloneLineToInventory(meta, 1, t0 + 510_000).ok, true);
   meta.cloneCompany.research.slots = 0;
 
   // Cloned cards CAN be recycled (at Lv.1 yields lower RP than Originals: 13 RP vs 25 RP!)
@@ -2020,6 +2025,10 @@ test('v61: Recycle Sleeve designates cards to auto-feed into Recycler while prot
   meta.unlockedMilestones.push('u_secret_card_clone');
   meta.cloneCompany.research.recycler = 2; // 2 furnaces unlocked
   meta.cloneCompany.research.slots = 3; // 2 recycle sleeves unlocked
+  Engine.placeRecycleSleeveFromInventory(meta);
+  Engine.placeRecycleSleeveFromInventory(meta);
+  Engine.placeFurnaceFromInventory(meta, 1_700_100_000_000);
+  Engine.placeFurnaceFromInventory(meta, 1_700_100_000_000);
   const rPart = Data.PARTS.find((p) => p.rarity === 'R');
   const srPart = Data.PARTS.find((p) => p.rarity === 'SR');
   const t0 = 1_700_100_000_000;
@@ -2086,6 +2095,7 @@ test('v62: Persistent Mold-Slot Factory continuously clones without re-consuming
   assert.equal(capsR.rpCap, recR.rpCost * 5);
 
   // 1) Fit 1 Original card into Line 1 Mold -> consumes that 1 Original once, leaves 0 Originals in stock!
+  Engine.placeCloneLineFromInventory(meta, 0);
   meta.stock = { [rPart.id]: 1 };
   meta.clonedStock = {};
   meta.points = recR.ptCost * 10;
@@ -2169,6 +2179,10 @@ test('v63: Recycle Sleeves enforce max 3 cap and route exact ratio (10/25/50/75/
   meta.unlockedMilestones.push('u_secret_card_clone');
   meta.cloneCompany.research.recycler = 3; // 3 furnaces unlocked
   meta.cloneCompany.research.slots = 5; // max 3 recycle sleeves unlocked
+  for (let k = 0; k < 3; k++) {
+    Engine.placeRecycleSleeveFromInventory(meta);
+    Engine.placeFurnaceFromInventory(meta, 1_700_300_000_000);
+  }
   const parts = Data.PARTS.filter((p) => p.rarity === 'R');
   const [p1, p2, p3, p4] = parts;
   const t0 = 1_700_300_000_000;
@@ -2270,6 +2284,7 @@ test('v64: 4 Research Trees (Efficiency, Slots, Recycler, Synthesizer), Ura huge
   assert.equal(Engine.isRecyclerUnlocked(meta), false);
   assert.equal(Engine.getRecyclerSlotCount(meta), 0);
   assert.equal(Engine.isCharmSynthUnlocked(meta), false);
+  Engine.placeCloneLineFromInventory(meta, 0);
   assert.equal(Engine.setCloneLineFuelMode(meta, 0, 'rp', t0).reason, 'recycler_locked');
   assert.equal(Engine.startCardRecycle(meta, rPart.id, 'original', t0).reason, 'recycler_locked');
   const recLv0 = Engine.getCloneRecipe(rPart, meta);
@@ -2340,6 +2355,8 @@ test('v64: 4 Research Trees (Efficiency, Slots, Recycler, Synthesizer), Ura huge
   meta.recyclePoints = 0;
   meta.stock = { [rPart.id]: 1 };
   meta.clonedStock = {};
+  Engine.placeRecycleSleeveFromInventory(meta);
+  Engine.placeFurnaceFromInventory(meta, t0);
   Engine.installCloneMold(meta, 0, rPart.id, t0);
   assert.equal(Engine.setCloneLineFuelMode(meta, 0, 'rp', t0).ok, true);
   Engine.setCloneAutoSettings(meta, { autoPtPercent: 0, autoRpEnabled: true }, t0);
@@ -2447,7 +2464,7 @@ test('v66: Dedicated Node-Graph Clone Company, Visual Research Tree, 360° 3D Im
 
   // 2) Dedicated 360° 3D Parabolic Bomb Throw Arena (impact detonation, no fuse timer!)
   assert.equal(fs.existsSync(path.join(ROOT, 'js/bomb_arena.js')), true);
-  assert.equal(html.includes('js/bomb_arena.js?v=66'), true);
+  assert.equal(html.includes('js/bomb_arena.js?v='), true);
   assert.equal(html.includes('id="screen-bomb"'), true);
   assert.equal(html.includes('id="bomb-arena-canvas"'), true);
   assert.equal(html.includes('id="btn-bomb-throw"'), true);
@@ -2460,5 +2477,133 @@ test('v66: Dedicated Node-Graph Clone Company, Visual Research Tree, 360° 3D Im
   assert.equal(css.includes('button .px-ui-icon'), true);
   assert.equal(css.includes('.closeup-actions') && css.includes('grid-template-columns: repeat(auto-fit, minmax(132px, 1fr))'), true);
   assert.equal(css.includes('.shateki-shop-row') && css.includes('flex-wrap: wrap !important'), true);
-  assert.equal(html.includes('js/app.js?v=66'), true);
+  assert.equal(html.includes('js/app.js?v='), true);
+});
+
+test('v67: 360° Bomb Arena packs 48 dense no-DUD prizes & Clone Company uses Equipment Inventory free placement/retraction', () => {
+  // 1) Execute js/bomb_arena.js in sandbox and verify 48 targets, 3 concentric rings, ZERO DUDs, valid partId/charm/sprite!
+  const bombCtx = vm.createContext({
+    ChronoData: Data,
+    ChronoEngine: Engine,
+    ChronoAudio: null,
+    console,
+    Math,
+  });
+  bombCtx.globalThis = bombCtx;
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/bomb_arena.js'), 'utf8'), bombCtx);
+  const BombArena = bombCtx.ChronoBombArena;
+  assert.ok(BombArena, 'ChronoBombArena loaded cleanly');
+
+  const dbg = Engine.createDebugUnlockedMeta();
+  let bSeed = 9001;
+  const bRng = () => {
+    bSeed = (bSeed * 1664525 + 1013904223) >>> 0;
+    return bSeed / 4294967296;
+  };
+  BombArena.populateRing(dbg, { includeCharms: true, rng: bRng });
+  assert.equal(BombArena.targets.length, 48, 'Bomb Arena spawns 48 targets across 3 rings (10+16+22)');
+  const duds = BombArena.targets.filter((t) => !t.item || t.item.kind === 'dud');
+  assert.equal(duds.length, 0, 'Bomb Arena has ZERO DUDs (はずれなし)');
+  const charms = BombArena.targets.filter((t) => t.item.kind === 'charm');
+  const cards = BombArena.targets.filter((t) => t.item.kind === 'card');
+  assert.equal(charms.length, 7, '7 Crown Caps distributed across the 3 rings');
+  assert.equal(cards.length, 41, '41 Cards distributed across the 3 rings');
+  for (const t of cards) {
+    assert.ok(t.item.partId && Data.PART_MAP[t.item.partId], `Card has valid partId (${t.item.partId})`);
+    assert.equal(t.item.sprite, `assets/pixel/cards/${t.item.partId}.png`);
+  }
+  for (const t of charms) {
+    assert.ok(t.item.charm && t.item.charm.templateId, 'Charm has valid rolled charm object');
+    assert.equal(t.item.sprite, `assets/pixel/charms/${t.item.charm.templateId}.png`);
+  }
+
+  // Also test includeCharms: false -> 48 real Cards, 0 DUDs!
+  BombArena.populateRing(dbg, { includeCharms: false, rng: bRng });
+  assert.equal(BombArena.targets.length, 48);
+  assert.equal(BombArena.targets.every((t) => t.item.kind === 'card' && t.item.partId), true);
+
+  // 2) Debug Mode owns 5 lines, 3 sleeves, 5 furnaces all stored in Equipment Inventory (0 placed initially!)
+  const dbgInv = Engine.getFactoryInventorySummary(dbg);
+  assert.deepEqual(dbgInv.lines, { owned: 5, placed: 0, inStock: 5 });
+  assert.deepEqual(dbgInv.sleeves, { owned: 3, placed: 0, inStock: 3 });
+  assert.deepEqual(dbgInv.furnaces, { owned: 5, placed: 0, inStock: 5 });
+
+  // 3) Unplaced lines, sleeves, and furnaces cannot be used until placed from Inventory!
+  const t0 = 1_700_700_000_000;
+  const rPart = Data.PARTS.find((p) => p.rarity === 'R');
+  assert.equal(Engine.installCloneMold(dbg, 0, rPart.id, t0).reason, 'not_placed');
+  assert.equal(Engine.startCardRecycle(dbg, rPart.id, 'original', t0).reason, 'no_furnace_placed');
+  assert.equal(Engine.setCardRecycleSleeve(dbg, rPart.id, true, { mode: 'all', percent: 50, nowMs: t0 }).reason, 'no_sleeve_placed');
+
+  // Place 2 lines (e.g. #1 and #2), install mold on #1, verify busy & mold guards on retraction!
+  assert.equal(Engine.placeCloneLineFromInventory(dbg).lineIdx, 0);
+  assert.equal(Engine.placeCloneLineFromInventory(dbg).lineIdx, 1);
+  assert.equal(Engine.getPlacedCloneLineCount(dbg), 2);
+  assert.equal(Engine.installCloneMold(dbg, 0, rPart.id, t0).ok, true);
+  assert.equal(Engine.storeCloneLineToInventory(dbg, 0, t0).reason, 'has_mold', 'Cannot retract line with fitted mold');
+  // Empty Line #2 CAN be retracted cleanly!
+  assert.equal(Engine.storeCloneLineToInventory(dbg, 1, t0).ok, true);
+  assert.equal(Engine.getPlacedCloneLineCount(dbg), 1);
+
+  // Clear mold on Line #1 -> now it CAN be retracted back to Inventory!
+  assert.equal(Engine.clearCloneMold(dbg, 0).ok, true);
+  assert.equal(Engine.storeCloneLineToInventory(dbg, 0, t0).ok, true);
+  assert.equal(Engine.getPlacedCloneLineCount(dbg), 0);
+
+  // Place 1 Sleeve & 1 Furnace -> auto-feeds & respects placed Furnace capacity (1/1 even though 5 owned)!
+  assert.equal(Engine.placeRecycleSleeveFromInventory(dbg).placedSleeveSlots, 1);
+  assert.equal(Engine.placeFurnaceFromInventory(dbg, t0).placedFurnaces, 1);
+  assert.equal(Engine.setCardRecycleSleeve(dbg, rPart.id, true, { mode: 'cloned_only', percent: 100, nowMs: t0 }).ok, true);
+  assert.equal(dbg.cloneCompany.recycleJobs.length, 1, 'Capped strictly at 1 placed furnace');
+  assert.equal(Engine.storeFurnaceToInventory(dbg, t0).reason, 'busy', 'Cannot retract smelting furnace');
+
+  // Placing a 2nd Furnace immediately auto-feeds the next queued card from the placed Sleeve!
+  const p2 = Engine.placeFurnaceFromInventory(dbg, t0 + 1000);
+  assert.equal(p2.ok, true);
+  assert.equal(p2.placedFurnaces, 2);
+  assert.equal(dbg.cloneCompany.recycleJobs.length, 2, '2nd placed furnace immediately started smelting!');
+
+  // autoPlace: true (used by Card Closeup modal) smoothly places a sleeve from Inventory!
+  const srPart = Data.PARTS.find((p) => p.rarity === 'SR');
+  const autoSl = Engine.setCardRecycleSleeve(dbg, srPart.id, true, { mode: 'all', percent: 100, autoPlace: true, nowMs: t0 + 2000 });
+  assert.equal(autoSl.ok, true);
+  assert.equal(Engine.getPlacedSleeveCount(dbg), 2);
+
+  // Retracting an assigned sleeve entry clears its card AND returns the sleeve slot to Inventory!
+  const retSl = Engine.storeRecycleSleeveToInventory(dbg, 1, t0 + 3000);
+  assert.equal(retSl.ok, true);
+  assert.equal(retSl.removedPartId, srPart.id);
+  assert.equal(Engine.getPlacedSleeveCount(dbg), 1);
+
+  // 4) Legacy pre-v67 save migration keeps running jobs/molds/sleeves placed and puts unused machines in Inventory!
+  const legacySave = Engine.createDefaultMeta();
+  legacySave.unlockedMilestones.push('u_secret_card_clone');
+  legacySave.cloneCompany = {
+    research: { efficiency: 2, slots: 3, recycler: 3, synthesizer: 0 }, // 4 lines, 2 sleeves, 3 furnaces owned
+    linesUnlocked: 4,
+    lines: [
+      { id: 0, moldPartId: rPart.id, fuelMode: 'pt', allocatedPt: 100, allocatedRp: 0, autoEnabled: true, totalProduced: 3, job: null },
+      { id: 1, moldPartId: null, fuelMode: 'pt', allocatedPt: 0, allocatedRp: 0, autoEnabled: true, totalProduced: 0, job: null },
+    ],
+    recycleJobs: [
+      { uid: 'rc_leg_1', partId: rPart.id, rarity: 'R', source: 'cloned', startedAt: t0, finishAt: t0 + 60000, durationMs: 60000, rpYield: 20 },
+    ],
+    recycleSleeves: [{ partId: rPart.id, mode: 'all', percent: 50 }],
+  };
+  const mig = Engine.normalizeMeta(legacySave);
+  assert.equal(mig.cloneCompany.lines[0].placed, true, 'Active molded line preserved as placed');
+  assert.equal(mig.cloneCompany.lines[1].placed, false, 'Empty line moved cleanly to Inventory');
+  assert.equal(mig.cloneCompany.placedSleeveSlots, 1, '1 active sleeve preserved as placed');
+  assert.equal(mig.cloneCompany.placedFurnaces, 1, '1 active furnace preserved as placed');
+
+  // 5) HTML, CSS, & cache-buster v67 checks
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  assert.equal(html.includes('id="cc-inventory-dock"'), true);
+  assert.equal(html.includes('id="cc-inv-items"'), true);
+  assert.equal(html.includes('id="cc-furnaces-list"'), true);
+  assert.equal(html.includes('js/app.js?v=67'), true);
+  assert.equal(html.includes('js/bomb_arena.js?v=67'), true);
+  assert.equal(css.includes('.cc-inventory-dock'), true);
+  assert.equal(css.includes('.cc-furnace-node'), true);
 });

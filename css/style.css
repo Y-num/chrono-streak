@@ -10882,3 +10882,221 @@ button .shateki-emblem-icon {
   max-width: 18px !important;
   max-height: 18px !important;
 }
+
+/* ==================== v67: FACTORY EQUIPMENT INVENTORY & INDIVIDUAL PLACEABLE NODES ==================== */
+.cc-inventory-dock {
+  flex-shrink: 0;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, rgba(16, 25, 42, 0.94) 0%, rgba(10, 16, 28, 0.96) 100%);
+  border: 1.5px solid rgba(56, 189, 248, 0.55);
+  box-shadow: inset 0 1px 0 rgba(125, 211, 252, 0.16), 0 3px 10px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cc-inv-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cc-inv-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: #7dd3fc;
+  letter-spacing: 0.03em;
+}
+
+.cc-inv-hint {
+  font-size: 9.5px;
+  color: #94a3b8;
+}
+
+.cc-inv-items {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (max-width: 560px) {
+  .cc-inv-items {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}
+
+.cc-inv-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 3px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  min-width: 0;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.cc-inv-chip.has-stock {
+  border-color: rgba(251, 191, 36, 0.72);
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.95) 0%, rgba(28, 25, 16, 0.92) 100%);
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.16);
+}
+
+.cc-inv-chip.is-locked {
+  opacity: 0.72;
+  border-style: dashed;
+}
+
+.cc-inv-chip-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.cc-inv-chip-name {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cc-inv-chip-counts {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: #cbd5e1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cc-inv-stock-num {
+  color: #fde047;
+  font-size: 10.5px;
+}
+
+.cc-inv-sub {
+  color: #94a3b8;
+  font-size: 8.5px;
+}
+
+.cc-inv-btn {
+  flex-shrink: 0;
+  padding: 4px 8px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: transform 0.1s ease, filter 0.15s ease;
+}
+
+.cc-inv-btn:active {
+  transform: translateY(1px);
+}
+
+.cc-inv-btn--place {
+  background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+  border-color: #a7f3d0;
+  color: #022c22;
+  box-shadow: 0 2px 0 #064e3b;
+}
+
+.cc-inv-btn--place:hover {
+  filter: brightness(1.08);
+}
+
+.cc-inv-btn--research {
+  background: rgba(30, 41, 59, 0.92);
+  border-color: rgba(125, 211, 252, 0.55);
+  color: #bae6fd;
+}
+
+.cc-inv-btn--done {
+  background: rgba(15, 23, 42, 0.6);
+  border-color: rgba(148, 163, 184, 0.35);
+  color: #64748b;
+  cursor: default;
+}
+
+.cc-empty-col-drop {
+  padding: 12px 10px;
+  border-radius: 4px;
+  border: 1.5px dashed rgba(125, 211, 252, 0.42);
+  background: rgba(12, 20, 36, 0.55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+}
+
+.cc-empty-drop-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: #bae6fd;
+}
+
+.cc-empty-drop-desc {
+  font-size: 9.5px;
+  line-height: 1.4;
+  color: #94a3b8;
+}
+
+.cc-head-right-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.cc-retract-btn {
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  background: rgba(51, 65, 85, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  color: #e2e8f0;
+}
+
+.cc-retract-btn:hover {
+  border-color: #fbbf24;
+  color: #fef08a;
+}
+
+.cc-retract-btn--sm {
+  padding: 2px 5px;
+  font-size: 10px;
+}
+
+.cc-furnaces-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cc-furnace-node {
+  border-color: rgba(52, 211, 153, 0.5) !important;
+  background: linear-gradient(180deg, rgba(16, 36, 32, 0.94) 0%, rgba(10, 22, 22, 0.96) 100%) !important;
+}
+
+.cc-furnace-node.is-running {
+  border-color: rgba(251, 146, 60, 0.85) !important;
+  box-shadow: 0 0 12px rgba(249, 115, 22, 0.25);
+}

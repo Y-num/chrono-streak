@@ -1564,7 +1564,14 @@
       const cc = state.meta.cloneCompany;
       const unlocked = Engine.getUnlockedCloneLines(state.meta);
       if (cc && Array.isArray(cc.lines)) {
-        const emptyIdx = cc.lines.slice(0, unlocked).findIndex((l) => l && !l.moldPartId && !l.job);
+        let emptyIdx = cc.lines.slice(0, unlocked).findIndex((l) => l && l.placed && !l.moldPartId && !l.job);
+        if (emptyIdx === -1) {
+          const placedRes = Engine.placeCloneLineFromInventory(state.meta);
+          if (placedRes && placedRes.ok) {
+            emptyIdx = placedRes.lineIdx;
+            saveMeta();
+          }
+        }
         if (emptyIdx !== -1) {
           state.lineMoldDrafts[emptyIdx] = partId;
         }
@@ -1740,6 +1747,7 @@
     const cc = meta.cloneCompany || {};
     const linesUnlocked = Engine.getUnlockedCloneLines(meta);
     const recyclerOpen = Engine.isRecyclerUnlocked(meta);
+    const placedFurnaces = Engine.getPlacedFurnaceCount(meta);
     const rSleeves = Array.isArray(cc.recycleSleeves) ? cc.recycleSleeves : [];
     const sleeveByPart = new Map();
     rSleeves.forEach((s, idx) => sleeveByPart.set(s.partId, idx));
@@ -1756,14 +1764,12 @@
     const rpOut = getPortPos('rp-out');
     const rpIn = getPortPos('rp-in');
     const vaultIn = getPortPos('vault-in');
-    const furnaceIn = getPortPos('furnace-in');
-    const furnaceOut = getPortPos('furnace-out');
 
     let anyRpActive = false;
 
     for (let i = 0; i < linesUnlocked; i++) {
       const line = cc.lines && cc.lines[i];
-      if (!line) continue;
+      if (!line || !line.placed) continue;
       const lIn = getPortPos(`line-in-${i}`);
       const lOut = getPortPos(`line-out-${i}`);
       const isRp = line.fuelMode === 'rp' && recyclerOpen;
@@ -1786,21 +1792,52 @@
       }
     }
 
-    // Active Recycle Sleeve Splitter Nodes -> Recycler Furnace
-    if (recyclerOpen) {
+    // Active Recycle Sleeve Splitter Nodes -> Individually Placed Recycler Furnaces!
+    if (recyclerOpen && placedFurnaces > 0) {
+      const isRecFlowing = cc.recycleJobs && cc.recycleJobs.length > 0 ? ' is-flowing' : '';
+      const wiredFurnaces = new Set();
       rSleeves.forEach((s, idx) => {
         const sOut = getPortPos(`sleeve-out-${idx}`);
-        addCubic(sOut, furnaceIn, `cc-wire--rec${(cc.recycleJobs && cc.recycleJobs.length > 0) ? ' is-flowing' : ''}`);
+        const fIdx = idx % placedFurnaces;
+        const fIn = getPortPos(`furnace-in-${fIdx}`);
+        addCubic(sOut, fIn, `cc-wire--rec${isRecFlowing}`);
+        wiredFurnaces.add(fIdx);
       });
+      // If more furnaces are placed than active sleeves, fan out sleeve #0 so every placed furnace visibly connects!
+      if (rSleeves.length > 0) {
+        const primaryOut = getPortPos('sleeve-out-0');
+        for (let f = 0; f < placedFurnaces; f++) {
+          if (wiredFurnaces.has(f)) continue;
+          const fIn = getPortPos(`furnace-in-${f}`);
+          addCubic(primaryOut, fIn, `cc-wire--rec${isRecFlowing}`);
+        }
+      }
 
-      // Self-Sustaining Return Loop Wire: Furnace Out -> Bottom Channel -> RP Tank In!
-      if (furnaceOut && rpIn) {
+      // Self-Sustaining Return Loop Wire: Every Placed Furnace Out -> Shared Bottom Bus -> RP Tank In!
+      if (rpIn) {
         const loopY = h - 10;
         const leftX = Math.max(8, rpIn.x - 20);
-        const rightX = Math.min(w - 8, furnaceOut.x + 18);
-        const d = `M ${furnaceOut.x.toFixed(1)} ${furnaceOut.y.toFixed(1)} L ${rightX.toFixed(1)} ${furnaceOut.y.toFixed(1)} L ${rightX.toFixed(1)} ${loopY.toFixed(1)} L ${leftX.toFixed(1)} ${loopY.toFixed(1)} L ${leftX.toFixed(1)} ${rpIn.y.toFixed(1)} L ${rpIn.x.toFixed(1)} ${rpIn.y.toFixed(1)}`;
         const loopFlow = anyRpActive || (cc.recycleJobs && cc.recycleJobs.length > 0) ? ' is-flowing' : '';
-        paths.push(`<path class="cc-wire cc-wire--loop${loopFlow}" d="${d}" />`);
+        let maxRightX = 0;
+        const fOuts = [];
+        for (let f = 0; f < placedFurnaces; f++) {
+          const fo = getPortPos(`furnace-out-${f}`);
+          if (fo) {
+            fOuts.push(fo);
+            maxRightX = Math.max(maxRightX, Math.min(w - 8, fo.x + 18));
+          }
+        }
+        if (fOuts.length > 0) {
+          // Connect each placed furnace output into the right vertical collector bus
+          const topFo = fOuts[0];
+          for (const fo of fOuts) {
+            const branch = `M ${fo.x.toFixed(1)} ${fo.y.toFixed(1)} L ${maxRightX.toFixed(1)} ${fo.y.toFixed(1)}`;
+            paths.push(`<path class="cc-wire cc-wire--loop${loopFlow}" d="${branch}" />`);
+          }
+          // Shared trunk from top furnace bus -> bottom channel -> left bus -> RP Tank In
+          const trunk = `M ${maxRightX.toFixed(1)} ${topFo.y.toFixed(1)} L ${maxRightX.toFixed(1)} ${loopY.toFixed(1)} L ${leftX.toFixed(1)} ${loopY.toFixed(1)} L ${leftX.toFixed(1)} ${rpIn.y.toFixed(1)} L ${rpIn.x.toFixed(1)} ${rpIn.y.toFixed(1)}`;
+          paths.push(`<path class="cc-wire cc-wire--loop${loopFlow}" d="${trunk}" />`);
+        }
       }
     }
 
@@ -1954,12 +1991,13 @@
     const recyclerOpen = Engine.isRecyclerUnlocked(meta);
     const maxFurnaces = Engine.getRecyclerSlotCount(meta);
     const maxSleeves = Engine.getMaxRecycleSleeves(meta);
+    const inv = Engine.getFactoryInventorySummary(meta);
 
     // Sync top bar wallets, tabs, & research-ready notification dot
     $('cc-wallet-pt').textContent = (meta.points || 0).toLocaleString();
     $('cc-wallet-rp').textContent = (meta.recyclePoints || 0).toLocaleString();
-    $('cc-lines-badge').textContent = `${linesUnlocked}/${maxLines}`;
-    $('cc-furnaces-badge').textContent = `${maxFurnaces}/5`;
+    $('cc-lines-badge').textContent = `設置 ${inv.lines.placed}/${inv.lines.owned}`;
+    $('cc-furnaces-badge').textContent = `設置 ${inv.furnaces.placed}/${inv.furnaces.owned}`;
 
     const anyResearchReady = ['efficiency', 'slots', 'recycler', 'synthesizer'].some((k) => {
       const inf = Engine.getCloneResearchInfo(meta, k);
@@ -1979,6 +2017,127 @@
     if (state.cloneCoTab === 'research') {
       renderCloneResearchTree();
       return;
+    }
+
+    // ---- v67: EQUIPMENT INVENTORY DOCK (FREELY PLACE & RETRACT MACHINES!) ----
+    const jumpToResearch = (key, level) => {
+      Audio.playUiClick();
+      state.selectedResearchNode = { key, level };
+      state.cloneCoTab = 'research';
+      renderCloneCompanyView();
+    };
+
+    const doPlaceLine = () => {
+      const res = Engine.placeCloneLineFromInventory(meta);
+      if (!res.ok) {
+        Audio.playUiClick();
+        showToast(res.message || '設置できません');
+        return;
+      }
+      Audio.playModuleUnlock();
+      saveMeta();
+      showToast(`🏭 複製ライン #${res.lineIdx + 1} を工場へ設置しました！`);
+      renderCloneCompanyView();
+    };
+
+    const doPlaceSleeve = () => {
+      const res = Engine.placeRecycleSleeveFromInventory(meta);
+      if (!res.ok) {
+        Audio.playUiClick();
+        showToast(res.message || '設置できません');
+        return;
+      }
+      Audio.playModuleUnlock();
+      saveMeta();
+      showToast(`♻ 分配スリーブ #${res.placedSleeveSlots} を工場へ設置しました！`);
+      renderCloneCompanyView();
+    };
+
+    const doPlaceFurnace = () => {
+      const res = Engine.placeFurnaceFromInventory(meta, Date.now());
+      if (!res.ok) {
+        Audio.playUiClick();
+        showToast(res.message || '設置できません');
+        return;
+      }
+      Audio.playModuleUnlock();
+      announceCloneCompanyEvents(res.tickRes);
+      saveMeta();
+      showToast(`🔥 リサイクル炉 #${res.placedFurnaces} を工場へ設置しました！`);
+      renderTopHud();
+      renderCloneCompanyView();
+      syncCloneCompanyTicker();
+    };
+
+    const invHost = $('cc-inv-items');
+    if (invHost) {
+      const slotsLv = Engine.getCloneResearchLevel(meta, 'slots');
+      const recLv = Engine.getCloneResearchLevel(meta, 'recycler');
+      const nextSleeveLv = slotsLv < 1 ? 1 : slotsLv < 3 ? 3 : 5;
+      const invDefs = [
+        {
+          id: 'lines',
+          icon: '🏭',
+          name: '複製ライン',
+          stat: inv.lines,
+          maxTotal: maxLines,
+          onPlace: doPlaceLine,
+          onResearch: () => jumpToResearch('slots', Math.min(5, slotsLv + 1)),
+          lockedMsg: null,
+        },
+        {
+          id: 'sleeves',
+          icon: '♻',
+          name: '分配スリーブ',
+          stat: inv.sleeves,
+          maxTotal: 3,
+          onPlace: doPlaceSleeve,
+          onResearch: () => jumpToResearch('slots', nextSleeveLv),
+          lockedMsg: '🔒 スロットLv.1',
+        },
+        {
+          id: 'furnaces',
+          icon: '🔥',
+          name: 'リサイクル炉',
+          stat: inv.furnaces,
+          maxTotal: 5,
+          onPlace: doPlaceFurnace,
+          onResearch: () => jumpToResearch('recycler', Math.min(5, recLv + 1)),
+          lockedMsg: '🔒 リサイクルLv.1',
+        },
+      ];
+
+      invHost.innerHTML = '';
+      for (const item of invDefs) {
+        const chip = document.createElement('div');
+        const hasStock = item.stat.inStock > 0;
+        const isLocked = item.stat.owned === 0;
+        chip.className = `cc-inv-chip cc-inv-chip--${item.id}${hasStock ? ' has-stock' : ''}${isLocked ? ' is-locked' : ''}`;
+
+        let btnHtml = '';
+        if (isLocked) {
+          btnHtml = `<button class="cc-inv-btn cc-inv-btn--research" data-inv-act="research" type="button">${item.lockedMsg || '🔒 要研究'}</button>`;
+        } else if (hasStock) {
+          btnHtml = `<button class="cc-inv-btn cc-inv-btn--place" data-inv-act="place" type="button">＋ 設置</button>`;
+        } else if (item.stat.owned < item.maxTotal) {
+          btnHtml = `<button class="cc-inv-btn cc-inv-btn--research" data-inv-act="research" type="button">🔬 増設</button>`;
+        } else {
+          btnHtml = `<button class="cc-inv-btn cc-inv-btn--done" type="button" disabled>✓ 全設置</button>`;
+        }
+
+        chip.innerHTML = `
+          <div class="cc-inv-chip-info">
+            <span class="cc-inv-chip-name">${item.icon} ${item.name}</span>
+            <span class="cc-inv-chip-counts">在庫 <strong class="cc-inv-stock-num">${item.stat.inStock}</strong> <span class="cc-inv-sub">(設置 ${item.stat.placed}/${item.stat.owned})</span></span>
+          </div>
+          ${btnHtml}
+        `;
+        const pBtn = chip.querySelector('[data-inv-act="place"]');
+        if (pBtn) pBtn.addEventListener('click', item.onPlace);
+        const rBtn = chip.querySelector('[data-inv-act="research"]');
+        if (rBtn) rBtn.addEventListener('click', item.onResearch);
+        invHost.appendChild(chip);
+      }
     }
 
     // ---- STAGE 1: RESOURCE NODES (PT Power & RP Tank) ----
@@ -2029,46 +2188,31 @@
       }
     );
 
-    // ---- STAGE 2: CLONING PRESS MACHINE NODES (LINES 1..5) ----
+    // ---- STAGE 2: PLACED CLONING PRESS MACHINE NODES ----
     const linesHost = $('cc-lines-list');
     linesHost.innerHTML = '';
 
-    for (let i = 0; i < maxLines; i++) {
-      const isLocked = i >= linesUnlocked;
-      const line = (cc.lines && cc.lines[i]) || {
-        id: i,
-        moldPartId: null,
-        fuelMode: 'pt',
-        allocatedPt: 0,
-        allocatedRp: 0,
-        autoEnabled: true,
-        totalProduced: 0,
-        job: null,
-      };
+    const placedLineIndices = [];
+    for (let i = 0; i < linesUnlocked; i++) {
+      const l = cc.lines && cc.lines[i];
+      if (l && l.placed) placedLineIndices.push(i);
+    }
+
+    if (placedLineIndices.length === 0) {
+      const emptyDrop = document.createElement('div');
+      emptyDrop.className = 'cc-empty-col-drop';
+      emptyDrop.innerHTML = `
+        <div class="cc-empty-drop-title">📦 複製ライン未設置</div>
+        <div class="cc-empty-drop-desc">上の「🧰 設備インベントリ」から複製ラインを設置すると、ここにノードが配置されます（所持 ${inv.lines.owned}台）</div>
+        <button class="cc-inv-btn cc-inv-btn--place" type="button">＋ 複製ラインを設置 (在庫 ${inv.lines.inStock})</button>
+      `;
+      emptyDrop.querySelector('button').addEventListener('click', doPlaceLine);
+      linesHost.appendChild(emptyDrop);
+    }
+
+    for (const i of placedLineIndices) {
+      const line = cc.lines[i];
       const box = document.createElement('div');
-
-      if (isLocked) {
-        const reqSlotLv = i;
-        box.className = 'cc-node-box cc-line-card is-locked';
-        box.innerHTML = `
-          <div class="cc-line-head">
-            <span class="cc-line-num">🔒 LINE ${i + 1}</span>
-            <button class="cc-tiny-btn" data-jump-res="slots" data-jump-lv="${reqSlotLv}" type="button">🔬 スロットLv.${reqSlotLv}で解放 ›</button>
-          </div>
-        `;
-        const jumpBtn = box.querySelector('[data-jump-res]');
-        if (jumpBtn) {
-          jumpBtn.addEventListener('click', () => {
-            Audio.playUiClick();
-            state.selectedResearchNode = { key: 'slots', level: reqSlotLv };
-            state.cloneCoTab = 'research';
-            renderCloneCompanyView();
-          });
-        }
-        linesHost.appendChild(box);
-        continue;
-      }
-
       const job = line.job;
       const moldPart = line.moldPartId ? Data.PART_MAP[line.moldPartId] : null;
       const activeFuel = line.fuelMode === 'rp' && recyclerOpen ? 'rp' : 'pt';
@@ -2231,7 +2375,10 @@
           <div class="cc-line-head">
             <span class="cc-line-num">🏭 LINE ${i + 1}</span>
             <span class="cc-line-status">原版空きスロット</span>
-            <button class="cc-pill-btn${line.autoEnabled ? ' is-active' : ''}" data-cc-act="auto" type="button">自動:${line.autoEnabled ? 'ON' : 'OFF'}</button>
+            <div class="cc-head-right-btns">
+              <button class="cc-pill-btn${line.autoEnabled ? ' is-active' : ''}" data-cc-act="auto" type="button">自動:${line.autoEnabled ? 'ON' : 'OFF'}</button>
+              <button class="cc-retract-btn" data-cc-act="store-line" type="button" title="インベントリへ収納">📤 収納</button>
+            </div>
           </div>
           <div class="cc-install-row">
             ${draftPart ? cardSpriteHtml(draftPart, 'px-icon-xs') : ''}
@@ -2239,6 +2386,24 @@
           </div>
           <button class="primary-cta cc-install-btn" data-cc-act="install-mold" type="button" ${draftOrigAvail >= 1 ? '' : 'disabled'}>🔧 原版セット（原本1枚消費→無限複製）</button>
         `;
+      }
+
+      const storeLineBtn = box.querySelector('[data-cc-act="store-line"]');
+      if (storeLineBtn) {
+        storeLineBtn.addEventListener('click', () => {
+          disarmClearMold();
+          Audio.playUiClick();
+          const res = Engine.storeCloneLineToInventory(meta, i, Date.now());
+          if (!res.ok) {
+            showToast(res.message || '収納できません');
+            return;
+          }
+          delete state.lineMoldDrafts[i];
+          saveMeta();
+          showToast(`📤 LINE ${i + 1} を設備インベントリへ収納しました`);
+          renderTopHud();
+          renderCloneCompanyView();
+        });
       }
 
       const autoBtn = box.querySelector('[data-cc-act="auto"]');
@@ -2355,82 +2520,79 @@
       linesHost.appendChild(box);
     }
 
-    // ---- STAGE 3: RECYCLE SLEEVE SPLITTER NODES (0..3) ----
+    // ---- STAGE 3: PLACED RECYCLE SLEEVE SPLITTER NODES (0..3) ----
     const rSleeves = Array.isArray(cc.recycleSleeves) ? cc.recycleSleeves : [];
     const sleevedSet = new Set(rSleeves.map((s) => s.partId));
     const sleeveBadgeEl = $('cc-sleeve-count-badge');
     if (sleeveBadgeEl) {
-      sleeveBadgeEl.textContent = `${rSleeves.length}/${maxSleeves}枠`;
-      sleeveBadgeEl.style.color = maxSleeves === 0 ? '#94a3b8' : rSleeves.length >= maxSleeves ? '#fde047' : '#86efac';
+      sleeveBadgeEl.textContent = `設置 ${inv.sleeves.placed}/${inv.sleeves.owned}`;
+      sleeveBadgeEl.style.color = inv.sleeves.owned === 0 ? '#94a3b8' : inv.sleeves.placed >= inv.sleeves.owned ? '#fde047' : '#86efac';
     }
 
     const sleeveHost = $('cc-recycle-sleeves-list');
     if (sleeveHost) {
       sleeveHost.innerHTML = '';
-      if (!recyclerOpen || maxSleeves === 0) {
-        const lockNode = document.createElement('div');
-        lockNode.className = 'cc-node-box cc-sleeve-node is-locked';
-        lockNode.innerHTML = `
-          <div class="cc-node-head">
-            <span class="cc-node-title"><img src="assets/pixel/icons/ui_recycle_sleeve.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />分配スリーブ 未解放</span>
-          </div>
-          <div class="cc-node-desc">${!recyclerOpen ? 'リサイクル研究 Lv.1 ＋ スロット研究 Lv.1 で解放' : 'スロット研究 Lv.1 で1枠目解放（最大3枠）'}</div>
-          <button class="cc-tiny-btn" type="button">🔬 研究ツリーへ ›</button>
-        `;
-        lockNode.querySelector('button').addEventListener('click', () => {
-          Audio.playUiClick();
-          state.selectedResearchNode = { key: !recyclerOpen ? 'recycler' : 'slots', level: 1 };
-          state.cloneCoTab = 'research';
-          renderCloneCompanyView();
-        });
-        sleeveHost.appendChild(lockNode);
+      if (inv.sleeves.placed === 0) {
+        if (maxSleeves === 0) {
+          const lockNode = document.createElement('div');
+          lockNode.className = 'cc-node-box cc-sleeve-node is-locked';
+          lockNode.innerHTML = `
+            <div class="cc-node-head">
+              <span class="cc-node-title"><img src="assets/pixel/icons/ui_recycle_sleeve.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />分配スリーブ 未解放</span>
+            </div>
+            <div class="cc-node-desc">スロット研究 Lv.1 で1枠目解放（最大3枠）</div>
+            <button class="cc-tiny-btn" type="button">🔬 研究ツリーへ ›</button>
+          `;
+          lockNode.querySelector('button').addEventListener('click', () => jumpToResearch('slots', 1));
+          sleeveHost.appendChild(lockNode);
+        } else {
+          const emptyDrop = document.createElement('div');
+          emptyDrop.className = 'cc-empty-col-drop';
+          emptyDrop.innerHTML = `
+            <div class="cc-empty-drop-title">📦 分配スリーブ未設置</div>
+            <div class="cc-empty-drop-desc">インベントリから設置すると、指定カードを自動で割合廃棄します（所持 ${inv.sleeves.owned}枠）</div>
+            <button class="cc-inv-btn cc-inv-btn--place" type="button">＋ スリーブを設置 (在庫 ${inv.sleeves.inStock})</button>
+          `;
+          emptyDrop.querySelector('button').addEventListener('click', doPlaceSleeve);
+          sleeveHost.appendChild(emptyDrop);
+        }
       } else {
         const modeLabels = { all: '全在庫', cloned_only: '複製のみ', original_only: '原本のみ' };
         const pctChoices = (Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.recycleSleevePercents) || [10, 25, 50, 75, 100];
+        const addable = selectableParts.filter((p) => !sleevedSet.has(p.id));
 
-        // Render active sleeve splitter nodes
-        rSleeves.forEach((entry, sIdx) => {
-          const sp = Data.PART_MAP[entry.partId];
-          if (!sp) return;
-          const pct = entry.percent !== undefined ? entry.percent : 100;
-          const keepPct = 100 - pct;
-          const qCnt = entry.queuedCount || 0;
-          const acc = entry.ratioAcc || 0;
-          const node = document.createElement('div');
-          node.className = 'cc-node-box cc-sleeve-node is-active';
-          node.innerHTML = `
-            <span class="cc-port cc-port--in cc-port--card" data-port="sleeve-in-${sIdx}"></span>
-            <span class="cc-port cc-port--out cc-port--rec" data-port="sleeve-out-${sIdx}"></span>
-            <div class="cc-sleeve-card-top">
-              ${cardSpriteHtml(sp, 'px-icon-xs')}
-              <span class="cc-sleeve-chip-name">${sp.name}</span>
-              <button class="cc-sleeve-mode-btn" data-sl-act="mode" type="button">${modeLabels[entry.mode || 'all'] || '全在庫'}</button>
-              <button class="cc-sleeve-rm-btn" data-sl-act="remove" type="button" title="解除">✕</button>
-            </div>
-            <div class="cc-split-bar">
-              <span class="cc-split-keep" style="width:${keepPct}%;">${keepPct > 18 ? `保管${keepPct}%` : ''}</span>
-              <span class="cc-split-rec" style="width:${pct}%;">${pct > 18 ? `廃棄${pct}%` : ''}</span>
-            </div>
-            <div class="cc-sleeve-pct-pills">
-              ${pctChoices.map((val) => `<button class="cc-sleeve-pct-btn${pct === val ? ' is-active' : ''}" data-sl-pct="${val}" type="button">${val}%</button>`).join('')}
-            </div>
-            <div class="cc-sleeve-ratio-note">${pct >= 100 ? '余剰を全投入' : qCnt > 0 ? `投入待ち ${qCnt}枚 (次${acc}%)` : `割合ゲージ ${acc}/100%`}</div>
-          `;
-          node.querySelector('[data-sl-act="mode"]').addEventListener('click', () => {
-            Audio.playUiClick();
-            const res = Engine.cycleRecycleSleeveMode(meta, sp.id, Date.now());
-            if (res.ok) {
-              announceCloneCompanyEvents(res.tickRes);
-              saveMeta();
-              renderTopHud();
-              renderCloneCompanyView();
-              syncCloneCompanyTicker();
-            }
-          });
-          node.querySelectorAll('[data-sl-pct]').forEach((btn) => {
-            btn.addEventListener('click', () => {
+        for (let sIdx = 0; sIdx < inv.sleeves.placed; sIdx++) {
+          const entry = rSleeves[sIdx] || null;
+          if (entry && Data.PART_MAP[entry.partId]) {
+            const sp = Data.PART_MAP[entry.partId];
+            const pct = entry.percent !== undefined ? entry.percent : 100;
+            const keepPct = 100 - pct;
+            const qCnt = entry.queuedCount || 0;
+            const acc = entry.ratioAcc || 0;
+            const node = document.createElement('div');
+            node.className = 'cc-node-box cc-sleeve-node is-active';
+            node.innerHTML = `
+              <span class="cc-port cc-port--in cc-port--card" data-port="sleeve-in-${sIdx}"></span>
+              <span class="cc-port cc-port--out cc-port--rec" data-port="sleeve-out-${sIdx}"></span>
+              <div class="cc-sleeve-card-top">
+                ${cardSpriteHtml(sp, 'px-icon-xs')}
+                <span class="cc-sleeve-chip-name">${sp.name}</span>
+                <button class="cc-sleeve-mode-btn" data-sl-act="mode" type="button">${modeLabels[entry.mode || 'all'] || '全在庫'}</button>
+                <button class="cc-sleeve-rm-btn" data-sl-act="remove" type="button" title="カード解除">✕</button>
+                <button class="cc-retract-btn cc-retract-btn--sm" data-sl-act="store" type="button" title="インベントリへ収納">📤</button>
+              </div>
+              <div class="cc-split-bar">
+                <span class="cc-split-keep" style="width:${keepPct}%;">${keepPct > 18 ? `保管${keepPct}%` : ''}</span>
+                <span class="cc-split-rec" style="width:${pct}%;">${pct > 18 ? `廃棄${pct}%` : ''}</span>
+              </div>
+              <div class="cc-sleeve-pct-pills">
+                ${pctChoices.map((val) => `<button class="cc-sleeve-pct-btn${pct === val ? ' is-active' : ''}" data-sl-pct="${val}" type="button">${val}%</button>`).join('')}
+              </div>
+              <div class="cc-sleeve-ratio-note">${pct >= 100 ? '余剰を全投入' : qCnt > 0 ? `投入待ち ${qCnt}枚 (次${acc}%)` : `割合ゲージ ${acc}/100%`}</div>
+            `;
+            node.querySelector('[data-sl-act="mode"]').addEventListener('click', () => {
               Audio.playUiClick();
-              const res = Engine.setRecycleSleevePercent(meta, sp.id, Number(btn.dataset.slPct), Date.now());
+              const res = Engine.cycleRecycleSleeveMode(meta, sp.id, Date.now());
               if (res.ok) {
                 announceCloneCompanyEvents(res.tickRes);
                 saveMeta();
@@ -2439,87 +2601,203 @@
                 syncCloneCompanyTicker();
               }
             });
-          });
-          node.querySelector('[data-sl-act="remove"]').addEventListener('click', () => {
-            Audio.playUiClick();
-            Engine.setCardRecycleSleeve(meta, sp.id, false, { nowMs: Date.now() });
-            saveMeta();
-            renderCloneCompanyView();
-          });
-          sleeveHost.appendChild(node);
-        });
-
-        // Render 1 inline "Add Sleeve Slot" node if open slots remain!
-        if (rSleeves.length < maxSleeves) {
-          const addable = selectableParts.filter((p) => !sleevedSet.has(p.id));
-          const draftPid = state.sleeveDrafts.partId || '';
-          const draftPct = state.sleeveDrafts.percent || 50;
-          const addNode = document.createElement('div');
-          addNode.className = 'cc-node-box cc-sleeve-node cc-sleeve-node--add';
-          addNode.innerHTML = `
-            <div class="cc-node-head">
-              <span class="cc-node-title"><img src="assets/pixel/icons/ui_recycle_sleeve.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />＋スリーブ追加 (${rSleeves.length}/${maxSleeves})</span>
-            </div>
-            <select class="cc-select" data-add-sl="part">
-              <option value="">-- 自動廃棄カード選択 --</option>
-              ${addable
-                .map((p) => {
-                  const rC = Engine.getRecycleRecipe(p, meta, 'cloned');
-                  return `<option value="${p.id}"${draftPid === p.id ? ' selected' : ''}>[${p.rarity}] ${p.name} (複+${rC.rpYield}RP)</option>`;
-                })
-                .join('')}
-            </select>
-            <div class="cc-sleeve-add-foot">
-              <select class="cc-select cc-sleeve-pct-select" data-add-sl="pct">
-                ${[100, 75, 50, 25, 10]
-                  .map((v) => `<option value="${v}"${draftPct === v ? ' selected' : ''}>割合 ${v}%</option>`)
-                  .join('')}
-              </select>
-              <button class="cc-tiny-btn cc-tiny-btn--orig" data-add-sl="go" type="button" ${addable.length === 0 ? 'disabled' : ''}>＋追加</button>
-            </div>
-          `;
-          const pSel = addNode.querySelector('[data-add-sl="part"]');
-          const pctSel = addNode.querySelector('[data-add-sl="pct"]');
-          pSel.addEventListener('change', () => {
-            state.sleeveDrafts.partId = pSel.value;
-          });
-          pctSel.addEventListener('change', () => {
-            state.sleeveDrafts.percent = Number(pctSel.value) || 50;
-          });
-          addNode.querySelector('[data-add-sl="go"]').addEventListener('click', () => {
-            const pid = pSel.value;
-            const pctVal = Number(pctSel.value) || 50;
-            if (!pid) {
+            node.querySelectorAll('[data-sl-pct]').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                Audio.playUiClick();
+                const res = Engine.setRecycleSleevePercent(meta, sp.id, Number(btn.dataset.slPct), Date.now());
+                if (res.ok) {
+                  announceCloneCompanyEvents(res.tickRes);
+                  saveMeta();
+                  renderTopHud();
+                  renderCloneCompanyView();
+                  syncCloneCompanyTicker();
+                }
+              });
+            });
+            node.querySelector('[data-sl-act="remove"]').addEventListener('click', () => {
               Audio.playUiClick();
-              showToast('自動リサイクルするカードを選択してください');
-              return;
-            }
-            const res = Engine.setCardRecycleSleeve(meta, pid, true, { mode: 'all', percent: pctVal, nowMs: Date.now() });
-            if (!res.ok) {
+              Engine.setCardRecycleSleeve(meta, sp.id, false, { nowMs: Date.now() });
+              saveMeta();
+              renderCloneCompanyView();
+            });
+            node.querySelector('[data-sl-act="store"]').addEventListener('click', () => {
               Audio.playUiClick();
-              showToast(res.message || '追加できません');
-              return;
+              const res = Engine.storeRecycleSleeveToInventory(meta, sIdx, Date.now());
+              if (res.ok) {
+                saveMeta();
+                showToast('📤 分配スリーブを設備インベントリへ収納しました');
+                renderCloneCompanyView();
+              }
+            });
+            sleeveHost.appendChild(node);
+          } else {
+            // Empty PLACED Sleeve Splitter Slot (ready to assign a card OR retract back to Inventory!)
+            const draftPid = state.sleeveDrafts.partId || '';
+            const draftPct = state.sleeveDrafts.percent || 50;
+            const emptyNode = document.createElement('div');
+            emptyNode.className = 'cc-node-box cc-sleeve-node cc-sleeve-node--add';
+            emptyNode.innerHTML = `
+              <span class="cc-port cc-port--in cc-port--card" data-port="sleeve-in-${sIdx}"></span>
+              <span class="cc-port cc-port--out cc-port--rec" data-port="sleeve-out-${sIdx}"></span>
+              <div class="cc-node-head">
+                <span class="cc-node-title"><img src="assets/pixel/icons/ui_recycle_sleeve.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />スリーブ #${sIdx + 1}（空き）</span>
+                <button class="cc-retract-btn" data-sl-act="store-empty" type="button">📤 収納</button>
+              </div>
+              ${
+                !recyclerOpen
+                  ? `<div class="cc-node-desc">⚠ 自動廃棄には「♻ リサイクル研究 Lv.1」が必要です</div>
+                     <button class="cc-tiny-btn" data-sl-act="go-rec" type="button">🔬 リサイクル研究へ ›</button>`
+                  : `<select class="cc-select" data-add-sl="part">
+                       <option value="">-- 自動廃棄カード選択 --</option>
+                       ${addable
+                         .map((p) => {
+                           const rC = Engine.getRecycleRecipe(p, meta, 'cloned');
+                           return `<option value="${p.id}"${draftPid === p.id ? ' selected' : ''}>[${p.rarity}] ${p.name} (複+${rC.rpYield}RP)</option>`;
+                         })
+                         .join('')}
+                     </select>
+                     <div class="cc-sleeve-add-foot">
+                       <select class="cc-select cc-sleeve-pct-select" data-add-sl="pct">
+                         ${[100, 75, 50, 25, 10]
+                           .map((v) => `<option value="${v}"${draftPct === v ? ' selected' : ''}>割合 ${v}%</option>`)
+                           .join('')}
+                       </select>
+                       <button class="cc-tiny-btn cc-tiny-btn--orig" data-add-sl="go" type="button" ${addable.length === 0 ? 'disabled' : ''}>＋割当</button>
+                     </div>`
+              }
+            `;
+            emptyNode.querySelector('[data-sl-act="store-empty"]').addEventListener('click', () => {
+              Audio.playUiClick();
+              const res = Engine.storeRecycleSleeveToInventory(meta, null, Date.now());
+              if (res.ok) {
+                saveMeta();
+                showToast('📤 空き分配スリーブを設備インベントリへ収納しました');
+                renderCloneCompanyView();
+              } else {
+                showToast(res.message || '収納できません');
+              }
+            });
+            const goRecBtn = emptyNode.querySelector('[data-sl-act="go-rec"]');
+            if (goRecBtn) {
+              goRecBtn.addEventListener('click', () => jumpToResearch('recycler', 1));
             }
-            state.sleeveDrafts.partId = '';
-            Audio.playCoin();
-            announceCloneCompanyEvents(res.tickRes);
-            saveMeta();
-            renderTopHud();
-            renderCloneCompanyView();
-            syncCloneCompanyTicker();
-          });
-          sleeveHost.appendChild(addNode);
+            const pSel = emptyNode.querySelector('[data-add-sl="part"]');
+            const pctSel = emptyNode.querySelector('[data-add-sl="pct"]');
+            const goBtn = emptyNode.querySelector('[data-add-sl="go"]');
+            if (pSel && pctSel && goBtn) {
+              pSel.addEventListener('change', () => {
+                state.sleeveDrafts.partId = pSel.value;
+              });
+              pctSel.addEventListener('change', () => {
+                state.sleeveDrafts.percent = Number(pctSel.value) || 50;
+              });
+              goBtn.addEventListener('click', () => {
+                const pid = pSel.value;
+                const pctVal = Number(pctSel.value) || 50;
+                if (!pid) {
+                  Audio.playUiClick();
+                  showToast('自動リサイクルするカードを選択してください');
+                  return;
+                }
+                const res = Engine.setCardRecycleSleeve(meta, pid, true, { mode: 'all', percent: pctVal, nowMs: Date.now() });
+                if (!res.ok) {
+                  Audio.playUiClick();
+                  showToast(res.message || '割当できません');
+                  return;
+                }
+                state.sleeveDrafts.partId = '';
+                Audio.playCoin();
+                announceCloneCompanyEvents(res.tickRes);
+                saveMeta();
+                renderTopHud();
+                renderCloneCompanyView();
+                syncCloneCompanyTicker();
+              });
+            }
+            sleeveHost.appendChild(emptyNode);
+          }
         }
       }
     }
 
-    // ---- STAGE 4: RECYCLER FURNACE NODE ----
+    // ---- STAGE 4: INDIVIDUALLY PLACED RECYCLER FURNACE NODES + MANUAL FEED PANEL ----
     const rJobs = cc.recycleJobs || [];
+    const furnacesHost = $('cc-furnaces-list');
+    const furnacePanel = $('cc-node-furnace');
     const recLockedEl = $('cc-recycler-locked-msg');
     const recBodyEl = $('cc-recycler-body');
     const recRateNote = $('cc-recycle-rate-note');
 
+    if (furnacesHost) {
+      furnacesHost.innerHTML = '';
+      if (recyclerOpen && inv.furnaces.placed === 0) {
+        const emptyDrop = document.createElement('div');
+        emptyDrop.className = 'cc-empty-col-drop';
+        emptyDrop.innerHTML = `
+          <div class="cc-empty-drop-title">📦 リサイクル炉未設置</div>
+          <div class="cc-empty-drop-desc">インベントリから設置すると、カードを解体してRPを還元します（所持 ${inv.furnaces.owned}炉）</div>
+          <button class="cc-inv-btn cc-inv-btn--place" type="button">＋ リサイクル炉を設置 (在庫 ${inv.furnaces.inStock})</button>
+        `;
+        emptyDrop.querySelector('button').addEventListener('click', doPlaceFurnace);
+        furnacesHost.appendChild(emptyDrop);
+      } else if (recyclerOpen && inv.furnaces.placed > 0) {
+        for (let fIdx = 0; fIdx < inv.furnaces.placed; fIdx++) {
+          const rj = rJobs[fIdx] || null;
+          const fNode = document.createElement('div');
+          fNode.className = `cc-node-box cc-furnace-node${rj ? ' is-running' : ''}`;
+          if (rj) {
+            const rp = Data.PART_MAP[rj.partId];
+            const remSec = Math.max(0, Math.ceil((rj.finishAt - now) / 1000));
+            const pct = Engine.clamp(Math.round(((now - rj.startedAt) / Math.max(1, rj.durationMs)) * 100), 0, 100);
+            fNode.innerHTML = `
+              <span class="cc-port cc-port--in cc-port--rec" data-port="furnace-in-${fIdx}"></span>
+              <span class="cc-port cc-port--out cc-port--rp" data-port="furnace-out-${fIdx}"></span>
+              <div class="cc-line-head">
+                <span class="cc-line-num">🔥 炉 #${fIdx + 1}</span>
+                <span class="cc-line-status is-running">解体中 ${Engine.formatCooldownMMSS(remSec)}</span>
+              </div>
+              <div class="cc-recycle-job">
+                ${rp ? cardSpriteHtml(rp, 'px-icon-xs') : ''}
+                <div class="cc-job-info">
+                  <div class="cc-job-title">
+                    <span class="cc-src-tag cc-src-tag--${rj.source}">${rj.source === 'original' ? '原' : '複'}</span>
+                    <strong>${rp ? rp.name : rj.partId}</strong>
+                    <span style="color:#86efac;">+${rj.rpYield}RP</span>
+                  </div>
+                  <div class="cc-progress-track"><div class="cc-progress-fill cc-progress-fill--rp" style="width:${pct}%;"></div></div>
+                </div>
+              </div>
+            `;
+          } else {
+            fNode.innerHTML = `
+              <span class="cc-port cc-port--in cc-port--rec" data-port="furnace-in-${fIdx}"></span>
+              <span class="cc-port cc-port--out cc-port--rp" data-port="furnace-out-${fIdx}"></span>
+              <div class="cc-line-head">
+                <span class="cc-line-num">🔥 炉 #${fIdx + 1}</span>
+                <span class="cc-line-status">🟢 待機中</span>
+                <button class="cc-retract-btn" data-fn-act="store" type="button" title="インベントリへ収納">📤 収納</button>
+              </div>
+              <div class="cc-node-desc">スリーブ自動搬入 / 下の手動投入パネルで解体開始</div>
+            `;
+            fNode.querySelector('[data-fn-act="store"]').addEventListener('click', () => {
+              Audio.playUiClick();
+              const res = Engine.storeFurnaceToInventory(meta, Date.now());
+              if (!res.ok) {
+                showToast(res.message || '収納できません');
+                return;
+              }
+              saveMeta();
+              showToast('📤 リサイクル炉を設備インベントリへ収納しました');
+              renderCloneCompanyView();
+            });
+          }
+          furnacesHost.appendChild(fNode);
+        }
+      }
+    }
+
     if (!recyclerOpen) {
+      if (furnacePanel) furnacePanel.style.display = '';
       $('cc-recycle-slots-badge').textContent = '未開発';
       if (recRateNote) recRateNote.textContent = 'リサイクル研究 Lv.1 で解放';
       if (recLockedEl) recLockedEl.style.display = '';
@@ -2528,41 +2806,22 @@
       return;
     }
 
+    if (inv.furnaces.placed === 0) {
+      if (furnacePanel) furnacePanel.style.display = 'none';
+      requestAnimationFrame(drawCloneNodeWires);
+      return;
+    }
+
+    if (furnacePanel) furnacePanel.style.display = '';
     if (recLockedEl) recLockedEl.style.display = 'none';
     if (recBodyEl) recBodyEl.style.display = '';
-    $('cc-recycle-slots-badge').textContent = `${rJobs.length}/${maxFurnaces}炉稼働`;
+    $('cc-recycle-slots-badge').textContent = `${rJobs.length}/${inv.furnaces.placed}炉稼働`;
     if (recRateNote) {
       const recLv = Engine.getCloneResearchLevel(meta, 'recycler');
       const rCfg = Data.CLONE_COMPANY_CONFIG.research.recycler;
       const om = Math.round((rCfg.origYieldMults[recLv] || 1) * 100);
       const cm = Math.round((rCfg.clonedYieldMults[recLv] || 0.5) * 100);
       recRateNote.textContent = `Lv.${recLv}（原本${om}% / 複製${cm}%）`;
-    }
-
-    const activeHost = $('cc-recycle-active');
-    activeHost.innerHTML = '';
-    if (rJobs.length === 0) {
-      activeHost.innerHTML = '<div class="cc-empty-hint">稼働中の炉なし</div>';
-    } else {
-      for (const rj of rJobs) {
-        const rp = Data.PART_MAP[rj.partId];
-        const remSec = Math.max(0, Math.ceil((rj.finishAt - now) / 1000));
-        const pct = Engine.clamp(Math.round(((now - rj.startedAt) / Math.max(1, rj.durationMs)) * 100), 0, 100);
-        const item = document.createElement('div');
-        item.className = 'cc-recycle-job';
-        item.innerHTML = `
-          ${rp ? cardSpriteHtml(rp, 'px-icon-xs') : ''}
-          <div class="cc-job-info">
-            <div class="cc-job-title">
-              <span class="cc-src-tag cc-src-tag--${rj.source}">${rj.source === 'original' ? '原' : '複'}</span>
-              <strong>${rp ? rp.name : rj.partId}</strong>
-              <span style="color:#86efac;">+${rj.rpYield}RP (${Engine.formatCooldownMMSS(remSec)})</span>
-            </div>
-            <div class="cc-progress-track"><div class="cc-progress-fill cc-progress-fill--rp" style="width:${pct}%;"></div></div>
-          </div>
-        `;
-        activeHost.appendChild(item);
-      }
     }
 
     const pickerHost = $('cc-recycle-picker');
@@ -2575,7 +2834,7 @@
     if (ownedRecyclable.length === 0) {
       pickerHost.innerHTML = '<div class="cc-empty-hint">余剰カードなし</div>';
     } else {
-      const recyclerFull = rJobs.length >= maxFurnaces;
+      const recyclerFull = rJobs.length >= inv.furnaces.placed;
       for (const p of ownedRecyclable) {
         const origFree = Engine.getAvailableCardsForRecycle(meta, p.id, 'original');
         const cloneFree = Engine.getAvailableCardsForRecycle(meta, p.id, 'cloned');
@@ -5428,7 +5687,7 @@
         }`;
         recSleeveBtn.addEventListener('click', () => {
           Audio.playUiClick();
-          const res = Engine.setCardRecycleSleeve(meta, part.id, !inRecSleeve, { mode: 'all', percent: 100, nowMs: Date.now() });
+          const res = Engine.setCardRecycleSleeve(meta, part.id, !inRecSleeve, { mode: 'all', percent: 100, autoPlace: true, nowMs: Date.now() });
           if (!res.ok) {
             showToast(res.message || 'リサイクルスリーブに登録できません');
             return;
@@ -7647,7 +7906,7 @@
           const sDist = $('bomb-slider-dist');
           if (degEl) degEl.textContent = `${info.angleDeg}°`;
           if (distEl) distEl.textContent = `${info.distPct}%`;
-          if (hitsEl) hitsEl.textContent = `${info.prizesInBlast}枚 (的${info.totalInBlast})`;
+          if (hitsEl) hitsEl.textContent = `${info.prizesInBlast}枚 獲得圏内`;
           if (sAng && document.activeElement !== sAng) sAng.value = String(info.angleDeg);
           if (sDist && document.activeElement !== sDist) sDist.value = String(Math.max(15, Math.min(94, info.distPct)));
           renderBombArenaUi();

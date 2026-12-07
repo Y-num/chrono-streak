@@ -410,6 +410,7 @@
   function createDefaultCloneLine(idx) {
     return {
       id: idx,
+      placed: false, // v67: unlocked lines stay in Equipment Inventory until placed onto the Node Board!
       moldPartId: null, // Original card permanently fitted as press mold (consumed on install; prints forever until cleared!)
       fuelMode: 'pt', // 'pt' (Play Points ONLY) | 'rp' (Recycle Points ONLY — unlocked at Recycler Lv.1+)
       allocatedPt: 0,
@@ -429,6 +430,8 @@
       linesUnlocked: 1,
       autoPtPercent: 0,
       autoRpEnabled: true,
+      placedSleeveSlots: 0, // v67: placed Recycle Sleeve nodes on the Factory Board (0..getMaxRecycleSleeves)
+      placedFurnaces: 0, // v67: placed Recycler Furnace nodes on the Factory Board (0..getRecyclerSlotCount)
       lines,
       recycleJobs: [],
       recycleSleeves: [],
@@ -501,8 +504,15 @@
         const rawMold = src.moldPartId && Data.PART_MAP[src.moldPartId] ? src.moldPartId : null;
         const moldPartId = rawMold || (job ? job.partId : null);
         const fuelMode = src.fuelMode === 'rp' && base.research.recycler >= 1 ? 'rp' : 'pt';
+        const isUnlockedIdx = i < base.linesUnlocked;
+        const placed = isUnlockedIdx
+          ? src.placed !== undefined
+            ? Boolean(src.placed) || Boolean(moldPartId || job)
+            : Boolean(moldPartId || job)
+          : false;
         base.lines[i] = {
           id: i,
+          placed,
           moldPartId,
           fuelMode,
           allocatedPt: moldPartId ? Math.max(0, Math.floor(Number(src.allocatedPt) || 0)) : 0,
@@ -557,6 +567,14 @@
         base.recycleSleeves.push({ partId: pid, mode, percent, ratioAcc, queuedCount, lastAvail });
       }
     }
+    base.placedFurnaces =
+      raw.placedFurnaces !== undefined
+        ? clamp(Math.floor(Number(raw.placedFurnaces) || 0), base.recycleJobs.length, maxAllowedFurnaces)
+        : clamp(base.recycleJobs.length, 0, maxAllowedFurnaces);
+    base.placedSleeveSlots =
+      raw.placedSleeveSlots !== undefined
+        ? clamp(Math.floor(Number(raw.placedSleeveSlots) || 0), base.recycleSleeves.length, maxAllowedSleeves)
+        : clamp(base.recycleSleeves.length, 0, maxAllowedSleeves);
     return base;
   }
 
@@ -628,6 +646,8 @@
         linesUnlocked: (Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.maxLines) || 5,
         autoPtPercent: 0,
         autoRpEnabled: true,
+        placedSleeveSlots: 0,
+        placedFurnaces: 0,
         lines: [],
         recycleJobs: [],
         recycleSleeves: [],
@@ -4971,7 +4991,234 @@
     const linesByLv = slotsCfg.linesByLv || [1, 2, 3, 4, 5, 5];
     const slotsLv = clamp(Math.floor(Number(meta.cloneCompany.research.slots) || 0), 0, slotsCfg.maxLv || 5);
     meta.cloneCompany.linesUnlocked = clamp(linesByLv[slotsLv] || 1, 1, cfg.maxLines || 5);
+    const sleevesByLv = slotsCfg.sleevesByLv || [0, 1, 1, 2, 2, 3];
+    const maxSleeves = clamp(sleevesByLv[slotsLv] || 0, 0, cfg.maxRecycleSleeves || 3);
+    const recCfg = (cfg.research && cfg.research.recycler) || {};
+    const furnacesByLv = recCfg.furnacesByLv || [0, 1, 2, 3, 4, 5];
+    const recLv = clamp(Math.floor(Number(meta.cloneCompany.research.recycler) || 0), 0, recCfg.maxLv || 5);
+    const maxFurnaces = Math.max(0, furnacesByLv[recLv] || 0);
+    if (!Array.isArray(meta.cloneCompany.recycleJobs)) meta.cloneCompany.recycleJobs = [];
+    if (!Array.isArray(meta.cloneCompany.recycleSleeves)) meta.cloneCompany.recycleSleeves = [];
+    meta.cloneCompany.placedSleeveSlots = clamp(
+      Math.floor(Number(meta.cloneCompany.placedSleeveSlots) || 0),
+      Math.min(maxSleeves, meta.cloneCompany.recycleSleeves.length),
+      maxSleeves
+    );
+    meta.cloneCompany.placedFurnaces = clamp(
+      Math.floor(Number(meta.cloneCompany.placedFurnaces) || 0),
+      Math.min(maxFurnaces, meta.cloneCompany.recycleJobs.length),
+      maxFurnaces
+    );
     return meta.cloneCompany;
+  }
+
+  function getPlacedCloneLineCount(meta) {
+    if (!meta || !isCardCloneUnlocked(meta)) return 0;
+    const cc = ensureCloneCompany(meta);
+    let n = 0;
+    for (let i = 0; i < cc.linesUnlocked; i++) {
+      if (cc.lines[i] && cc.lines[i].placed) n += 1;
+    }
+    return n;
+  }
+
+  function getPlacedSleeveCount(meta) {
+    if (!meta || !isCardCloneUnlocked(meta)) return 0;
+    const cc = ensureCloneCompany(meta);
+    const maxSleeves = getMaxRecycleSleeves(meta);
+    return clamp(
+      Math.floor(Number(cc.placedSleeveSlots) || 0),
+      Math.min(maxSleeves, (cc.recycleSleeves || []).length),
+      maxSleeves
+    );
+  }
+
+  function getPlacedFurnaceCount(meta) {
+    if (!meta || !isCardCloneUnlocked(meta)) return 0;
+    const cc = ensureCloneCompany(meta);
+    const maxFurnaces = getRecyclerSlotCount(meta);
+    return clamp(
+      Math.floor(Number(cc.placedFurnaces) || 0),
+      Math.min(maxFurnaces, (cc.recycleJobs || []).length),
+      maxFurnaces
+    );
+  }
+
+  function getFactoryInventorySummary(meta) {
+    const unlocked = isCardCloneUnlocked(meta);
+    const linesOwned = unlocked ? getUnlockedCloneLines(meta) : 0;
+    const linesPlaced = unlocked ? getPlacedCloneLineCount(meta) : 0;
+    const sleevesOwned = unlocked ? getMaxRecycleSleeves(meta) : 0;
+    const sleevesPlaced = unlocked ? getPlacedSleeveCount(meta) : 0;
+    const furnacesOwned = unlocked ? getRecyclerSlotCount(meta) : 0;
+    const furnacesPlaced = unlocked ? getPlacedFurnaceCount(meta) : 0;
+    return {
+      lines: { owned: linesOwned, placed: linesPlaced, inStock: Math.max(0, linesOwned - linesPlaced) },
+      sleeves: { owned: sleevesOwned, placed: sleevesPlaced, inStock: Math.max(0, sleevesOwned - sleevesPlaced) },
+      furnaces: { owned: furnacesOwned, placed: furnacesPlaced, inStock: Math.max(0, furnacesOwned - furnacesPlaced) },
+    };
+  }
+
+  function placeCloneLineFromInventory(meta, lineIdx = null) {
+    if (!meta || !isCardCloneUnlocked(meta)) {
+      return { ok: false, reason: 'locked', message: '実績「カード複製会社設立」を解除してください' };
+    }
+    const cc = ensureCloneCompany(meta);
+    let targetIdx = -1;
+    if (lineIdx !== null && lineIdx !== undefined) {
+      const idx = Math.floor(Number(lineIdx));
+      if (idx < 0 || idx >= cc.linesUnlocked || !cc.lines[idx]) {
+        return { ok: false, reason: 'line_locked', message: 'このラインは未解放です' };
+      }
+      if (cc.lines[idx].placed) {
+        return { ok: false, reason: 'already_placed', message: `ライン #${idx + 1} はすでに設置済みです` };
+      }
+      targetIdx = idx;
+    } else {
+      for (let i = 0; i < cc.linesUnlocked; i++) {
+        if (cc.lines[i] && !cc.lines[i].placed) {
+          targetIdx = i;
+          break;
+        }
+      }
+    }
+    if (targetIdx === -1) {
+      return {
+        ok: false,
+        reason: 'no_stock',
+        message: 'インベントリに未設置の複製ラインがありません（スロット研究で増設できます）',
+      };
+    }
+    cc.lines[targetIdx].placed = true;
+    return { ok: true, lineIdx: targetIdx, line: cc.lines[targetIdx] };
+  }
+
+  function storeCloneLineToInventory(meta, lineIdx, nowMs = Date.now()) {
+    if (!meta || !isCardCloneUnlocked(meta)) {
+      return { ok: false, reason: 'locked', message: '実績「カード複製会社設立」を解除してください' };
+    }
+    tickCloneCompany(meta, nowMs);
+    const cc = ensureCloneCompany(meta);
+    const line = cc.lines[lineIdx];
+    if (!line || lineIdx < 0 || lineIdx >= cc.linesUnlocked) {
+      return { ok: false, reason: 'line_locked', message: 'このラインは未解放です' };
+    }
+    if (!line.placed) {
+      return { ok: false, reason: 'not_placed', message: 'このラインはすでにインベントリに収納済みです' };
+    }
+    if (line.job) {
+      return { ok: false, reason: 'busy', message: '複製稼働中のラインは収納できません（完成後に収納してください）' };
+    }
+    if (line.moldPartId) {
+      return { ok: false, reason: 'has_mold', message: '原版カードを外してからインベントリに収納してください' };
+    }
+    const refundedPt = Math.max(0, Math.floor(line.allocatedPt || 0));
+    const refundedRp = Math.max(0, Math.floor(line.allocatedRp || 0));
+    meta.points = (meta.points || 0) + refundedPt;
+    meta.recyclePoints = (meta.recyclePoints || 0) + refundedRp;
+    line.allocatedPt = 0;
+    line.allocatedRp = 0;
+    line.placed = false;
+    return { ok: true, lineIdx, refundedPt, refundedRp };
+  }
+
+  function placeRecycleSleeveFromInventory(meta) {
+    if (!meta || !isCardCloneUnlocked(meta)) {
+      return { ok: false, reason: 'locked', message: '実績「カード複製会社設立」を解除してください' };
+    }
+    const cc = ensureCloneCompany(meta);
+    const maxSleeves = getMaxRecycleSleeves(meta);
+    if (maxSleeves <= 0) {
+      return {
+        ok: false,
+        reason: 'locked_research',
+        message: '「🏭 スロット研究 Lv.1」で分配スリーブを解放してください！',
+      };
+    }
+    const placed = getPlacedSleeveCount(meta);
+    if (placed >= maxSleeves) {
+      return {
+        ok: false,
+        reason: 'no_stock',
+        message: 'インベントリに未設置の分配スリーブがありません（スロット研究で最大3枠まで増設可能）',
+      };
+    }
+    cc.placedSleeveSlots = placed + 1;
+    return { ok: true, placedSleeveSlots: cc.placedSleeveSlots, maxSleeves };
+  }
+
+  function storeRecycleSleeveToInventory(meta, entryIdx = null, nowMs = Date.now()) {
+    if (!meta || !isCardCloneUnlocked(meta)) {
+      return { ok: false, reason: 'locked', message: '実績「カード複製会社設立」を解除してください' };
+    }
+    const cc = ensureCloneCompany(meta);
+    const placed = getPlacedSleeveCount(meta);
+    if (placed <= 0) {
+      return { ok: false, reason: 'none_placed', message: '設置済みの分配スリーブがありません' };
+    }
+    let removedPartId = null;
+    if (entryIdx !== null && entryIdx !== undefined) {
+      const idx = Math.floor(Number(entryIdx));
+      if (idx >= 0 && idx < cc.recycleSleeves.length) {
+        removedPartId = cc.recycleSleeves[idx] ? cc.recycleSleeves[idx].partId : null;
+        cc.recycleSleeves.splice(idx, 1);
+      }
+      cc.placedSleeveSlots = Math.max(cc.recycleSleeves.length, placed - 1);
+    } else {
+      if (placed <= cc.recycleSleeves.length) {
+        return { ok: false, reason: 'in_use', message: '設定中のカードを解除してから収納してください' };
+      }
+      cc.placedSleeveSlots = placed - 1;
+    }
+    const tickRes = tickCloneCompany(meta, nowMs);
+    return { ok: true, placedSleeveSlots: cc.placedSleeveSlots, removedPartId, tickRes };
+  }
+
+  function placeFurnaceFromInventory(meta, nowMs = Date.now()) {
+    if (!meta || !isCardCloneUnlocked(meta)) {
+      return { ok: false, reason: 'locked', message: '実績「カード複製会社設立」を解除してください' };
+    }
+    const cc = ensureCloneCompany(meta);
+    const maxFurnaces = getRecyclerSlotCount(meta);
+    if (maxFurnaces <= 0) {
+      return {
+        ok: false,
+        reason: 'recycler_locked',
+        message: '「♻️ リサイクル装置の研究 Lv.1」でリサイクル炉を開発してください！',
+      };
+    }
+    const placed = getPlacedFurnaceCount(meta);
+    if (placed >= maxFurnaces) {
+      return {
+        ok: false,
+        reason: 'no_stock',
+        message: 'インベントリに未設置のリサイクル炉がありません（リサイクル研究で増設可能）',
+      };
+    }
+    cc.placedFurnaces = placed + 1;
+    const tickRes = tickCloneCompany(meta, nowMs);
+    return { ok: true, placedFurnaces: cc.placedFurnaces, maxFurnaces, tickRes };
+  }
+
+  function storeFurnaceToInventory(meta, nowMs = Date.now()) {
+    if (!meta || !isCardCloneUnlocked(meta)) {
+      return { ok: false, reason: 'locked', message: '実績「カード複製会社設立」を解除してください' };
+    }
+    tickCloneCompany(meta, nowMs);
+    const cc = ensureCloneCompany(meta);
+    const placed = getPlacedFurnaceCount(meta);
+    if (placed <= 0) {
+      return { ok: false, reason: 'none_placed', message: '設置済みのリサイクル炉がありません' };
+    }
+    if (placed <= (cc.recycleJobs || []).length) {
+      return {
+        ok: false,
+        reason: 'busy',
+        message: '解体稼働中のリサイクル炉は収納できません（完了後に収納してください）',
+      };
+    }
+    cc.placedFurnaces = placed - 1;
+    return { ok: true, placedFurnaces: cc.placedFurnaces };
   }
 
   function getCloneResearchLevel(meta, key) {
@@ -5171,7 +5418,7 @@
     for (let pass = 0; pass < 2 && left > 0; pass++) {
       for (let i = 0; i < cc.linesUnlocked && left > 0; i++) {
         const line = cc.lines[i];
-        if (!line || !line.autoEnabled || !line.moldPartId) continue;
+        if (!line || !line.placed || !line.autoEnabled || !line.moldPartId) continue;
         if ((line.fuelMode || 'pt') !== 'pt') continue;
         const rec = getCloneRecipe(line.moldPartId, meta);
         const targetCap = pass === 0 ? rec.ptCost : getLineHopperCaps(line.moldPartId, meta).ptCap;
@@ -5196,7 +5443,7 @@
     for (let pass = 0; pass < 2 && left > 0; pass++) {
       for (let i = 0; i < cc.linesUnlocked && left > 0; i++) {
         const line = cc.lines[i];
-        if (!line || !line.autoEnabled || !line.moldPartId) continue;
+        if (!line || !line.placed || !line.autoEnabled || !line.moldPartId) continue;
         if (line.fuelMode !== 'rp') continue;
         const rec = getCloneRecipe(line.moldPartId, meta);
         const targetCap = pass === 0 ? rec.rpCost : getLineHopperCaps(line.moldPartId, meta).rpCap;
@@ -5254,12 +5501,12 @@
     const started = [];
     if (!meta || !isRecyclerUnlocked(meta)) return started;
     const cc = ensureCloneCompany(meta);
-    const maxFurnaces = getRecyclerSlotCount(meta);
-    if (maxFurnaces <= 0) return started;
+    const activeFurnaces = getPlacedFurnaceCount(meta);
+    if (activeFurnaces <= 0) return started;
     if (!Array.isArray(cc.recycleJobs)) cc.recycleJobs = [];
     if (!Array.isArray(cc.recycleSleeves) || cc.recycleSleeves.length === 0) return started;
 
-    // 1) Track inflows per sleeve using deterministic ratio splitter (works even when Recycler is full!)
+    // 1) Track inflows per sleeve using deterministic ratio splitter (works even when placed Furnaces are full!)
     for (const entry of cc.recycleSleeves) {
       if (!entry || !Data.PART_MAP[entry.partId]) continue;
       const mode = entry.mode || 'all';
@@ -5290,13 +5537,13 @@
       }
     }
 
-    // 2) Feed queued copies into open Recycler Furnace slots (round-robin across unlocked sleeves)
+    // 2) Feed queued copies into open PLACED Recycler Furnace slots (round-robin across placed sleeves)
     let guard = 0;
-    while (cc.recycleJobs.length < maxFurnaces && guard < 20) {
+    while (cc.recycleJobs.length < activeFurnaces && guard < 20) {
       guard += 1;
       let fedThisPass = false;
       for (const entry of cc.recycleSleeves) {
-        if (cc.recycleJobs.length >= maxFurnaces) break;
+        if (cc.recycleJobs.length >= activeFurnaces) break;
         if (!entry || !Data.PART_MAP[entry.partId]) continue;
         const pct = entry.percent || 100;
         if (pct < 100 && (entry.queuedCount || 0) <= 0) continue;
@@ -5350,7 +5597,7 @@
     return started;
   }
 
-  function setCardRecycleSleeve(meta, partId, enabled, { mode, percent, nowMs = Date.now() } = {}) {
+  function setCardRecycleSleeve(meta, partId, enabled, { mode, percent, autoPlace = false, nowMs = Date.now() } = {}) {
     if (!meta || !isCardCloneUnlocked(meta)) {
       return { ok: false, reason: 'locked', message: '実績「カード複製会社設立」を解除してください' };
     }
@@ -5382,16 +5629,30 @@
             message: '「🏭 スロット研究 Lv.1」でリサイクルスリーブ枠を解放してください！',
           };
         }
-        if (cc.recycleSleeves.length >= maxSleeves) {
-          return {
-            ok: false,
-            reason: 'max_sleeves',
-            max: maxSleeves,
-            message:
-              maxSleeves < 3
-                ? `リサイクルスリーブ満枠（現在最大${maxSleeves}枠・スロット研究で最大3枠まで拡張可能）`
-                : `リサイクルスリーブは最大${maxSleeves}つまでです（他のカードを解除してください）`,
-          };
+        let placedSleeves = getPlacedSleeveCount(meta);
+        if (cc.recycleSleeves.length >= placedSleeves) {
+          if (autoPlace && placedSleeves < maxSleeves) {
+            cc.placedSleeveSlots = placedSleeves + 1;
+            placedSleeves = cc.placedSleeveSlots;
+          } else if (placedSleeves < maxSleeves) {
+            return {
+              ok: false,
+              reason: 'no_sleeve_placed',
+              max: maxSleeves,
+              placed: placedSleeves,
+              message: '空き分配スリーブが未設置です（設備インベントリからスリーブを設置してください）',
+            };
+          } else {
+            return {
+              ok: false,
+              reason: 'max_sleeves',
+              max: maxSleeves,
+              message:
+                maxSleeves < 3
+                  ? `リサイクルスリーブ満枠（現在最大${maxSleeves}枠・スロット研究で最大3枠まで拡張可能）`
+                  : `リサイクルスリーブは最大${maxSleeves}つまでです（他のカードを解除してください）`,
+            };
+          }
         }
         finalMode = validModes.has(mode) ? mode : 'all';
         finalPercent = clamp(Math.floor(percent !== undefined ? Number(percent) : 100), 1, 100);
@@ -5481,10 +5742,10 @@
     }
     cc.recycleJobs = stillRecycling;
 
-    // 2) Continuous factory production on every unlocked line with a fitted Original Mold (supports multi-cycle offline catch-up!)
+    // 2) Continuous factory production on every PLACED line with a fitted Original Mold (supports multi-cycle offline catch-up!)
     for (let i = 0; i < cc.linesUnlocked; i++) {
       const line = cc.lines[i];
-      if (!line) continue;
+      if (!line || !line.placed) continue;
       let cycleGuard = 0;
       while (cycleGuard < 10) {
         cycleGuard += 1;
@@ -5561,6 +5822,7 @@
     const cc = ensureCloneCompany(meta);
     const line = cc.lines[lineIdx];
     if (!line || lineIdx < 0 || lineIdx >= cc.linesUnlocked) return { ok: false, reason: 'line_locked' };
+    if (!line.placed) return { ok: false, reason: 'not_placed', message: 'まずインベントリから複製ラインを設置してください' };
     const nextFuel = fuelMode === 'rp' ? 'rp' : 'pt';
     if (nextFuel === 'rp' && !isRecyclerUnlocked(meta)) {
       return {
@@ -5594,6 +5856,9 @@
     const line = cc.lines[lineIdx];
     if (!line || lineIdx < 0 || lineIdx >= cc.linesUnlocked) {
       return { ok: false, reason: 'line_locked', message: 'このラインは未解放です' };
+    }
+    if (!line.placed) {
+      return { ok: false, reason: 'not_placed', message: 'このラインは未設置です（設備インベントリから設置してください）' };
     }
     if (line.job) {
       return { ok: false, reason: 'busy', message: '複製稼働中は原版を変更できません' };
@@ -5645,6 +5910,7 @@
     const cc = ensureCloneCompany(meta);
     const line = cc.lines[lineIdx];
     if (!line || lineIdx < 0 || lineIdx >= cc.linesUnlocked) return { ok: false, reason: 'line_locked' };
+    if (!line.placed) return { ok: false, reason: 'not_placed', message: 'このラインは未設置です' };
     if (line.job) return { ok: false, reason: 'busy', message: '複製稼働中は原版を外せません（完成をお待ちください）' };
     const prevMoldId = line.moldPartId;
     const refundedPt = Math.max(0, Math.floor(line.allocatedPt || 0));
@@ -5662,6 +5928,7 @@
     const cc = ensureCloneCompany(meta);
     const line = cc.lines[lineIdx];
     if (!line || lineIdx < 0 || lineIdx >= cc.linesUnlocked) return { ok: false, reason: 'line_locked' };
+    if (!line.placed) return { ok: false, reason: 'not_placed' };
     line.autoEnabled = !line.autoEnabled;
     const tickRes = tickCloneCompany(meta, nowMs);
     return { ok: true, autoEnabled: line.autoEnabled, tickRes };
@@ -5685,6 +5952,7 @@
     const cc = ensureCloneCompany(meta);
     const line = cc.lines[lineIdx];
     if (!line || lineIdx < 0 || lineIdx >= cc.linesUnlocked) return { ok: false, reason: 'line_locked' };
+    if (!line.placed) return { ok: false, reason: 'not_placed', message: 'まずインベントリから複製ラインを設置してください' };
     if (!line.moldPartId || !Data.PART_MAP[line.moldPartId]) {
       return { ok: false, reason: 'no_mold', message: 'まずオリジナルカードを原版スロットにはめてください' };
     }
@@ -5719,6 +5987,7 @@
     const cc = ensureCloneCompany(meta);
     const line = cc.lines[lineIdx];
     if (!line || lineIdx < 0 || lineIdx >= cc.linesUnlocked) return { ok: false, reason: 'line_locked' };
+    if (!line.placed) return { ok: false, reason: 'not_placed' };
     const refundedPt = Math.max(0, Math.floor(line.allocatedPt || 0));
     const refundedRp = Math.max(0, Math.floor(line.allocatedRp || 0));
     meta.points = (meta.points || 0) + refundedPt;
@@ -5737,6 +6006,9 @@
     const line = cc.lines[lineIdx];
     if (!line || lineIdx < 0 || lineIdx >= cc.linesUnlocked) {
       return { ok: false, reason: 'line_locked', message: 'このラインは未解放です' };
+    }
+    if (!line.placed) {
+      return { ok: false, reason: 'not_placed', message: 'このラインは未設置です（設備インベントリから設置してください）' };
     }
     if (line.job) {
       return { ok: false, reason: 'busy', message: 'このラインは現在複製稼働中です' };
@@ -5810,12 +6082,19 @@
     }
     tickCloneCompany(meta, nowMs);
     const cc = ensureCloneCompany(meta);
-    const maxFurnaces = getRecyclerSlotCount(meta);
-    if ((cc.recycleJobs || []).length >= maxFurnaces) {
+    const activeFurnaces = getPlacedFurnaceCount(meta);
+    if (activeFurnaces <= 0) {
+      return {
+        ok: false,
+        reason: 'no_furnace_placed',
+        message: 'リサイクル炉が未設置です（設備インベントリからリサイクル炉を設置してください）',
+      };
+    }
+    if ((cc.recycleJobs || []).length >= activeFurnaces) {
       return {
         ok: false,
         reason: 'recycler_full',
-        message: `リサイクル炉が満杯です（稼働 ${cc.recycleJobs.length}/${maxFurnaces}炉・リサイクル装置の研究で炉数UP！）`,
+        message: `設置中のリサイクル炉が満杯です（稼働 ${cc.recycleJobs.length}/${activeFurnaces}炉・インベントリから炉を増設または完了待ち）`,
       };
     }
     const part = Data.PART_MAP[partId];
@@ -6012,6 +6291,16 @@
     getCloneResearchLevel,
     getCloneResearchInfo,
     getUnlockedCloneLines,
+    getPlacedCloneLineCount,
+    getPlacedSleeveCount,
+    getPlacedFurnaceCount,
+    getFactoryInventorySummary,
+    placeCloneLineFromInventory,
+    storeCloneLineToInventory,
+    placeRecycleSleeveFromInventory,
+    storeRecycleSleeveToInventory,
+    placeFurnaceFromInventory,
+    storeFurnaceToInventory,
     isRecyclerUnlocked,
     getRecyclerSlotCount,
     isCharmSynthUnlocked,
