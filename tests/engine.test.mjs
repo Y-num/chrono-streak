@@ -2602,8 +2602,43 @@ test('v67: 360° Bomb Arena packs 48 dense no-DUD prizes & Clone Company uses Eq
   assert.equal(html.includes('id="cc-inventory-dock"'), true);
   assert.equal(html.includes('id="cc-inv-items"'), true);
   assert.equal(html.includes('id="cc-furnaces-list"'), true);
-  assert.equal(html.includes('js/app.js?v=67'), true);
-  assert.equal(html.includes('js/bomb_arena.js?v=67'), true);
+  assert.equal(html.includes('js/app.js?v='), true);
+  assert.equal(html.includes('js/bomb_arena.js?v='), true);
   assert.equal(css.includes('.cc-inventory-dock'), true);
   assert.equal(css.includes('.cc-furnace-node'), true);
+});
+
+test('v68: Unified golden gear-coin PT icon everywhere (0 mixed money emojis), zero-overlap 2-line Title tiles, fixed 9-slice border bleed, and decluttered UI', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+  const engineJs = fs.readFileSync(path.join(ROOT, 'js/engine.js'), 'utf8');
+  const dataJs = fs.readFileSync(path.join(ROOT, 'js/data.js'), 'utf8');
+
+  // 1) ZERO inconsistent money/coin emojis (🪙, 💰, 💵) anywhere across HTML & JS!
+  for (const [fname, content] of [
+    ['index.html', html],
+    ['js/app.js', appJs],
+    ['js/engine.js', engineJs],
+    ['js/data.js', dataJs],
+  ]) {
+    assert.equal(/[🪙💰💵]/u.test(content), false, `${fname} must NOT use mixed emoji currency icons`);
+  }
+
+  // 2) Unified PT icon helper (ui_coin.png) used across all scenes!
+  assert.equal(fs.existsSync(path.join(ROOT, 'assets/pixel/icons/ui_coin.png')), true);
+  assert.equal(appJs.includes('function ptIconHtml('), true);
+  assert.equal((appJs.match(/ptIconHtml\(/g) || []).length >= 14, true, 'ptIconHtml wired across every PT scene');
+  assert.equal(html.includes('<span class="hud-unit">PT</span>'), true, 'HUD clearly pairs ui_coin.png with PT');
+
+  // 3) Global 9-slice border-image bleed fix & 2-line Title tiles + decluttered Equipment tabs
+  assert.equal(css.includes('border-image-width: 6px !important;'), true, '9-slice button frame no longer bleeds over text');
+  assert.equal(css.includes('border-image-width: 9px !important;'), true, 'Title plaque frame no longer overlaps title text');
+  assert.equal(
+    css.includes('.title-sub-cta-row > button') && css.includes('flex-direction: column !important;'),
+    true,
+    'Title buttons use clean 2-line vertical layout to prevent horizontal text collisions'
+  );
+  assert.equal(css.includes('#screen-deck .deck-tabs') && css.includes('flex-wrap: nowrap !important;'), true);
+  assert.equal(html.includes('css/style.css?v=68') && html.includes('js/app.js?v=68'), true);
 });

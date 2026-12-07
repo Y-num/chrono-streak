@@ -4526,7 +4526,7 @@
     if (charmBonus.shatekiBallChance > 0) flatNotes.push(`玉+${charmBonus.shatekiBallChance}%`);
     categories.push({
       key: 'flatBonus',
-      icon: '🪙',
+      icon: 'PT',
       label: '加算＆玉',
       totalText: flatGuaranteed > 0 ? `+${flatGuaranteed}点` : flatNotes.length ? '条件発動' : '+0点',
       detail: flatNotes.length ? flatNotes.join(' / ') : flatGuaranteed > 0 ? 'クリア時基礎加算' : '加算効果なし',

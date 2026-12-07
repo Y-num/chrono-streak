@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=67" />
+  <link rel="stylesheet" href="css/style.css?v=68" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -32,7 +32,7 @@
           <span class="life-pips" id="hud-life-pips">○○○</span>
         </div>
         <div class="stat-pill stat-pill--streak is-interactive" id="hud-streak-pill" style="display:none;" role="button" tabindex="0"><img src="assets/pixel/icons/ui_streak.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" /><span id="hud-streak">0</span></div>
-        <div class="stat-pill stat-pill--gold is-interactive" id="hud-pt-pill" role="button" tabindex="0"><img src="assets/pixel/icons/ui_coin.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" /><span id="hud-pt">0</span></div>
+        <div class="stat-pill stat-pill--gold is-interactive" id="hud-pt-pill" role="button" tabindex="0"><img src="assets/pixel/icons/ui_coin.png" alt="PT" class="px-sprite px-ui-icon px-ui-icon--xs" /><span id="hud-pt">0</span><span class="hud-unit">PT</span></div>
         <div class="stat-pill stat-pill--balls is-interactive" id="hud-balls-pill" style="display:none;" role="button" tabindex="0"><img src="assets/pixel/icons/ui_ball.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" /><span id="hud-balls">0</span></div>
         <div class="stat-pill stat-pill--ticket is-interactive" id="hud-ticket-pill" style="display:none;" role="button" tabindex="0"><img src="assets/pixel/icons/ui_ticket.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" /><span id="hud-ticket">0</span></div>
       </div>
@@ -229,32 +229,32 @@
           </div>
 
           <div class="shateki-shop-row" id="shateki-shop-row">
-            <button class="spread-mode-btn is-active" id="btn-spread-1" data-shots="1" type="button">
+            <button class="spread-mode-btn shateki-volley-btn is-active" id="btn-spread-1" data-shots="1" type="button">
               <span class="spread-title"><img src="assets/pixel/icons/ui_ball.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />1発</span>
               <span class="spread-cost" id="spread-cost-1">50PT</span>
             </button>
-            <button class="spread-mode-btn" id="btn-spread-3" data-shots="3" type="button" style="display:none;">
-              <span class="spread-title" id="spread-title-3">✨ 3発</span>
+            <button class="spread-mode-btn shateki-volley-btn" id="btn-spread-3" data-shots="3" type="button" style="display:none;">
+              <span class="spread-title" id="spread-title-3">3発</span>
               <span class="spread-cost" id="spread-cost-3">130PT</span>
             </button>
-            <button class="spread-mode-btn" id="btn-spread-5" data-shots="5" type="button" style="display:none;">
-              <span class="spread-title" id="spread-title-5">🔥 5発</span>
+            <button class="spread-mode-btn shateki-volley-btn" id="btn-spread-5" data-shots="5" type="button" style="display:none;">
+              <span class="spread-title" id="spread-title-5">5発</span>
               <span class="spread-cost" id="spread-cost-5">200PT</span>
             </button>
-            <button class="spread-mode-btn" id="btn-spread-10" data-shots="10" type="button" style="display:none;">
-              <span class="spread-title" id="spread-title-10">💥 10発</span>
+            <button class="spread-mode-btn shateki-volley-btn" id="btn-spread-10" data-shots="10" type="button" style="display:none;">
+              <span class="spread-title" id="spread-title-10">10発</span>
               <span class="spread-cost" id="spread-cost-10">360PT</span>
             </button>
-            <button class="spread-mode-btn bomb-mode-btn" id="btn-shateki-bomb" type="button" style="display:none;">
+            <button class="spread-mode-btn shateki-util-btn bomb-mode-btn" id="btn-shateki-bomb" type="button" style="display:none;">
               <span class="spread-title"><img src="assets/pixel/icons/ui_bomb.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />360°ボム</span>
-              <span class="spread-cost" id="shateki-bomb-status">準備OK!</span>
+              <span class="spread-cost" id="shateki-bomb-status">準備OK</span>
             </button>
-            <button class="free-ticket-btn shateki-ticket-btn" id="btn-redeem-ticket" type="button" style="display:none;">
-              <span>🎁+3玉</span>
+            <button class="free-ticket-btn shateki-util-btn shateki-ticket-btn" id="btn-redeem-ticket" type="button" style="display:none;">
+              <span class="spread-title"><img src="assets/pixel/icons/ui_ticket.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />+3玉</span>
               <span class="ticket-count-pill">×<span id="shateki-ticket-count">0</span></span>
             </button>
-            <button class="secondary-btn shateki-refresh-btn" id="btn-refresh-shelves" type="button">
-              <span>🔄 入替</span>
+            <button class="secondary-btn shateki-util-btn shateki-refresh-btn" id="btn-refresh-shelves" type="button">
+              <span class="spread-title">🔄 棚入替</span>
               <span class="shateki-sub-price" id="shateki-refresh-price">30PT</span>
             </button>
           </div>
@@ -279,7 +279,7 @@
 
         <div class="bomb-arena-wrap" id="bomb-arena-wrap">
           <canvas id="bomb-arena-canvas"></canvas>
-          <div class="bomb-arena-hint">全48枚・ハズレなし！360°フロアをドラッグして3D放物線で狙い、着弾即爆破で一網打尽！</div>
+          <div class="bomb-arena-hint">全48枚・ハズレなし！ドラッグで狙って投擲</div>
         </div>
 
         <div class="panel bomb-controls-bar">
@@ -440,7 +440,7 @@
               <div class="unified-slot-block">
                 <div class="deck-slot-bar-head">
                   <span class="deck-sec-label"><img src="assets/pixel/gems/gem_point.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />ジェム枠 <strong id="gem-slot-badge" style="color:#c084fc;">0/3枠</strong></span>
-                  <button class="rates-btn gem-drill-btn" id="btn-unlock-gem-slot" type="button">🔧 開孔 (100PT)</button>
+                  <button class="rates-btn gem-drill-btn" id="btn-unlock-gem-slot" type="button"><img src="assets/pixel/icons/ui_coin.png" alt="PT" class="px-sprite px-ui-icon px-ui-icon--xs" />開孔 100PT</button>
                 </div>
                 <div class="equipped-gems-row" id="equipped-gems-row"></div>
               </div>
@@ -502,18 +502,17 @@
           <div class="cc-inventory-dock" id="cc-inventory-dock">
             <div class="cc-inv-header">
               <span class="cc-inv-title">🧰 設備インベントリ</span>
-              <span class="cc-inv-hint">解放した設備を自由に設置・収納できます</span>
+              <span class="cc-inv-hint">タップで設置・収納</span>
             </div>
             <div class="cc-inv-items" id="cc-inv-items"></div>
           </div>
 
           <div class="cc-flow-legend">
-            <span>左→右の自動化工場：</span>
             <span class="cc-leg-chip cc-leg-chip--pt">● PT供給</span>
-            <span class="cc-leg-chip cc-leg-chip--rp">● RP循環(0PT)</span>
+            <span class="cc-leg-chip cc-leg-chip--rp">● RP循環</span>
             <span class="cc-leg-chip cc-leg-chip--card">● 複製出力</span>
-            <span class="cc-leg-chip cc-leg-chip--rec">● 廃棄→RP還元</span>
-            <span class="cc-flow-scroll-hint">↔ 横スライド可</span>
+            <span class="cc-leg-chip cc-leg-chip--rec">● 廃棄→RP</span>
+            <span class="cc-flow-scroll-hint">↔ 横スクロール</span>
           </div>
 
           <div class="cc-node-viewport" id="cc-node-viewport">
@@ -529,7 +528,7 @@
                     <span class="cc-node-title"><img src="assets/pixel/icons/ui_coin.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />PT電源</span>
                     <strong class="cc-node-val" id="cc-node-pt-val">0 PT</strong>
                   </div>
-                  <div class="cc-node-desc">獲得PTの自動割当（PT駆動ラインへ供給）</div>
+                  <div class="cc-node-desc">獲得PTをPT駆動ラインへ自動供給</div>
                   <div class="cc-auto-pills" id="cc-auto-pt-pills">
                     <button class="cc-pill-btn is-active" data-pt-pct="0" type="button">0%</button>
                     <button class="cc-pill-btn" data-pt-pct="25" type="button">25%</button>
@@ -545,7 +544,7 @@
                     <span class="cc-node-title">♻ RPタンク</span>
                     <strong class="cc-node-val" id="cc-node-rp-val">0 RP</strong>
                   </div>
-                  <div class="cc-node-desc" id="cc-node-rp-desc">リサイクル炉からRP還元→RP駆動ラインへ供給</div>
+                  <div class="cc-node-desc" id="cc-node-rp-desc">炉からのRPをRP駆動ラインへ供給</div>
                   <button class="cc-pill-btn cc-rp-auto-btn is-active" id="btn-cc-auto-rp" type="button">♻RP自動割当: ON</button>
                   <div class="cc-node-sustain-pill" id="cc-node-sustain-chip">リサイクル研究 Lv.1 で解放</div>
                   <span class="cc-port cc-port--out cc-port--rp" data-port="rp-out"></span>
@@ -566,7 +565,7 @@
                   <div class="cc-node-head">
                     <span class="cc-node-title">🎒 複製カード保管庫</span>
                   </div>
-                  <div class="cc-node-desc">完成した複製カードはここへ自動格納（出撃で優先使用）</div>
+                  <div class="cc-node-desc">完成した複製カードを自動保管</div>
                 </div>
                 <div class="cc-sleeve-nodes-list" id="cc-recycle-sleeves-list"></div>
               </div>
@@ -854,7 +853,7 @@
           <span class="vs-reroll-label"><img src="assets/pixel/icons/ui_reroll.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />リロール</span>
           <span class="vs-reroll-cost" id="vs-reroll-cost">-40点（残0点）</span>
         </button>
-        <button class="secondary-btn" id="btn-vs-skip" type="button">⏭ スキップ (+15PT)</button>
+        <button class="secondary-btn" id="btn-vs-skip" type="button">スキップ (<img src="assets/pixel/icons/ui_coin.png" alt="PT" class="px-sprite px-ui-icon px-ui-icon--xs" />+15PT)</button>
       </div>
     </div>
   </div>
@@ -982,12 +981,12 @@
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
 
-  <script defer src="js/data.js?v=67"></script>
-  <script defer src="js/engine.js?v=67"></script>
-  <script defer src="js/audio.js?v=67"></script>
-  <script defer src="js/effects.js?v=67"></script>
-  <script defer src="js/shateki.js?v=67"></script>
-  <script defer src="js/bomb_arena.js?v=67"></script>
-  <script defer src="js/app.js?v=67"></script>
+  <script defer src="js/data.js?v=68"></script>
+  <script defer src="js/engine.js?v=68"></script>
+  <script defer src="js/audio.js?v=68"></script>
+  <script defer src="js/effects.js?v=68"></script>
+  <script defer src="js/shateki.js?v=68"></script>
+  <script defer src="js/bomb_arena.js?v=68"></script>
+  <script defer src="js/app.js?v=68"></script>
 </body>
 </html>

@@ -11100,3 +11100,387 @@ button .shateki-emblem-icon {
   border-color: rgba(251, 146, 60, 0.85) !important;
   box-shadow: 0 0 12px rgba(249, 115, 22, 0.25);
 }
+
+/* ==================== v68: UNIFIED PT ICON ALIGNMENT, ZERO-OVERLAP TITLE & FULL UI DECLUTTER ==================== */
+
+/* --- 1. Fix 9-Slice Pixel Border-Image Inward Bleed Globally (ZERO Frame-Over-Text Collisions!) --- */
+.primary-cta,
+.secondary-btn,
+.gacha-open-btn,
+.deck-open-btn,
+.trigger-btn,
+.tool-btn,
+.pull-btn,
+.free-ticket-btn,
+.mode-switch-btn,
+.box-mode-btn,
+.inv-tab-btn,
+.spread-mode-btn,
+.stage-advance-btn,
+.stage-shateki-btn {
+  border-width: 3px !important;
+  border-image-width: 6px !important;
+}
+
+.icon-btn,
+.rates-btn,
+.preset-btn,
+.deck-tab,
+.dc-btn {
+  border-width: 2px !important;
+  border-image-width: 4px !important;
+}
+
+.title-start-cta {
+  border-width: 4px !important;
+  border-image-width: 9px !important;
+  padding: 11px 22px 12px !important;
+}
+
+/* --- 2. Unified Inline Alignment for Golden Gear-Coin PT Icon & Pixel UI Icons Everywhere --- */
+.spread-cost,
+.shateki-sub-price,
+.shateki-ball-pill,
+.cc-tn-cost,
+.cc-fuel-btn,
+.cc-insp-upgrade-btn,
+.dc-btn,
+.gem-drill-btn,
+.synth-exec-btn,
+.vs-clear-badge,
+#btn-vs-skip,
+#btn-summary-shateki,
+#btn-summary-deck,
+#tt-name,
+.buff-row-name {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center;
+  gap: 3px;
+}
+
+#tt-name,
+.buff-row-name {
+  justify-content: flex-start;
+}
+
+.spread-cost .px-ui-icon,
+.shateki-sub-price .px-ui-icon,
+.cc-tn-cost .px-ui-icon,
+.dc-btn .px-ui-icon,
+.deck-pill-meta .px-ui-icon {
+  width: 12px !important;
+  height: 12px !important;
+  max-width: 12px !important;
+  max-height: 12px !important;
+  vertical-align: middle;
+}
+
+/* --- 3. Slim, Uncluttered Top HUD --- */
+.hud-unit {
+  font-size: 9px;
+  font-weight: 700;
+  opacity: 0.78;
+  margin-left: 1px;
+}
+
+.hud-stats {
+  min-width: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.hud-stats::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 520px) {
+  .hud-bar {
+    padding: 4px 7px;
+    gap: 5px;
+  }
+  .brand {
+    gap: 5px;
+  }
+  .brand-mark {
+    width: 24px;
+    height: 24px;
+  }
+  .brand-title {
+    font-size: 9px !important;
+    letter-spacing: 0.02em;
+  }
+  .stat-pill {
+    padding: 2px 5px;
+    font-size: 10.5px;
+    gap: 2px;
+  }
+  .icon-btn {
+    height: 28px;
+    width: 28px;
+    min-width: 28px;
+  }
+}
+
+@media (max-width: 460px) {
+  .brand-title {
+    display: none;
+  }
+}
+
+/* --- 4. Title Screen: Airy Rhythm, Zero Vertical Crush, Clean 2-Line Action Tiles --- */
+.title-screen {
+  justify-content: center !important;
+  gap: clamp(7px, 1.5dvh, 13px) !important;
+  padding: 6px 4px 10px !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  scrollbar-width: none;
+}
+
+.title-screen::-webkit-scrollbar {
+  display: none;
+}
+
+.title-hero {
+  gap: 3px !important;
+  flex-shrink: 0;
+}
+
+.watch-drop-shell--title {
+  width: clamp(82px, 14.5dvh, 120px) !important;
+  height: clamp(82px, 14.5dvh, 120px) !important;
+}
+
+.title-main {
+  font-size: clamp(17px, 4.6vw, 32px) !important;
+  line-height: 1.15;
+}
+
+.title-demo-clock {
+  font-size: clamp(15px, 2.4dvh, 21px) !important;
+  padding: 3px 12px !important;
+  line-height: 1.1;
+  opacity: 0.92;
+}
+
+.title-mini-strip {
+  padding: 3px 11px !important;
+  font-size: 11px !important;
+  gap: 8px !important;
+  flex-shrink: 0;
+}
+
+.title-mode-switch {
+  width: 100%;
+  max-width: 372px !important;
+  gap: 8px !important;
+  flex-shrink: 0;
+}
+
+.mode-switch-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  padding: 7px 10px !important;
+  font-size: 12px !important;
+  min-height: 36px;
+  line-height: 1.2;
+}
+
+.title-screen .run-cond-strip {
+  width: 100%;
+  max-width: 372px !important;
+  padding: 5px 10px !important;
+  flex-shrink: 0;
+}
+
+.title-cta-stack {
+  width: 100% !important;
+  max-width: 372px !important;
+  gap: 9px !important;
+  flex-shrink: 0;
+}
+
+.title-start-main {
+  font-size: clamp(14.5px, 4vw, 17px) !important;
+  letter-spacing: 0.12em !important;
+}
+
+.title-start-sub {
+  font-size: 8.5px !important;
+  letter-spacing: 0.08em !important;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.title-sub-cta-row {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  width: 100%;
+}
+
+/* 2-Line Centered Action Tiles on Title — 100% immune to horizontal text collision! */
+.title-sub-cta-row > button {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  min-height: 56px !important;
+  padding: 8px 10px !important;
+  text-align: center !important;
+  line-height: 1.2 !important;
+}
+
+.title-sub-cta-row .btn-emblem-row {
+  width: 100%;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  font-size: 12.5px !important;
+  font-weight: 800;
+  line-height: 1.15;
+  max-width: 100%;
+}
+
+.title-sub-cta-row .deck-pill-meta {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 3px;
+  max-width: 100% !important;
+  font-size: 10px !important;
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 2px 8px !important;
+  border-radius: 999px;
+  background: rgba(9, 12, 20, 0.72) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  color: #fef3c7 !important;
+  text-shadow: none !important;
+}
+
+.title-sub-cta-row .deck-open-btn .deck-pill-meta {
+  color: #a5f3fc !important;
+  border-color: rgba(102, 194, 198, 0.45) !important;
+}
+
+/* --- 5. Shateki Screen: Clean Two-Tier Volley & Utility Bar --- */
+.shateki-controls-bar {
+  padding: 6px 8px !important;
+  gap: 5px !important;
+}
+
+.shateki-shop-row {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 5px !important;
+}
+
+.shateki-shop-row .shateki-volley-btn {
+  flex: 1 1 70px !important;
+  min-height: 44px;
+  padding: 5px 6px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 2px;
+}
+
+.shateki-shop-row .shateki-util-btn {
+  flex: 1 1 88px !important;
+  min-height: 42px;
+  padding: 5px 8px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 2px;
+}
+
+/* --- 6. Equipment Screen: Decluttered Headers & Single-Row Scrollable Filter Tabs --- */
+#screen-deck .run-cond-strip--deck {
+  padding: 3px 8px !important;
+}
+
+#screen-deck .equip-loadout-box,
+#screen-deck .equip-loadout-caps {
+  padding: 7px 9px !important;
+  border-image-width: 8px !important;
+}
+
+#screen-deck .deck-controls-top {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 6px !important;
+  flex-wrap: nowrap !important;
+}
+
+#screen-deck .deck-tabs {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  gap: 4px !important;
+  min-width: 0;
+  flex: 1;
+  scrollbar-width: none;
+  padding-bottom: 1px;
+}
+
+#screen-deck .deck-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+#screen-deck .deck-tab {
+  flex-shrink: 0 !important;
+  padding: 4px 8px !important;
+  font-size: 10.5px !important;
+  white-space: nowrap !important;
+}
+
+#screen-deck .clone-co-banner {
+  padding: 4px 8px !important;
+  font-size: 11px;
+}
+
+/* --- 7. Clone Company: Compact Inventory & Legend for Maximum Blueprint Canvas --- */
+.cc-inventory-dock {
+  padding: 5px 7px !important;
+  gap: 4px !important;
+}
+
+.cc-flow-legend {
+  padding: 3px 7px !important;
+  font-size: 9px !important;
+  gap: 7px !important;
+}
+
+.cc-fuel-btn {
+  padding: 4px 6px !important;
+  font-size: 10px !important;
+}
+
+/* --- 8. Summary Screen: Balanced 2x2 Mobile Action Grid --- */
+@media (max-width: 560px) {
+  .summary-actions {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 7px !important;
+  }
+  .summary-actions > button {
+    width: 100% !important;
+    flex: none !important;
+    min-height: 42px;
+    padding: 8px 8px !important;
+    font-size: 11.5px !important;
+  }
+}

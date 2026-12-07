@@ -110,6 +110,10 @@
     return `<img class="px-sprite ${cls}" src="assets/pixel/icons/${name}.png" alt="" />`;
   }
 
+  function ptIconHtml(cls = 'px-ui-icon px-ui-icon--xs') {
+    return `<img class="px-sprite ${cls}" src="assets/pixel/icons/ui_coin.png" alt="PT" />`;
+  }
+
   function curseSpriteHtml(curseOrId, cls = 'px-icon-sm') {
     const cid = typeof curseOrId === 'string' ? curseOrId : curseOrId.id;
     const alt = typeof curseOrId === 'string' ? '呪い' : curseOrId.name || '呪い';
@@ -405,17 +409,17 @@
       (m.freeTickets || 0) > 0 ||
       (m.points || 0) >= Data.SHATEKI_CONFIG.ballSingleCost;
     shatekiBtn.classList.toggle('is-ready', canShootOrBuy);
-    $('title-shateki-meta').textContent = m.freeTitleRefresh
+    $('title-shateki-meta').innerHTML = m.freeTitleRefresh
       ? (m.balls || 0) > 0
-        ? `🔄無料·${m.balls}玉`
-        : '🔄無料入替'
+        ? `無料入替 · ${m.balls}玉`
+        : '無料入替OK'
       : (m.balls || 0) > 0
-      ? `${m.balls}玉`
+      ? `${uiIconHtml('ui_ball', 'px-ui-icon px-ui-icon--xs')}${m.balls}玉`
       : m.freeTickets > 0
-      ? `券×${m.freeTickets}`
-      : `${m.points}PT`;
+      ? `${uiIconHtml('ui_ticket', 'px-ui-icon px-ui-icon--xs')}券×${m.freeTickets}`
+      : `${ptIconHtml()}${m.points}PT`;
 
-    $('title-deck-meta').textContent = `${totalStock + m.charmBox.length}`;
+    $('title-deck-meta').textContent = `所持 ${totalStock + m.charmBox.length}`;
 
     // Title shortcuts for unlocked endgame dedicated forms (Card Cloning Company & 360° 3D Bomb Arena!)
     const titleCloneBtn = $('btn-title-clone-co');
@@ -423,12 +427,12 @@
       const cloneOpen = Engine.isCardCloneUnlocked(m);
       titleCloneBtn.style.display = cloneOpen ? '' : 'none';
       if (cloneOpen) {
-        const lines = Engine.getUnlockedCloneLines(m);
+        const inv = Engine.getFactoryInventorySummary(m);
         const readyRes = ['efficiency', 'slots', 'recycler', 'synthesizer'].some((k) => {
           const inf = Engine.getCloneResearchInfo(m, k);
           return inf && inf.canAfford;
         });
-        $('title-clone-meta').textContent = readyRes ? '🔬研究可!' : `${lines}/5本`;
+        $('title-clone-meta').textContent = readyRes ? '研究可能' : `設置 ${inv.lines.placed}/${inv.lines.owned}`;
         titleCloneBtn.classList.toggle('is-ready', readyRes);
       }
     }
@@ -437,7 +441,7 @@
       const bStat = Engine.getBombShatekiStatus(m);
       titleBombBtn.style.display = bStat.unlocked ? '' : 'none';
       if (bStat.unlocked) {
-        $('title-bomb-meta').textContent = bStat.ready ? '準備OK!' : Engine.formatCooldownMMSS(bStat.remainingSec);
+        $('title-bomb-meta').textContent = bStat.ready ? '準備OK' : Engine.formatCooldownMMSS(bStat.remainingSec);
         titleBombBtn.classList.toggle('is-ready', bStat.ready);
       }
     }
@@ -641,10 +645,13 @@
         : `⚠️ ${volleyTag}・カード限定｜ノルマ未満 (${budget.currentScore}/${budget.quota}点)`;
       $('shateki-run-tries').textContent = budget.stageQuotaBanked ? '残0回(確定)' : `残${budget.triesLeft}回`;
     } else {
-      $('shateki-balls-pill').textContent = (m.balls || 0) > 0 ? `⚪ 無料×${m.balls}` : '🪙 自動払い';
+      $('shateki-balls-pill').innerHTML =
+        (m.balls || 0) > 0
+          ? `${uiIconHtml('ui_ball', 'px-ui-icon px-ui-icon--xs')}無料×${m.balls}`
+          : `${ptIconHtml()}自動払い`;
     }
 
-    const spreadIcons = { 1: '⚪ 1発', 3: '✨ 3発', 5: '🔥 5発', 10: '💥 10発' };
+    const spreadIcons = { 1: '1発', 3: '3発', 5: '5発', 10: '10発' };
     const spreadBtns = [
       { count: 1, btn: $('btn-spread-1'), titleEl: null, costEl: $('spread-cost-1') },
       { count: 3, btn: $('btn-spread-3'), titleEl: $('spread-title-3'), costEl: $('spread-cost-3') },
@@ -667,18 +674,20 @@
         item.btn.classList.toggle('is-cant-afford', info.unlocked && !info.canAfford);
 
         if (info.unlocked) {
-          if (item.titleEl) item.titleEl.textContent = spreadIcons[item.count];
+          if (item.titleEl) {
+            item.titleEl.innerHTML = `${uiIconHtml('ui_ball', 'px-ui-icon px-ui-icon--xs')}${spreadIcons[item.count]}`;
+          }
           if (isRun) {
             item.costEl.textContent = `-${info.scoreCost}点`;
             item.costEl.style.color = info.canAfford ? (info.wouldDropBelowQuota ? '#fb923c' : '#fde047') : '#fda4af';
           } else if (info.ptCost === 0) {
-            item.costEl.textContent = '無料!';
+            item.costEl.textContent = '無料';
             item.costEl.style.color = '#86efac';
           } else if (info.freeBallsUsed > 0) {
-            item.costEl.textContent = `${info.ptCost}PT`;
+            item.costEl.innerHTML = `${ptIconHtml()}${info.ptCost}PT`;
             item.costEl.style.color = '#00e5ff';
           } else {
-            item.costEl.textContent = `${info.ptCost}PT`;
+            item.costEl.innerHTML = `${ptIconHtml()}${info.ptCost}PT`;
             item.costEl.style.color = info.canAfford ? '#ffb800' : '#fda4af';
           }
         }
@@ -719,11 +728,11 @@
       const isFreeTitleRefresh = !isRun && Boolean(m.freeTitleRefresh);
       const canRefresh = isRun ? budget.spendable >= budget.refreshCost : isFreeTitleRefresh || (m.points || 0) >= metaRefreshCost;
       const refreshBtn = $('btn-refresh-shelves');
-      $('shateki-refresh-price').textContent = isRun
+      $('shateki-refresh-price').innerHTML = isRun
         ? `${budget.refreshCost}点`
         : isFreeTitleRefresh
-        ? '無料!'
-        : `${metaRefreshCost}PT`;
+        ? '無料'
+        : `${ptIconHtml()}${metaRefreshCost}PT`;
       refreshBtn.classList.toggle('is-free-refresh', isFreeTitleRefresh);
       refreshBtn.disabled = !canRefresh;
     }
@@ -1098,7 +1107,7 @@
       if (res.reason === 'locked') {
         showToast(`🔒 ${res.mode.label}は「${res.mode.unlockText}」で解放！`);
       } else {
-        showToast(`🪙 PT不足（必要 ${res.ptCost}PT）— ゲームで稼ごう！`);
+        showToast(`PT不足（必要 ${res.ptCost}PT）— ゲームで稼ごう！`);
       }
       return false;
     }
@@ -1928,7 +1937,7 @@
           nodeBtn.innerHTML = `
             <span class="cc-tn-lv">Lv.${lv} ${isDone ? '✓' : canBuy ? '⚡' : isNext ? '▶' : '🔒'}</span>
             <span class="cc-tn-short">${describeResearchNodeShort(key, lv, info)}</span>
-            <span class="cc-tn-cost">${isDone ? '研究済' : `${cost.toLocaleString()}PT`}</span>
+            <span class="cc-tn-cost">${isDone ? '研究済' : `${ptIconHtml()}${cost.toLocaleString()}PT`}</span>
           `;
           nodeBtn.addEventListener('click', () => {
             Audio.playUiClick();
@@ -1973,10 +1982,10 @@
         upBtn.textContent = `🔒 Lv.${selLv - 1} が先決`;
       } else if (!canBuy) {
         upBtn.disabled = true;
-        upBtn.textContent = `PT不足 (${cost.toLocaleString()}PT)`;
+        upBtn.innerHTML = `${ptIconHtml()}PT不足 (${cost.toLocaleString()}PT)`;
       } else {
         upBtn.disabled = false;
-        upBtn.textContent = `🔬 Lv.${selLv} を${selLv === 1 && (selKey === 'recycler' || selKey === 'synthesizer') ? '開発' : '研究'} (-${cost.toLocaleString()}PT)`;
+        upBtn.innerHTML = `🔬 Lv.${selLv} ${selLv === 1 && (selKey === 'recycler' || selKey === 'synthesizer') ? '開発' : '研究'} (${ptIconHtml()}-${cost.toLocaleString()}PT)`;
       }
     }
   }
@@ -2203,7 +2212,7 @@
       emptyDrop.className = 'cc-empty-col-drop';
       emptyDrop.innerHTML = `
         <div class="cc-empty-drop-title">📦 複製ライン未設置</div>
-        <div class="cc-empty-drop-desc">上の「🧰 設備インベントリ」から複製ラインを設置すると、ここにノードが配置されます（所持 ${inv.lines.owned}台）</div>
+        <div class="cc-empty-drop-desc">設備インベントリから設置（所持 ${inv.lines.owned}台）</div>
         <button class="cc-inv-btn cc-inv-btn--place" type="button">＋ 複製ラインを設置 (在庫 ${inv.lines.inStock})</button>
       `;
       emptyDrop.querySelector('button').addEventListener('click', doPlaceLine);
@@ -2281,7 +2290,7 @@
             </div>
           </div>
           <div class="cc-fuel-row">
-            <button class="cc-fuel-btn${activeFuel === 'pt' ? ' is-active' : ''}" data-cc-fuel="pt" type="button">🪙PT(${rec.ptCost})</button>
+            <button class="cc-fuel-btn${activeFuel === 'pt' ? ' is-active' : ''}" data-cc-fuel="pt" type="button">${ptIconHtml()}PT(${rec.ptCost})</button>
             <button class="cc-fuel-btn cc-fuel-btn--rp${activeFuel === 'rp' ? ' is-active' : ''}" data-cc-fuel="rp" type="button" ${
               recyclerOpen ? '' : 'disabled'
             }>${recyclerOpen ? `♻RP(${rec.rpCost})` : '🔒RP(要研究)'}</button>
@@ -2550,7 +2559,7 @@
           emptyDrop.className = 'cc-empty-col-drop';
           emptyDrop.innerHTML = `
             <div class="cc-empty-drop-title">📦 分配スリーブ未設置</div>
-            <div class="cc-empty-drop-desc">インベントリから設置すると、指定カードを自動で割合廃棄します（所持 ${inv.sleeves.owned}枠）</div>
+            <div class="cc-empty-drop-desc">設備インベントリから設置（所持 ${inv.sleeves.owned}枠）</div>
             <button class="cc-inv-btn cc-inv-btn--place" type="button">＋ スリーブを設置 (在庫 ${inv.sleeves.inStock})</button>
           `;
           emptyDrop.querySelector('button').addEventListener('click', doPlaceSleeve);
@@ -2735,7 +2744,7 @@
         emptyDrop.className = 'cc-empty-col-drop';
         emptyDrop.innerHTML = `
           <div class="cc-empty-drop-title">📦 リサイクル炉未設置</div>
-          <div class="cc-empty-drop-desc">インベントリから設置すると、カードを解体してRPを還元します（所持 ${inv.furnaces.owned}炉）</div>
+          <div class="cc-empty-drop-desc">設備インベントリから設置（所持 ${inv.furnaces.owned}炉）</div>
           <button class="cc-inv-btn cc-inv-btn--place" type="button">＋ リサイクル炉を設置 (在庫 ${inv.furnaces.inStock})</button>
         `;
         emptyDrop.querySelector('button').addEventListener('click', doPlaceFurnace);
@@ -2777,7 +2786,7 @@
                 <span class="cc-line-status">🟢 待機中</span>
                 <button class="cc-retract-btn" data-fn-act="store" type="button" title="インベントリへ収納">📤 収納</button>
               </div>
-              <div class="cc-node-desc">スリーブ自動搬入 / 下の手動投入パネルで解体開始</div>
+              <div class="cc-node-desc">自動搬入 / 下パネルから手動投入可</div>
             `;
             fNode.querySelector('[data-fn-act="store"]').addEventListener('click', () => {
               Audio.playUiClick();
@@ -2898,7 +2907,7 @@
       drillBtn.textContent = '✓ 最大(3枠)開放済';
       drillBtn.disabled = true;
     } else {
-      drillBtn.textContent = `🔧 スロット開孔 (${nextCost}PT)`;
+      drillBtn.innerHTML = `${ptIconHtml()}スロット開孔 (${nextCost}PT)`;
       drillBtn.disabled = (meta.points || 0) < nextCost;
     }
 
@@ -3489,7 +3498,9 @@
           : `→ [${prev.targetRarity}]${prev.bonusRankUpChancePct > 0 ? ` (${prev.bonusRankUpChancePct}%で+1)` : ''}`;
         $('synth-preview-text').textContent = `${upLabel} ／ 必要 ${prev.cost}PT`;
         execBtn.disabled = !prev.canAfford;
-        execBtn.textContent = prev.canAfford ? `⚗️ 合成 (-${prev.cost}PT)` : `PT不足 (${prev.cost}PT)`;
+        execBtn.innerHTML = prev.canAfford
+          ? `⚗️ 合成 (${ptIconHtml()}-${prev.cost}PT)`
+          : `${ptIconHtml()}PT不足 (${prev.cost}PT)`;
       } else {
         $('synth-preview-text').textContent = '未装備2個を選択（同レア同士で確定ランクUP！）';
         execBtn.disabled = true;
@@ -3574,7 +3585,7 @@
               : `<button class="dc-btn${isEquipped ? ' is-equipped' : ' is-on'}" data-act="toggle" type="button">
                   ${isEquipped ? (eqIdx === 0 ? '✓ 左リューズ' : '✓ 右リューズ') : '👑 装着'}
                 </button>
-                <button class="dc-btn dc-btn--dismantle" data-act="dismantle" type="button" ${isEquipped ? 'disabled' : ''}>♻+${disPt}</button>`
+                <button class="dc-btn dc-btn--dismantle" data-act="dismantle" type="button" ${isEquipped ? 'disabled' : ''}>${ptIconHtml()}+${disPt}</button>`
           }
         </div>
       `;
@@ -3765,7 +3776,7 @@
         (cat) => `
         <div class="buff-row buff-row--${cat.tone}">
           <div class="buff-row-top">
-            <span class="buff-row-name">${cat.icon} ${cat.label}</span>
+            <span class="buff-row-name">${cat.key === 'flatBonus' ? ptIconHtml() : cat.icon} ${cat.label}</span>
             <strong class="buff-row-val">${cat.totalText}</strong>
           </div>
           <div class="buff-row-detail">${cat.detail}</div>
@@ -4341,7 +4352,11 @@
   function showInfoTooltip(info, event, anchorEl = null) {
     if (!info) return;
     const tt = $('floating-tooltip');
-    $('tt-name').textContent = info.name || '';
+    if (info.iconHtml) {
+      $('tt-name').innerHTML = `${info.iconHtml}<span>${info.name || ''}</span>`;
+    } else {
+      $('tt-name').textContent = info.name || '';
+    }
     $('tt-rarity').textContent = info.tag || '';
     $('tt-rarity').style.color = info.tagColor || '#a5f3fc';
     $('tt-desc').textContent = info.desc || '';
@@ -4462,10 +4477,11 @@
       const modes = Data.SHATEKI_CONFIG.spreadModes || [];
       const priceText = modes.map((m) => `${m.count}発${m.cost}PT`).join('／');
       return {
-        name: '🪙 保有ポイント',
+        iconHtml: ptIconHtml(),
+        name: '保有ポイント (PT)',
         tag: `${pt} PT`,
         tagColor: '#ffb800',
-        desc: `タイトル射的場でパチンコを撃つと自動で消費されます（${priceText}）。キャップ保管庫の合成にも使用します。`,
+        desc: `タイトル射的・キャップ合成・カード複製会社の研究と複製に使用します（${priceText}）。`,
       };
     });
 
@@ -4473,7 +4489,8 @@
       const b = (state.meta && state.meta.balls) || 0;
       const single = Data.SHATEKI_CONFIG.ballSingleCost || 50;
       return {
-        name: '⚪ 無料パチンコ玉',
+        iconHtml: uiIconHtml('ui_ball', 'px-ui-icon px-ui-icon--xs'),
+        name: '無料パチンコ玉',
         tag: `${b} 玉`,
         tagColor: '#f1f5f9',
         desc: `タイトル射的を撃つ際、PTより先に自動で消費されます（1玉＝${single}PT分）。`,
@@ -4483,10 +4500,11 @@
     bindTooltipTrigger($('hud-ticket-pill'), () => {
       const t = (state.meta && state.meta.freeTickets) || 0;
       return {
-        name: '🎟 無料玉券',
+        iconHtml: uiIconHtml('ui_ticket', 'px-ui-icon px-ui-icon--xs'),
+        name: '無料玉券',
         tag: `${t} 枚`,
         tagColor: '#c084fc',
-        desc: '射的場の下部「🎁+3玉」ボタンで無料パチンコ玉3個と交換できます。',
+        desc: '射的場の下部「+3玉」ボタンで無料パチンコ玉3個と交換できます。',
       };
     });
 
@@ -5728,7 +5746,7 @@
         disBtn.className = 'secondary-btn';
         disBtn.style.borderColor = '#fb7185';
         disBtn.style.color = '#fda4af';
-        disBtn.textContent = `♻ 1枚分解 (+${disPt}PT)`;
+        disBtn.innerHTML = `${ptIconHtml()}1枚分解 (+${disPt}PT)`;
         disBtn.addEventListener('click', () => {
           const res = Engine.dismantleStockCard(meta, part.id);
           if (res.ok) {
@@ -5841,7 +5859,7 @@
         disBtn.className = 'secondary-btn';
         disBtn.style.borderColor = '#fb7185';
         disBtn.style.color = '#fda4af';
-        disBtn.textContent = `♻ 分解 +${disPt}PT`;
+        disBtn.innerHTML = `${ptIconHtml()}分解 (+${disPt}PT)`;
         disBtn.addEventListener('click', () => {
           const res = Engine.dismantleCharm(meta, charm.uid);
           if (res.ok) {
@@ -6102,10 +6120,10 @@
     state.phase = 'choosing';
     state.stageChoices = choices;
     const rewardPt = lastResult.shatekiPtEarned || lastResult.pointsEarned || 0;
-    $('vs-clear-badge').textContent = gainedLife
-      ? `STAGE ${state.run.round} CLEAR! +${rewardPt}PT ＆ ♥1UP!`
-      : `STAGE ${state.run.round} CLEAR! +${rewardPt}PT`;
-    $('btn-vs-skip').textContent = `⏭ スキップ (+${cfg.stageSkipPt}PT)`;
+    $('vs-clear-badge').innerHTML = gainedLife
+      ? `STAGE ${state.run.round} CLEAR! ${ptIconHtml()}+${rewardPt}PT ＆ ♥1UP!`
+      : `STAGE ${state.run.round} CLEAR! ${ptIconHtml()}+${rewardPt}PT`;
+    $('btn-vs-skip').innerHTML = `スキップ (${ptIconHtml()}+${cfg.stageSkipPt}PT)`;
 
     const usedSlots = Engine.getRunUsedSlots(state.run);
     const capSlots = Engine.getRunSlotCapacity(state.run);
@@ -7052,7 +7070,7 @@
 
     $('summary-stats').innerHTML = `
       <div class="sum-stat"><span class="sum-stat-label">クリア数</span><span class="sum-stat-val">${run.stagesCleared}/${run.maxStages || 10}</span></div>
-      <div class="sum-stat"><span class="sum-stat-label">獲得PT</span><span class="sum-stat-val" style="color:var(--amber)">+${run.runPointsEarned}</span></div>
+      <div class="sum-stat"><span class="sum-stat-label px-inline-label">${ptIconHtml()}獲得PT</span><span class="sum-stat-val" style="color:var(--amber)">+${run.runPointsEarned}PT</span></div>
       <div class="sum-stat"><span class="sum-stat-label">累計スコア</span><span class="sum-stat-val" style="color:var(--cyan)">${run.totalScoreEarned || 0}</span></div>
       <div class="sum-stat"><span class="sum-stat-label">平均ズレ</span><span class="sum-stat-val" style="color:var(--mint)">${avgErrMs}ms</span></div>
     `;
@@ -7087,8 +7105,8 @@
       (meta.points || 0) >= Data.SHATEKI_CONFIG.ballSingleCost;
     shatekiBtn.classList.toggle('is-ready', canPlayShateki);
     shatekiBtn.innerHTML = (meta.balls || 0) > 0
-      ? `${shatekiEmblemHtml()}射的(${meta.balls}玉)`
-      : `${shatekiEmblemHtml()}射的(${meta.points}PT)`;
+      ? `${shatekiEmblemHtml()}射的 (${meta.balls}玉)`
+      : `${shatekiEmblemHtml()}射的 (${ptIconHtml()}${meta.points}PT)`;
 
     const carried = meta.starterDeck.length;
     const consumed = getConsumedDeckCount(meta);
