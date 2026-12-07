@@ -2008,8 +2008,7 @@ test('v59: secret achievements 爆破技師 (8.98s -> 5-min 360° bomb) & カー
   const shatekiJs = fs.readFileSync(path.join(ROOT, 'js/shateki.js'), 'utf8');
   const audioJs = fs.readFileSync(path.join(ROOT, 'js/audio.js'), 'utf8');
   assert.equal(html.includes('id="btn-shateki-bomb"'), true);
-  assert.equal(html.includes('id="btn-inv-clone"'), true);
-  assert.equal(html.includes('id="inv-pane-clone"'), true);
+  assert.equal(html.includes('id="screen-clone-co"'), true);
   assert.equal(html.includes('id="cc-lines-list"'), true);
   assert.equal(html.includes('id="cc-recycle-picker"'), true);
   assert.equal(shatekiJs.includes('fireBombThrow(') && shatekiJs.includes('_detonateBomb('), true);
@@ -2069,9 +2068,8 @@ test('v61: Recycle Sleeve designates cards to auto-feed into Recycler while prot
   // 6) Asset & UI hook checks
   assert.equal(fs.existsSync(path.join(ROOT, 'assets/pixel/icons/ui_recycle_sleeve.png')), true);
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.equal(html.includes('id="cc-recycle-sleeve-select"'), true);
-  assert.equal(html.includes('id="btn-cc-add-recycle-sleeve"'), true);
   assert.equal(html.includes('id="cc-recycle-sleeves-list"'), true);
+  assert.equal(html.includes('id="cc-sleeve-count-badge"'), true);
 });
 
 test('v62: Persistent Mold-Slot Factory continuously clones without re-consuming Originals, supports 5x hopper offline catch-up, and safely clears molds', () => {
@@ -2255,7 +2253,7 @@ test('v63: Recycle Sleeves enforce max 3 cap and route exact ratio (10/25/50/75/
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   assert.equal(html.includes('js/app.js?v='), true);
   assert.equal(html.includes('id="cc-sleeve-count-badge"'), true);
-  assert.equal(html.includes('id="cc-recycle-sleeve-pct"'), true);
+  assert.equal(html.includes('id="cc-recycle-sleeves-list"'), true);
 });
 
 test('v64: 4 Research Trees (Efficiency, Slots, Recycler, Synthesizer), Ura huge PT boost, early clone-recycle deficit -> endgame 0-PT self-sustaining RP factory', () => {
@@ -2376,7 +2374,7 @@ test('v64: 4 Research Trees (Efficiency, Slots, Recycler, Synthesizer), Ura huge
   // 6) UI & cache-buster sanity checks
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   assert.equal(html.includes('js/app.js?v='), true);
-  assert.equal(html.includes('id="cc-research-grid"'), true);
+  assert.equal(html.includes('id="cc-tree-board"'), true);
   assert.equal(html.includes('id="cc-furnaces-badge"'), true);
   assert.equal(html.includes('id="cc-recycler-locked-msg"'), true);
 });
@@ -2418,9 +2416,49 @@ test('v65: Debug Mode triple-tap on CHRONO C unlocks all features losslessly wit
   // 2) Title logo C triple-tap trigger, 'debug mode' badge below logo, & isolated save keys!
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
-  assert.equal(html.includes('js/app.js?v=65'), true);
+  assert.equal(html.includes('js/app.js?v='), true);
   assert.equal(html.includes('<span class="title-debug-c" id="title-debug-c">C</span>HRONO STREAK'), true);
   assert.equal(html.includes('<div class="title-debug-badge" id="title-debug-badge" style="display:none;">debug mode</div>'), true);
   assert.equal(appJs.includes('DEBUG_MODE_KEY') && appJs.includes('DEBUG_META_KEY'), true);
   assert.equal(appJs.includes('toggleDebugMode()'), true);
+});
+
+test('v66: Dedicated Node-Graph Clone Company, Visual Research Tree, 360° 3D Impact Bomb Arena, and global button containment', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  const bombJs = fs.readFileSync(path.join(ROOT, 'js/bomb_arena.js'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+
+  // 1) Dedicated Clone Company Node-Graph + Research Tech-Tree screen
+  assert.equal(html.includes('id="screen-clone-co"'), true);
+  assert.equal(html.includes('id="cc-node-board"'), true);
+  assert.equal(html.includes('id="cc-node-wires-svg"'), true);
+  assert.equal(html.includes('id="cc-node-pt"'), true);
+  assert.equal(html.includes('id="cc-node-rp"'), true);
+  assert.equal(html.includes('id="cc-node-vault"'), true);
+  assert.equal(html.includes('id="cc-node-furnace"'), true);
+  assert.equal(html.includes('id="cc-view-research"'), true);
+  assert.equal(html.includes('id="cc-tree-roadmap"'), true);
+  assert.equal(html.includes('id="cc-tree-board"'), true);
+  assert.equal(html.includes('id="cc-tree-inspector"'), true);
+  assert.equal(html.includes('id="btn-cc-tree-upgrade"'), true);
+  assert.equal(appJs.includes('drawCloneNodeWires()'), true);
+  assert.equal(appJs.includes('renderCloneResearchTree()'), true);
+
+  // 2) Dedicated 360° 3D Parabolic Bomb Throw Arena (impact detonation, no fuse timer!)
+  assert.equal(fs.existsSync(path.join(ROOT, 'js/bomb_arena.js')), true);
+  assert.equal(html.includes('js/bomb_arena.js?v=66'), true);
+  assert.equal(html.includes('id="screen-bomb"'), true);
+  assert.equal(html.includes('id="bomb-arena-canvas"'), true);
+  assert.equal(html.includes('id="btn-bomb-throw"'), true);
+  assert.equal(bombJs.includes('_project('), true, '3D perspective projection present');
+  assert.equal(bombJs.includes('_screenToFloor('), true, '3D floor inverse aiming present');
+  assert.equal(bombJs.includes('_detonateOnImpact('), true, 'Immediate impact detonation present');
+  assert.equal(bombJs.includes('fuse'), false, 'No timed fuse in 3D impact bomb arena');
+
+  // 3) Global button overflow & icon containment fixes
+  assert.equal(css.includes('button .px-ui-icon'), true);
+  assert.equal(css.includes('.closeup-actions') && css.includes('grid-template-columns: repeat(auto-fit, minmax(132px, 1fr))'), true);
+  assert.equal(css.includes('.shateki-shop-row') && css.includes('flex-wrap: wrap !important'), true);
+  assert.equal(html.includes('js/app.js?v=66'), true);
 });
