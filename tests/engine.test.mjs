@@ -2375,8 +2375,52 @@ test('v64: 4 Research Trees (Efficiency, Slots, Recycler, Synthesizer), Ura huge
 
   // 6) UI & cache-buster sanity checks
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.equal(html.includes('js/app.js?v=64'), true);
+  assert.equal(html.includes('js/app.js?v='), true);
   assert.equal(html.includes('id="cc-research-grid"'), true);
   assert.equal(html.includes('id="cc-furnaces-badge"'), true);
   assert.equal(html.includes('id="cc-recycler-locked-msg"'), true);
+});
+
+test('v65: Debug Mode triple-tap on CHRONO C unlocks all features losslessly without touching normal save', () => {
+  const dbg = Engine.createDebugUnlockedMeta();
+
+  // 1) All currencies, milestones, cards, gems, charms, sleeves, complications, bomb, & clone company unlocked!
+  assert.ok(dbg.points >= 999999);
+  assert.ok(dbg.recyclePoints >= 99999);
+  assert.equal(dbg.unlockedMilestones.length, Data.UNLOCK_MILESTONES.length, 'Every milestone unlocked');
+  assert.equal(dbg.unlockedParts.length, Data.PARTS.length, 'All 40 cards unlocked');
+  for (const p of Data.PARTS) {
+    assert.ok(Engine.getOriginalStockCount(dbg, p.id) >= 5, `Debug has original stock for ${p.id}`);
+    assert.ok(Engine.getClonedStockCount(dbg, p.id) >= 3, `Debug has cloned stock for ${p.id}`);
+  }
+  assert.equal(Engine.isUraUnlocked(dbg), true);
+  assert.equal(Engine.areGrandComplicationsUnlocked(dbg), true);
+  assert.equal(Engine.isBonusShatekiUnlocked(dbg), true);
+  assert.equal(Engine.isSpreadModeUnlocked(dbg, 10), true);
+  assert.equal(Engine.getBombShatekiStatus(dbg, Date.now()).ready, true);
+  assert.equal(Engine.isCardCloneUnlocked(dbg), true);
+  assert.equal(Engine.isRecyclerUnlocked(dbg), true);
+  assert.equal(Engine.isCharmSynthUnlocked(dbg), true);
+  assert.equal(Engine.getUnlockedCloneLines(dbg), 5);
+  assert.equal(Engine.getRecyclerSlotCount(dbg), 5);
+  assert.equal(Engine.getMaxRecycleSleeves(dbg), 3);
+  assert.equal(dbg.gemSlotsUnlocked, 3);
+  for (const g of Data.GEMS) {
+    assert.ok((dbg.gemStock[g.id] || 0) >= 9, `Debug has gem stock for ${g.id}`);
+  }
+  const tplIds = new Set(dbg.charmBox.map((c) => c.templateId));
+  assert.equal(tplIds.size, Data.CHARM_TEMPLATES.length, 'Debug includes all 8 Crown Cap templates');
+  const sleeves = Engine.getUnlockedSleeveCounts(dbg);
+  assert.equal(sleeves.guard, 3);
+  assert.equal(sleeves.gold, 2);
+  assert.equal(sleeves.gold_guard, 1);
+
+  // 2) Title logo C triple-tap trigger, 'debug mode' badge below logo, & isolated save keys!
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+  assert.equal(html.includes('js/app.js?v=65'), true);
+  assert.equal(html.includes('<span class="title-debug-c" id="title-debug-c">C</span>HRONO STREAK'), true);
+  assert.equal(html.includes('<div class="title-debug-badge" id="title-debug-badge" style="display:none;">debug mode</div>'), true);
+  assert.equal(appJs.includes('DEBUG_MODE_KEY') && appJs.includes('DEBUG_META_KEY'), true);
+  assert.equal(appJs.includes('toggleDebugMode()'), true);
 });

@@ -560,6 +560,121 @@
     return base;
   }
 
+  function createDebugUnlockedMeta() {
+    const rCfg = (Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.research) || {};
+    const stock = {};
+    const clonedStock = {};
+    const unlockedParts = [];
+    for (const p of Data.PARTS || []) {
+      unlockedParts.push(p.id);
+      stock[p.id] = 5;
+      clonedStock[p.id] = 3;
+    }
+
+    const gemStock = {};
+    for (const g of Data.GEMS || []) {
+      gemStock[g.id] = 9;
+    }
+
+    // Deterministic sample Crown Caps across all 8 templates & UR/SSR/SR/R rarities (ready for equip & synthesis!)
+    let seed = 133742;
+    const rng = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const charmBox = [];
+    const templates = Data.CHARM_TEMPLATES || [];
+    const rarPairs = [
+      ['UR', 'SR'],
+      ['SSR', 'R'],
+      ['UR', 'R'],
+      ['SSR', 'SR'],
+      ['UR', 'SSR'],
+      ['SR', 'R'],
+      ['SSR', 'R'],
+      ['UR', 'SR'],
+    ];
+    for (let i = 0; i < templates.length; i++) {
+      const tpl = templates[i];
+      const pair = rarPairs[i % rarPairs.length];
+      for (let j = 0; j < pair.length; j++) {
+        const c = rollRandomCharm({ rarity: pair[j], templateId: tpl.id, shelfRow: 0, rng, minStatRollRatio: 0.65 });
+        c.uid = `dbg_ch_${i}_${j}_${tpl.id}`;
+        charmBox.push(c);
+      }
+    }
+
+    const raw = {
+      points: 999999,
+      recyclePoints: 99999,
+      balls: 99,
+      freeTickets: 99,
+      totalShatekiHits: 50,
+      totalShotsFired: 100,
+      unlockedMilestones: (Data.UNLOCK_MILESTONES || []).map((m) => m.id),
+      unlockedParts,
+      stock,
+      clonedStock,
+      cardCooldowns: {},
+      freeTitleRefresh: true,
+      bombReadyAt: 0,
+      cloneCompany: {
+        research: {
+          efficiency: (rCfg.efficiency && rCfg.efficiency.maxLv) || 5,
+          slots: (rCfg.slots && rCfg.slots.maxLv) || 5,
+          recycler: (rCfg.recycler && rCfg.recycler.maxLv) || 5,
+          synthesizer: (rCfg.synthesizer && rCfg.synthesizer.maxLv) || 3,
+        },
+        linesUnlocked: (Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.maxLines) || 5,
+        autoPtPercent: 0,
+        autoRpEnabled: true,
+        lines: [],
+        recycleJobs: [],
+        recycleSleeves: [],
+      },
+      deckSlots: [
+        { partId: null, sleeve: null },
+        { partId: null, sleeve: null },
+        { partId: null, sleeve: null },
+      ],
+      starterDeck: [],
+      charmBox,
+      equippedCharms: [],
+      bestStreak: 10,
+      totalJust: 20,
+      bestErrorMs: 0,
+      totalRuns: 20,
+      uraUnlocked: true,
+      selectedMode: 'normal',
+      uraBestStage: 10,
+      gimmickClears: 15,
+      complicationsUnlocked: true,
+      complicationsEnabled: {
+        minute_repeater: true,
+        perpetual_calendar: true,
+        tourbillon: true,
+      },
+      gemSlotsUnlocked: (Data.URA_CONFIG && Data.URA_CONFIG.maxGemSlots) || 3,
+      gemStock,
+      equippedGems: [],
+      nextRunConditionId: 'calm',
+      funStats: {
+        totalStagesCleared: 50,
+        nearJust001: 1,
+        shavedBelowQuota: 1,
+        maxBonusVolleysInStage: 3,
+        charmSyntheses: 1,
+        clutchClears: 1,
+        nakedStage3: 1,
+        stoppedAt898: 1,
+        stoppedAt1000: 1,
+        cardsCloned: 5,
+        bombsThrown: 1,
+      },
+    };
+    return normalizeMeta(raw);
+  }
+
   function createDefaultMeta() {
     return {
       points: 0,
@@ -5760,6 +5875,7 @@
     createDefaultFunStats,
     normalizeFunStats,
     createDefaultMeta,
+    createDebugUnlockedMeta,
     isUraUnlocked,
     areGrandComplicationsUnlocked,
     getVisibleMilestones,

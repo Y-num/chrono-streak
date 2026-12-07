@@ -8,11 +8,15 @@
   const Shateki = window.ChronoShateki;
 
   const META_KEY = 'chrono_streak_meta_v5';
+  const DEBUG_MODE_KEY = 'chrono_streak_debug_mode_v1';
+  const DEBUG_META_KEY = 'chrono_streak_debug_meta_v1';
 
   const state = {
     screen: 'title',
     prevScreen: 'title',
     meta: null,
+    debugMode: false,
+    debugTapTimes: [],
     boxMode: 'loadout', // 'loadout' (unified equipment screen!) | 'milestones'
     invTab: 'cards', // 'cards' | 'caps' | 'ura'
     deckTab: 'stock',
@@ -183,8 +187,8 @@
     }
   }
 
-  // ==================== PERSISTENT META STORAGE ====================
-  function loadMeta() {
+  // ==================== PERSISTENT META STORAGE & LOSSLESS DEBUG MODE ====================
+  function loadNormalMeta() {
     try {
       const raw = localStorage.getItem(META_KEY);
       if (raw) return Engine.normalizeMeta(JSON.parse(raw));
@@ -209,35 +213,66 @@
           });
         }
       }
-
-      // 360-degree Clockwork Bomb button (unlocked by secret achievement 爆破技師; 5-min real-time cooldown!)
-      const bombBtn = $('btn-shateki-bomb');
-      const bombStatusEl = $('shateki-bomb-status');
-      if (bombBtn && bombStatusEl) {
-        const bStatus = Engine.getBombShatekiStatus(m);
-        if (bStatus.unlocked) {
-          bombBtn.style.display = '';
-          if (!bStatus.ready && state.shatekiBombMode) {
-            state.shatekiBombMode = false;
-            Shateki.setBombMode(false);
-          }
-          bombBtn.classList.toggle('is-active', state.shatekiBombMode && bStatus.ready);
-          bombBtn.classList.toggle('is-ready', bStatus.ready);
-          bombBtn.classList.toggle('is-cooling', !bStatus.ready);
-          bombStatusEl.textContent = bStatus.ready ? '準備OK!' : Engine.formatCooldownMMSS(bStatus.remainingSec);
-          bombStatusEl.style.color = bStatus.ready ? '#fde047' : '#cbd5e1';
-        } else {
-          bombBtn.style.display = 'none';
-        }
-      }
     } catch (_) {}
     return Engine.createDefaultMeta();
   }
 
+  function loadMeta() {
+    try {
+      if (localStorage.getItem(DEBUG_MODE_KEY) === '1') {
+        state.debugMode = true;
+        const dbgRaw = localStorage.getItem(DEBUG_META_KEY);
+        if (dbgRaw) return Engine.normalizeMeta(JSON.parse(dbgRaw));
+        return Engine.createDebugUnlockedMeta();
+      }
+    } catch (_) {}
+    state.debugMode = false;
+    return loadNormalMeta();
+  }
+
   function saveMeta() {
     try {
-      localStorage.setItem(META_KEY, JSON.stringify(state.meta));
+      const key = state.debugMode ? DEBUG_META_KEY : META_KEY;
+      localStorage.setItem(key, JSON.stringify(state.meta));
     } catch (_) {}
+  }
+
+  function toggleDebugMode() {
+    stopCloneCompanyTicker();
+    stopBombCooldownTicker();
+    disarmClearMold();
+    state.charmSynthMode = false;
+    state.charmSynthSelection = [];
+    state.shatekiBombMode = false;
+    state.shatekiShotCount = 1;
+    state.lineMoldDrafts = {};
+
+    if (!state.debugMode) {
+      // Save real player meta safely to META_KEY first, then switch to isolated Debug Sandbox!
+      saveMeta();
+      state.debugMode = true;
+      state.meta = Engine.createDebugUnlockedMeta();
+      try {
+        localStorage.setItem(DEBUG_MODE_KEY, '1');
+        localStorage.setItem(DEBUG_META_KEY, JSON.stringify(state.meta));
+      } catch (_) {}
+      Audio.playModuleUnlock();
+      renderTopHud();
+      renderTitleScreen();
+      showToast('🛠️ debug mode ON：全機能解放！（元のセーブは保護・C3連タップで復帰）');
+    } else {
+      // Restore original real save cleanly from META_KEY!
+      state.debugMode = false;
+      try {
+        localStorage.removeItem(DEBUG_MODE_KEY);
+        localStorage.removeItem(DEBUG_META_KEY);
+      } catch (_) {}
+      state.meta = loadNormalMeta();
+      Audio.playUiClick();
+      renderTopHud();
+      renderTitleScreen();
+      showToast('🔄 debug mode OFF：元の状態に戻しました');
+    }
   }
 
   function showToast(msg) {
@@ -306,6 +341,9 @@
       Data.SHATEKI_CONFIG.maxLives,
       Engine.getInitialLivesForMeta(m) + charmBonus.startLife
     );
+
+    const dbgBadge = $('title-debug-badge');
+    if (dbgBadge) dbgBadge.style.display = state.debugMode ? '' : 'none';
 
     $('rec-streak').textContent = `${m.bestStreak || 0}連続`;
     $('rec-init-lives').textContent = `♥${initLives}`;
@@ -6410,11 +6448,12 @@
     $('stats-modal').classList.remove('is-open');
 
     try {
-      for (const k of [META_KEY, 'chrono_streak_meta_v4', 'chrono_streak_meta_v3', 'chrono_streak_meta_v2']) {
+      for (const k of [META_KEY, DEBUG_MODE_KEY, DEBUG_META_KEY, 'chrono_streak_meta_v4', 'chrono_streak_meta_v3', 'chrono_streak_meta_v2']) {
         localStorage.removeItem(k);
       }
     } catch (_) {}
 
+    state.debugMode = false;
     state.meta = Engine.createDefaultMeta();
     state.run = null;
     state.roundConfig = null;
@@ -6675,6 +6714,18 @@
       Audio.playUiClick();
       jumpToCloneCompanyWithCard(null);
     });
+    const titleDebugC = $('title-debug-c');
+    if (titleDebugC) {
+      titleDebugC.addEventListener('click', () => {
+        const now = Date.now();
+        state.debugTapTimes = (state.debugTapTimes || []).filter((t) => now - t <= 900);
+        state.debugTapTimes.push(now);
+        if (state.debugTapTimes.length >= 3) {
+          state.debugTapTimes = [];
+          toggleDebugMode();
+        }
+      });
+    }
     document.querySelectorAll('#cc-auto-pt-pills .cc-pill-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         Audio.playUiClick();
