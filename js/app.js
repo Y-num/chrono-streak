@@ -982,7 +982,12 @@
     const entry = { kind: 'card', part, newStock: awarded.newStock };
     state.lastShatekiPrize = entry;
     state.shatekiSessionLoot.push(entry);
-    checkLiveShatekiUnlocks(`🃏 ${part.name} GET（在庫×${awarded.newStock}）`, prevHits);
+    const autoRecycled = settleCloneCompanyAndNotify({ quiet: false });
+    if (!autoRecycled) {
+      checkLiveShatekiUnlocks(`🃏 ${part.name} GET（在庫×${awarded.newStock}）`, prevHits);
+    } else {
+      checkLiveShatekiUnlocks(null, prevHits);
+    }
     saveMeta();
     renderShatekiUi();
     requestAnimationFrame(() => Shateki.resize());
@@ -1289,7 +1294,8 @@
     const changed =
       tickRes.completedRecycles.length > 0 ||
       tickRes.completedClones.length > 0 ||
-      tickRes.autoStartedClones.length > 0;
+      tickRes.autoStartedClones.length > 0 ||
+      (tickRes.autoStartedRecycles && tickRes.autoStartedRecycles.length > 0);
     if (!changed) return false;
     saveMeta();
     if (!quiet) {
@@ -1305,6 +1311,9 @@
       } else if (tickRes.autoStartedClones.length > 0) {
         const names = tickRes.autoStartedClones.map((a) => a.part.name).join(' / ');
         showToast(`🤖 自動複製開始：${names}（原本1枚消費）`);
+      } else if (tickRes.autoStartedRecycles && tickRes.autoStartedRecycles.length > 0) {
+        const names = tickRes.autoStartedRecycles.map((a) => a.part.name).join(' / ');
+        showToast(`♻ リサイクルスリーブ作動：${names} を自動投入！`);
       }
     }
     return true;
@@ -1686,9 +1695,73 @@
       linesHost.appendChild(box);
     }
 
-    // ---- Recycler Furnace ----
+    // ---- Recycler Furnace & Recycle Sleeves ----
     const rJobs = cc.recycleJobs || [];
     $('cc-recycle-slots-badge').textContent = `${rJobs.length}/${linesUnlocked}稼働`;
+
+    const rSleeves = Array.isArray(cc.recycleSleeves) ? cc.recycleSleeves : [];
+    const sleevedSet = new Set(rSleeves.map((s) => s.partId));
+    const sleeveSel = $('cc-recycle-sleeve-select');
+    if (sleeveSel) {
+      const addable = selectableParts.filter((p) => !sleevedSet.has(p.id));
+      sleeveSel.innerHTML =
+        addable.length === 0
+          ? '<option value="">全解放カードを指定済み</option>'
+          : [
+              '<option value="">-- 自動リサイクルしたいカードを選択 --</option>',
+              ...addable.map((p) => {
+                const rRec = Engine.getRecycleRecipe(p);
+                return `<option value="${p.id}">[${p.rarity}] ${p.name}（+${rRec.rpYield}RP / ${formatDurationLabel(rRec.durationSec)}）</option>`;
+              }),
+            ].join('');
+      const addBtn = $('btn-cc-add-recycle-sleeve');
+      if (addBtn) addBtn.disabled = addable.length === 0;
+    }
+
+    const sleeveHost = $('cc-recycle-sleeves-list');
+    if (sleeveHost) {
+      sleeveHost.innerHTML = '';
+      if (rSleeves.length === 0) {
+        sleeveHost.innerHTML = '<div class="cc-empty-hint">リサイクルスリーブ未指定（入れたカードは自動でリサイクル炉に回ります）</div>';
+      } else {
+        const modeLabels = {
+          all: '全在庫(複→原)',
+          cloned_only: '複製のみ',
+          original_only: '原本のみ',
+        };
+        for (const entry of rSleeves) {
+          const sp = Data.PART_MAP[entry.partId];
+          if (!sp) continue;
+          const chip = document.createElement('div');
+          chip.className = 'cc-sleeve-chip';
+          chip.innerHTML = `
+            ${cardSpriteHtml(sp, 'px-icon-xs')}
+            <span class="cc-sleeve-chip-name">${sp.name}</span>
+            <button class="cc-sleeve-mode-btn" data-sl-act="mode" type="button" title="タップで対象切替（全在庫 / 複製のみ / 原本のみ）">${
+              modeLabels[entry.mode || 'all'] || '全在庫'
+            }</button>
+            <button class="cc-sleeve-rm-btn" data-sl-act="remove" type="button" title="スリーブ解除">✕</button>
+          `;
+          chip.querySelector('[data-sl-act="mode"]').addEventListener('click', () => {
+            Audio.playUiClick();
+            const res = Engine.cycleRecycleSleeveMode(meta, sp.id, Date.now());
+            if (res.ok) {
+              announceCloneCompanyEvents(res.tickRes);
+              saveMeta();
+              renderBoxScreen();
+            }
+          });
+          chip.querySelector('[data-sl-act="remove"]').addEventListener('click', () => {
+            Audio.playUiClick();
+            Engine.setCardRecycleSleeve(meta, sp.id, false, { nowMs: Date.now() });
+            saveMeta();
+            showToast(`♻ ${sp.name} をリサイクルスリーブから解除`);
+            renderBoxScreen();
+          });
+          sleeveHost.appendChild(chip);
+        }
+      }
+    }
 
     const activeHost = $('cc-recycle-active');
     activeHost.innerHTML = '';
@@ -2163,6 +2236,7 @@
               : `複×${clonedCnt}`
             : `×${stockCnt}`;
 
+        const isInRecSleeve = Engine.isCardCloneUnlocked(meta) && Engine.isCardInRecycleSleeve(meta, p.id);
         card.innerHTML = `
           <div class="mtg-head">
             <span class="mtg-name">${p.name}</span>
@@ -2171,6 +2245,7 @@
           <div class="mtg-art">
             ${cardSpriteHtml(p, 'px-icon-md')}
             ${equippedCnt > 0 ? '<span class="mtg-e-corner" title="初期枠に装備中">E</span>' : cd > 0 ? `<span class="mtg-cd-corner">⏳ あと${cd}戦</span>` : ''}
+            ${isInRecSleeve ? '<span class="mtg-rc-corner" title="リサイクルスリーブ指定中（自動廃棄）">♻自動</span>' : ''}
             <span class="mtg-stock-corner${stockCnt === 0 ? ' is-zero' : clonedCnt > 0 ? ' has-clones' : ''}" title="${
               clonedCnt > 0 ? `オリジナル×${origCnt} ／ 複製×${clonedCnt}` : `在庫×${stockCnt}`
             }">${stockCornerLabel}</span>
@@ -4544,6 +4619,34 @@
       });
       actions.appendChild(eqBtn);
 
+      if (Engine.isCardCloneUnlocked(meta)) {
+        const inRecSleeve = Engine.isCardInRecycleSleeve(meta, part.id);
+        const recSleeveBtn = document.createElement('button');
+        recSleeveBtn.type = 'button';
+        recSleeveBtn.className = `secondary-btn closeup-recycle-sleeve-btn${inRecSleeve ? ' is-on' : ''}`;
+        recSleeveBtn.innerHTML = `${uiIconHtml('ui_recycle_sleeve', 'px-ui-icon px-ui-icon--xs')}${
+          inRecSleeve ? '✓ リサイクルスリーブ中（解除）' : 'リサイクルスリーブに入れる（自動廃棄）'
+        }`;
+        recSleeveBtn.addEventListener('click', () => {
+          Audio.playUiClick();
+          const res = Engine.setCardRecycleSleeve(meta, part.id, !inRecSleeve, { mode: 'all', nowMs: Date.now() });
+          if (res.ok) {
+            const notified = announceCloneCompanyEvents(res.tickRes);
+            saveMeta();
+            renderBoxScreen();
+            if (!notified) {
+              showToast(
+                !inRecSleeve
+                  ? `♻ ${part.name} をリサイクルスリーブへ登録！（自動でリサイクル炉へ投入）`
+                  : `♻ ${part.name} のリサイクルスリーブを解除しました`
+              );
+            }
+            openCardCloseup(part, { lv: 1, displayLv: 1, showDeckAction: true });
+          }
+        });
+        actions.appendChild(recSleeveBtn);
+      }
+
       if (Engine.isCardCloneUnlocked(meta) && (origCnt >= 1 || clonedCnt >= 1)) {
         const cloneBtn = document.createElement('button');
         cloneBtn.type = 'button';
@@ -6266,6 +6369,25 @@
       if (res.ok) {
         announceCloneCompanyEvents(res.tickRes);
         saveMeta();
+        renderBoxScreen();
+      }
+    });
+    $('btn-cc-add-recycle-sleeve').addEventListener('click', () => {
+      const sel = $('cc-recycle-sleeve-select');
+      const pid = sel ? sel.value : '';
+      if (!pid) {
+        Audio.playUiClick();
+        showToast('自動リサイクルしたいカードを選択してください');
+        return;
+      }
+      Audio.playCoin();
+      const res = Engine.setCardRecycleSleeve(state.meta, pid, true, { mode: 'all', nowMs: Date.now() });
+      if (res.ok) {
+        const notified = announceCloneCompanyEvents(res.tickRes);
+        saveMeta();
+        if (!notified) {
+          showToast(`♻ ${res.part.name} をリサイクルスリーブへ登録！（空き次第で自動投入）`);
+        }
         renderBoxScreen();
       }
     });

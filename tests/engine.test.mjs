@@ -1985,3 +1985,60 @@ test('v59: secret achievements 爆破技師 (8.98s -> 5-min 360° bomb) & カー
   assert.equal(shatekiJs.includes('fireBombThrow(') && shatekiJs.includes('_detonateBomb('), true);
   assert.equal(audioJs.includes('playBombExplode(') && audioJs.includes('playCardClone('), true);
 });
+
+test('v61: Recycle Sleeve designates cards to auto-feed into Recycler while protecting equipped cards & supporting all/cloned_only/original_only modes', () => {
+  const meta = Engine.createDefaultMeta();
+  meta.unlockedMilestones.push('u_secret_card_clone');
+  const rPart = Data.PARTS.find((p) => p.rarity === 'R');
+  const srPart = Data.PARTS.find((p) => p.rarity === 'SR');
+  const t0 = 1_700_100_000_000;
+
+  // 1) Equipped card is PROTECTED even when designated in Recycle Sleeve!
+  meta.stock = { [rPart.id]: 1 };
+  Engine.equipStockCardToDeck(meta, rPart.id);
+  const eqSleeve = Engine.setCardRecycleSleeve(meta, rPart.id, true, { mode: 'all', nowMs: t0 });
+  assert.equal(eqSleeve.ok, true);
+  assert.equal(Engine.isCardInRecycleSleeve(meta, rPart.id), true);
+  assert.equal(meta.cloneCompany.recycleJobs.length, 0, 'Equipped copy must NOT be eaten by Recycle Sleeve');
+
+  // 2) Obtaining a spare copy (e.g. from Shateki) auto-feeds immediately on tick!
+  Engine.awardShatekiPrize(meta, rPart.id);
+  assert.equal(Engine.getOriginalStockCount(meta, rPart.id), 2);
+  const tick1 = Engine.tickCloneCompany(meta, t0 + 1000);
+  assert.equal(tick1.autoStartedRecycles.length, 1, 'Spare copy auto-fed into Recycler');
+  assert.equal(Engine.getOriginalStockCount(meta, rPart.id), 1, 'Equipped copy remains intact');
+  assert.equal(meta.cloneCompany.recycleJobs.length, 1);
+
+  // 3) Mode 'cloned_only' skips Originals and ONLY auto-recycles Cloned copies!
+  meta.cloneCompany.linesUnlocked = 2; // 2 recycler slots
+  meta.stock[srPart.id] = 2;
+  meta.clonedStock[srPart.id] = 0;
+  Engine.setCardRecycleSleeve(meta, srPart.id, true, { mode: 'cloned_only', nowMs: t0 + 2000 });
+  assert.equal(Engine.getOriginalStockCount(meta, srPart.id), 2, 'cloned_only leaves Originals untouched');
+
+  // Adding a Cloned copy immediately auto-feeds it on tick!
+  meta.clonedStock[srPart.id] = 1;
+  const tick2 = Engine.tickCloneCompany(meta, t0 + 3000);
+  assert.equal(tick2.autoStartedRecycles.length, 1);
+  assert.equal(tick2.autoStartedRecycles[0].job.source, 'cloned');
+  assert.equal(Engine.getClonedStockCount(meta, srPart.id), 0);
+  assert.equal(Engine.getOriginalStockCount(meta, srPart.id), 2);
+
+  // 4) Mode cycling: cloned_only -> original_only -> all, and persistence through normalizeMeta!
+  const cyc = Engine.cycleRecycleSleeveMode(meta, srPart.id, t0 + 4000);
+  assert.equal(cyc.mode, 'original_only');
+  const reloaded = Engine.normalizeMeta(JSON.parse(JSON.stringify(meta)));
+  assert.equal(Engine.getRecycleSleeveEntry(reloaded, srPart.id).mode, 'original_only');
+  assert.equal(Engine.isCardInRecycleSleeve(reloaded, rPart.id), true);
+
+  // 5) Removing from Recycle Sleeve stops auto-recycling cleanly
+  Engine.setCardRecycleSleeve(reloaded, srPart.id, false, { nowMs: t0 + 5000 });
+  assert.equal(Engine.isCardInRecycleSleeve(reloaded, srPart.id), false);
+
+  // 6) Asset & UI hook checks
+  assert.equal(fs.existsSync(path.join(ROOT, 'assets/pixel/icons/ui_recycle_sleeve.png')), true);
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.equal(html.includes('id="cc-recycle-sleeve-select"'), true);
+  assert.equal(html.includes('id="btn-cc-add-recycle-sleeve"'), true);
+  assert.equal(html.includes('id="cc-recycle-sleeves-list"'), true);
+});

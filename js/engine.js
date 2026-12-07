@@ -171,6 +171,18 @@
         }));
     }
 
+    if (Array.isArray(raw.recycleSleeves)) {
+      const seen = new Set();
+      const validModes = new Set(['all', 'cloned_only', 'original_only']);
+      base.recycleSleeves = [];
+      for (const entry of raw.recycleSleeves) {
+        const pid = typeof entry === 'string' ? entry : entry && entry.partId;
+        if (!pid || !Data.PART_MAP[pid] || seen.has(pid)) continue;
+        seen.add(pid);
+        const mode = entry && validModes.has(entry.mode) ? entry.mode : 'all';
+        base.recycleSleeves.push({ partId: pid, mode });
+      }
+    }
     return base;
   }
 
@@ -373,6 +385,18 @@
     for (const k of Object.keys(base)) {
       base[k] = Math.max(0, Math.floor(Number(raw[k]) || 0));
     }
+    if (Array.isArray(raw.recycleSleeves)) {
+      const seen = new Set();
+      const validModes = new Set(['all', 'cloned_only', 'original_only']);
+      base.recycleSleeves = [];
+      for (const entry of raw.recycleSleeves) {
+        const pid = typeof entry === 'string' ? entry : entry && entry.partId;
+        if (!pid || !Data.PART_MAP[pid] || seen.has(pid)) continue;
+        seen.add(pid);
+        const mode = entry && validModes.has(entry.mode) ? entry.mode : 'all';
+        base.recycleSleeves.push({ partId: pid, mode });
+      }
+    }
     return base;
   }
 
@@ -397,6 +421,7 @@
       autoRpEnabled: true,
       lines,
       recycleJobs: [],
+      recycleSleeves: [],
     };
   }
 
@@ -460,6 +485,18 @@
             rpYield: Math.max(1, Math.floor(Number(j.rpYield) || rec.rpYield)),
           };
         });
+    }
+    if (Array.isArray(raw.recycleSleeves)) {
+      const seen = new Set();
+      const validModes = new Set(['all', 'cloned_only', 'original_only']);
+      base.recycleSleeves = [];
+      for (const entry of raw.recycleSleeves) {
+        const pid = typeof entry === 'string' ? entry : entry && entry.partId;
+        if (!pid || !Data.PART_MAP[pid] || seen.has(pid)) continue;
+        seen.add(pid);
+        const mode = entry && validModes.has(entry.mode) ? entry.mode : 'all';
+        base.recycleSleeves.push({ partId: pid, mode });
+      }
     }
     return base;
   }
@@ -4839,8 +4876,109 @@
     return { addedToWallet, routedToLines, tickRes };
   }
 
+  function getRecycleSleeveEntry(meta, partId) {
+    if (!meta || !partId) return null;
+    const cc = ensureCloneCompany(meta);
+    if (!Array.isArray(cc.recycleSleeves)) cc.recycleSleeves = [];
+    return cc.recycleSleeves.find((e) => e && e.partId === partId) || null;
+  }
+
+  function isCardInRecycleSleeve(meta, partId) {
+    return Boolean(getRecycleSleeveEntry(meta, partId));
+  }
+
+  function feedRecycleSleevesIntoRecycler(meta, nowMs = Date.now()) {
+    const started = [];
+    if (!meta || !isCardCloneUnlocked(meta)) return started;
+    const cc = ensureCloneCompany(meta);
+    if (!Array.isArray(cc.recycleJobs)) cc.recycleJobs = [];
+    if (!Array.isArray(cc.recycleSleeves) || cc.recycleSleeves.length === 0) return started;
+
+    let guard = 0;
+    while (cc.recycleJobs.length < cc.linesUnlocked && guard < 20) {
+      guard += 1;
+      let fedThisPass = false;
+      for (const entry of cc.recycleSleeves) {
+        if (cc.recycleJobs.length >= cc.linesUnlocked) break;
+        if (!entry || !Data.PART_MAP[entry.partId]) continue;
+        const part = Data.PART_MAP[entry.partId];
+        const mode = entry.mode || 'all';
+        let src = null;
+        if (mode === 'cloned_only') {
+          if (getAvailableCardsForRecycle(meta, part.id, 'cloned') >= 1) src = 'cloned';
+        } else if (mode === 'original_only') {
+          if (getAvailableCardsForRecycle(meta, part.id, 'original') >= 1) src = 'original';
+        } else {
+          // 'all': recycle free Cloned copies first, then free Original copies
+          if (getAvailableCardsForRecycle(meta, part.id, 'cloned') >= 1) src = 'cloned';
+          else if (getAvailableCardsForRecycle(meta, part.id, 'original') >= 1) src = 'original';
+        }
+        if (!src) continue;
+
+        if (src === 'original') {
+          meta.stock[part.id] = getOriginalStockCount(meta, part.id) - 1;
+          if (meta.stock[part.id] <= 0) delete meta.stock[part.id];
+        } else {
+          meta.clonedStock[part.id] = getClonedStockCount(meta, part.id) - 1;
+          if (meta.clonedStock[part.id] <= 0) delete meta.clonedStock[part.id];
+        }
+        const rec = getRecycleRecipe(part);
+        const durationMs = rec.durationSec * 1000;
+        const job = {
+          uid: `rc_auto_${nowMs}_${started.length}_${Math.floor(Math.random() * 9999)}`,
+          partId: part.id,
+          rarity: part.rarity,
+          source: src,
+          startedAt: nowMs,
+          finishAt: nowMs + durationMs,
+          durationMs,
+          rpYield: rec.rpYield,
+          fromSleeve: true,
+        };
+        cc.recycleJobs.push(job);
+        started.push({ part, job });
+        fedThisPass = true;
+      }
+      if (!fedThisPass) break;
+    }
+    return started;
+  }
+
+  function setCardRecycleSleeve(meta, partId, enabled, { mode = 'all', nowMs = Date.now() } = {}) {
+    if (!meta || !isCardCloneUnlocked(meta)) {
+      return { ok: false, reason: 'locked', message: '実績「カード複製会社設立」を解除してください' };
+    }
+    const part = Data.PART_MAP[partId];
+    if (!part) return { ok: false, reason: 'invalid', message: '無効なカードです' };
+    const cc = ensureCloneCompany(meta);
+    if (!Array.isArray(cc.recycleSleeves)) cc.recycleSleeves = [];
+    const validModes = new Set(['all', 'cloned_only', 'original_only']);
+    const cleanMode = validModes.has(mode) ? mode : 'all';
+
+    const idx = cc.recycleSleeves.findIndex((e) => e && e.partId === partId);
+    if (enabled) {
+      if (idx === -1) {
+        cc.recycleSleeves.push({ partId, mode: cleanMode });
+      } else {
+        cc.recycleSleeves[idx].mode = cleanMode;
+      }
+    } else if (idx !== -1) {
+      cc.recycleSleeves.splice(idx, 1);
+    }
+    const tickRes = tickCloneCompany(meta, nowMs);
+    return { ok: true, enabled: Boolean(enabled), part, mode: cleanMode, tickRes };
+  }
+
+  function cycleRecycleSleeveMode(meta, partId, nowMs = Date.now()) {
+    const entry = getRecycleSleeveEntry(meta, partId);
+    if (!entry) return { ok: false, reason: 'not_in_sleeve' };
+    const order = ['all', 'cloned_only', 'original_only'];
+    const nextMode = order[(order.indexOf(entry.mode || 'all') + 1) % order.length];
+    return setCardRecycleSleeve(meta, partId, true, { mode: nextMode, nowMs });
+  }
+
   function tickCloneCompany(meta, nowMs = Date.now()) {
-    const result = { completedRecycles: [], completedClones: [], autoStartedClones: [] };
+    const result = { completedRecycles: [], completedClones: [], autoStartedClones: [], autoStartedRecycles: [] };
     if (!meta || !isCardCloneUnlocked(meta)) return result;
     const cc = ensureCloneCompany(meta);
 
@@ -4899,6 +5037,9 @@
       };
       result.autoStartedClones.push({ lineIdx: i, part, job: line.job });
     }
+
+    // 4) Auto-feed cards designated in Recycle Sleeves into open Recycler Furnace slots!
+    result.autoStartedRecycles = feedRecycleSleevesIntoRecycler(meta, nowMs);
 
     return result;
   }
@@ -5316,5 +5457,9 @@
     reclaimCloneLineAllocation,
     startCloneLineManual,
     startCardRecycle,
+    getRecycleSleeveEntry,
+    isCardInRecycleSleeve,
+    setCardRecycleSleeve,
+    cycleRecycleSleeveMode,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

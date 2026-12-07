@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=60" />
+  <link rel="stylesheet" href="css/style.css?v=61" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -447,6 +447,17 @@
                 <span class="deck-sec-label">♻ リサイクル炉 <strong id="cc-recycle-slots-badge" style="color:#86efac;">0/1稼働</strong></span>
                 <span class="cc-rule-note">オリジナル・複製どちらも廃棄可（R:1分/SR:3分/SSR:8分/UR:15分）</span>
               </div>
+              <div class="cc-sleeve-box">
+                <div class="cc-sleeve-head">
+                  <span class="px-inline-label"><img src="assets/pixel/icons/ui_recycle_sleeve.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" /><strong>リサイクルスリーブ（自動リサイクル指定）</strong></span>
+                  <span class="cc-rule-note">入れたカードは入手・空き次第で自動投入（装備中カードは保護）</span>
+                </div>
+                <div class="cc-sleeve-add-row">
+                  <select class="cc-select" id="cc-recycle-sleeve-select"></select>
+                  <button class="cc-tiny-btn cc-tiny-btn--orig" id="btn-cc-add-recycle-sleeve" type="button">＋スリーブへ入れる</button>
+                </div>
+                <div class="cc-sleeve-chips" id="cc-recycle-sleeves-list"></div>
+              </div>
               <div class="cc-recycle-active" id="cc-recycle-active"></div>
               <div class="cc-recycle-picker" id="cc-recycle-picker"></div>
             </div>
@@ -837,11 +848,11 @@
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
 
-  <script defer src="js/data.js?v=60"></script>
-  <script defer src="js/engine.js?v=60"></script>
-  <script defer src="js/audio.js?v=60"></script>
-  <script defer src="js/effects.js?v=60"></script>
-  <script defer src="js/shateki.js?v=60"></script>
-  <script defer src="js/app.js?v=60"></script>
+  <script defer src="js/data.js?v=61"></script>
+  <script defer src="js/engine.js?v=61"></script>
+  <script defer src="js/audio.js?v=61"></script>
+  <script defer src="js/effects.js?v=61"></script>
+  <script defer src="js/shateki.js?v=61"></script>
+  <script defer src="js/app.js?v=61"></script>
 </body>
 </html>

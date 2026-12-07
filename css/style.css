@@ -9387,3 +9387,106 @@ body::after {
   color: #94a3b8;
   padding: 4px 2px;
 }
+
+/* ==================== v61: RECYCLE SLEEVE AUTO-RECYCLING ==================== */
+.cc-sleeve-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  border-radius: 3px;
+  border: 1.5px solid rgba(74, 222, 128, 0.45);
+  background: linear-gradient(180deg, rgba(12, 46, 30, 0.72), rgba(10, 22, 16, 0.85));
+}
+
+.cc-sleeve-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 10.5px;
+  color: #bbf7d0;
+}
+
+.cc-sleeve-add-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cc-sleeve-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.cc-sleeve-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 5px;
+  border-radius: 3px;
+  border: 1.5px solid #4ade80;
+  background: rgba(14, 38, 26, 0.9);
+  color: #ecfdf5;
+  font-size: 10px;
+}
+
+.cc-sleeve-chip-name {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cc-sleeve-mode-btn {
+  padding: 1px 5px;
+  border-radius: 2px;
+  border: 1px solid rgba(134, 239, 172, 0.55);
+  background: rgba(20, 83, 45, 0.85);
+  color: #bbf7d0;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cc-sleeve-rm-btn {
+  padding: 0 4px;
+  border: none;
+  background: transparent;
+  color: #fda4af;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mtg-rc-corner {
+  position: absolute;
+  bottom: 2px;
+  left: 3px;
+  z-index: 4;
+  padding: 0 4px;
+  font-family: var(--mono);
+  font-size: 8px;
+  font-weight: 700;
+  color: #ecfdf5;
+  background: rgba(16, 86, 48, 0.92);
+  border: 1px solid #4ade80;
+  border-radius: 2px;
+}
+
+.closeup-recycle-sleeve-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-color: #4ade80 !important;
+  background: linear-gradient(180deg, #14532d 0%, #0a2e1a 100%) !important;
+  color: #dcfce7 !important;
+}
+
+.closeup-recycle-sleeve-btn.is-on {
+  border-color: #fde047 !important;
+  box-shadow: 0 0 10px rgba(74, 222, 128, 0.45);
+}
