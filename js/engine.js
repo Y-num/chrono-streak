@@ -376,9 +376,98 @@
     return base;
   }
 
+  function createDefaultCloneLine(idx) {
+    return {
+      id: idx,
+      targetPartId: null,
+      allocatedPt: 0,
+      allocatedRp: 0,
+      autoEnabled: false,
+      job: null,
+    };
+  }
+
+  function createDefaultCloneCompany() {
+    const maxLines = (Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.maxLines) || 5;
+    const lines = [];
+    for (let i = 0; i < maxLines; i++) lines.push(createDefaultCloneLine(i));
+    return {
+      linesUnlocked: 1,
+      autoPtPercent: 0,
+      autoRpEnabled: true,
+      lines,
+      recycleJobs: [],
+    };
+  }
+
+  function normalizeCloneCompany(raw) {
+    const base = createDefaultCloneCompany();
+    if (!raw || typeof raw !== 'object') return base;
+    const maxLines = (Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.maxLines) || 5;
+    base.linesUnlocked = clamp(Math.floor(Number(raw.linesUnlocked) || 1), 1, maxLines);
+    const pct = Math.floor(Number(raw.autoPtPercent) || 0);
+    base.autoPtPercent = [0, 25, 50, 100].includes(pct) ? pct : clamp(pct, 0, 100);
+    base.autoRpEnabled = raw.autoRpEnabled !== undefined ? Boolean(raw.autoRpEnabled) : true;
+    if (Array.isArray(raw.lines)) {
+      for (let i = 0; i < maxLines; i++) {
+        const src = raw.lines[i];
+        if (!src || typeof src !== 'object') continue;
+        const targetPartId = src.targetPartId && Data.PART_MAP[src.targetPartId] ? src.targetPartId : null;
+        let job = null;
+        if (src.job && typeof src.job === 'object' && Data.PART_MAP[src.job.partId]) {
+          const p = Data.PART_MAP[src.job.partId];
+          const rec = getCloneRecipe(p);
+          const durationMs = Math.max(1000, Math.floor(Number(src.job.durationMs) || rec.durationSec * 1000));
+          const startedAt = Math.max(0, Math.floor(Number(src.job.startedAt) || 0));
+          const finishAt = Math.max(startedAt, Math.floor(Number(src.job.finishAt) || startedAt + durationMs));
+          job = {
+            partId: p.id,
+            rarity: p.rarity,
+            startedAt,
+            finishAt,
+            durationMs,
+            outputCount: Math.max(1, Math.floor(Number(src.job.outputCount) || rec.outputCount || 2)),
+          };
+        }
+        base.lines[i] = {
+          id: i,
+          targetPartId,
+          allocatedPt: Math.max(0, Math.floor(Number(src.allocatedPt) || 0)),
+          allocatedRp: Math.max(0, Math.floor(Number(src.allocatedRp) || 0)),
+          autoEnabled: Boolean(src.autoEnabled),
+          job,
+        };
+      }
+    }
+    if (Array.isArray(raw.recycleJobs)) {
+      base.recycleJobs = raw.recycleJobs
+        .filter((j) => j && typeof j === 'object' && Data.PART_MAP[j.partId])
+        .slice(0, maxLines)
+        .map((j, idx) => {
+          const p = Data.PART_MAP[j.partId];
+          const rec = getRecycleRecipe(p);
+          const durationMs = Math.max(1000, Math.floor(Number(j.durationMs) || rec.durationSec * 1000));
+          const startedAt = Math.max(0, Math.floor(Number(j.startedAt) || 0));
+          const finishAt = Math.max(startedAt, Math.floor(Number(j.finishAt) || startedAt + durationMs));
+          return {
+            uid: String(j.uid || `rc_${startedAt}_${idx}`),
+            partId: p.id,
+            rarity: p.rarity,
+            source: j.source === 'original' ? 'original' : 'cloned',
+            startedAt,
+            finishAt,
+            durationMs,
+            rpYield: Math.max(1, Math.floor(Number(j.rpYield) || rec.rpYield)),
+          };
+        });
+    }
+    return base;
+  }
+
   function createDefaultMeta() {
     return {
       points: 0,
+      recyclePoints: 0,
       balls: 0,
       freeTickets: 0,
       totalShatekiHits: 0,
@@ -386,9 +475,11 @@
       unlockedMilestones: [],
       unlockedParts: getDefaultUnlockedPartIds(),
       stock: {},
+      clonedStock: {},
       cardCooldowns: {},
       freeTitleRefresh: false,
       bombReadyAt: 0,
+      cloneCompany: createDefaultCloneCompany(),
       deckSlots: [
         { partId: null, sleeve: null },
         { partId: null, sleeve: null },
@@ -722,14 +813,50 @@
     return used;
   }
 
-  function getStockCount(meta, partId) {
+  function getOriginalStockCount(meta, partId) {
     if (!meta || !meta.stock) return 0;
     return Math.max(0, Math.floor(meta.stock[partId] || 0));
   }
 
+  function getClonedStockCount(meta, partId) {
+    if (!meta || !meta.clonedStock) return 0;
+    return Math.max(0, Math.floor(meta.clonedStock[partId] || 0));
+  }
+
+  function getStockCount(meta, partId) {
+    return getOriginalStockCount(meta, partId) + getClonedStockCount(meta, partId);
+  }
+
   function getTotalStockCount(meta) {
-    if (!meta || !meta.stock) return 0;
-    return Object.values(meta.stock).reduce((sum, n) => sum + Math.max(0, Math.floor(n || 0)), 0);
+    const orig = meta && meta.stock
+      ? Object.values(meta.stock).reduce((sum, n) => sum + Math.max(0, Math.floor(n || 0)), 0)
+      : 0;
+    const cloned = meta && meta.clonedStock
+      ? Object.values(meta.clonedStock).reduce((sum, n) => sum + Math.max(0, Math.floor(n || 0)), 0)
+      : 0;
+    return orig + cloned;
+  }
+
+  function consumeOneCardFromStock(meta, partId, { preferCloned = true } = {}) {
+    if (!meta || !partId) return null;
+    const cCnt = getClonedStockCount(meta, partId);
+    const oCnt = getOriginalStockCount(meta, partId);
+    if (preferCloned && cCnt > 0) {
+      meta.clonedStock[partId] = cCnt - 1;
+      if (meta.clonedStock[partId] <= 0) delete meta.clonedStock[partId];
+      return 'cloned';
+    }
+    if (oCnt > 0) {
+      meta.stock[partId] = oCnt - 1;
+      if (meta.stock[partId] <= 0) delete meta.stock[partId];
+      return 'original';
+    }
+    if (!preferCloned && cCnt > 0) {
+      meta.clonedStock[partId] = cCnt - 1;
+      if (meta.clonedStock[partId] <= 0) delete meta.clonedStock[partId];
+      return 'cloned';
+    }
+    return null;
   }
 
   function getEquippedCountInDeck(meta, partId) {
@@ -764,11 +891,12 @@
     if (avail <= equipped) {
       return { ok: false, reason: 'in_use', message: '持ち込み中のカードは分解できません' };
     }
-    meta.stock[partId] = avail - 1;
-    if (meta.stock[partId] <= 0) delete meta.stock[partId];
+    // Consume cloned copies first so precious Original master cards stay protected!
+    const consumedSource = consumeOneCardFromStock(meta, partId, { preferCloned: true });
+    if (!consumedSource) return { ok: false, reason: 'no_stock' };
     const ptGained = CARD_DISMANTLE_PT[part.rarity] || 15;
-    meta.points = (meta.points || 0) + ptGained;
-    return { ok: true, ptGained, remaining: getStockCount(meta, partId) };
+    awardMetaPoints(meta, ptGained);
+    return { ok: true, ptGained, consumedSource, remaining: getStockCount(meta, partId) };
   }
 
   function getCardBaseCooldown(partOrId) {
@@ -960,6 +1088,15 @@
       }
     }
 
+    const clonedStock = {};
+    if (raw.clonedStock && typeof raw.clonedStock === 'object') {
+      for (const [id, count] of Object.entries(raw.clonedStock)) {
+        if (Data.PART_MAP[id] && Number(count) > 0) {
+          clonedStock[id] = Math.floor(Number(count));
+        }
+      }
+    }
+
     const cardCooldowns = {};
     if (raw.cardCooldowns && typeof raw.cardCooldowns === 'object') {
       for (const [id, rem] of Object.entries(raw.cardCooldowns)) {
@@ -1012,6 +1149,7 @@
 
     const meta = {
       points: Math.max(0, Math.floor(Number(raw.points) || 0)),
+      recyclePoints: Math.max(0, Math.floor(Number(raw.recyclePoints) || 0)),
       balls: Math.max(0, Math.floor(Number(raw.balls) || 0)),
       freeTickets: Math.max(0, Math.floor(Number(raw.freeTickets) || 0)),
       totalShatekiHits: Math.max(0, Math.floor(Number(raw.totalShatekiHits) || 0)),
@@ -1019,9 +1157,11 @@
       unlockedMilestones,
       unlockedParts: Array.from(unlockedSet),
       stock,
+      clonedStock,
       cardCooldowns,
       freeTitleRefresh: Boolean(raw.freeTitleRefresh),
       bombReadyAt: Math.max(0, Math.floor(Number(raw.bombReadyAt) || 0)),
+      cloneCompany: normalizeCloneCompany(raw.cloneCompany),
       deckSlots: deckSlots || [],
       starterDeck: [],
       charmBox,
@@ -1228,7 +1368,9 @@
     const order = { UR: 4, SSR: 3, SR: 2, R: 1 };
     const isSlotGoldGuard = (s) =>
       Boolean(s && s.sleeve && Data.SLEEVE_TYPES[s.sleeve] && Data.SLEEVE_TYPES[s.sleeve].ignoresCooldown);
-    const entries = Object.entries(meta.stock || {})
+    const allIds = new Set([...Object.keys(meta.stock || {}), ...Object.keys(meta.clonedStock || {})]);
+    const entries = Array.from(allIds)
+      .map((id) => [id, getStockCount(meta, id)])
       .filter(([id, cnt]) => Data.PART_MAP[id] && cnt > 0)
       .map(([id, cnt]) => ({
         part: Data.PART_MAP[id],
@@ -2085,8 +2227,8 @@
         const isGold = Boolean(sleeveDef && sleeveDef.effectMult >= 2);
 
         if (shouldConsume) {
-          meta.stock[pid] = Math.max(0, avail - 1);
-          if (meta.stock[pid] === 0) delete meta.stock[pid];
+          // Consume cloned cards first so original master cards are preserved whenever possible!
+          consumeOneCardFromStock(meta, pid, { preferCloned: true });
         }
         if (sleeveDef && !sleeveDef.consumesStock) guardedCount += 1;
 
@@ -4585,23 +4727,191 @@
     return hasUnlockedFeature(meta, 'card_clone_co');
   }
 
-  function getCardCloneCost(partOrId) {
-    const part = typeof partOrId === 'string' ? Data.PART_MAP[partOrId] : partOrId;
-    if (!part) return 250;
-    return (Data.CARD_CLONE_COST && Data.CARD_CLONE_COST[part.rarity]) || 250;
+  function ensureCloneCompany(meta) {
+    if (!meta) return createDefaultCloneCompany();
+    if (!meta.cloneCompany || typeof meta.cloneCompany !== 'object' || !Array.isArray(meta.cloneCompany.lines)) {
+      meta.cloneCompany = createDefaultCloneCompany();
+    }
+    if (!meta.clonedStock || typeof meta.clonedStock !== 'object') meta.clonedStock = {};
+    if (typeof meta.recyclePoints !== 'number' || Number.isNaN(meta.recyclePoints)) meta.recyclePoints = 0;
+    return meta.cloneCompany;
   }
 
-  function cloneStockCard(meta, partId) {
+  function getCloneRecipe(partOrId) {
+    const part = typeof partOrId === 'string' ? Data.PART_MAP[partOrId] : partOrId;
+    const recipes = Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.cloneRecipes;
+    const rar = (part && part.rarity) || 'R';
+    return (recipes && recipes[rar]) || { ptCost: 120, rpCost: 20, durationSec: 180, outputCount: 2 };
+  }
+
+  function getRecycleRecipe(partOrId) {
+    const part = typeof partOrId === 'string' ? Data.PART_MAP[partOrId] : partOrId;
+    const recipes = Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.recycleRecipes;
+    const rar = (part && part.rarity) || 'R';
+    return (recipes && recipes[rar]) || { rpYield: 20, durationSec: 60 };
+  }
+
+  function getCardCloneCost(partOrId) {
+    return getCloneRecipe(partOrId).ptCost;
+  }
+
+  function getNextCloneLineCost(meta) {
+    const cc = ensureCloneCompany(meta);
+    const cfg = Data.CLONE_COMPANY_CONFIG || { maxLines: 5, lineUnlockCosts: [0, 1500, 4000, 10000, 25000] };
+    if (cc.linesUnlocked >= cfg.maxLines) return null;
+    return cfg.lineUnlockCosts[cc.linesUnlocked] ?? 25000;
+  }
+
+  function getAvailableOriginalForClone(meta, partId) {
+    if (!meta || !partId) return 0;
+    const orig = getOriginalStockCount(meta, partId);
+    const cloned = getClonedStockCount(meta, partId);
+    const equipped = getEquippedCountInDeck(meta, partId);
+    // Equipped slots can be backed by cloned copies first; only excess equipped slots lock originals!
+    const lockedOriginals = Math.max(0, equipped - cloned);
+    return Math.max(0, orig - lockedOriginals);
+  }
+
+  function getAvailableCardsForRecycle(meta, partId, source = 'cloned') {
+    if (!meta || !partId) return 0;
+    const orig = getOriginalStockCount(meta, partId);
+    const cloned = getClonedStockCount(meta, partId);
+    const total = orig + cloned;
+    const equipped = getEquippedCountInDeck(meta, partId);
+    const freeTotal = Math.max(0, total - equipped);
+    return Math.min(source === 'original' ? orig : cloned, freeTotal);
+  }
+
+  function routePtToAutomatedLines(meta, ptAmount) {
+    if (!meta || ptAmount <= 0 || !isCardCloneUnlocked(meta)) return 0;
+    const cc = ensureCloneCompany(meta);
+    let left = Math.floor(ptAmount);
+    let routed = 0;
+    for (let i = 0; i < cc.linesUnlocked && left > 0; i++) {
+      const line = cc.lines[i];
+      if (!line || !line.autoEnabled || !line.targetPartId || line.job) continue;
+      const rec = getCloneRecipe(line.targetPartId);
+      const need = Math.max(0, rec.ptCost - (line.allocatedPt || 0));
+      if (need <= 0) continue;
+      const give = Math.min(left, need);
+      line.allocatedPt = (line.allocatedPt || 0) + give;
+      left -= give;
+      routed += give;
+    }
+    return routed;
+  }
+
+  function routeRpToAutomatedLines(meta, rpAmount) {
+    if (!meta || rpAmount <= 0 || !isCardCloneUnlocked(meta)) return 0;
+    const cc = ensureCloneCompany(meta);
+    if (!cc.autoRpEnabled) return 0;
+    let left = Math.floor(rpAmount);
+    let routed = 0;
+    for (let i = 0; i < cc.linesUnlocked && left > 0; i++) {
+      const line = cc.lines[i];
+      if (!line || !line.autoEnabled || !line.targetPartId || line.job) continue;
+      const rec = getCloneRecipe(line.targetPartId);
+      const need = Math.max(0, rec.rpCost - (line.allocatedRp || 0));
+      if (need <= 0) continue;
+      const give = Math.min(left, need);
+      line.allocatedRp = (line.allocatedRp || 0) + give;
+      left -= give;
+      routed += give;
+    }
+    return routed;
+  }
+
+  function awardMetaPoints(meta, amount, nowMs = Date.now()) {
+    const amt = Math.max(0, Math.floor(Number(amount) || 0));
+    if (!meta || amt <= 0) return { addedToWallet: 0, routedToLines: 0, tickRes: null };
+    let routedToLines = 0;
+    if (isCardCloneUnlocked(meta)) {
+      const cc = ensureCloneCompany(meta);
+      const pct = clamp(Math.floor(cc.autoPtPercent || 0), 0, 100);
+      if (pct > 0) {
+        const budget = Math.floor((amt * pct) / 100);
+        routedToLines = routePtToAutomatedLines(meta, budget);
+      }
+    }
+    const addedToWallet = amt - routedToLines;
+    meta.points = Math.max(0, Math.floor(meta.points || 0)) + addedToWallet;
+    const tickRes = routedToLines > 0 ? tickCloneCompany(meta, nowMs) : null;
+    return { addedToWallet, routedToLines, tickRes };
+  }
+
+  function tickCloneCompany(meta, nowMs = Date.now()) {
+    const result = { completedRecycles: [], completedClones: [], autoStartedClones: [] };
+    if (!meta || !isCardCloneUnlocked(meta)) return result;
+    const cc = ensureCloneCompany(meta);
+
+    // 1) Settle completed Recycling jobs -> grant RP (and auto-route into waiting automated lines if enabled!)
+    const stillRecycling = [];
+    for (const rj of cc.recycleJobs || []) {
+      if (nowMs >= rj.finishAt) {
+        const routedRp = routeRpToAutomatedLines(meta, rj.rpYield);
+        const walletRp = rj.rpYield - routedRp;
+        meta.recyclePoints = Math.max(0, Math.floor(meta.recyclePoints || 0)) + walletRp;
+        result.completedRecycles.push({ ...rj, routedRp, walletRp });
+      } else {
+        stillRecycling.push(rj);
+      }
+    }
+    cc.recycleJobs = stillRecycling;
+
+    // 2) Settle completed Cloning jobs -> deliver CLONED cards strictly into meta.clonedStock (never original!)
+    for (let i = 0; i < cc.linesUnlocked; i++) {
+      const line = cc.lines[i];
+      if (!line || !line.job) continue;
+      if (nowMs >= line.job.finishAt) {
+        const job = line.job;
+        const qty = Math.max(1, job.outputCount || 2);
+        meta.clonedStock[job.partId] = getClonedStockCount(meta, job.partId) + qty;
+        if (!meta.funStats) meta.funStats = createDefaultFunStats();
+        meta.funStats.cardsCloned = (meta.funStats.cardsCloned || 0) + qty;
+        line.job = null;
+        result.completedClones.push({ lineIdx: i, ...job, outputCount: qty });
+      }
+    }
+
+    // 3) Auto-start any idle automated lines whose allocated PT & RP buffers are full AND an Original master card is available!
+    for (let i = 0; i < cc.linesUnlocked; i++) {
+      const line = cc.lines[i];
+      if (!line || line.job || !line.autoEnabled || !line.targetPartId) continue;
+      const part = Data.PART_MAP[line.targetPartId];
+      if (!part) continue;
+      const rec = getCloneRecipe(part);
+      if ((line.allocatedPt || 0) < rec.ptCost || (line.allocatedRp || 0) < rec.rpCost) continue;
+      if (getAvailableOriginalForClone(meta, part.id) < 1) continue;
+
+      // Consume 1 ORIGINAL card (never cloned!) + allocated PT & RP!
+      meta.stock[part.id] = getOriginalStockCount(meta, part.id) - 1;
+      if (meta.stock[part.id] <= 0) delete meta.stock[part.id];
+      line.allocatedPt -= rec.ptCost;
+      line.allocatedRp -= rec.rpCost;
+      const durationMs = rec.durationSec * 1000;
+      line.job = {
+        partId: part.id,
+        rarity: part.rarity,
+        startedAt: nowMs,
+        finishAt: nowMs + durationMs,
+        durationMs,
+        outputCount: rec.outputCount || 2,
+      };
+      result.autoStartedClones.push({ lineIdx: i, part, job: line.job });
+    }
+
+    return result;
+  }
+
+  function unlockNextCloneLine(meta) {
     if (!meta || !isCardCloneUnlocked(meta)) {
       return { ok: false, reason: 'locked', message: '実績「カード複製会社設立」を解除してください' };
     }
-    const part = Data.PART_MAP[partId];
-    if (!part) return { ok: false, reason: 'invalid', message: '無効なカードです' };
-    const owned = getStockCount(meta, partId);
-    if (owned < 1) {
-      return { ok: false, reason: 'no_stock', message: '未所持のカードは複製できません（まず1枚入手してください）' };
+    const cc = ensureCloneCompany(meta);
+    const cost = getNextCloneLineCost(meta);
+    if (cost === null) {
+      return { ok: false, reason: 'max_lines', message: 'すでに最大（5ライン）まで増設済みです！' };
     }
-    const cost = getCardCloneCost(part);
     const curPt = Math.max(0, Math.floor(meta.points || 0));
     if (curPt < cost) {
       return {
@@ -4609,21 +4919,234 @@
         reason: 'insufficient_points',
         cost,
         points: curPt,
-        message: `PT不足（${part.name} の複製には ${cost}PT 必要／所持 ${curPt}PT）`,
+        message: `PT不足（ライン${cc.linesUnlocked + 1}増設には ${cost.toLocaleString()}PT 必要）`,
       };
     }
     meta.points = curPt - cost;
-    if (!meta.stock || typeof meta.stock !== 'object') meta.stock = {};
-    meta.stock[partId] = owned + 1;
-    if (!meta.funStats) meta.funStats = createDefaultFunStats();
-    meta.funStats.cardsCloned = (meta.funStats.cardsCloned || 0) + 1;
-    return {
-      ok: true,
-      part,
-      costPaid: cost,
-      newStock: meta.stock[partId],
-      pointsLeft: meta.points,
+    cc.linesUnlocked += 1;
+    return { ok: true, linesUnlocked: cc.linesUnlocked, costPaid: cost, pointsLeft: meta.points };
+  }
+
+  function setCloneLineTarget(meta, lineIdx, partId) {
+    if (!meta || !isCardCloneUnlocked(meta)) return { ok: false, reason: 'locked' };
+    const cc = ensureCloneCompany(meta);
+    const line = cc.lines[lineIdx];
+    if (!line || lineIdx < 0 || lineIdx >= cc.linesUnlocked) return { ok: false, reason: 'line_locked' };
+    if (line.job) return { ok: false, reason: 'busy', message: '複製稼働中は対象を変更できません' };
+    const nextId = partId && Data.PART_MAP[partId] ? partId : null;
+    if (line.targetPartId !== nextId) {
+      // Refund any unspent PT & RP allocations cleanly back to wallets!
+      if (line.allocatedPt > 0) {
+        meta.points = (meta.points || 0) + line.allocatedPt;
+        line.allocatedPt = 0;
+      }
+      if (line.allocatedRp > 0) {
+        meta.recyclePoints = (meta.recyclePoints || 0) + line.allocatedRp;
+        line.allocatedRp = 0;
+      }
+      line.targetPartId = nextId;
+    }
+    return { ok: true, line };
+  }
+
+  function toggleCloneLineAuto(meta, lineIdx, nowMs = Date.now()) {
+    if (!meta || !isCardCloneUnlocked(meta)) return { ok: false, reason: 'locked' };
+    const cc = ensureCloneCompany(meta);
+    const line = cc.lines[lineIdx];
+    if (!line || lineIdx < 0 || lineIdx >= cc.linesUnlocked) return { ok: false, reason: 'line_locked' };
+    line.autoEnabled = !line.autoEnabled;
+    const tickRes = tickCloneCompany(meta, nowMs);
+    return { ok: true, autoEnabled: line.autoEnabled, tickRes };
+  }
+
+  function setCloneAutoSettings(meta, { autoPtPercent, autoRpEnabled } = {}, nowMs = Date.now()) {
+    if (!meta || !isCardCloneUnlocked(meta)) return { ok: false, reason: 'locked' };
+    const cc = ensureCloneCompany(meta);
+    if (autoPtPercent !== undefined) {
+      cc.autoPtPercent = clamp(Math.floor(Number(autoPtPercent) || 0), 0, 100);
+    }
+    if (autoRpEnabled !== undefined) {
+      cc.autoRpEnabled = Boolean(autoRpEnabled);
+    }
+    const tickRes = tickCloneCompany(meta, nowMs);
+    return { ok: true, autoPtPercent: cc.autoPtPercent, autoRpEnabled: cc.autoRpEnabled, tickRes };
+  }
+
+  function allocateToCloneLine(meta, lineIdx, { pt = 0, rp = 0 } = {}, nowMs = Date.now()) {
+    if (!meta || !isCardCloneUnlocked(meta)) return { ok: false, reason: 'locked' };
+    const cc = ensureCloneCompany(meta);
+    const line = cc.lines[lineIdx];
+    if (!line || lineIdx < 0 || lineIdx >= cc.linesUnlocked) return { ok: false, reason: 'line_locked' };
+    if (!line.targetPartId || !Data.PART_MAP[line.targetPartId]) {
+      return { ok: false, reason: 'no_target', message: 'まず複製対象のカードを選択してください' };
+    }
+    const rec = getCloneRecipe(line.targetPartId);
+    let movedPt = 0;
+    let movedRp = 0;
+    const wantPt = Math.max(0, Math.floor(Number(pt) || 0));
+    const wantRp = Math.max(0, Math.floor(Number(rp) || 0));
+    if (wantPt > 0) {
+      const capPt = Math.max(0, rec.ptCost - (line.allocatedPt || 0));
+      movedPt = Math.min(wantPt, capPt, Math.max(0, Math.floor(meta.points || 0)));
+      if (movedPt > 0) {
+        meta.points -= movedPt;
+        line.allocatedPt = (line.allocatedPt || 0) + movedPt;
+      }
+    }
+    if (wantRp > 0) {
+      const capRp = Math.max(0, rec.rpCost - (line.allocatedRp || 0));
+      movedRp = Math.min(wantRp, capRp, Math.max(0, Math.floor(meta.recyclePoints || 0)));
+      if (movedRp > 0) {
+        meta.recyclePoints -= movedRp;
+        line.allocatedRp = (line.allocatedRp || 0) + movedRp;
+      }
+    }
+    const tickRes = tickCloneCompany(meta, nowMs);
+    return { ok: true, movedPt, movedRp, line, tickRes };
+  }
+
+  function reclaimCloneLineAllocation(meta, lineIdx) {
+    if (!meta || !isCardCloneUnlocked(meta)) return { ok: false, reason: 'locked' };
+    const cc = ensureCloneCompany(meta);
+    const line = cc.lines[lineIdx];
+    if (!line || lineIdx < 0 || lineIdx >= cc.linesUnlocked) return { ok: false, reason: 'line_locked' };
+    const refundedPt = Math.max(0, Math.floor(line.allocatedPt || 0));
+    const refundedRp = Math.max(0, Math.floor(line.allocatedRp || 0));
+    meta.points = (meta.points || 0) + refundedPt;
+    meta.recyclePoints = (meta.recyclePoints || 0) + refundedRp;
+    line.allocatedPt = 0;
+    line.allocatedRp = 0;
+    return { ok: true, refundedPt, refundedRp };
+  }
+
+  function startCloneLineManual(meta, lineIdx, nowMs = Date.now()) {
+    if (!meta || !isCardCloneUnlocked(meta)) {
+      return { ok: false, reason: 'locked', message: '実績「カード複製会社設立」を解除してください' };
+    }
+    tickCloneCompany(meta, nowMs);
+    const cc = ensureCloneCompany(meta);
+    const line = cc.lines[lineIdx];
+    if (!line || lineIdx < 0 || lineIdx >= cc.linesUnlocked) {
+      return { ok: false, reason: 'line_locked', message: 'このラインは未解放です' };
+    }
+    if (line.job) {
+      return { ok: false, reason: 'busy', message: 'このラインは現在複製稼働中です' };
+    }
+    const part = line.targetPartId ? Data.PART_MAP[line.targetPartId] : null;
+    if (!part) {
+      return { ok: false, reason: 'no_target', message: '複製対象のカードを選択してください' };
+    }
+
+    // STRICT: Only ORIGINAL cards can be cloned (never Cloned cards!)
+    const origAvail = getAvailableOriginalForClone(meta, part.id);
+    if (origAvail < 1) {
+      const hasCloneOnly = getClonedStockCount(meta, part.id) > 0 && getOriginalStockCount(meta, part.id) === 0;
+      return {
+        ok: false,
+        reason: hasCloneOnly ? 'cloned_cannot_reclone' : 'no_original',
+        message: hasCloneOnly
+          ? '複製カードは再複製できません（射的でオリジナル原本を入手してください）'
+          : getOriginalStockCount(meta, part.id) > 0
+          ? 'オリジナルカードが初期枠に装着中です（外してから複製してください）'
+          : 'オリジナルカードの在庫がありません（複製には原本1枚消費します）',
+      };
+    }
+
+    const rec = getCloneRecipe(part);
+    const allocPt = Math.max(0, Math.floor(line.allocatedPt || 0));
+    const allocRp = Math.max(0, Math.floor(line.allocatedRp || 0));
+    const needWalletPt = Math.max(0, rec.ptCost - allocPt);
+    const needWalletRp = Math.max(0, rec.rpCost - allocRp);
+    const walletPt = Math.max(0, Math.floor(meta.points || 0));
+    const walletRp = Math.max(0, Math.floor(meta.recyclePoints || 0));
+
+    if (walletPt < needWalletPt) {
+      return {
+        ok: false,
+        reason: 'insufficient_points',
+        cost: rec.ptCost,
+        message: `PT不足（あと ${needWalletPt - walletPt}PT 必要）`,
+      };
+    }
+    if (walletRp < needWalletRp) {
+      return {
+        ok: false,
+        reason: 'insufficient_rp',
+        rpCost: rec.rpCost,
+        message: `リサイクルPT不足（あと ${needWalletRp - walletRp}RP 必要）`,
+      };
+    }
+
+    // Consume 1 ORIGINAL card + PT + RP and launch timed cloning job!
+    meta.stock[part.id] = getOriginalStockCount(meta, part.id) - 1;
+    if (meta.stock[part.id] <= 0) delete meta.stock[part.id];
+    meta.points = walletPt - needWalletPt;
+    meta.recyclePoints = walletRp - needWalletRp;
+    line.allocatedPt = Math.max(0, allocPt - rec.ptCost);
+    line.allocatedRp = Math.max(0, allocRp - rec.rpCost);
+
+    const durationMs = rec.durationSec * 1000;
+    line.job = {
+      partId: part.id,
+      rarity: part.rarity,
+      startedAt: nowMs,
+      finishAt: nowMs + durationMs,
+      durationMs,
+      outputCount: rec.outputCount || 2,
     };
+    return { ok: true, part, job: line.job, ptSpent: rec.ptCost, rpSpent: rec.rpCost };
+  }
+
+  function startCardRecycle(meta, partId, source = 'cloned', nowMs = Date.now()) {
+    if (!meta || !isCardCloneUnlocked(meta)) {
+      return { ok: false, reason: 'locked', message: '実績「カード複製会社設立」を解除してください' };
+    }
+    tickCloneCompany(meta, nowMs);
+    const cc = ensureCloneCompany(meta);
+    if ((cc.recycleJobs || []).length >= cc.linesUnlocked) {
+      return {
+        ok: false,
+        reason: 'recycler_full',
+        message: `リサイクル炉が満杯です（稼働 ${cc.recycleJobs.length}/${cc.linesUnlocked}枠・ライン増設で枠UP！）`,
+      };
+    }
+    const part = Data.PART_MAP[partId];
+    if (!part) return { ok: false, reason: 'invalid', message: '無効なカードです' };
+    const src = source === 'original' ? 'original' : 'cloned';
+    const avail = getAvailableCardsForRecycle(meta, part.id, src);
+    if (avail < 1) {
+      return {
+        ok: false,
+        reason: 'no_stock',
+        message:
+          src === 'original'
+            ? 'リサイクル可能なオリジナル在庫がありません（装備中カードは外してください）'
+            : 'リサイクル可能な複製カードがありません',
+      };
+    }
+
+    if (src === 'original') {
+      meta.stock[part.id] = getOriginalStockCount(meta, part.id) - 1;
+      if (meta.stock[part.id] <= 0) delete meta.stock[part.id];
+    } else {
+      meta.clonedStock[part.id] = getClonedStockCount(meta, part.id) - 1;
+      if (meta.clonedStock[part.id] <= 0) delete meta.clonedStock[part.id];
+    }
+
+    const rec = getRecycleRecipe(part);
+    const durationMs = rec.durationSec * 1000;
+    const job = {
+      uid: `rc_${nowMs}_${Math.floor(Math.random() * 99999)}`,
+      partId: part.id,
+      rarity: part.rarity,
+      source: src,
+      startedAt: nowMs,
+      finishAt: nowMs + durationMs,
+      durationMs,
+      rpYield: rec.rpYield,
+    };
+    cc.recycleJobs.push(job);
+    return { ok: true, part, job };
   }
 
   root.ChronoEngine = {
@@ -4676,8 +5199,11 @@
     getInitialLivesForMeta,
     getUnlockedSleeveCounts,
     getUsedSleeveCounts,
+    getOriginalStockCount,
+    getClonedStockCount,
     getStockCount,
     getTotalStockCount,
+    consumeOneCardFromStock,
     getEquippedCountInDeck,
     CARD_DISMANTLE_PT,
     canCarryInStarterDeck,
@@ -4775,6 +5301,20 @@
     formatCooldownMMSS,
     isCardCloneUnlocked,
     getCardCloneCost,
-    cloneStockCard,
+    getCloneRecipe,
+    getRecycleRecipe,
+    getNextCloneLineCost,
+    getAvailableOriginalForClone,
+    getAvailableCardsForRecycle,
+    awardMetaPoints,
+    tickCloneCompany,
+    unlockNextCloneLine,
+    setCloneLineTarget,
+    toggleCloneLineAuto,
+    setCloneAutoSettings,
+    allocateToCloneLine,
+    reclaimCloneLineAllocation,
+    startCloneLineManual,
+    startCardRecycle,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

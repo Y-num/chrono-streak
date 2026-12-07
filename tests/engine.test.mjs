@@ -1858,34 +1858,95 @@ test('v59: secret achievements 爆破技師 (8.98s -> 5-min 360° bomb) & カー
   assert.ok(unlocked2.some((m) => m.id === 'u_secret_card_clone'), '10.00s unlocks カード複製会社設立 even on MISS');
   assert.equal(Engine.isCardCloneUnlocked(meta), true);
 
-  // 6) Card Clone Company steep rarity costs (R:250 / SR:500 / SSR:1000 / UR:2000) & guards
+  // 6) v60 Card Cloning Company: starts at 1 line, consumes 1 Original + PT + RP + duration -> 2 Cloned cards!
   const rPart = Data.PARTS.find((p) => p.rarity === 'R');
+  const srPart = Data.PARTS.find((p) => p.rarity === 'SR');
   const urPart = Data.PARTS.find((p) => p.rarity === 'UR');
-  assert.equal(Engine.getCardCloneCost(rPart), 250);
-  assert.equal(Engine.getCardCloneCost(urPart), 2000);
+  assert.equal(meta.cloneCompany.linesUnlocked, 1, 'Starts with 1 production line unlocked');
+  assert.equal(Engine.getCloneRecipe(rPart).ptCost, 120);
+  assert.equal(Engine.getCloneRecipe(rPart).rpCost, 20);
+  assert.equal(Engine.getCloneRecipe(rPart).durationSec, 180);
+  assert.equal(Engine.getCloneRecipe(urPart).ptCost, 1500);
+  assert.equal(Engine.getCloneRecipe(urPart).rpCost, 280);
+  assert.equal(Engine.getCloneRecipe(urPart).durationSec, 2700);
 
-  // Reject unowned card
+  // Recycle an Original R card (takes 60s -> yields 20 RP)
+  meta.stock = { [rPart.id]: 2, [srPart.id]: 1 };
+  meta.clonedStock = {};
+  meta.points = 500;
+  meta.recyclePoints = 0;
+
+  const recStart = Engine.startCardRecycle(meta, rPart.id, 'original', t0);
+  assert.equal(recStart.ok, true);
+  assert.equal(Engine.getOriginalStockCount(meta, rPart.id), 1, 'Recycling consumes 1 original');
+  assert.equal(recStart.job.rpYield, 20);
+  assert.equal(recStart.job.durationMs, 60_000);
+
+  // Recycler full at 1/1 line until expanded!
+  const recFull = Engine.startCardRecycle(meta, srPart.id, 'original', t0 + 10_000);
+  assert.equal(recFull.ok, false);
+  assert.equal(recFull.reason, 'recycler_full');
+
+  // Set Line 1 target = rPart, turn ON auto-clone, set autoPtPercent = 50, autoRpEnabled = true!
+  Engine.setCloneLineTarget(meta, 0, rPart.id);
+  Engine.setCloneAutoSettings(meta, { autoPtPercent: 50, autoRpEnabled: true }, t0 + 10_000);
+  Engine.toggleCloneLineAuto(meta, 0, t0 + 10_000);
+
+  // Award 240 PT -> 50% (120 PT) automatically routes into Line 1 PT buffer! (RP still 0 so not started yet)
+  const awPt = Engine.awardMetaPoints(meta, 240, t0 + 20_000);
+  assert.equal(awPt.routedToLines, 120);
+  assert.equal(awPt.addedToWallet, 120);
+  assert.equal(meta.cloneCompany.lines[0].allocatedPt, 120);
+  assert.equal(meta.cloneCompany.lines[0].job, null, 'Waiting for RP before auto-starting');
+
+  // At t0 + 60s: Recycle completes (+20 RP) -> auto-routes 20 RP to Line 1 -> AUTO-STARTS CLONING immediately, consuming 1 Original!
+  const tick1 = Engine.tickCloneCompany(meta, t0 + 60_000);
+  assert.equal(tick1.completedRecycles.length, 1);
+  assert.equal(tick1.autoStartedClones.length, 1, 'Line 1 auto-started cloning as soon as PT & RP filled!');
+  assert.equal(Engine.getOriginalStockCount(meta, rPart.id), 0, 'Cloning consumed the Original card');
+  assert.ok(meta.cloneCompany.lines[0].job, 'Cloning job is running');
+  assert.equal(meta.cloneCompany.lines[0].job.finishAt, t0 + 60_000 + 180_000);
+
+  // At t0 + 60s + 180s: Cloning completes -> yields 2 CLONED cards strictly in meta.clonedStock (0 Originals!)
+  const tick2 = Engine.tickCloneCompany(meta, t0 + 240_000);
+  assert.equal(tick2.completedClones.length, 1);
+  assert.equal(Engine.getOriginalStockCount(meta, rPart.id), 0, 'Original stock stays 0');
+  assert.equal(Engine.getClonedStockCount(meta, rPart.id), 2, 'Cloned stock gained +2 copies');
+  assert.equal(Engine.getStockCount(meta, rPart.id), 2, 'Total usable stock = 2');
+
+  // STRICT RULE: Cloned cards CANNOT be re-cloned!
   meta.points = 5000;
-  meta.stock = {};
-  const noStockRes = Engine.cloneStockCard(meta, urPart.id);
-  assert.equal(noStockRes.ok, false);
-  assert.equal(noStockRes.reason, 'no_stock');
+  meta.recyclePoints = 500;
+  const recloneAttempt = Engine.startCloneLineManual(meta, 0, t0 + 250_000);
+  assert.equal(recloneAttempt.ok, false);
+  assert.equal(recloneAttempt.reason, 'cloned_cannot_reclone', 'Cloned cards cannot be cloned again!');
 
-  // Reject insufficient PT
-  meta.stock[urPart.id] = 1;
-  meta.points = 1500;
-  const lowPtRes = Engine.cloneStockCard(meta, urPart.id);
-  assert.equal(lowPtRes.ok, false);
-  assert.equal(lowPtRes.reason, 'insufficient_points');
+  // Cloned cards CAN be recycled!
+  const recClone = Engine.startCardRecycle(meta, rPart.id, 'cloned', t0 + 250_000);
+  assert.equal(recClone.ok, true, 'Cloned cards can be fed into the Recycler');
+  assert.equal(Engine.getClonedStockCount(meta, rPart.id), 1);
 
-  // Succeed cloning UR for 2000PT -> stock 1 -> 2, points 2500 -> 500
-  meta.points = 2500;
-  const okClone = Engine.cloneStockCard(meta, urPart.id);
-  assert.equal(okClone.ok, true);
-  assert.equal(okClone.costPaid, 2000);
-  assert.equal(okClone.newStock, 2);
+  // Cloned cards CAN be equipped to starter deck and are consumed BEFORE Originals on run start!
+  meta.stock[rPart.id] = 1; // 1 Original + 1 Cloned
+  Engine.equipStockCardToDeck(meta, rPart.id);
+  Engine.createNewRun(meta, { consumeDeck: true });
+  assert.equal(Engine.getClonedStockCount(meta, rPart.id), 0, 'Run start consumes Cloned copy first');
+  assert.equal(Engine.getOriginalStockCount(meta, rPart.id), 1, 'Original copy is preserved!');
+
+  // Massive PT line expansion: 1 -> 2 (1,500) -> 3 (4,000) -> 4 (10,000) -> 5 (25,000) -> MAX!
+  meta.points = 41000;
+  assert.equal(Engine.unlockNextCloneLine(meta).costPaid, 1500);
+  assert.equal(Engine.unlockNextCloneLine(meta).costPaid, 4000);
+  assert.equal(Engine.unlockNextCloneLine(meta).costPaid, 10000);
+  assert.equal(Engine.unlockNextCloneLine(meta).costPaid, 25000);
+  assert.equal(meta.cloneCompany.linesUnlocked, 5);
   assert.equal(meta.points, 500);
-  assert.equal(meta.stock[urPart.id], 2);
+  assert.equal(Engine.unlockNextCloneLine(meta).reason, 'max_lines');
+
+  // Persistence check across normalizeMeta
+  const ccReloaded = Engine.normalizeMeta(JSON.parse(JSON.stringify(meta)));
+  assert.equal(ccReloaded.cloneCompany.linesUnlocked, 5);
+  assert.equal(ccReloaded.cloneCompany.recycleJobs.length, 1);
 
   // 7) ~1% Secret Graffiti Clues on Shateki DUD targets (both messages appear!)
   let seed = 424242;
@@ -1917,7 +1978,10 @@ test('v59: secret achievements 爆破技師 (8.98s -> 5-min 360° bomb) & カー
   const shatekiJs = fs.readFileSync(path.join(ROOT, 'js/shateki.js'), 'utf8');
   const audioJs = fs.readFileSync(path.join(ROOT, 'js/audio.js'), 'utf8');
   assert.equal(html.includes('id="btn-shateki-bomb"'), true);
-  assert.equal(html.includes('id="clone-co-banner"'), true);
+  assert.equal(html.includes('id="btn-inv-clone"'), true);
+  assert.equal(html.includes('id="inv-pane-clone"'), true);
+  assert.equal(html.includes('id="cc-lines-list"'), true);
+  assert.equal(html.includes('id="cc-recycle-picker"'), true);
   assert.equal(shatekiJs.includes('fireBombThrow(') && shatekiJs.includes('_detonateBomb('), true);
   assert.equal(audioJs.includes('playBombExplode(') && audioJs.includes('playCardClone('), true);
 });

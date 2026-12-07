@@ -143,8 +143,25 @@
     ],
   };
 
-  // Steep permanent PT cost for cloning an already-owned card via カード複製会社!
-  const CARD_CLONE_COST = { R: 250, SR: 500, SSR: 1000, UR: 2000 };
+  // Card Cloning Company (カード複製会社): 1..5 lines, timed cloning consuming 1 ORIGINAL card + PT + RP -> 2 CLONED cards,
+  // plus timed Card Recycler (accepts both Original & Cloned cards -> yields RP)!
+  const CLONE_COMPANY_CONFIG = {
+    maxLines: 5,
+    lineUnlockCosts: [0, 1500, 4000, 10000, 25000],
+    cloneRecipes: {
+      R: { ptCost: 120, rpCost: 20, durationSec: 180, outputCount: 2 },
+      SR: { ptCost: 280, rpCost: 50, durationSec: 480, outputCount: 2 },
+      SSR: { ptCost: 650, rpCost: 120, durationSec: 1200, outputCount: 2 },
+      UR: { ptCost: 1500, rpCost: 280, durationSec: 2700, outputCount: 2 },
+    },
+    recycleRecipes: {
+      R: { rpYield: 20, durationSec: 60 },
+      SR: { rpYield: 50, durationSec: 180 },
+      SSR: { rpYield: 120, durationSec: 480 },
+      UR: { rpYield: 280, durationSec: 900 },
+    },
+  };
+  const CARD_CLONE_COST = { R: 120, SR: 280, SSR: 650, UR: 1500 };
 
   // ~1% subtle secret graffiti clues appearing on Shateki DUD targets!
   const SHATEKI_DUD_CLUES = [
@@ -1685,7 +1702,7 @@
       secret: true,
       title: '🏢 カード複製会社設立',
       conditionText: 'ストップウォッチで 10.00秒ピッタリ を出す（ミスでもOK）',
-      rewardText: '🏢 機能解放：装備画面で所持カードをPT消費で複製可能（R:250 / SR:500 / SSR:1000 / UR:2000PT）',
+      rewardText: '🏢 機能解放：カード複製会社（1ライン初期解放・最大5ライン増設／原本消費＋PT＆リサイクルPTで時間複製・自動割当可！）',
       unlockFeature: 'card_clone_co',
       check: (_run, meta) => ((meta && meta.funStats && meta.funStats.stoppedAt1000) || 0) >= 1,
     },
@@ -1799,6 +1816,7 @@
     CARD_SLOT_COST,
     CARD_COOLDOWN_BY_RARITY,
     CARD_CLONE_COST,
+    CLONE_COMPANY_CONFIG,
     SHATEKI_DUD_CLUES,
     STAGE_QUOTAS,
     SHATEKI_CONFIG,

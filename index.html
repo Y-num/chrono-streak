@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=59" />
+  <link rel="stylesheet" href="css/style.css?v=60" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -283,6 +283,7 @@
               <button class="inv-tab-btn is-active" id="btn-inv-cards" data-inv="cards" type="button"><img src="assets/pixel/icons/ui_cards.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />カード枠(<span id="box-cards-count">0</span>)</button>
               <button class="inv-tab-btn" id="btn-inv-caps" data-inv="caps" type="button"><img src="assets/pixel/icons/ui_crown_cap.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />キャップ枠(<span id="box-equip-count">0</span>)</button>
               <button class="inv-tab-btn inv-tab-btn--ura" id="btn-inv-ura" data-inv="ura" type="button" style="display:none;"><img src="assets/pixel/gems/gem_point.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />ジェム・機構</button>
+              <button class="inv-tab-btn inv-tab-btn--clone" id="btn-inv-clone" data-inv="clone" type="button" style="display:none;"><img src="assets/pixel/icons/ui_clone_co.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />複製会社</button>
             </div>
           </div>
 
@@ -322,8 +323,8 @@
                 </div>
               </div>
               <div class="clone-co-banner" id="clone-co-banner" style="display:none;">
-                <span class="px-inline-label"><img src="assets/pixel/icons/ui_clone_co.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" /><strong>カード複製会社</strong></span>
-                <span class="clone-co-rates">所持カードをPT複製（R:250 / SR:500 / SSR:1000 / UR:2000PT）</span>
+                <span class="px-inline-label"><img src="assets/pixel/icons/ui_clone_co.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" /><strong>カード複製会社 稼働中</strong></span>
+                <button class="rates-btn clone-co-jump-btn" id="btn-open-clone-tab" type="button">🏢 工場を開く ›</button>
               </div>
               <div class="deck-body-area">
                 <div class="deck-cards-grid" id="deck-cards-grid"></div>
@@ -406,6 +407,48 @@
                 </div>
                 <div class="complications-list" id="complications-list"></div>
               </div>
+            </div>
+          </div>
+
+          <!-- Pane 4: Card Cloning Company (1..5 Automated Production Lines + Timed Card Recycler) -->
+          <div class="inv-pane" id="inv-pane-clone">
+            <div class="panel equip-loadout-box cc-header-panel">
+              <div class="cc-top-row">
+                <div class="cc-kpi-strip">
+                  <span class="cc-kpi"><img src="assets/pixel/icons/ui_coin.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />所持 <strong id="cc-wallet-pt">0</strong>PT</span>
+                  <span class="cc-kpi cc-kpi--rp">♻ リサイクル <strong id="cc-wallet-rp">0</strong>RP</span>
+                  <span class="cc-kpi cc-kpi--lines">🏭 ライン <strong id="cc-lines-badge">1/5</strong></span>
+                </div>
+                <button class="rates-btn cc-expand-btn" id="btn-cc-expand-line" type="button">＋ライン増設 (1,500PT)</button>
+              </div>
+              <div class="cc-auto-bar">
+                <div class="cc-auto-group">
+                  <span class="cc-auto-label">獲得PT自動割当:</span>
+                  <div class="cc-auto-pills" id="cc-auto-pt-pills">
+                    <button class="cc-pill-btn is-active" data-pt-pct="0" type="button">0%</button>
+                    <button class="cc-pill-btn" data-pt-pct="25" type="button">25%</button>
+                    <button class="cc-pill-btn" data-pt-pct="50" type="button">50%</button>
+                    <button class="cc-pill-btn" data-pt-pct="100" type="button">100%</button>
+                  </div>
+                </div>
+                <button class="cc-pill-btn cc-rp-auto-btn is-active" id="btn-cc-auto-rp" type="button">♻RP自動割当: ON</button>
+              </div>
+            </div>
+
+            <div class="panel deck-cards-panel unified-inv-panel">
+              <div class="deck-controls-top">
+                <span class="deck-sec-label"><img src="assets/pixel/icons/ui_clone_co.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />複製ライン <span class="cc-rule-note">（原本1枚消費→複製×2・複製の再複製不可）</span></span>
+              </div>
+              <div class="cc-lines-list" id="cc-lines-list"></div>
+            </div>
+
+            <div class="panel deck-cards-panel unified-inv-panel">
+              <div class="deck-controls-top">
+                <span class="deck-sec-label">♻ リサイクル炉 <strong id="cc-recycle-slots-badge" style="color:#86efac;">0/1稼働</strong></span>
+                <span class="cc-rule-note">オリジナル・複製どちらも廃棄可（R:1分/SR:3分/SSR:8分/UR:15分）</span>
+              </div>
+              <div class="cc-recycle-active" id="cc-recycle-active"></div>
+              <div class="cc-recycle-picker" id="cc-recycle-picker"></div>
             </div>
           </div>
         </div>
@@ -794,11 +837,11 @@
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
 
-  <script defer src="js/data.js?v=59"></script>
-  <script defer src="js/engine.js?v=59"></script>
-  <script defer src="js/audio.js?v=59"></script>
-  <script defer src="js/effects.js?v=59"></script>
-  <script defer src="js/shateki.js?v=59"></script>
-  <script defer src="js/app.js?v=59"></script>
+  <script defer src="js/data.js?v=60"></script>
+  <script defer src="js/engine.js?v=60"></script>
+  <script defer src="js/audio.js?v=60"></script>
+  <script defer src="js/effects.js?v=60"></script>
+  <script defer src="js/shateki.js?v=60"></script>
+  <script defer src="js/app.js?v=60"></script>
 </body>
 </html>

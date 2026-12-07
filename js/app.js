@@ -25,6 +25,7 @@
     shatekiShotCount: 1,
     shatekiBombMode: false,
     bombCooldownTimer: null,
+    cloneCompanyTimer: null,
     buffDrawerOpen: false,
     deleteSaveArmed: false,
     deleteSaveTimer: null,
@@ -430,7 +431,14 @@
         }
       });
     }
-    if (name === 'deck') renderBoxScreen();
+    if (state.screen === 'deck' && name !== 'deck') {
+      stopCloneCompanyTicker();
+    }
+    if (name === 'deck') {
+      settleCloneCompanyAndNotify({ quiet: false });
+      renderBoxScreen();
+      syncCloneCompanyTicker();
+    }
   }
 
   function openShateki(mode = 'meta') {
@@ -1259,16 +1267,133 @@
     showToast(eq.usedUrCharmSlot ? `🎒 ${last.part.name} をセット！（👑キャップ1枠使用）` : `🎒 ${last.part.name} をセット！`);
   }
 
+  function stopCloneCompanyTicker() {
+    if (state.cloneCompanyTimer) {
+      clearInterval(state.cloneCompanyTimer);
+      state.cloneCompanyTimer = null;
+    }
+  }
+
+  function formatDurationLabel(totalSec) {
+    const s = Math.max(0, Math.ceil(Number(totalSec) || 0));
+    if (s >= 60) {
+      const m = Math.floor(s / 60);
+      const rem = s % 60;
+      return rem === 0 ? `${m}分` : `${m}分${rem}秒`;
+    }
+    return `${s}秒`;
+  }
+
+  function announceCloneCompanyEvents(tickRes, { quiet = false } = {}) {
+    if (!tickRes) return false;
+    const changed =
+      tickRes.completedRecycles.length > 0 ||
+      tickRes.completedClones.length > 0 ||
+      tickRes.autoStartedClones.length > 0;
+    if (!changed) return false;
+    saveMeta();
+    if (!quiet) {
+      if (tickRes.completedClones.length > 0) {
+        Audio.playCardClone();
+        const names = tickRes.completedClones
+          .map((c) => `${(Data.PART_MAP[c.partId] && Data.PART_MAP[c.partId].name) || c.partId}×${c.outputCount}`)
+          .join(' / ');
+        showToast(`🏢 複製完了！${names}（複製在庫に追加！）`);
+      } else if (tickRes.completedRecycles.length > 0) {
+        const totalRp = tickRes.completedRecycles.reduce((sum, r) => sum + r.rpYield, 0);
+        showToast(`♻ リサイクル完了！+${totalRp}RP 獲得`);
+      } else if (tickRes.autoStartedClones.length > 0) {
+        const names = tickRes.autoStartedClones.map((a) => a.part.name).join(' / ');
+        showToast(`🤖 自動複製開始：${names}（原本1枚消費）`);
+      }
+    }
+    return true;
+  }
+
+  function settleCloneCompanyAndNotify({ quiet = false } = {}) {
+    if (!state.meta || !Engine.isCardCloneUnlocked(state.meta)) return false;
+    const tickRes = Engine.tickCloneCompany(state.meta, Date.now());
+    return announceCloneCompanyEvents(tickRes, { quiet });
+  }
+
+  function grantPermanentPt(amount, { quietAuto = false } = {}) {
+    const amt = Math.max(0, Math.floor(Number(amount) || 0));
+    if (!state.meta || amt <= 0) return { addedToWallet: 0, routedToLines: 0 };
+    const res = Engine.awardMetaPoints(state.meta, amt, Date.now());
+    if (res.tickRes) {
+      announceCloneCompanyEvents(res.tickRes, { quiet: quietAuto });
+    }
+    return res;
+  }
+
+  function syncCloneCompanyTicker() {
+    stopCloneCompanyTicker();
+    if (state.screen !== 'deck' || state.boxMode !== 'loadout' || state.invTab !== 'clone') return;
+    if (!Engine.isCardCloneUnlocked(state.meta)) return;
+    const cc = state.meta.cloneCompany;
+    const hasActiveJob =
+      (cc && Array.isArray(cc.recycleJobs) && cc.recycleJobs.length > 0) ||
+      (cc && Array.isArray(cc.lines) && cc.lines.some((l) => l && l.job));
+    if (!hasActiveJob) return;
+    state.cloneCompanyTimer = setInterval(() => {
+      if (state.screen !== 'deck' || state.boxMode !== 'loadout' || state.invTab !== 'clone') {
+        stopCloneCompanyTicker();
+        return;
+      }
+      const changed = settleCloneCompanyAndNotify({ quiet: false });
+      renderCloneCompanyView();
+      if (changed) {
+        renderTopHud();
+        $('box-cards-count').textContent = String(Engine.getTotalStockCount(state.meta));
+      }
+      const curCc = state.meta.cloneCompany;
+      const stillActive =
+        (curCc && curCc.recycleJobs && curCc.recycleJobs.length > 0) ||
+        (curCc && curCc.lines && curCc.lines.some((l) => l && l.job));
+      if (!stillActive) stopCloneCompanyTicker();
+    }, 1000);
+  }
+
+  function jumpToCloneCompanyWithCard(partId = null) {
+    if (!Engine.isCardCloneUnlocked(state.meta)) {
+      showToast('🔒 実績「カード複製会社設立」を解除してください');
+      return;
+    }
+    state.boxMode = 'loadout';
+    state.invTab = 'clone';
+    if (partId) {
+      const cc = state.meta.cloneCompany;
+      if (cc && Array.isArray(cc.lines)) {
+        const alreadyIdx = cc.lines.slice(0, cc.linesUnlocked).findIndex((l) => l && l.targetPartId === partId);
+        if (alreadyIdx === -1) {
+          const idleIdx = cc.lines.slice(0, cc.linesUnlocked).findIndex((l) => l && !l.job && !l.targetPartId);
+          const pickIdx = idleIdx !== -1 ? idleIdx : cc.lines.slice(0, cc.linesUnlocked).findIndex((l) => l && !l.job);
+          if (pickIdx !== -1) {
+            Engine.setCloneLineTarget(state.meta, pickIdx, partId);
+            saveMeta();
+          }
+        }
+      }
+    }
+    renderBoxScreen();
+    syncCloneCompanyTicker();
+  }
+
   // ==================== UNIFIED EQUIPMENT SCREEN (LOADOUT + INVENTORY) & MILESTONES ====================
   function renderBoxScreen() {
     const meta = state.meta;
+    settleCloneCompanyAndNotify({ quiet: true });
     Engine.syncStarterDeckWithStock(meta);
     Engine.syncEquippedCharms(meta);
     Engine.syncEquippedGems(meta);
     renderTopHud();
 
     const uraOpen = Engine.isUraUnlocked(meta);
+    const cloneOpen = Engine.isCardCloneUnlocked(meta);
     if (!uraOpen && state.invTab === 'ura') {
+      state.invTab = 'cards';
+    }
+    if (!cloneOpen && state.invTab === 'clone') {
       state.invTab = 'cards';
     }
     if (state.boxMode !== 'loadout' && state.boxMode !== 'milestones') {
@@ -1276,6 +1401,7 @@
     }
 
     $('btn-inv-ura').style.display = uraOpen ? '' : 'none';
+    $('btn-inv-clone').style.display = cloneOpen ? '' : 'none';
     $('unified-ura-slots').style.display = uraOpen ? '' : 'none';
     $('box-cards-count').textContent = String(Engine.getTotalStockCount(meta));
     $('box-equip-count').textContent = String(meta.charmBox.length);
@@ -1318,8 +1444,334 @@
       renderCardBoxView();
       renderEquipBoxView();
       if (uraOpen) renderUraBoxView();
+      if (cloneOpen) renderCloneCompanyView();
+      syncCloneCompanyTicker();
     } else {
+      stopCloneCompanyTicker();
       renderMilestonesView();
+    }
+  }
+
+  function renderCloneCompanyView() {
+    const meta = state.meta;
+    if (!Engine.isCardCloneUnlocked(meta)) return;
+    const cc = meta.cloneCompany || {};
+    const now = Date.now();
+    const maxLines = (Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.maxLines) || 5;
+    const linesUnlocked = cc.linesUnlocked || 1;
+    const nextLineCost = Engine.getNextCloneLineCost(meta);
+
+    $('cc-wallet-pt').textContent = String(meta.points || 0);
+    $('cc-wallet-rp').textContent = String(meta.recyclePoints || 0);
+    $('cc-lines-badge').textContent = `${linesUnlocked}/${maxLines}`;
+
+    const expBtn = $('btn-cc-expand-line');
+    if (nextLineCost === null) {
+      expBtn.textContent = '✓ 最大 5/5 ライン解放済';
+      expBtn.disabled = true;
+    } else {
+      expBtn.textContent = `＋ライン${linesUnlocked + 1}増設 (${nextLineCost.toLocaleString()}PT)`;
+      expBtn.disabled = (meta.points || 0) < nextLineCost;
+    }
+
+    document.querySelectorAll('#cc-auto-pt-pills .cc-pill-btn').forEach((btn) => {
+      btn.classList.toggle('is-active', Number(btn.dataset.ptPct) === (cc.autoPtPercent || 0));
+    });
+    const rpAutoBtn = $('btn-cc-auto-rp');
+    if (rpAutoBtn) {
+      rpAutoBtn.classList.toggle('is-active', Boolean(cc.autoRpEnabled));
+      rpAutoBtn.textContent = `♻RP自動割当: ${cc.autoRpEnabled ? 'ON' : 'OFF'}`;
+    }
+
+    // Build sorted selectable cards list (Originals first, then all unlocked!)
+    const unlockedSet = new Set(meta.unlockedParts || Engine.getDefaultUnlockedPartIds());
+    const rarOrd = { UR: 4, SSR: 3, SR: 2, R: 1 };
+    const selectableParts = Data.PARTS.filter((p) => unlockedSet.has(p.id) || Engine.getStockCount(meta, p.id) > 0).sort(
+      (a, b) => {
+        const ao = Engine.getOriginalStockCount(meta, a.id) > 0 ? 1 : 0;
+        const bo = Engine.getOriginalStockCount(meta, b.id) > 0 ? 1 : 0;
+        if (bo !== ao) return bo - ao;
+        return rarOrd[b.rarity] - rarOrd[a.rarity];
+      }
+    );
+
+    const linesHost = $('cc-lines-list');
+    linesHost.innerHTML = '';
+
+    for (let i = 0; i < maxLines; i++) {
+      const isLocked = i >= linesUnlocked;
+      const line = (cc.lines && cc.lines[i]) || { id: i, targetPartId: null, allocatedPt: 0, allocatedRp: 0, autoEnabled: false, job: null };
+      const box = document.createElement('div');
+
+      if (isLocked) {
+        const unlockCosts = (Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.lineUnlockCosts) || [0, 1500, 4000, 10000, 25000];
+        const lCost = unlockCosts[i] || 25000;
+        box.className = 'cc-line-card is-locked';
+        box.innerHTML = `
+          <div class="cc-line-head">
+            <span class="cc-line-num">🔒 LINE ${i + 1}</span>
+            <span class="cc-line-status">増設コスト ${lCost.toLocaleString()}PT</span>
+          </div>
+        `;
+        linesHost.appendChild(box);
+        continue;
+      }
+
+      const job = line.job;
+      box.className = `cc-line-card${job ? ' is-running' : line.autoEnabled ? ' is-auto' : ''}`;
+
+      if (job) {
+        const jp = Data.PART_MAP[job.partId];
+        const rar = jp ? Data.RARITY[jp.rarity] : Data.RARITY.R;
+        const remSec = Math.max(0, Math.ceil((job.finishAt - now) / 1000));
+        const pct = Engine.clamp(Math.round(((now - job.startedAt) / Math.max(1, job.durationMs)) * 100), 0, 100);
+        box.innerHTML = `
+          <div class="cc-line-head">
+            <span class="cc-line-num">🏭 LINE ${i + 1}</span>
+            <span class="cc-line-status is-running">⚙ 複製中 あと ${Engine.formatCooldownMMSS(remSec)}</span>
+            <button class="cc-pill-btn${line.autoEnabled ? ' is-active' : ''}" data-cc-act="auto" type="button">🤖 自動:${line.autoEnabled ? 'ON' : 'OFF'}</button>
+          </div>
+          <div class="cc-job-row">
+            ${jp ? cardSpriteHtml(jp, 'px-icon-sm') : ''}
+            <div class="cc-job-info">
+              <div class="cc-job-title"><strong style="color:${rar.color};">[${rar.label}] ${jp ? jp.name : job.partId}</strong> → <span style="color:#7dd3fc;">複製×${job.outputCount}枚</span></div>
+              <div class="cc-progress-track"><div class="cc-progress-fill" style="width:${pct}%;"></div></div>
+            </div>
+          </div>
+        `;
+      } else {
+        const targetPart = line.targetPartId ? Data.PART_MAP[line.targetPartId] : null;
+        const rec = targetPart ? Engine.getCloneRecipe(targetPart) : null;
+        const origAvail = targetPart ? Engine.getAvailableOriginalForClone(meta, targetPart.id) : 0;
+        const origTotal = targetPart ? Engine.getOriginalStockCount(meta, targetPart.id) : 0;
+        const cloneTotal = targetPart ? Engine.getClonedStockCount(meta, targetPart.id) : 0;
+        const allocPt = line.allocatedPt || 0;
+        const allocRp = line.allocatedRp || 0;
+        const ptPct = rec ? Math.min(100, Math.round((allocPt / rec.ptCost) * 100)) : 0;
+        const rpPct = rec ? Math.min(100, Math.round((allocRp / rec.rpCost) * 100)) : 0;
+        const canStartManual =
+          Boolean(targetPart && rec) &&
+          origAvail >= 1 &&
+          allocPt + (meta.points || 0) >= rec.ptCost &&
+          allocRp + (meta.recyclePoints || 0) >= rec.rpCost;
+
+        const optionsHtml = [
+          `<option value="">-- 複製対象カードを選択 --</option>`,
+          ...selectableParts.map((p) => {
+            const o = Engine.getOriginalStockCount(meta, p.id);
+            const c = Engine.getClonedStockCount(meta, p.id);
+            const r = Engine.getCloneRecipe(p);
+            const sel = line.targetPartId === p.id ? ' selected' : '';
+            return `<option value="${p.id}"${sel}>[${p.rarity}] ${p.name}（原×${o} / 複×${c}｜${r.ptCost}PT+${r.rpCost}RP·${formatDurationLabel(r.durationSec)}）</option>`;
+          }),
+        ].join('');
+
+        box.innerHTML = `
+          <div class="cc-line-head">
+            <span class="cc-line-num">🏭 LINE ${i + 1}</span>
+            <span class="cc-line-status">${line.autoEnabled ? '🤖 自動待機（必要量で即作成）' : '待機中'}</span>
+            <button class="cc-pill-btn${line.autoEnabled ? ' is-active' : ''}" data-cc-act="auto" type="button">🤖 自動:${line.autoEnabled ? 'ON' : 'OFF'}</button>
+          </div>
+          <div class="cc-target-row">
+            ${targetPart ? cardSpriteHtml(targetPart, 'px-icon-xs') : ''}
+            <select class="cc-select" data-cc-act="target">${optionsHtml}</select>
+          </div>
+          ${
+            targetPart && rec
+              ? `<div class="cc-recipe-meta">
+                  <span>原本消費:1枚（可: <strong style="color:${origAvail > 0 ? '#86efac' : '#fda4af'};">原×${origAvail}</strong>${origTotal !== origAvail ? `/全原${origTotal}` : ''}${cloneTotal > 0 ? ` · 複×${cloneTotal}[再複製不可]` : ''}）</span>
+                  <span>所要 <strong>${formatDurationLabel(rec.durationSec)}</strong> → <strong style="color:#7dd3fc;">複製×${rec.outputCount}</strong></span>
+                </div>
+                <div class="cc-alloc-grid">
+                  <div class="cc-alloc-row">
+                    <span class="cc-alloc-label">PT割当 <strong>${allocPt}/${rec.ptCost}</strong></span>
+                    <div class="cc-mini-track"><div class="cc-mini-fill cc-mini-fill--pt" style="width:${ptPct}%;"></div></div>
+                    <div class="cc-alloc-btns">
+                      <button class="cc-tiny-btn" data-cc-act="alloc-pt-50" type="button" ${(meta.points || 0) <= 0 || allocPt >= rec.ptCost ? 'disabled' : ''}>+50</button>
+                      <button class="cc-tiny-btn" data-cc-act="alloc-pt-max" type="button" ${(meta.points || 0) <= 0 || allocPt >= rec.ptCost ? 'disabled' : ''}>満額</button>
+                    </div>
+                  </div>
+                  <div class="cc-alloc-row">
+                    <span class="cc-alloc-label">RP割当 <strong>${allocRp}/${rec.rpCost}</strong></span>
+                    <div class="cc-mini-track"><div class="cc-mini-fill cc-mini-fill--rp" style="width:${rpPct}%;"></div></div>
+                    <div class="cc-alloc-btns">
+                      <button class="cc-tiny-btn" data-cc-act="alloc-rp-20" type="button" ${(meta.recyclePoints || 0) <= 0 || allocRp >= rec.rpCost ? 'disabled' : ''}>+20</button>
+                      <button class="cc-tiny-btn" data-cc-act="alloc-rp-max" type="button" ${(meta.recyclePoints || 0) <= 0 || allocRp >= rec.rpCost ? 'disabled' : ''}>満額</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="cc-line-actions">
+                  <button class="primary-cta cc-start-btn" data-cc-act="start" type="button" ${canStartManual ? '' : 'disabled'}>▶ 今すぐ複製開始</button>
+                  ${
+                    allocPt > 0 || allocRp > 0
+                      ? '<button class="secondary-btn cc-reclaim-btn" data-cc-act="reclaim" type="button">↩ 割当回収</button>'
+                      : ''
+                  }
+                </div>`
+              : '<div class="cc-empty-hint">対象カードを選ぶと、PT・RP割当＆自動複製を設定できます</div>'
+          }
+        `;
+      }
+
+      const autoBtn = box.querySelector('[data-cc-act="auto"]');
+      if (autoBtn) {
+        autoBtn.addEventListener('click', () => {
+          Audio.playUiClick();
+          const res = Engine.toggleCloneLineAuto(meta, i, Date.now());
+          if (res.ok) {
+            announceCloneCompanyEvents(res.tickRes);
+            saveMeta();
+            renderBoxScreen();
+          }
+        });
+      }
+
+      const sel = box.querySelector('[data-cc-act="target"]');
+      if (sel) {
+        sel.addEventListener('change', () => {
+          Audio.playUiClick();
+          Engine.setCloneLineTarget(meta, i, sel.value || null);
+          saveMeta();
+          renderBoxScreen();
+        });
+      }
+
+      const bindAlloc = (selector, payload) => {
+        const btn = box.querySelector(selector);
+        if (!btn) return;
+        btn.addEventListener('click', () => {
+          Audio.playCoin();
+          const res = Engine.allocateToCloneLine(meta, i, payload, Date.now());
+          if (res.ok) {
+            announceCloneCompanyEvents(res.tickRes);
+            saveMeta();
+            renderBoxScreen();
+          }
+        });
+      };
+      bindAlloc('[data-cc-act="alloc-pt-50"]', { pt: 50 });
+      bindAlloc('[data-cc-act="alloc-pt-max"]', { pt: 999999 });
+      bindAlloc('[data-cc-act="alloc-rp-20"]', { rp: 20 });
+      bindAlloc('[data-cc-act="alloc-rp-max"]', { rp: 999999 });
+
+      const startBtn = box.querySelector('[data-cc-act="start"]');
+      if (startBtn) {
+        startBtn.addEventListener('click', () => {
+          const res = Engine.startCloneLineManual(meta, i, Date.now());
+          if (!res.ok) {
+            Audio.playUiClick();
+            showToast(res.message || '複製を開始できません');
+            return;
+          }
+          Audio.playCardClone();
+          saveMeta();
+          showToast(`🏭 LINE ${i + 1}：${res.part.name} の複製開始（原本-1枚・完成まで${formatDurationLabel(res.job.durationMs / 1000)}）`);
+          renderBoxScreen();
+        });
+      }
+
+      const reclaimBtn = box.querySelector('[data-cc-act="reclaim"]');
+      if (reclaimBtn) {
+        reclaimBtn.addEventListener('click', () => {
+          Audio.playUiClick();
+          const res = Engine.reclaimCloneLineAllocation(meta, i);
+          if (res.ok) {
+            saveMeta();
+            showToast(`↩ 割当回収（+${res.refundedPt}PT / +${res.refundedRp}RP）`);
+            renderBoxScreen();
+          }
+        });
+      }
+
+      linesHost.appendChild(box);
+    }
+
+    // ---- Recycler Furnace ----
+    const rJobs = cc.recycleJobs || [];
+    $('cc-recycle-slots-badge').textContent = `${rJobs.length}/${linesUnlocked}稼働`;
+
+    const activeHost = $('cc-recycle-active');
+    activeHost.innerHTML = '';
+    if (rJobs.length === 0) {
+      activeHost.innerHTML = '<div class="cc-empty-hint">現在リサイクル中のカードはありません（下から廃棄したいカードを選択）</div>';
+    } else {
+      for (const rj of rJobs) {
+        const rp = Data.PART_MAP[rj.partId];
+        const remSec = Math.max(0, Math.ceil((rj.finishAt - now) / 1000));
+        const pct = Engine.clamp(Math.round(((now - rj.startedAt) / Math.max(1, rj.durationMs)) * 100), 0, 100);
+        const item = document.createElement('div');
+        item.className = 'cc-recycle-job';
+        item.innerHTML = `
+          ${rp ? cardSpriteHtml(rp, 'px-icon-xs') : ''}
+          <div class="cc-job-info">
+            <div class="cc-job-title">
+              <span class="cc-src-tag cc-src-tag--${rj.source}">${rj.source === 'original' ? '原' : '複'}</span>
+              <strong>${rp ? rp.name : rj.partId}</strong>
+              <span style="color:#86efac;">→ +${rj.rpYield}RP（あと${Engine.formatCooldownMMSS(remSec)}）</span>
+            </div>
+            <div class="cc-progress-track"><div class="cc-progress-fill cc-progress-fill--rp" style="width:${pct}%;"></div></div>
+          </div>
+        `;
+        activeHost.appendChild(item);
+      }
+    }
+
+    const pickerHost = $('cc-recycle-picker');
+    pickerHost.innerHTML = '';
+    const ownedRecyclable = selectableParts.filter(
+      (p) =>
+        Engine.getAvailableCardsForRecycle(meta, p.id, 'original') > 0 ||
+        Engine.getAvailableCardsForRecycle(meta, p.id, 'cloned') > 0
+    );
+    if (ownedRecyclable.length === 0) {
+      pickerHost.innerHTML = '<div class="cc-empty-hint">廃棄できる余剰カードがありません（初期枠に装着中のカードは対象外）</div>';
+    } else {
+      const recyclerFull = rJobs.length >= linesUnlocked;
+      for (const p of ownedRecyclable) {
+        const origFree = Engine.getAvailableCardsForRecycle(meta, p.id, 'original');
+        const cloneFree = Engine.getAvailableCardsForRecycle(meta, p.id, 'cloned');
+        const rRec = Engine.getRecycleRecipe(p);
+        const rar = Data.RARITY[p.rarity];
+        const row = document.createElement('div');
+        row.className = 'cc-recycle-pick-row';
+        row.innerHTML = `
+          <div class="cc-recycle-pick-left">
+            ${cardSpriteHtml(p, 'px-icon-xs')}
+            <span style="color:${rar.color};font-family:var(--mono);font-size:9.5px;font-weight:700;">${rar.label}</span>
+            <strong class="cc-recycle-pick-name">${p.name}</strong>
+          </div>
+          <div class="cc-recycle-pick-btns">
+            ${
+              cloneFree > 0
+                ? `<button class="cc-tiny-btn cc-tiny-btn--clone" data-rc-src="cloned" type="button" ${recyclerFull ? 'disabled' : ''}>複×${cloneFree} ♻+${rRec.rpYield}RP(${formatDurationLabel(rRec.durationSec)})</button>`
+                : ''
+            }
+            ${
+              origFree > 0
+                ? `<button class="cc-tiny-btn cc-tiny-btn--orig" data-rc-src="original" type="button" ${recyclerFull ? 'disabled' : ''}>原×${origFree} ♻+${rRec.rpYield}RP(${formatDurationLabel(rRec.durationSec)})</button>`
+                : ''
+            }
+          </div>
+        `;
+        row.querySelectorAll('[data-rc-src]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const src = btn.dataset.rcSrc;
+            const res = Engine.startCardRecycle(meta, p.id, src, Date.now());
+            if (!res.ok) {
+              Audio.playUiClick();
+              showToast(res.message || 'リサイクルできません');
+              return;
+            }
+            Audio.playUiClick();
+            saveMeta();
+            showToast(
+              `♻ ${p.name}（${src === 'original' ? '原本' : '複製'}）をリサイクル炉へ投入（${formatDurationLabel(res.job.durationMs / 1000)}後に +${res.job.rpYield}RP）`
+            );
+            renderBoxScreen();
+          });
+        });
+        pickerHost.appendChild(row);
+      }
     }
   }
 
@@ -1455,25 +1907,6 @@
         });
       }
       compList.appendChild(row);
-    }
-  }
-
-  function handleCloneStockCard(part, { fromCloseup = false } = {}) {
-    if (!part) return;
-    const res = Engine.cloneStockCard(state.meta, part.id);
-    if (!res.ok) {
-      Audio.playUiClick();
-      showToast(res.message || '複製できません');
-      return;
-    }
-    Audio.playCardClone();
-    saveMeta();
-    renderTopHud();
-    renderBoxScreen();
-    FX.burst(window.innerWidth * 0.5, window.innerHeight * 0.45, '#38bdf8', 22, 200);
-    showToast(`🏢 ${part.name} を複製！（-${res.costPaid}PT → 在庫×${res.newStock}）`);
-    if (fromCloseup) {
-      openCardCloseup(part, { lv: 1, displayLv: 1, showDeckAction: true });
     }
   }
 
@@ -1721,6 +2154,15 @@
             ? '👑1枠空け'
             : `枠不足(${cost}枠)`;
 
+        const origCnt = Engine.getOriginalStockCount(meta, p.id);
+        const clonedCnt = Engine.getClonedStockCount(meta, p.id);
+        const stockCornerLabel =
+          clonedCnt > 0
+            ? origCnt > 0
+              ? `原${origCnt}·複${clonedCnt}`
+              : `複×${clonedCnt}`
+            : `×${stockCnt}`;
+
         card.innerHTML = `
           <div class="mtg-head">
             <span class="mtg-name">${p.name}</span>
@@ -1729,7 +2171,9 @@
           <div class="mtg-art">
             ${cardSpriteHtml(p, 'px-icon-md')}
             ${equippedCnt > 0 ? '<span class="mtg-e-corner" title="初期枠に装備中">E</span>' : cd > 0 ? `<span class="mtg-cd-corner">⏳ あと${cd}戦</span>` : ''}
-            <span class="mtg-stock-corner${stockCnt === 0 ? ' is-zero' : ''}">×${stockCnt}</span>
+            <span class="mtg-stock-corner${stockCnt === 0 ? ' is-zero' : clonedCnt > 0 ? ' has-clones' : ''}" title="${
+              clonedCnt > 0 ? `オリジナル×${origCnt} ／ 複製×${clonedCnt}` : `在庫×${stockCnt}`
+            }">${stockCornerLabel}</span>
           </div>
           <div class="mtg-type-line"><span>${p.typeLine}</span></div>
           <div class="mtg-rules-wrap">
@@ -1740,21 +2184,9 @@
             <span class="mtg-scroll-hint" aria-hidden="true">↕ スライド</span>
           </div>
           <div class="mtg-footer">
-            <div class="mtg-footer-btns">
-              <button class="dc-btn${
-                equippedCnt > 0 ? ' is-equipped' : blockedByCd ? ' is-cooldown-btn' : canEquip ? ' is-on' : ''
-              }" data-act="equip" type="button" ${btnDisabled ? 'disabled' : ''}>${btnText}</button>
-              ${
-                Engine.isCardCloneUnlocked(meta) && stockCnt >= 1
-                  ? `<button class="dc-btn dc-btn--clone" data-act="clone" type="button" title="カード複製会社：${Engine.getCardCloneCost(
-                      p
-                    )}PTで1枚複製" ${(meta.points || 0) < Engine.getCardCloneCost(p) ? 'disabled' : ''}>${uiIconHtml(
-                      'ui_clone_co',
-                      'px-ui-icon px-ui-icon--xs'
-                    )}${Engine.getCardCloneCost(p)}</button>`
-                  : ''
-              }
-            </div>
+            <button class="dc-btn${
+              equippedCnt > 0 ? ' is-equipped' : blockedByCd ? ' is-cooldown-btn' : canEquip ? ' is-on' : ''
+            }" data-act="equip" type="button" ${btnDisabled ? 'disabled' : ''}>${btnText}</button>
             <span class="mtg-pt-box">${p.statBadge(1)}</span>
           </div>
         `;
@@ -1770,14 +2202,6 @@
           }
           openCardCloseup(p, { lv: 1, displayLv: 1, showDeckAction: true });
         });
-
-        const cloneBtn = card.querySelector('[data-act="clone"]');
-        if (cloneBtn) {
-          cloneBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            handleCloneStockCard(p);
-          });
-        }
 
         const eqBtn = card.querySelector('[data-act="equip"]');
         if (eqBtn) {
@@ -2407,7 +2831,7 @@
       const meta = state.meta;
       if (fin.shatekiPtEarned > 0) {
         run.runPointsEarned += fin.shatekiPtEarned;
-        meta.points += fin.shatekiPtEarned;
+        grantPermanentPt(fin.shatekiPtEarned);
       }
       if (run.maxStreak > (meta.bestStreak || 0)) meta.bestStreak = run.maxStreak;
       const midUnlocked = Engine.evaluateUnlocks(run, meta);
@@ -3663,7 +4087,7 @@
     run.pendingInstantCards = [];
     if (fin.shatekiPtEarned > 0) {
       run.runPointsEarned += fin.shatekiPtEarned;
-      meta.points += fin.shatekiPtEarned;
+      grantPermanentPt(fin.shatekiPtEarned);
     }
     if (run.maxStreak > (meta.bestStreak || 0)) meta.bestStreak = run.maxStreak;
 
@@ -3982,6 +4406,8 @@
     const locked = Boolean(opts.locked);
     const isGold = Boolean(opts.isGold);
     const stockCnt = Engine.getStockCount(meta, part.id);
+    const origCnt = Engine.getOriginalStockCount(meta, part.id);
+    const clonedCnt = Engine.getClonedStockCount(meta, part.id);
     const cost = Engine.getCardSlotCost(part);
     const cd = Engine.getCardCooldownRemaining(meta, part.id);
     const baseCd = Engine.getCardBaseCooldown(part);
@@ -3997,7 +4423,12 @@
         ? usedCost === 0 && (meta.equippedCharms || []).length < maxCharms
         : !usingUrCharm && usedCost + cost <= baseCap;
 
-    let cornerBadge = cd > 0 ? `⏳ あと${cd}戦休憩・×${stockCnt}` : `在庫 ×${stockCnt}・${cost}枠`;
+    let cornerBadge =
+      cd > 0
+        ? `⏳ あと${cd}戦休憩・×${stockCnt}`
+        : clonedCnt > 0
+        ? `原本×${origCnt} / 複製×${clonedCnt}・${cost}枠`
+        : `在庫 ×${stockCnt}・${cost}枠`;
     if (locked) cornerBadge = `🔒 未解放・${cost}枠`;
     else if (opts.sleeveDef) cornerBadge = `${opts.sleeveDef.icon} ${opts.sleeveDef.name}`;
     else if (isGold) cornerBadge = '✨ ゴールド効果×2';
@@ -4113,15 +4544,17 @@
       });
       actions.appendChild(eqBtn);
 
-      if (Engine.isCardCloneUnlocked(meta) && stockCnt >= 1) {
-        const cloneCost = Engine.getCardCloneCost(part);
-        const canClone = (meta.points || 0) >= cloneCost;
+      if (Engine.isCardCloneUnlocked(meta) && (origCnt >= 1 || clonedCnt >= 1)) {
         const cloneBtn = document.createElement('button');
         cloneBtn.type = 'button';
         cloneBtn.className = 'secondary-btn closeup-clone-btn';
-        cloneBtn.disabled = !canClone;
-        cloneBtn.innerHTML = `${uiIconHtml('ui_clone_co', 'px-ui-icon px-ui-icon--xs')}カード複製 (-${cloneCost}PT)`;
-        cloneBtn.addEventListener('click', () => handleCloneStockCard(part, { fromCloseup: true }));
+        cloneBtn.innerHTML = `${uiIconHtml('ui_clone_co', 'px-ui-icon px-ui-icon--xs')}${
+          origCnt >= 1 ? '複製会社で複製 / リサイクル' : '複製会社でリサイクル（複製は再複製不可）'
+        }`;
+        cloneBtn.addEventListener('click', () => {
+          closeCloseupModal();
+          jumpToCloneCompanyWithCard(origCnt >= 1 ? part.id : null);
+        });
         actions.appendChild(cloneBtn);
       }
 
@@ -4496,7 +4929,7 @@
     const cfg = Data.SHATEKI_CONFIG;
     const choices = Engine.rollStageChoices(state.run, state.meta, cfg.stageChoiceCount);
     if (choices.length === 0) {
-      state.meta.points += cfg.stageSkipPt;
+      grantPermanentPt(cfg.stageSkipPt);
       saveMeta();
       showToast(`全最大Lv！+${cfg.stageSkipPt}PT`);
       prepareRound(state.run.round + 1, false, { resetStage: true });
@@ -4686,7 +5119,7 @@
     closeSwapModal();
     $('stage-choice-modal').classList.remove('is-open');
     const bonus = Data.SHATEKI_CONFIG.stageSkipPt;
-    state.meta.points += bonus;
+    grantPermanentPt(bonus);
     state.run.runPointsEarned += bonus;
     saveMeta();
     Audio.playCoin();
@@ -5165,7 +5598,7 @@
 
       if (stageRes.shatekiPtEarned > 0) {
         run.runPointsEarned += stageRes.shatekiPtEarned;
-        meta.points += stageRes.shatekiPtEarned;
+        grantPermanentPt(stageRes.shatekiPtEarned);
       }
       if (run.maxStreak > (meta.bestStreak || 0)) meta.bestStreak = run.maxStreak;
 
@@ -5288,7 +5721,7 @@
     } else {
       if (stageRes.shatekiPtEarned > 0) {
         run.runPointsEarned += stageRes.shatekiPtEarned;
-        meta.points += stageRes.shatekiPtEarned;
+        grantPermanentPt(stageRes.shatekiPtEarned);
       }
       if (run.maxStreak > (meta.bestStreak || 0)) meta.bestStreak = run.maxStreak;
       const missUnlocked = Engine.evaluateUnlocks(run, meta);
@@ -5799,6 +6232,44 @@
       });
     });
 
+    $('btn-open-clone-tab').addEventListener('click', () => {
+      Audio.playUiClick();
+      jumpToCloneCompanyWithCard(null);
+    });
+    $('btn-cc-expand-line').addEventListener('click', () => {
+      const res = Engine.unlockNextCloneLine(state.meta);
+      if (!res.ok) {
+        Audio.playUiClick();
+        showToast(res.message || '増設できません');
+        return;
+      }
+      Audio.playModuleUnlock();
+      saveMeta();
+      showToast(`🏭 複製ライン ${res.linesUnlocked}/5 増設完了！（-${res.costPaid.toLocaleString()}PT）`);
+      renderBoxScreen();
+    });
+    document.querySelectorAll('#cc-auto-pt-pills .cc-pill-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        Audio.playUiClick();
+        const res = Engine.setCloneAutoSettings(state.meta, { autoPtPercent: Number(btn.dataset.ptPct) }, Date.now());
+        if (res.ok) {
+          announceCloneCompanyEvents(res.tickRes);
+          saveMeta();
+          renderBoxScreen();
+        }
+      });
+    });
+    $('btn-cc-auto-rp').addEventListener('click', () => {
+      Audio.playUiClick();
+      const cur = Boolean(state.meta.cloneCompany && state.meta.cloneCompany.autoRpEnabled);
+      const res = Engine.setCloneAutoSettings(state.meta, { autoRpEnabled: !cur }, Date.now());
+      if (res.ok) {
+        announceCloneCompanyEvents(res.tickRes);
+        saveMeta();
+        renderBoxScreen();
+      }
+    });
+
     const watchPreview = $('charm-watch-preview');
     watchPreview.addEventListener('click', (e) => {
       const meta = state.meta;
@@ -6120,6 +6591,7 @@
 
   function init() {
     state.meta = loadMeta();
+    settleCloneCompanyAndNotify({ quiet: true });
     saveMeta(); // Persist any retroactive milestone unlocks immediately!
     FX.init($('fx-canvas'));
     Shateki.init($('shateki-canvas'), {
