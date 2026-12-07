@@ -219,6 +219,20 @@
       meta.funStats.nearJust001 = (meta.funStats.nearJust001 || 0) + 1;
     }
 
+    // Secret stopwatch exact-time achievements (8.98s -> 爆破技師, 10.00s -> カード複製会社設立; MISS is allowed!)
+    if (!isTimeout) {
+      const csRaw = Math.round((res.rawElapsed || 0) * 100);
+      const csEff = Math.round((res.effectiveTime || 0) * 100);
+      if (csRaw === 898 || csEff === 898) {
+        if (!meta.funStats) meta.funStats = createDefaultFunStats();
+        meta.funStats.stoppedAt898 = (meta.funStats.stoppedAt898 || 0) + 1;
+      }
+      if (csRaw === 1000 || csEff === 1000) {
+        if (!meta.funStats) meta.funStats = createDefaultFunStats();
+        meta.funStats.stoppedAt1000 = (meta.funStats.stoppedAt1000 || 0) + 1;
+      }
+    }
+
     an.recentAttempts.push({
       delta: round2(res.delta || 0),
       rawDelta,
@@ -346,6 +360,10 @@
       charmSyntheses: 0,
       clutchClears: 0,
       nakedStage3: 0,
+      stoppedAt898: 0,
+      stoppedAt1000: 0,
+      cardsCloned: 0,
+      bombsThrown: 0,
     };
   }
 
@@ -370,6 +388,7 @@
       stock: {},
       cardCooldowns: {},
       freeTitleRefresh: false,
+      bombReadyAt: 0,
       deckSlots: [
         { partId: null, sleeve: null },
         { partId: null, sleeve: null },
@@ -1002,6 +1021,7 @@
       stock,
       cardCooldowns,
       freeTitleRefresh: Boolean(raw.freeTitleRefresh),
+      bombReadyAt: Math.max(0, Math.floor(Number(raw.bombReadyAt) || 0)),
       deckSlots: deckSlots || [],
       starterDeck: [],
       charmBox,
@@ -2748,7 +2768,7 @@
       precisionTrial,
       safeScoreMult,
       trialGreatBonus,
-      timeoutAt: round2(target + 3.2),
+      timeoutAt: round2(Math.max(12.0, target + 3.2)),
     };
   }
 
@@ -4280,11 +4300,18 @@
     usedCharmTplIds = null,
   }) {
     if (tier === 'DUD') {
+      const cluePool = Data.SHATEKI_DUD_CLUES || [];
+      const clueChance = (Data.SHATEKI_CONFIG && Data.SHATEKI_CONFIG.dudClueChance) ?? 0.01;
+      const clue =
+        cluePool.length > 0 && rng() < clueChance
+          ? cluePool[Math.floor(rng() * cluePool.length)]
+          : null;
       return {
         uid: `dud_${rowIdx}_${slotIdx}_${Math.floor(rng() * 99999)}`,
         row: rowIdx,
         kind: 'dud',
         rarity: 'DUD',
+        clue,
         alive: true,
       };
     }
@@ -4507,6 +4534,98 @@
     return shelves;
   }
 
+  // ==================== SECRET FEATURES: 360° BOMB SHATEKI & CARD CLONE COMPANY ====================
+  function isBombShatekiUnlocked(meta) {
+    return hasUnlockedFeature(meta, 'bomb_shateki');
+  }
+
+  function getBombShatekiStatus(meta, nowMs = Date.now()) {
+    const unlocked = isBombShatekiUnlocked(meta);
+    const cooldownMs = (Data.SHATEKI_CONFIG && Data.SHATEKI_CONFIG.bombCooldownMs) || 5 * 60 * 1000;
+    const readyAt = Math.max(0, Math.floor((meta && meta.bombReadyAt) || 0));
+    const remainingMs = Math.max(0, readyAt - nowMs);
+    const remainingSec = Math.ceil(remainingMs / 1000);
+    const ready = unlocked && remainingMs <= 0;
+    return { unlocked, ready, readyAt, remainingMs, remainingSec, cooldownMs };
+  }
+
+  function consumeBombShatekiShot(meta, nowMs = Date.now()) {
+    const status = getBombShatekiStatus(meta, nowMs);
+    if (!status.unlocked) {
+      return { ok: false, reason: 'locked', message: '実績「爆破技師」を解除すると使えます' };
+    }
+    if (!status.ready) {
+      return {
+        ok: false,
+        reason: 'cooldown',
+        remainingSec: status.remainingSec,
+        remainingMs: status.remainingMs,
+        message: `クールタイム中（あと ${formatCooldownMMSS(status.remainingSec)}）`,
+      };
+    }
+    meta.bombReadyAt = nowMs + status.cooldownMs;
+    meta.totalShotsFired = (meta.totalShotsFired || 0) + 1;
+    if (!meta.funStats) meta.funStats = createDefaultFunStats();
+    meta.funStats.bombsThrown = (meta.funStats.bombsThrown || 0) + 1;
+    return {
+      ok: true,
+      bombReadyAt: meta.bombReadyAt,
+      cooldownMs: status.cooldownMs,
+    };
+  }
+
+  function formatCooldownMMSS(totalSec) {
+    const s = Math.max(0, Math.ceil(Number(totalSec) || 0));
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return `${m}:${String(rem).padStart(2, '0')}`;
+  }
+
+  function isCardCloneUnlocked(meta) {
+    return hasUnlockedFeature(meta, 'card_clone_co');
+  }
+
+  function getCardCloneCost(partOrId) {
+    const part = typeof partOrId === 'string' ? Data.PART_MAP[partOrId] : partOrId;
+    if (!part) return 250;
+    return (Data.CARD_CLONE_COST && Data.CARD_CLONE_COST[part.rarity]) || 250;
+  }
+
+  function cloneStockCard(meta, partId) {
+    if (!meta || !isCardCloneUnlocked(meta)) {
+      return { ok: false, reason: 'locked', message: '実績「カード複製会社設立」を解除してください' };
+    }
+    const part = Data.PART_MAP[partId];
+    if (!part) return { ok: false, reason: 'invalid', message: '無効なカードです' };
+    const owned = getStockCount(meta, partId);
+    if (owned < 1) {
+      return { ok: false, reason: 'no_stock', message: '未所持のカードは複製できません（まず1枚入手してください）' };
+    }
+    const cost = getCardCloneCost(part);
+    const curPt = Math.max(0, Math.floor(meta.points || 0));
+    if (curPt < cost) {
+      return {
+        ok: false,
+        reason: 'insufficient_points',
+        cost,
+        points: curPt,
+        message: `PT不足（${part.name} の複製には ${cost}PT 必要／所持 ${curPt}PT）`,
+      };
+    }
+    meta.points = curPt - cost;
+    if (!meta.stock || typeof meta.stock !== 'object') meta.stock = {};
+    meta.stock[partId] = owned + 1;
+    if (!meta.funStats) meta.funStats = createDefaultFunStats();
+    meta.funStats.cardsCloned = (meta.funStats.cardsCloned || 0) + 1;
+    return {
+      ok: true,
+      part,
+      costPaid: cost,
+      newStock: meta.stock[partId],
+      pointsLeft: meta.points,
+    };
+  }
+
   root.ChronoEngine = {
     clamp,
     round2,
@@ -4650,5 +4769,12 @@
     generateShelfLineup,
     rollShatekiReplacementItem,
     generateUraForcedShelfLineup,
+    isBombShatekiUnlocked,
+    getBombShatekiStatus,
+    consumeBombShatekiShot,
+    formatCooldownMMSS,
+    isCardCloneUnlocked,
+    getCardCloneCost,
+    cloneStockCard,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

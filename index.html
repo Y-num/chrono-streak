@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=58" />
+  <link rel="stylesheet" href="css/style.css?v=59" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -236,6 +236,10 @@
               <span class="spread-title" id="spread-title-10">💥 10発</span>
               <span class="spread-cost" id="spread-cost-10">360PT</span>
             </button>
+            <button class="spread-mode-btn bomb-mode-btn" id="btn-shateki-bomb" type="button" style="display:none;">
+              <span class="spread-title"><img src="assets/pixel/icons/ui_bomb.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />360°ボム</span>
+              <span class="spread-cost" id="shateki-bomb-status">準備OK!</span>
+            </button>
             <button class="free-ticket-btn shateki-ticket-btn" id="btn-redeem-ticket" type="button" style="display:none;">
               <span>🎁+3玉</span>
               <span class="ticket-count-pill">×<span id="shateki-ticket-count">0</span></span>
@@ -316,6 +320,10 @@
                   <span class="deck-page-info" id="deck-page-info">1/1</span>
                   <button class="icon-btn icon-btn--xs" id="btn-deck-next" type="button">▶</button>
                 </div>
+              </div>
+              <div class="clone-co-banner" id="clone-co-banner" style="display:none;">
+                <span class="px-inline-label"><img src="assets/pixel/icons/ui_clone_co.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" /><strong>カード複製会社</strong></span>
+                <span class="clone-co-rates">所持カードをPT複製（R:250 / SR:500 / SSR:1000 / UR:2000PT）</span>
               </div>
               <div class="deck-body-area">
                 <div class="deck-cards-grid" id="deck-cards-grid"></div>
@@ -786,11 +794,11 @@
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
 
-  <script defer src="js/data.js?v=58"></script>
-  <script defer src="js/engine.js?v=58"></script>
-  <script defer src="js/audio.js?v=58"></script>
-  <script defer src="js/effects.js?v=58"></script>
-  <script defer src="js/shateki.js?v=58"></script>
-  <script defer src="js/app.js?v=58"></script>
+  <script defer src="js/data.js?v=59"></script>
+  <script defer src="js/engine.js?v=59"></script>
+  <script defer src="js/audio.js?v=59"></script>
+  <script defer src="js/effects.js?v=59"></script>
+  <script defer src="js/shateki.js?v=59"></script>
+  <script defer src="js/app.js?v=59"></script>
 </body>
 </html>

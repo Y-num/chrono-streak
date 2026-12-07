@@ -1805,3 +1805,119 @@ test('v57: START button shows remaining tries badge, build dock scrolls horizont
   assert.equal(appJs.includes('function curseSpriteHtml('), true, 'app.js uses curseSpriteHtml for Demerit Curses');
   assert.equal(shatekiJs.includes('assets/pixel/curses/'), true, 'Shateki canvas draws original curse pixel sprites');
 });
+
+test('v59: secret achievements 爆破技師 (8.98s -> 5-min 360° bomb) & カード複製会社設立 (10.00s -> expensive cloning) + 1% DUD clue graffiti', () => {
+  const meta = Engine.createDefaultMeta();
+  const run = Engine.createNewRun(meta, { consumeDeck: false });
+
+  // 1) Timeout floor >= 12.0s so 8.98s and 10.00s are ALWAYS reachable on any stage!
+  const rc = Engine.generateRoundConfig(1, run, () => 0.5);
+  assert.ok(rc.timeoutAt >= 12.0, `timeoutAt must be >= 12.0s so 8.98s & 10.00s are reachable, got ${rc.timeoutAt}`);
+
+  // 2) Initially locked & hidden (secret)
+  assert.equal(Engine.isBombShatekiUnlocked(meta), false);
+  assert.equal(Engine.isCardCloneUnlocked(meta), false);
+  assert.equal(Engine.getBombShatekiStatus(meta, 100000).unlocked, false);
+
+  // 3) Stopping at 8.98s (even on MISS!) unlocks 💣 爆破技師 -> bomb_shateki!
+  const res898 = Engine.evaluateAttempt({ rawElapsed: 8.98, roundConfig: rc, run, timedOut: false });
+  assert.equal(res898.success, false, '8.98s on S1 is a MISS');
+  Engine.recordAttemptAnalytics(meta, { res: res898, roundConfig: rc });
+  assert.equal(meta.funStats.stoppedAt898, 1);
+  const unlocked1 = Engine.evaluateUnlocks(run, meta);
+  assert.ok(unlocked1.some((m) => m.id === 'u_secret_bomb_tech'), '8.98s unlocks 爆破技師 even on MISS');
+  assert.equal(Engine.isBombShatekiUnlocked(meta), true);
+
+  // 4) 5-minute (300,000ms) real-time cooldown on 360° Bomb Shateki + persistence through normalizeMeta
+  const t0 = 1_700_000_000_000;
+  assert.equal(Engine.getBombShatekiStatus(meta, t0).ready, true);
+  const fired = Engine.consumeBombShatekiShot(meta, t0);
+  assert.equal(fired.ok, true);
+  assert.equal(fired.bombReadyAt, t0 + 5 * 60 * 1000);
+
+  // Blocked cleanly during cooldown (e.g. 2 min later -> 3:00 remaining)
+  const midStatus = Engine.getBombShatekiStatus(meta, t0 + 120_000);
+  assert.equal(midStatus.ready, false);
+  assert.equal(midStatus.remainingSec, 180);
+  assert.equal(Engine.formatCooldownMMSS(midStatus.remainingSec), '3:00');
+  const blocked = Engine.consumeBombShatekiShot(meta, t0 + 120_000);
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.reason, 'cooldown');
+
+  // Persisted cleanly across normalizeMeta
+  const reloaded = Engine.normalizeMeta(JSON.parse(JSON.stringify(meta)));
+  assert.equal(reloaded.bombReadyAt, t0 + 300_000);
+  assert.equal(Engine.getBombShatekiStatus(reloaded, t0 + 300_000).ready, true, 'Ready right after 5 full minutes');
+
+  // 5) Stopping at 10.00s exact (even on MISS!) unlocks 🏢 カード複製会社設立 -> card_clone_co!
+  const res1000 = Engine.evaluateAttempt({ rawElapsed: 10.0, roundConfig: rc, run, timedOut: false });
+  assert.equal(res1000.success, false, '10.00s on S1 is a MISS');
+  Engine.recordAttemptAnalytics(meta, { res: res1000, roundConfig: rc });
+  assert.equal(meta.funStats.stoppedAt1000, 1);
+  const unlocked2 = Engine.evaluateUnlocks(run, meta);
+  assert.ok(unlocked2.some((m) => m.id === 'u_secret_card_clone'), '10.00s unlocks カード複製会社設立 even on MISS');
+  assert.equal(Engine.isCardCloneUnlocked(meta), true);
+
+  // 6) Card Clone Company steep rarity costs (R:250 / SR:500 / SSR:1000 / UR:2000) & guards
+  const rPart = Data.PARTS.find((p) => p.rarity === 'R');
+  const urPart = Data.PARTS.find((p) => p.rarity === 'UR');
+  assert.equal(Engine.getCardCloneCost(rPart), 250);
+  assert.equal(Engine.getCardCloneCost(urPart), 2000);
+
+  // Reject unowned card
+  meta.points = 5000;
+  meta.stock = {};
+  const noStockRes = Engine.cloneStockCard(meta, urPart.id);
+  assert.equal(noStockRes.ok, false);
+  assert.equal(noStockRes.reason, 'no_stock');
+
+  // Reject insufficient PT
+  meta.stock[urPart.id] = 1;
+  meta.points = 1500;
+  const lowPtRes = Engine.cloneStockCard(meta, urPart.id);
+  assert.equal(lowPtRes.ok, false);
+  assert.equal(lowPtRes.reason, 'insufficient_points');
+
+  // Succeed cloning UR for 2000PT -> stock 1 -> 2, points 2500 -> 500
+  meta.points = 2500;
+  const okClone = Engine.cloneStockCard(meta, urPart.id);
+  assert.equal(okClone.ok, true);
+  assert.equal(okClone.costPaid, 2000);
+  assert.equal(okClone.newStock, 2);
+  assert.equal(meta.points, 500);
+  assert.equal(meta.stock[urPart.id], 2);
+
+  // 7) ~1% Secret Graffiti Clues on Shateki DUD targets (both messages appear!)
+  let seed = 424242;
+  const rng = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  let totalDuds = 0;
+  let clue898 = 0;
+  let clue1000 = 0;
+  for (let i = 0; i < 2500; i++) {
+    const it = Engine.rollShatekiReplacementItem(meta, 0, rng, { includeCharms: true });
+    if (it.kind === 'dud') {
+      totalDuds += 1;
+      if (it.clue && it.clue.id === 'clue_bomb_898') clue898 += 1;
+      if (it.clue && it.clue.id === 'clue_clone_1000') clue1000 += 1;
+    }
+  }
+  const totalClues = clue898 + clue1000;
+  assert.ok(totalDuds >= 900);
+  assert.ok(clue898 >= 1 && clue1000 >= 1, `Both DUD graffiti clues must spawn (got 898:${clue898}, 1000:${clue1000})`);
+  const clueRate = totalClues / totalDuds;
+  assert.ok(clueRate > 0.002 && clueRate < 0.03, `DUD clue rate should be ~1%, got ${(clueRate * 100).toFixed(2)}%`);
+
+  // 8) Assets, SFX & UI hooks check
+  assert.equal(fs.existsSync(path.join(ROOT, 'assets/pixel/icons/ui_bomb.png')), true);
+  assert.equal(fs.existsSync(path.join(ROOT, 'assets/pixel/icons/ui_clone_co.png')), true);
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const shatekiJs = fs.readFileSync(path.join(ROOT, 'js/shateki.js'), 'utf8');
+  const audioJs = fs.readFileSync(path.join(ROOT, 'js/audio.js'), 'utf8');
+  assert.equal(html.includes('id="btn-shateki-bomb"'), true);
+  assert.equal(html.includes('id="clone-co-banner"'), true);
+  assert.equal(shatekiJs.includes('fireBombThrow(') && shatekiJs.includes('_detonateBomb('), true);
+  assert.equal(audioJs.includes('playBombExplode(') && audioJs.includes('playCardClone('), true);
+});

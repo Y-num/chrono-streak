@@ -125,6 +125,8 @@
     maxEquippedCharms: 2,
     stageChoiceCount: 4,
     stageSkipPt: 15,
+    bombCooldownMs: 5 * 60 * 1000,
+    dudClueChance: 0.01,
     midRunShateki: {
       refreshCost: 240,
       refreshQuotaRatio: 1.15,
@@ -140,6 +142,23 @@
       { id: 's10', count: 10, cost: 360, spreadDeg: 62, label: '10発ばら撒き', unlockHits: 18, unlockStreak: 8, unlockText: '射的18回 or 8連続' },
     ],
   };
+
+  // Steep permanent PT cost for cloning an already-owned card via カード複製会社!
+  const CARD_CLONE_COST = { R: 250, SR: 500, SSR: 1000, UR: 2000 };
+
+  // ~1% subtle secret graffiti clues appearing on Shateki DUD targets!
+  const SHATEKI_DUD_CLUES = [
+    {
+      id: 'clue_bomb_898',
+      lines: ['8.98秒？', '爆破？'],
+      text: '8.98秒？爆破？',
+    },
+    {
+      id: 'clue_clone_1000',
+      lines: ['10.0秒？', 'そんなことが', 'うまくいく？'],
+      text: '10.0秒？　そんなことがうまくいく？',
+    },
+  ];
 
   // ==================== DECK SLEEVES ====================
   const SLEEVE_TYPES = {
@@ -1652,6 +1671,24 @@
         Boolean(run && (run.carriedIn || []).length === 0 && (run.stagesCleared || 0) >= 3) ||
         ((meta && meta.funStats && meta.funStats.nakedStage3) || 0) >= 1,
     },
+    {
+      id: 'u_secret_bomb_tech',
+      secret: true,
+      title: '💣 爆破技師',
+      conditionText: 'ストップウォッチで 8.98秒 を出す（ミスでもOK）',
+      rewardText: '💣 機能解放：5分に1回「360°ボム射的」（角度を決めて爆弾投擲・爆風範囲の的を全獲得！）',
+      unlockFeature: 'bomb_shateki',
+      check: (_run, meta) => ((meta && meta.funStats && meta.funStats.stoppedAt898) || 0) >= 1,
+    },
+    {
+      id: 'u_secret_card_clone',
+      secret: true,
+      title: '🏢 カード複製会社設立',
+      conditionText: 'ストップウォッチで 10.00秒ピッタリ を出す（ミスでもOK）',
+      rewardText: '🏢 機能解放：装備画面で所持カードをPT消費で複製可能（R:250 / SR:500 / SSR:1000 / UR:2000PT）',
+      unlockFeature: 'card_clone_co',
+      check: (_run, meta) => ((meta && meta.funStats && meta.funStats.stoppedAt1000) || 0) >= 1,
+    },
   ];
 
   // ==================== PER-RUN ENVIRONMENTS ("時の気流" — Fresh Build Decisions Every Run!) ====================
@@ -1761,6 +1798,8 @@
     ARCHETYPE_LIST,
     CARD_SLOT_COST,
     CARD_COOLDOWN_BY_RARITY,
+    CARD_CLONE_COST,
+    SHATEKI_DUD_CLUES,
     STAGE_QUOTAS,
     SHATEKI_CONFIG,
     SLEEVE_TYPES,

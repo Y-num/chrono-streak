@@ -390,6 +390,51 @@
         this._tone({ freq: 880, duration: 0.15, type: 'sine', gain: 0.1, delay: 0.08 });
       }
     }
+
+    playBombThrow() {
+      // Hissing fuse whistle + heavy brass lob whoosh
+      this._tone({ freq: 340, endFreq: 760, duration: 0.11, type: 'triangle', gain: 0.15 });
+      this._tone({ freq: 1400, endFreq: 900, duration: 0.18, type: 'sawtooth', gain: 0.05, delay: 0.04 });
+    }
+
+    playBombExplode() {
+      // Chunky 16-bit SNES demolition boom: deep bass drop + crackling filtered noise burst + victory chime!
+      const ctx = this.ensure();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      this._tone({ freq: 185, endFreq: 32, duration: 0.42, type: 'sawtooth', gain: 0.22 });
+      this._tone({ freq: 120, endFreq: 26, duration: 0.5, type: 'triangle', gain: 0.24, delay: 0.01 });
+      this._tone({ freq: 290, endFreq: 55, duration: 0.25, type: 'square', gain: 0.1, delay: 0.02 });
+
+      const dur = 0.44;
+      const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        const env = Math.pow(1 - i / data.length, 1.85);
+        data[i] = (Math.random() * 2 - 1) * env;
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(1600, now);
+      filter.frequency.exponentialRampToValueAtTime(160, now + dur);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.28, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(filter);
+      filter.connect(g);
+      g.connect(ctx.destination);
+      src.start(now);
+    }
+
+    playCardClone() {
+      // Mechanical press stamp + sparkling twin-card chime
+      this._tone({ freq: 220, endFreq: 110, duration: 0.08, type: 'square', gain: 0.12 });
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((n, i) => {
+        this._tone({ freq: n, duration: 0.18, type: 'triangle', gain: 0.11, delay: 0.06 + i * 0.045 });
+      });
+    }
   }
 
   root.ChronoAudio = new SoundEngine();

@@ -8887,3 +8887,87 @@ body::after {
     padding: 1px 6px;
   }
 }
+
+/* ==================== v59: 360° BOMB SHATEKI & CARD CLONE COMPANY ==================== */
+.bomb-mode-btn {
+  border-color: #f97316 !important;
+  background: linear-gradient(180deg, #431a0d 0%, #240d07 100%) !important;
+}
+
+.bomb-mode-btn.is-ready {
+  box-shadow: 0 0 10px rgba(249, 115, 22, 0.48), inset 0 1px 0 rgba(253, 224, 71, 0.35);
+}
+
+.bomb-mode-btn.is-active {
+  border-color: #fde047 !important;
+  background: linear-gradient(180deg, #9a3412 0%, #431407 100%) !important;
+  box-shadow: 0 0 14px rgba(253, 224, 71, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.bomb-mode-btn.is-cooling {
+  border-color: #64748b !important;
+  background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%) !important;
+  opacity: 0.72;
+}
+
+.clone-co-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 4px 8px;
+  margin-bottom: 4px;
+  border-radius: 3px;
+  border: 1.5px solid #38bdf8;
+  background: linear-gradient(90deg, rgba(14, 58, 82, 0.72), rgba(20, 28, 46, 0.85));
+  color: #e0f2fe;
+  font-size: 10.5px;
+}
+
+.clone-co-rates {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: #fde68a;
+}
+
+.mtg-footer-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.dc-btn--clone {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 5px !important;
+  font-family: var(--mono);
+  font-size: 9.5px !important;
+  border-color: #38bdf8 !important;
+  background: linear-gradient(180deg, #164e63 0%, #0c2d3e 100%) !important;
+  color: #e0f2fe !important;
+  white-space: nowrap;
+}
+
+.dc-btn--clone:disabled {
+  opacity: 0.45;
+  border-color: #475569 !important;
+}
+
+.closeup-clone-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-color: #38bdf8 !important;
+  background: linear-gradient(180deg, #164e63 0%, #0c2d3e 100%) !important;
+  color: #e0f2fe !important;
+}
+
+.closeup-clone-btn:disabled {
+  opacity: 0.5;
+  border-color: #475569 !important;
+}

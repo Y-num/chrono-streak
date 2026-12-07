@@ -29,6 +29,7 @@
       this.rows = [];
       this.lastUnlockedCount = 0;
       this.balls = [];
+      this.bombs = [];
       this.fallingTargets = [];
       this.ricochets = [];
       this.particles = [];
@@ -41,6 +42,7 @@
       // Pull-back slingshot aiming & spread mode state!
       this.mode = 'meta'; // 'meta' (permanent BOX with PT) | 'run' (instant run-only shaving stage score)
       this.shotCount = 1; // 1 | 3 | 5 | 10
+      this.bombMode = false; // 360-degree Clockwork Bomb Throw mode (5-min cooldown!)
       this.pointerId = null;
       this.isPulling = false;
       this.pullOriginX = 200;
@@ -69,10 +71,20 @@
         this.mode = next;
         this.rows = []; // Generate fresh shelves when switching booths or entering forced Ura shateki!
       }
+      if (next === 'ura_forced') {
+        this.bombMode = false;
+      }
     }
 
     setShotCount(count) {
       this.shotCount = Math.max(1, Math.floor(Number(count) || 1));
+    }
+
+    setBombMode(enabled) {
+      this.bombMode = Boolean(enabled) && this.mode !== 'ura_forced';
+      if (this.bombMode) {
+        this._getSprite('assets/pixel/icons/ui_bomb.png');
+      }
     }
 
     _getSpreadDeg(count) {
@@ -228,6 +240,7 @@
             part: item.part || null,
             curse: item.curse || null,
             charmTemplate: item.charmTemplate || null,
+            clue: item.clue || null,
             rarity: item.rarity || (item.part ? item.part.rarity : 'R'),
             alive: true,
             respawnTimer: 0,
@@ -247,6 +260,7 @@
       this.pointerId = null;
       this.keys.clear();
       this.balls = [];
+      this.bombs = [];
       this.fallingTargets = [];
       this.ricochets = [];
       this.particles = [];
@@ -293,12 +307,27 @@
     _computePullVector() {
       const L = this._getLayout();
       // Pull vector = current finger/mouse position minus drag origin
-      // Pulling DOWN & LEFT launches UP & RIGHT!
+      // Pulling opposite the throw vector launches toward the intended direction!
       const rawDx = this.pullCurX - this.pullOriginX;
       const rawDy = this.pullCurY - this.pullOriginY;
       const dist = Math.hypot(rawDx, rawDy);
 
-      // Must pull backward (downward) at least 14px so accidental taps never misfire!
+      if (this.bombMode) {
+        // 360-degree Bomb Mode: drag in ANY direction across a full 360° circle!
+        if (dist < 14) {
+          this.pullValid = false;
+          this.pullPower = 0;
+          return;
+        }
+        const launchDx = -rawDx;
+        const launchDy = -rawDy;
+        this.launchAngle = Math.atan2(launchDy, launchDx); // Full -PI .. +PI (360 degrees!)
+        this.pullPower = clamp((dist - 12) / L.maxPullDist, 0.14, 1.0);
+        this.pullValid = true;
+        return;
+      }
+
+      // Standard ball shot: must pull backward (downward) at least 14px so accidental taps never misfire!
       if (dist < 14 || rawDy < 8) {
         this.pullValid = false;
         this.pullPower = 0;
@@ -373,15 +402,19 @@
       } catch (_) {}
 
       if (valid) {
-        this.fireLinearShot(ang, pwr);
+        if (this.bombMode) {
+          this.fireBombThrow(ang, pwr);
+        } else {
+          this.fireLinearShot(ang, pwr);
+        }
       } else {
         const L = this._getLayout();
         this.popups.push({
           x: L.W * 0.5,
           y: L.slingY - 34,
-          text: '↓ 後ろに引っ張って角度をつけよう！',
+          text: this.bombMode ? '💣 360°好きな方向へ引いて投げよう！' : '↓ 後ろに引っ張って角度をつけよう！',
           sub: '',
-          color: '#fde68a',
+          color: this.bombMode ? '#fb923c' : '#fde68a',
           life: 0.9,
           maxLife: 0.9,
         });
@@ -407,7 +440,11 @@
         if (document.querySelector('.modal-backdrop.is-open')) return;
         e.preventDefault();
         this.keyAimMode = true;
-        this.fireLinearShot(this.launchAngle, this.keyPower);
+        if (this.bombMode) {
+          this.fireBombThrow(this.launchAngle, this.keyPower);
+        } else {
+          this.fireLinearShot(this.launchAngle, this.keyPower);
+        }
       }
     }
 
@@ -462,6 +499,134 @@
           trail: [],
         });
       }
+    }
+
+    _getBombBlastRadius(L) {
+      return clamp(Math.round(Math.min(L.W, L.H) * 0.21), 64, 84);
+    }
+
+    _traceBombPath(startX, startY, angle, power, L) {
+      const clampedPwr = clamp(power, 0.14, 1.0);
+      const speed = 340 + clampedPwr * 450;
+      const fuseTotal = 0.24 + clampedPwr * 0.48;
+      let x = startX;
+      let y = startY;
+      let vx = Math.cos(angle) * speed;
+      let vy = Math.sin(angle) * speed;
+      const minX = 16;
+      const maxX = L.W - 16;
+      const minY = L.awningH + 14;
+      const maxY = L.H - 16;
+      const stepDt = 0.01;
+      const steps = Math.max(1, Math.round(fuseTotal / stepDt));
+      const dots = [];
+      for (let s = 0; s < steps; s++) {
+        x += vx * stepDt;
+        y += vy * stepDt;
+        if (x <= minX || x >= maxX) {
+          x = clamp(x, minX, maxX);
+          vx = -vx;
+        }
+        if (y <= minY || y >= maxY) {
+          y = clamp(y, minY, maxY);
+          vy = -vy;
+        }
+        if (s % 2 === 0 || s === steps - 1) {
+          dots.push({ x, y });
+        }
+      }
+      return { dots, detX: x, detY: y, speed, fuseTotal, blastRadius: this._getBombBlastRadius(L) };
+    }
+
+    fireBombThrow(angle, power) {
+      if (!this.active || !this.bombMode) return;
+      const allowed = this.callbacks.onFireBomb ? this.callbacks.onFireBomb() : true;
+      if (!allowed) {
+        this.shakeTime = 0.16;
+        this.shakeMag = 3;
+        return;
+      }
+
+      const L = this._getLayout();
+      const clampedPwr = clamp(power, 0.14, 1.0);
+      const speed = 340 + clampedPwr * 450;
+      const fuseTotal = 0.24 + clampedPwr * 0.48;
+      this.recoil = 1.25;
+      Audio.playBombThrow();
+
+      this.bombs.push({
+        x: L.slingX,
+        y: L.slingY - 12,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        rot: 0,
+        vrot: (Math.cos(angle) >= 0 ? 1 : -1) * 11,
+        fuse: fuseTotal,
+        fuseTotal,
+        blastRadius: this._getBombBlastRadius(L),
+        trail: [],
+      });
+
+      this.bombMode = false;
+      if (this.callbacks.onBombModeChange) this.callbacks.onBombModeChange(false);
+    }
+
+    _detonateBomb(bomb, L) {
+      Audio.playBombExplode();
+      this.shakeTime = 0.42;
+      this.shakeMag = 10;
+
+      // Triple expanding explosion shockwaves + dense pixel flame & ember shower!
+      this.rings.push({ x: bomb.x, y: bomb.y, r: 10, maxR: bomb.blastRadius * 1.15, color: '#ff4500', life: 0.42, maxLife: 0.42 });
+      this.rings.push({ x: bomb.x, y: bomb.y, r: 6, maxR: bomb.blastRadius * 0.88, color: '#fde047', life: 0.32, maxLife: 0.32 });
+      this.rings.push({ x: bomb.x, y: bomb.y, r: 4, maxR: bomb.blastRadius * 0.55, color: '#ffffff', life: 0.2, maxLife: 0.2 });
+      this._spawnSparks(bomb.x, bomb.y, '#ff5500', 26);
+      this._spawnSparks(bomb.x, bomb.y, '#fde047', 20);
+      this._spawnSparks(bomb.x, bomb.y, '#fb7185', 12);
+
+      // Collect EVERY alive target whose rectangle intersects the blast circle!
+      const brSq = bomb.blastRadius * bomb.blastRadius;
+      let prizesHit = 0;
+      for (const row of this.rows) {
+        for (const item of row.items) {
+          if (!item.alive) continue;
+          const rect = this._getTargetRect(row, item);
+          const closestX = clamp(bomb.x, rect.x, rect.x + rect.w);
+          const closestY = clamp(bomb.y, rect.y, rect.y + rect.h);
+          const dx = bomb.x - closestX;
+          const dy = bomb.y - closestY;
+          if (dx * dx + dy * dy <= brSq) {
+            const blastVec = {
+              x: rect.cx,
+              y: rect.cy,
+              vx: (rect.cx - bomb.x) * 4.5,
+              vy: (rect.cy - bomb.y) * 4.5 - 120,
+            };
+            if (item.kind === 'dud') {
+              // Blast shatters DUD boards harmlessly (and reveals secret graffiti if present!)
+              item.alive = false;
+              item.respawnTimer = 2.1;
+              this._spawnSparks(rect.cx, rect.cy, '#94a3b8', 10);
+              if (item.clue && this.callbacks.onHitDud) {
+                this.callbacks.onHitDud(row.rowIdx, item.clue);
+              }
+            } else {
+              prizesHit += 1;
+              this._handleTargetHit({ row, item, rect }, blastVec, { silent: true });
+            }
+          }
+        }
+      }
+
+      this.popups.push({
+        x: clamp(bomb.x, 86, L.W - 86),
+        y: Math.max(54, bomb.y - 18),
+        text: prizesHit > 0 ? `💥 爆破成功！ ×${prizesHit}個GET！` : '💥 ドカーン！（範囲内に景品なし…）',
+        sub: prizesHit > 0 ? '360°ボム射的・範囲一括獲得！' : '次は的の密集地帯を狙おう',
+        color: prizesHit > 0 ? '#fde047' : '#fb923c',
+        life: 1.5,
+        maxLife: 1.5,
+      });
     }
 
     _pickReplacementItem(rowIdx) {
@@ -558,10 +723,11 @@
       }
     }
 
-    _handleTargetHit(hit, ball) {
+    _handleTargetHit(hit, ball, opts = {}) {
       const { row, item, rect } = hit;
       const isDemerit = item.kind === 'demerit' && Boolean(item.curse);
       const isDud = item.kind === 'dud';
+      const silent = Boolean(opts && opts.silent);
       const rar = isDemerit
         ? { label: '呪い', color: '#f43f5e' }
         : isDud
@@ -594,20 +760,21 @@
       }
 
       if (isDud) {
+        const hasClue = Boolean(item.clue);
         this.popups.push({
-          x: clamp(ball.x, 76, this.width - 76),
+          x: clamp(ball.x, 86, this.width - 86),
           y: Math.max(66, ball.y - 12),
-          text: '✕ ハズレ…',
-          sub: 'スカ！',
-          color: '#cbd5e1',
-          life: 0.95,
-          maxLife: 0.95,
+          text: hasClue ? `「${item.clue.text}」` : '✕ ハズレ…',
+          sub: hasClue ? '…ハズレ板に謎の落書きがある' : 'スカ！',
+          color: hasClue ? '#fde68a' : '#cbd5e1',
+          life: hasClue ? 1.85 : 0.95,
+          maxLife: hasClue ? 1.85 : 0.95,
         });
         this.shakeTime = 0.09;
         this.shakeMag = 2.5;
-        Audio.playWoodClank();
+        if (!silent) Audio.playWoodClank();
         if (this.callbacks.onHitDud) {
-          this.callbacks.onHitDud(row.rowIdx);
+          this.callbacks.onHitDud(row.rowIdx, item.clue || null);
         }
       } else if (isDemerit) {
         this.popups.push({
@@ -621,7 +788,7 @@
         });
         this.shakeTime = 0.3;
         this.shakeMag = 7;
-        Audio.playLifeLost();
+        if (!silent) Audio.playLifeLost();
         if (this.callbacks.onHitDemerit) {
           this.callbacks.onHitDemerit(item.curse, row.rowIdx);
         }
@@ -635,9 +802,11 @@
           life: 1.3,
           maxLife: 1.3,
         });
-        this.shakeTime = 0.28;
-        this.shakeMag = 6;
-        Audio.playTargetHit(item.rarity);
+        if (!silent) {
+          this.shakeTime = 0.28;
+          this.shakeMag = 6;
+          Audio.playTargetHit(item.rarity);
+        }
         if (this.callbacks.onHitCharm) {
           this.callbacks.onHitCharm(item.charmTemplate, item.rarity, row.rowIdx);
         }
@@ -651,9 +820,11 @@
           life: 1.2,
           maxLife: 1.2,
         });
-        this.shakeTime = item.rarity === 'UR' || item.rarity === 'SSR' ? 0.26 : 0.16;
-        this.shakeMag = item.rarity === 'UR' ? 6.5 : 4;
-        Audio.playTargetHit(item.rarity);
+        if (!silent) {
+          this.shakeTime = item.rarity === 'UR' || item.rarity === 'SSR' ? 0.26 : 0.16;
+          this.shakeMag = item.rarity === 'UR' ? 6.5 : 4;
+          Audio.playTargetHit(item.rarity);
+        }
         if (this.callbacks.onHitCard) {
           this.callbacks.onHitCard(item.part, row.rowIdx);
         }
@@ -664,21 +835,30 @@
       this.time += dt;
       const L = this._getLayout();
 
-      // Keyboard angle/power adjustment
+      // Keyboard angle/power adjustment (full 360° in Bomb mode!)
       if (this.keys.size > 0) {
-        const minAng = (-162 * Math.PI) / 180;
-        const maxAng = (-18 * Math.PI) / 180;
-        if (this.keys.has('ArrowLeft') || this.keys.has('KeyA')) {
-          this.launchAngle = clamp(this.launchAngle - 1.55 * dt, minAng, maxAng);
-        }
-        if (this.keys.has('ArrowRight') || this.keys.has('KeyD')) {
-          this.launchAngle = clamp(this.launchAngle + 1.55 * dt, minAng, maxAng);
+        if (this.bombMode) {
+          if (this.keys.has('ArrowLeft') || this.keys.has('KeyA')) {
+            this.launchAngle -= 2.2 * dt;
+          }
+          if (this.keys.has('ArrowRight') || this.keys.has('KeyD')) {
+            this.launchAngle += 2.2 * dt;
+          }
+        } else {
+          const minAng = (-162 * Math.PI) / 180;
+          const maxAng = (-18 * Math.PI) / 180;
+          if (this.keys.has('ArrowLeft') || this.keys.has('KeyA')) {
+            this.launchAngle = clamp(this.launchAngle - 1.55 * dt, minAng, maxAng);
+          }
+          if (this.keys.has('ArrowRight') || this.keys.has('KeyD')) {
+            this.launchAngle = clamp(this.launchAngle + 1.55 * dt, minAng, maxAng);
+          }
         }
         if (this.keys.has('ArrowUp') || this.keys.has('KeyW')) {
-          this.keyPower = clamp(this.keyPower + 0.85 * dt, 0.25, 1.0);
+          this.keyPower = clamp(this.keyPower + 0.85 * dt, 0.2, 1.0);
         }
         if (this.keys.has('ArrowDown') || this.keys.has('KeyS')) {
-          this.keyPower = clamp(this.keyPower - 0.85 * dt, 0.25, 1.0);
+          this.keyPower = clamp(this.keyPower - 0.85 * dt, 0.2, 1.0);
         }
       }
 
@@ -701,6 +881,7 @@
               item.part = rep.part || null;
               item.curse = rep.curse || null;
               item.charmTemplate = rep.charmTemplate || null;
+              item.clue = rep.clue || null;
               item.rarity = rep.rarity || (rep.part ? rep.part.rarity : 'R');
               item.alive = true;
               item.popScale = 0.2;
@@ -782,6 +963,56 @@
           if (this.balls.length === 0 && this.mode === 'ura_forced' && this.callbacks.onForcedBallsSettled) {
             this.callbacks.onForcedBallsSettled();
           }
+        }
+      }
+
+      // 360-degree thrown Clockwork Bombs (4-wall elastic reflection + fuse timer detonation!)
+      const minBX = 16;
+      const maxBX = L.W - 16;
+      const minBY = L.awningH + 14;
+      const maxBY = L.H - 16;
+      for (let i = this.bombs.length - 1; i >= 0; i--) {
+        const bm = this.bombs[i];
+        const bSteps = 4;
+        const bDt = dt / bSteps;
+        for (let s = 0; s < bSteps; s++) {
+          bm.x += bm.vx * bDt;
+          bm.y += bm.vy * bDt;
+          let bounced = false;
+          if (bm.x <= minBX || bm.x >= maxBX) {
+            bm.x = clamp(bm.x, minBX, maxBX);
+            bm.vx = -bm.vx;
+            bounced = true;
+          }
+          if (bm.y <= minBY || bm.y >= maxBY) {
+            bm.y = clamp(bm.y, minBY, maxBY);
+            bm.vy = -bm.vy;
+            bounced = true;
+          }
+          if (bounced) {
+            this._spawnSparks(bm.x, bm.y, '#fb923c', 6);
+            Audio.playWoodClank();
+          }
+        }
+        bm.rot += bm.vrot * dt;
+        bm.fuse -= dt;
+        bm.trail.push({ x: bm.x, y: bm.y });
+        if (bm.trail.length > 10) bm.trail.shift();
+        if (Math.random() < 0.65) {
+          this.particles.push({
+            x: bm.x + (Math.random() - 0.5) * 8,
+            y: bm.y + (Math.random() - 0.5) * 8,
+            vx: (Math.random() - 0.5) * 80,
+            vy: -40 - Math.random() * 60,
+            size: 3,
+            color: Math.random() > 0.5 ? '#fde047' : '#ff6b00',
+            life: 0.24,
+            maxLife: 0.24,
+          });
+        }
+        if (bm.fuse <= 0) {
+          this._detonateBomb(bm, L);
+          this.bombs.splice(i, 1);
         }
       }
 
@@ -921,7 +1152,7 @@
         const cx = Math.round(w * 0.5);
         const cy = Math.round(h * 0.52);
         const arm = Math.max(6, Math.round(Math.min(w, h) * 0.17));
-        ctx.strokeStyle = '#8b7e74';
+        ctx.strokeStyle = item.clue ? 'rgba(139, 126, 116, 0.45)' : '#8b7e74';
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.moveTo(cx - arm, cy - arm);
@@ -930,12 +1161,30 @@
         ctx.lineTo(cx - arm, cy + arm);
         ctx.stroke();
 
+        // ~1% subtle scratched secret hint graffiti on wooden DUD board ("よくみると…")!
+        if (item.clue && Array.isArray(item.clue.lines)) {
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(-0.045);
+          ctx.fillStyle = 'rgba(235, 224, 198, 0.62)';
+          ctx.font = 'bold 6.5px DotGothic16, monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const lines = item.clue.lines;
+          const lh = 7.5;
+          const startY = -((lines.length - 1) * lh) * 0.5;
+          for (let li = 0; li < lines.length; li++) {
+            ctx.fillText(lines[li], 0, startY + li * lh, w - 8);
+          }
+          ctx.restore();
+        }
+
         // Bottom scrap nameplate
         ctx.fillStyle = 'rgba(18, 14, 12, 0.88)';
         ctx.fillRect(4, h - 14, w - 8, 10);
-        ctx.fillStyle = '#a89f97';
+        ctx.fillStyle = item.clue ? '#d6c6a8' : '#a89f97';
         ctx.font = '8px DotGothic16, monospace';
-        ctx.fillText('スカ…', w * 0.5, h - 8.5, w - 8);
+        ctx.fillText(item.clue ? '…？' : 'スカ…', w * 0.5, h - 8.5, w - 8);
 
         ctx.restore();
         return;
@@ -1211,8 +1460,136 @@
       const costInfo = this._getCurrentCostInfo();
       const isRunMode = this.mode === 'run';
       const isForcedMode = this.mode === 'ura_forced';
+      const isBombMode = Boolean(this.bombMode && !isForcedMode);
 
-      if (aiming) {
+      if (isBombMode) {
+        // 360-degree antique brass compass ring around the slingshot!
+        const compassR = Math.round(slingSize * 0.56);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(251, 146, 60, 0.65)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.arc(slingX, L.slingY - 10, compassR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        for (let t = 0; t < 8; t++) {
+          const ta = (t * Math.PI) / 4;
+          ctx.fillStyle = t % 2 === 0 ? '#fde047' : '#fb923c';
+          ctx.fillRect(
+            Math.round(slingX + Math.cos(ta) * compassR - 1.5),
+            Math.round(L.slingY - 10 + Math.sin(ta) * compassR - 1.5),
+            3,
+            3
+          );
+        }
+        ctx.restore();
+      }
+
+      if (aiming && isBombMode) {
+        const stretchLen = 14 + pwr * 42;
+        const vib = Math.sin(this.time * 48) * 1.1;
+        const pouchX = slingX - Math.cos(this.launchAngle) * stretchLen + vib;
+        const pouchY = L.slingY - 10 - Math.sin(this.launchAngle) * stretchLen;
+        const traced = this._traceBombPath(slingX, L.slingY - 12, this.launchAngle, pwr, L);
+
+        // Draw 360° bouncing bomb throw arc dots!
+        for (let dIdx = 0; dIdx < traced.dots.length; dIdx++) {
+          const pt = traced.dots[dIdx];
+          const alpha = Math.max(0.28, (1 - dIdx / (traced.dots.length + 3)) * 0.95);
+          ctx.fillStyle = '#090b10';
+          ctx.fillRect(Math.round(pt.x - 3), Math.round(pt.y - 3), 6, 6);
+          ctx.fillStyle = dIdx % 2 === 0 ? `rgba(253, 224, 71, ${alpha})` : `rgba(251, 146, 60, ${alpha})`;
+          ctx.fillRect(Math.round(pt.x - 2), Math.round(pt.y - 2), 4, 4);
+        }
+
+        // Pulsing AoE Blast Radius Preview at the exact detonation coordinates!
+        const pulseR = traced.blastRadius + Math.sin(this.time * 10) * 2.5;
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 80, 20, 0.16)';
+        ctx.beginPath();
+        ctx.arc(traced.detX, traced.detY, pulseR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fb923c';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([7, 5]);
+        ctx.beginPath();
+        ctx.arc(traced.detX, traced.detY, pulseR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(traced.detX - 8, traced.detY);
+        ctx.lineTo(traced.detX + 8, traced.detY);
+        ctx.moveTo(traced.detX, traced.detY - 8);
+        ctx.lineTo(traced.detX, traced.detY + 8);
+        ctx.stroke();
+
+        // Highlight every non-DUD prize currently inside the predicted blast radius!
+        const brSq = traced.blastRadius * traced.blastRadius;
+        for (const row of this.rows) {
+          for (const item of row.items) {
+            if (!item.alive || item.kind === 'dud') continue;
+            const r = this._getTargetRect(row, item);
+            const cx = clamp(traced.detX, r.x, r.x + r.w);
+            const cy = clamp(traced.detY, r.y, r.y + r.h);
+            if ((traced.detX - cx) ** 2 + (traced.detY - cy) ** 2 <= brSq) {
+              ctx.strokeStyle = '#fde047';
+              ctx.lineWidth = 2.5;
+              ctx.strokeRect(Math.round(r.x - 3), Math.round(r.y - 3), Math.round(r.w + 6), Math.round(r.h + 6));
+            }
+          }
+        }
+        ctx.restore();
+
+        // Stretched fiery bands + Clockwork Bomb sprite seated in pouch!
+        ctx.strokeStyle = '#090b10';
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(forkLeftX, forkY);
+        ctx.lineTo(pouchX, pouchY);
+        ctx.lineTo(forkRightX, forkY);
+        ctx.stroke();
+        ctx.strokeStyle = '#f97316';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(forkLeftX, forkY);
+        ctx.lineTo(pouchX, pouchY);
+        ctx.lineTo(forkRightX, forkY);
+        ctx.stroke();
+
+        const bombImg = this._getSprite('assets/pixel/icons/ui_bomb.png');
+        if (bombImg && bombImg.complete && bombImg.naturalWidth > 0) {
+          ctx.drawImage(bombImg, Math.round(pouchX - 13), Math.round(pouchY - 13), 26, 26);
+        } else {
+          ctx.fillStyle = '#f97316';
+          ctx.beginPath();
+          ctx.arc(pouchX, pouchY, 9, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 360-degree angle readout + throw power meter!
+        const deg360 = ((Math.round((this.launchAngle * 180) / Math.PI) + 90) % 360 + 360) % 360;
+        const barW = 84;
+        const barH = 8;
+        const bx = slingX + slingSize * 0.5;
+        const by = L.slingY + 8;
+        if (bx + barW < L.W - 6) {
+          ctx.fillStyle = '#fde047';
+          ctx.font = 'bold 9.5px DotGothic16, monospace';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(`💣 360° ${deg360}°`, bx, by - 2);
+          ctx.fillStyle = '#090b10';
+          ctx.fillRect(bx, by, barW, barH);
+          ctx.fillStyle = '#f97316';
+          ctx.fillRect(bx + 1, by + 1, Math.round((barW - 2) * pwr), barH - 2);
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(bx, by, barW, barH);
+        }
+      } else if (aiming) {
         const isHighLob = pwr >= 0.8;
         const stretchLen = 14 + pwr * 42;
         const vib = isHighLob ? Math.sin(this.time * 55) * 1.3 : 0;
@@ -1359,7 +1736,11 @@
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         let cueText;
-        if (isForcedMode) {
+        if (isBombMode) {
+          cueText = '💣 360°ボム準備OK！ 好きな角度へ引っ張って投擲！';
+          ctx.strokeStyle = '#f97316';
+          ctx.fillStyle = '#fde047';
+        } else if (isForcedMode) {
           cueText = costInfo.canAfford
             ? `🌑 引っ張って全${costInfo.ballsLeft || 0}玉を一括発射！（呪いを避けろ！）`
             : '✅ 一括発射完了！下の「▶ 次ステージへ」を押そう';
@@ -1417,6 +1798,34 @@
         ctx.fill();
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(Math.round(b.x - 3), Math.round(b.y - 3), 3, 3);
+      }
+
+      // Render spinning thrown Clockwork Bombs with burning fuse aura!
+      const bombImg = this.bombs.length > 0 ? this._getSprite('assets/pixel/icons/ui_bomb.png') : null;
+      for (const bm of this.bombs) {
+        for (let i = 0; i < bm.trail.length; i++) {
+          const tr = bm.trail[i];
+          const ratio = (i + 1) / (bm.trail.length + 1);
+          ctx.fillStyle = `rgba(251, 146, 60, ${(ratio * 0.6).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(tr.x, tr.y, 7 * ratio, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.save();
+        ctx.translate(bm.x, bm.y);
+        ctx.rotate(bm.rot);
+        if (bombImg && bombImg.complete && bombImg.naturalWidth > 0) {
+          ctx.drawImage(bombImg, -14, -14, 28, 28);
+        } else {
+          ctx.fillStyle = '#1e293b';
+          ctx.beginPath();
+          ctx.arc(0, 0, 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#fb923c';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+        ctx.restore();
       }
     }
 

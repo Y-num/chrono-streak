@@ -23,6 +23,8 @@
     msPage: 0,
     selectedCharmSlot: 0,
     shatekiShotCount: 1,
+    shatekiBombMode: false,
+    bombCooldownTimer: null,
     buffDrawerOpen: false,
     deleteSaveArmed: false,
     deleteSaveTimer: null,
@@ -202,6 +204,27 @@
           });
         }
       }
+
+      // 360-degree Clockwork Bomb button (unlocked by secret achievement 爆破技師; 5-min real-time cooldown!)
+      const bombBtn = $('btn-shateki-bomb');
+      const bombStatusEl = $('shateki-bomb-status');
+      if (bombBtn && bombStatusEl) {
+        const bStatus = Engine.getBombShatekiStatus(m);
+        if (bStatus.unlocked) {
+          bombBtn.style.display = '';
+          if (!bStatus.ready && state.shatekiBombMode) {
+            state.shatekiBombMode = false;
+            Shateki.setBombMode(false);
+          }
+          bombBtn.classList.toggle('is-active', state.shatekiBombMode && bStatus.ready);
+          bombBtn.classList.toggle('is-ready', bStatus.ready);
+          bombBtn.classList.toggle('is-cooling', !bStatus.ready);
+          bombStatusEl.textContent = bStatus.ready ? '準備OK!' : Engine.formatCooldownMMSS(bStatus.remainingSec);
+          bombStatusEl.style.color = bStatus.ready ? '#fde047' : '#cbd5e1';
+        } else {
+          bombBtn.style.display = 'none';
+        }
+      }
     } catch (_) {}
     return Engine.createDefaultMeta();
   }
@@ -356,6 +379,9 @@
 
   function switchScreen(name) {
     if (state.screen === 'shateki' && name !== 'shateki') {
+      state.shatekiBombMode = false;
+      Shateki.setBombMode(false);
+      stopBombCooldownTicker();
       Shateki.stop();
     }
     if (state.screen === 'play' && name !== 'play') {
@@ -395,9 +421,11 @@
 
     if (name === 'shateki') {
       renderShatekiUi();
+      syncBombCooldownTicker();
       requestAnimationFrame(() => {
         if (state.screen === 'shateki') {
           Shateki.setShotCount(state.shatekiShotCount);
+          Shateki.setBombMode(state.shatekiBombMode);
           Shateki.start(state.meta);
         }
       });
@@ -415,6 +443,8 @@
       return;
     }
     state.shatekiMode = isForced ? 'ura_forced' : isRun ? 'run' : 'meta';
+    state.shatekiBombMode = false;
+    Shateki.setBombMode(false);
     state.forcedShatekiInFlight = false;
     state.lastShatekiPrize = null;
     state.shatekiSessionLoot = [];
@@ -529,7 +559,7 @@
         if (item.count > 1) {
           item.btn.style.display = info.unlocked ? '' : 'none';
         }
-        const isActive = info.unlocked && state.shatekiShotCount === item.count;
+        const isActive = !state.shatekiBombMode && info.unlocked && state.shatekiShotCount === item.count;
         item.btn.classList.toggle('is-active', isActive);
         item.btn.classList.toggle('is-locked', !info.unlocked);
         item.btn.classList.toggle('is-cant-afford', info.unlocked && !info.canAfford);
@@ -549,6 +579,27 @@
             item.costEl.textContent = `${info.ptCost}PT`;
             item.costEl.style.color = info.canAfford ? '#ffb800' : '#fda4af';
           }
+        }
+      }
+
+      // 360-degree Clockwork Bomb button (unlocked by secret achievement 爆破技師; 5-min real-time cooldown!)
+      const bombBtn = $('btn-shateki-bomb');
+      const bombStatusEl = $('shateki-bomb-status');
+      if (bombBtn && bombStatusEl) {
+        const bStatus = Engine.getBombShatekiStatus(m);
+        if (bStatus.unlocked) {
+          bombBtn.style.display = '';
+          if (!bStatus.ready && state.shatekiBombMode) {
+            state.shatekiBombMode = false;
+            Shateki.setBombMode(false);
+          }
+          bombBtn.classList.toggle('is-active', state.shatekiBombMode && bStatus.ready);
+          bombBtn.classList.toggle('is-ready', bStatus.ready);
+          bombBtn.classList.toggle('is-cooling', !bStatus.ready);
+          bombStatusEl.textContent = bStatus.ready ? '準備OK!' : Engine.formatCooldownMMSS(bStatus.remainingSec);
+          bombStatusEl.style.color = bStatus.ready ? '#fde047' : '#cbd5e1';
+        } else {
+          bombBtn.style.display = 'none';
         }
       }
     }
@@ -591,10 +642,14 @@
       prizeBar.style.display = 'none';
     } else if (last.kind === 'dud') {
       prizeBar.style.display = 'flex';
-      prizeEl.innerHTML = `<span style="color:#a89f97;">✕</span> <strong style="color:#cbd5e1;">ハズレ…</strong> <span style="color:#a89f97;font-size:10px;">スカ！ 何も手に入らなかった</span>`;
+      if (last.clue) {
+        prizeEl.innerHTML = `<span style="color:#fde68a;">📝</span> <strong style="color:#fde68a;">「${last.clue.text}」</strong> <span style="color:#cbd5e1;font-size:10px;">ハズレ板の落書き</span>`;
+      } else {
+        prizeEl.innerHTML = `<span style="color:#a89f97;">✕</span> <strong style="color:#cbd5e1;">ハズレ…</strong> <span style="color:#a89f97;font-size:10px;">スカ！ 何も手に入らなかった</span>`;
+      }
       equipBtn.disabled = true;
       equipBtn.classList.add('is-done');
-      equipBtn.textContent = '✕ ハズレ';
+      equipBtn.textContent = last.clue ? '📝 落書き' : '✕ ハズレ';
     } else if (last.kind === 'demerit') {
       prizeBar.style.display = 'flex';
       const cu = last.curse;
@@ -688,6 +743,71 @@
     }
   }
 
+  function stopBombCooldownTicker() {
+    if (state.bombCooldownTimer) {
+      clearInterval(state.bombCooldownTimer);
+      state.bombCooldownTimer = null;
+    }
+  }
+
+  function syncBombCooldownTicker() {
+    stopBombCooldownTicker();
+    if (state.screen !== 'shateki' || state.shatekiMode === 'ura_forced') return;
+    const status = Engine.getBombShatekiStatus(state.meta);
+    if (!status.unlocked || status.ready) return;
+    state.bombCooldownTimer = setInterval(() => {
+      if (state.screen !== 'shateki') {
+        stopBombCooldownTicker();
+        return;
+      }
+      renderShatekiUi();
+      const nowStatus = Engine.getBombShatekiStatus(state.meta);
+      if (nowStatus.ready) {
+        stopBombCooldownTicker();
+        showToast('💣 360°ボム射的の準備が完了しました！');
+      }
+    }, 1000);
+  }
+
+  function toggleShatekiBombMode() {
+    if (state.shatekiMode === 'ura_forced') return;
+    const status = Engine.getBombShatekiStatus(state.meta);
+    if (!status.unlocked) {
+      Audio.playUiClick();
+      showToast('🔒 実績「爆破技師」を解除すると使えます');
+      return;
+    }
+    if (!status.ready) {
+      Audio.playUiClick();
+      showToast(`⏳ 360°ボム準備中（あと ${Engine.formatCooldownMMSS(status.remainingSec)}）`);
+      return;
+    }
+    state.shatekiBombMode = !state.shatekiBombMode;
+    Shateki.setBombMode(state.shatekiBombMode);
+    Audio.playCoin();
+    renderShatekiUi();
+    if (state.shatekiBombMode) {
+      showToast('💣 360°ボム装填！好きな角度へ引っ張って爆弾を投げよう！');
+    }
+  }
+
+  function handleShatekiFireBomb() {
+    const res = Engine.consumeBombShatekiShot(state.meta);
+    if (!res.ok) {
+      Audio.playUiClick();
+      showToast(res.message || 'ボムを投げられません');
+      state.shatekiBombMode = false;
+      Shateki.setBombMode(false);
+      renderShatekiUi();
+      return false;
+    }
+    state.shatekiBombMode = false;
+    saveMeta();
+    renderShatekiUi();
+    syncBombCooldownTicker();
+    return true;
+  }
+
   function selectShatekiSpread(count) {
     const mode = Engine.getSpreadMode(count);
     if (!Engine.isSpreadModeUnlocked(state.meta, mode.count)) {
@@ -695,6 +815,8 @@
       showToast(`🔒 ${mode.label}は「${mode.unlockText}」で解放！`);
       return;
     }
+    state.shatekiBombMode = false;
+    Shateki.setBombMode(false);
     state.shatekiShotCount = mode.count;
     Shateki.setShotCount(mode.count);
     Audio.playCoin();
@@ -889,9 +1011,12 @@
     prepareRound(state.run.round + 1, false, { resetStage: true });
   }
 
-  function handleShatekiHitDud() {
+  function handleShatekiHitDud(_rowIdx, clue = null) {
     state.shatekiSessionDuds += 1;
-    state.lastShatekiPrize = { kind: 'dud' };
+    state.lastShatekiPrize = { kind: 'dud', clue: clue || null };
+    if (clue && clue.text) {
+      showToast(`📝 ハズレ板の落書き「${clue.text}」`);
+    }
     renderShatekiUi();
   }
 
@@ -1333,8 +1458,31 @@
     }
   }
 
+  function handleCloneStockCard(part, { fromCloseup = false } = {}) {
+    if (!part) return;
+    const res = Engine.cloneStockCard(state.meta, part.id);
+    if (!res.ok) {
+      Audio.playUiClick();
+      showToast(res.message || '複製できません');
+      return;
+    }
+    Audio.playCardClone();
+    saveMeta();
+    renderTopHud();
+    renderBoxScreen();
+    FX.burst(window.innerWidth * 0.5, window.innerHeight * 0.45, '#38bdf8', 22, 200);
+    showToast(`🏢 ${part.name} を複製！（-${res.costPaid}PT → 在庫×${res.newStock}）`);
+    if (fromCloseup) {
+      openCardCloseup(part, { lv: 1, displayLv: 1, showDeckAction: true });
+    }
+  }
+
   function renderCardBoxView() {
     const meta = state.meta;
+    const cloneBanner = $('clone-co-banner');
+    if (cloneBanner) {
+      cloneBanner.style.display = Engine.isCardCloneUnlocked(meta) ? 'flex' : 'none';
+    }
     const baseCap = Data.SHATEKI_CONFIG.baseStarterSlots || 3;
     const slotLimit = Engine.getStarterSlotLimit(meta);
     const usedCost = Engine.getUsedStarterSlotCost(meta);
@@ -1592,9 +1740,21 @@
             <span class="mtg-scroll-hint" aria-hidden="true">↕ スライド</span>
           </div>
           <div class="mtg-footer">
-            <button class="dc-btn${
-              equippedCnt > 0 ? ' is-equipped' : blockedByCd ? ' is-cooldown-btn' : canEquip ? ' is-on' : ''
-            }" data-act="equip" type="button" ${btnDisabled ? 'disabled' : ''}>${btnText}</button>
+            <div class="mtg-footer-btns">
+              <button class="dc-btn${
+                equippedCnt > 0 ? ' is-equipped' : blockedByCd ? ' is-cooldown-btn' : canEquip ? ' is-on' : ''
+              }" data-act="equip" type="button" ${btnDisabled ? 'disabled' : ''}>${btnText}</button>
+              ${
+                Engine.isCardCloneUnlocked(meta) && stockCnt >= 1
+                  ? `<button class="dc-btn dc-btn--clone" data-act="clone" type="button" title="カード複製会社：${Engine.getCardCloneCost(
+                      p
+                    )}PTで1枚複製" ${(meta.points || 0) < Engine.getCardCloneCost(p) ? 'disabled' : ''}>${uiIconHtml(
+                      'ui_clone_co',
+                      'px-ui-icon px-ui-icon--xs'
+                    )}${Engine.getCardCloneCost(p)}</button>`
+                  : ''
+              }
+            </div>
             <span class="mtg-pt-box">${p.statBadge(1)}</span>
           </div>
         `;
@@ -1610,6 +1770,14 @@
           }
           openCardCloseup(p, { lv: 1, displayLv: 1, showDeckAction: true });
         });
+
+        const cloneBtn = card.querySelector('[data-act="clone"]');
+        if (cloneBtn) {
+          cloneBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            handleCloneStockCard(p);
+          });
+        }
 
         const eqBtn = card.querySelector('[data-act="equip"]');
         if (eqBtn) {
@@ -3945,6 +4113,18 @@
       });
       actions.appendChild(eqBtn);
 
+      if (Engine.isCardCloneUnlocked(meta) && stockCnt >= 1) {
+        const cloneCost = Engine.getCardCloneCost(part);
+        const canClone = (meta.points || 0) >= cloneCost;
+        const cloneBtn = document.createElement('button');
+        cloneBtn.type = 'button';
+        cloneBtn.className = 'secondary-btn closeup-clone-btn';
+        cloneBtn.disabled = !canClone;
+        cloneBtn.innerHTML = `${uiIconHtml('ui_clone_co', 'px-ui-icon px-ui-icon--xs')}カード複製 (-${cloneCost}PT)`;
+        cloneBtn.addEventListener('click', () => handleCloneStockCard(part, { fromCloseup: true }));
+        actions.appendChild(cloneBtn);
+      }
+
       if (stockCnt > equippedCnt) {
         const disPt = Engine.CARD_DISMANTLE_PT[part.rarity] || 15;
         const disBtn = document.createElement('button');
@@ -5113,6 +5293,7 @@
       if (run.maxStreak > (meta.bestStreak || 0)) meta.bestStreak = run.maxStreak;
       const missUnlocked = Engine.evaluateUnlocks(run, meta);
       if (missUnlocked.length > 0) {
+        Audio.playModuleUnlock();
         if (!Array.isArray(run.runUnlockedMilestones)) run.runUnlockedMilestones = [];
         for (const ms of missUnlocked) run.runUnlockedMilestones.push(ms);
         showToast(`🎉 実績解放：${missUnlocked.map((x) => x.title).join(' / ')}`);
@@ -5581,6 +5762,7 @@
     $('btn-spread-3').addEventListener('click', () => selectShatekiSpread(3));
     $('btn-spread-5').addEventListener('click', () => selectShatekiSpread(5));
     $('btn-spread-10').addEventListener('click', () => selectShatekiSpread(10));
+    $('btn-shateki-bomb').addEventListener('click', toggleShatekiBombMode);
     $('btn-redeem-ticket').addEventListener('click', handleRedeemTicket);
     $('btn-refresh-shelves').addEventListener('click', handleRefreshShelves);
     $('btn-shateki-quick-equip').addEventListener('click', handleShatekiQuickEquip);
@@ -5588,7 +5770,7 @@
       const last = state.lastShatekiPrize;
       if (!last) return;
       if (last.kind === 'dud') {
-        showToast('✕ ハズレ的… 別の的を狙おう！');
+        showToast(last.clue ? `📝 ハズレ板の落書き「${last.clue.text}」` : '✕ ハズレ的… 別の的を狙おう！');
       } else if (last.kind === 'demerit') {
         showToast(`${last.curse.icon} ${last.curse.name}：${last.curse.desc(last.newLv)}`);
       } else if (last.kind === 'charm' || last.kind === 'instant_charm') {
@@ -5912,6 +6094,27 @@
           startNewRun();
         }
       }
+
+      // 360-degree Clockwork Bomb button (unlocked by secret achievement 爆破技師; 5-min real-time cooldown!)
+      const bombBtn = $('btn-shateki-bomb');
+      const bombStatusEl = $('shateki-bomb-status');
+      if (bombBtn && bombStatusEl) {
+        const bStatus = Engine.getBombShatekiStatus(m);
+        if (bStatus.unlocked) {
+          bombBtn.style.display = '';
+          if (!bStatus.ready && state.shatekiBombMode) {
+            state.shatekiBombMode = false;
+            Shateki.setBombMode(false);
+          }
+          bombBtn.classList.toggle('is-active', state.shatekiBombMode && bStatus.ready);
+          bombBtn.classList.toggle('is-ready', bStatus.ready);
+          bombBtn.classList.toggle('is-cooling', !bStatus.ready);
+          bombStatusEl.textContent = bStatus.ready ? '準備OK!' : Engine.formatCooldownMMSS(bStatus.remainingSec);
+          bombStatusEl.style.color = bStatus.ready ? '#fde047' : '#cbd5e1';
+        } else {
+          bombBtn.style.display = 'none';
+        }
+      }
     });
   }
 
@@ -5941,6 +6144,11 @@
           : Engine.getShotAutoPayCost(state.meta, count);
       },
       onFireShot: handleShatekiFireShot,
+      onFireBomb: handleShatekiFireBomb,
+      onBombModeChange: (enabled) => {
+        state.shatekiBombMode = Boolean(enabled);
+        renderShatekiUi();
+      },
       onHitCard: handleShatekiHitCard,
       onHitCharm: handleShatekiHitCharm,
       onHitDemerit: handleShatekiHitDemerit,
