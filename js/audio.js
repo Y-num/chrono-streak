@@ -54,10 +54,10 @@
       filterType = 'bandpass',
       freq = 3600,
       endFreq = null,
-      q = 4.5,
-      gain = 0.14,
+      q = 3.0,
+      gain = 0.18,
       delay = 0,
-      attack = 0.001,
+      attack = 0.0002,
     }) {
       const ctx = this.ensure();
       if (!ctx) return;
@@ -103,7 +103,7 @@
       return this.muted;
     }
 
-    _tone({ freq = 440, endFreq = null, duration = 0.08, type = 'sine', gain = 0.14, delay = 0 }) {
+    _tone({ freq = 440, endFreq = null, duration = 0.08, type = 'sine', gain = 0.14, delay = 0, attack = 0.006 }) {
       const ctx = this.ensure();
       if (!ctx) return;
       const now = ctx.currentTime + delay;
@@ -115,7 +115,7 @@
         osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
       }
       g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(gain, now + 0.006);
+      g.gain.linearRampToValueAtTime(gain, now + Math.min(attack, duration * 0.4));
       g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
       osc.connect(g);
       g.connect(ctx.destination);
@@ -123,48 +123,117 @@
       osc.stop(now + duration + 0.02);
     }
 
+    playMechanicalClick({ volume = 1.0, pitch = 1.0 } = {}) {
+      // Razor-crisp 2-stage physical stopwatch / brass switch "カチッ！" (instant 0.2ms transients!)
+      const v = volume;
+      const p = pitch;
+
+      // Stage 1 ("カ"): hard detent pre-click + solid brass body knock
+      this._noiseImpulse({
+        filterType: 'highpass',
+        freq: 1400 * p,
+        q: 1.0,
+        duration: 0.007,
+        attack: 0.00015,
+        gain: 0.52 * v,
+      });
+      this._tone({
+        freq: 1480 * p,
+        endFreq: 420 * p,
+        duration: 0.013,
+        type: 'triangle',
+        attack: 0.0002,
+        gain: 0.32 * v,
+      });
+      this._tone({
+        freq: 290 * p,
+        endFreq: 95 * p,
+        duration: 0.016,
+        type: 'sine',
+        attack: 0.00025,
+        gain: 0.24 * v,
+      });
+
+      // Stage 2 ("チッ！", +24ms): crisp hardened-steel spring-catch snap!
+      const t2 = 0.024;
+      this._noiseImpulse({
+        filterType: 'highpass',
+        freq: 2600 * p,
+        q: 1.0,
+        duration: 0.009,
+        attack: 0.00015,
+        gain: 0.66 * v,
+        delay: t2,
+      });
+      this._noiseImpulse({
+        filterType: 'bandpass',
+        freq: 4600 * p,
+        q: 2.2,
+        duration: 0.012,
+        attack: 0.0002,
+        gain: 0.54 * v,
+        delay: t2,
+      });
+      this._tone({
+        freq: 3350 * p,
+        endFreq: 1550 * p,
+        duration: 0.011,
+        type: 'triangle',
+        attack: 0.0002,
+        gain: 0.3 * v,
+        delay: t2,
+      });
+      this._tone({
+        freq: 5800 * p,
+        endFreq: 5350 * p,
+        duration: 0.011,
+        type: 'sine',
+        attack: 0.0002,
+        gain: 0.11 * v,
+        delay: t2,
+      });
+      this._tone({
+        freq: 460 * p,
+        endFreq: 150 * p,
+        duration: 0.012,
+        type: 'sine',
+        attack: 0.0002,
+        gain: 0.2 * v,
+        delay: t2,
+      });
+    }
+
     playStart() {
-      // Realistic vintage mechanical chronograph crown push:
-      // 1) Brass pusher spring depression -> 2) Steel column-wheel latch snap ("カッ・チッ！") -> 3) Clutch engagement micro-tick
-      this._noiseImpulse({ freq: 2150, endFreq: 1350, q: 2.2, duration: 0.015, gain: 0.2 });
-      this._tone({ freq: 195, endFreq: 78, duration: 0.026, type: 'sine', gain: 0.15 });
-
-      this._noiseImpulse({ freq: 4700, q: 5.5, duration: 0.011, gain: 0.36, delay: 0.017 });
-      this._noiseImpulse({ freq: 7600, q: 6.5, duration: 0.007, gain: 0.22, delay: 0.017 });
-      this._tone({ freq: 540, endFreq: 190, duration: 0.018, type: 'triangle', gain: 0.11, delay: 0.016 });
-      this._tone({ freq: 3120, endFreq: 2960, duration: 0.02, type: 'sine', gain: 0.055, delay: 0.017 });
-
-      this._noiseImpulse({ freq: 3900, q: 4.5, duration: 0.008, gain: 0.12, delay: 0.044 });
+      // Crisp mechanical stopwatch crown push ("カチッ！")
+      this.playMechanicalClick({ volume: 1.0, pitch: 1.0 });
     }
 
     playStopwatchStop() {
-      // Crisp mechanical chronograph brake-lever crown snap ("カチッ！")
-      this._tone({ freq: 175, endFreq: 72, duration: 0.022, type: 'sine', gain: 0.13 });
-      this._noiseImpulse({ freq: 3950, q: 5.2, duration: 0.01, gain: 0.3, delay: 0.01 });
-      this._noiseImpulse({ freq: 6500, q: 6.0, duration: 0.006, gain: 0.17, delay: 0.01 });
+      // Matching mechanical stopwatch stop crown snap ("カチッ！", slightly firmer pitch)
+      this.playMechanicalClick({ volume: 0.96, pitch: 0.92 });
     }
 
     playTitleTickTock(isTick = true, { dark = false } = {}) {
       // Antique pocket-watch alternating "チック・タック" escapement pulse for the Title screen
       const pitch = dark ? 0.92 : 1.0;
       if (isTick) {
-        this._noiseImpulse({ freq: 3850 * pitch, q: 5.8, duration: 0.009, gain: 0.1 });
-        this._noiseImpulse({ freq: 6200 * pitch, q: 6.5, duration: 0.006, gain: 0.048, delay: 0.001 });
-        this._tone({ freq: 820 * pitch, endFreq: 640 * pitch, duration: 0.014, type: 'sine', gain: 0.024 });
+        this._noiseImpulse({ freq: 3800 * pitch, q: 3.2, duration: 0.009, attack: 0.0002, gain: 0.22 });
+        this._noiseImpulse({ filterType: 'highpass', freq: 5600 * pitch, q: 1.0, duration: 0.005, attack: 0.00015, gain: 0.11, delay: 0.001 });
+        this._tone({ freq: 920 * pitch, endFreq: 680 * pitch, duration: 0.012, type: 'sine', attack: 0.0003, gain: 0.045 });
       } else {
-        this._noiseImpulse({ freq: 2780 * pitch, q: 5.2, duration: 0.011, gain: 0.092 });
-        this._noiseImpulse({ freq: 4650 * pitch, q: 5.8, duration: 0.007, gain: 0.04, delay: 0.001 });
-        this._tone({ freq: 610 * pitch, endFreq: 470 * pitch, duration: 0.016, type: 'sine', gain: 0.026 });
+        this._noiseImpulse({ freq: 2700 * pitch, q: 3.0, duration: 0.011, attack: 0.0002, gain: 0.2 });
+        this._noiseImpulse({ filterType: 'highpass', freq: 4200 * pitch, q: 1.0, duration: 0.006, attack: 0.00015, gain: 0.09, delay: 0.001 });
+        this._tone({ freq: 660 * pitch, endFreq: 490 * pitch, duration: 0.014, type: 'sine', attack: 0.0003, gain: 0.048 });
       }
     }
 
     playEscapementTick(odd = false) {
       // Rapid 21,600 vph Swiss mechanical stopwatch balance-wheel chatter ("ちっちっちっち...") while measuring!
-      const f1 = odd ? 5450 : 6150;
-      const f2 = odd ? 8200 : 8900;
-      this._noiseImpulse({ freq: f1, q: 6.2, duration: 0.0065, gain: odd ? 0.075 : 0.088 });
-      this._noiseImpulse({ freq: f2, q: 7.0, duration: 0.0045, gain: 0.042, delay: 0.0008 });
-      this._tone({ freq: odd ? 2450 : 2720, endFreq: odd ? 2180 : 2420, duration: 0.008, type: 'sine', gain: 0.016 });
+      const f1 = odd ? 5200 : 5900;
+      const f2 = odd ? 7600 : 8400;
+      this._noiseImpulse({ freq: f1, q: 3.4, duration: 0.0065, attack: 0.00015, gain: odd ? 0.16 : 0.19 });
+      this._noiseImpulse({ filterType: 'highpass', freq: f2, q: 1.0, duration: 0.004, attack: 0.00015, gain: 0.085, delay: 0.0008 });
+      this._tone({ freq: odd ? 2550 : 2850, endFreq: odd ? 2150 : 2400, duration: 0.007, type: 'sine', attack: 0.0002, gain: 0.03 });
     }
 
     playTick(accent = false) {
@@ -353,13 +422,11 @@
     }
 
     playUiClick() {
-      // Crisp tactile mechanical micro-click (debounced 35ms so global button delegation never double-clicks)
+      // Unified crisp mechanical "カチッ！" click for all buttons (debounced 35ms)
       const nowMs = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
       if (nowMs - this._lastUiClickMs < 35) return;
       this._lastUiClickMs = nowMs;
-      this._noiseImpulse({ freq: 3150, q: 2.8, duration: 0.0065, gain: 0.18 });
-      this._noiseImpulse({ filterType: 'highpass', freq: 5600, q: 1.0, duration: 0.004, gain: 0.085, delay: 0.001 });
-      this._tone({ freq: 390, endFreq: 150, duration: 0.011, type: 'sine', gain: 0.06 });
+      this.playMechanicalClick({ volume: 0.9, pitch: 1.0 });
     }
 
     playOneUp() {

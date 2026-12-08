@@ -948,7 +948,7 @@
       return;
     }
     state.bombReturnScreen = returnScreen;
-    Audio.playCoin();
+    Audio.playUiClick();
     switchScreen('bomb');
   }
 
@@ -1017,7 +1017,7 @@
     Shateki.setBombMode(false);
     state.shatekiShotCount = mode.count;
     Shateki.setShotCount(mode.count);
-    Audio.playCoin();
+    Audio.playUiClick();
     renderShatekiUi();
     if (mode.count > 1) {
       if (state.shatekiMode === 'run' && state.run) {
@@ -1206,7 +1206,7 @@
   function handleForcedShatekiNext() {
     if (!state.run || state.shatekiMode !== 'ura_forced') return;
     if ((state.run.forcedShatekiBallsLeft || 0) > 0 || state.forcedShatekiInFlight) return;
-    Audio.playCoin();
+    Audio.playUiClick();
     state.run.pendingInstantCards = [];
     $('shateki-reward-modal').classList.remove('is-open');
     closeSwapModal();
@@ -1364,7 +1364,7 @@
               showToast(res.message || '装着できません');
               return;
             }
-            Audio.playCoin();
+            Audio.playUiClick();
             saveMeta();
             showToast(`👑 ${ch.name} を装着！`);
             renderShatekiRewardModal();
@@ -1439,7 +1439,7 @@
     if (last.kind === 'charm') {
       const res = Engine.equipCharm(state.meta, last.charm.uid);
       if (res.ok) {
-        Audio.playCoin();
+        Audio.playUiClick();
         saveMeta();
         renderShatekiUi();
         showToast(`👑 ${last.charm.name} をリューズに装着！`);
@@ -1456,7 +1456,7 @@
       showToast(eq.message || 'セットできません');
       return;
     }
-    Audio.playCoin();
+    Audio.playUiClick();
     saveMeta();
     renderShatekiUi();
     showToast(eq.usedUrCharmSlot ? `🎒 ${last.part.name} をセット！（👑キャップ1枠使用）` : `🎒 ${last.part.name} をセット！`);
@@ -2345,7 +2345,7 @@
           if (!btn) return;
           btn.addEventListener('click', () => {
             disarmClearMold();
-            Audio.playCoin();
+            Audio.playUiClick();
             const res = Engine.allocateToCloneLine(meta, i, payload, Date.now());
             if (res.ok) {
               announceCloneCompanyEvents(res.tickRes);
@@ -2711,7 +2711,7 @@
                   return;
                 }
                 state.sleeveDrafts.partId = '';
-                Audio.playCoin();
+                Audio.playUiClick();
                 announceCloneCompanyEvents(res.tickRes);
                 saveMeta();
                 renderTopHud();
@@ -2967,7 +2967,7 @@
           showToast(res.message || '装備できません');
           return;
         }
-        Audio.playCoin();
+        Audio.playUiClick();
         saveMeta();
         showToast(`${gem.icon} ${gem.name} を時計に装着！`);
         renderBoxScreen();
@@ -3012,7 +3012,7 @@
         togBtn.addEventListener('click', () => {
           const res = Engine.toggleComplication(meta, c.id);
           if (!res.ok) return;
-          Audio.playCoin();
+          Audio.playUiClick();
           saveMeta();
           showToast(`${c.icon} ${c.name}：${res.enabled ? 'ON' : 'OFF'}`);
           renderUraBoxView();
@@ -3120,7 +3120,7 @@
           showToast(res.message || '3連〜10連クリアでスリーブ解放！');
           return;
         }
-        Audio.playCoin();
+        Audio.playUiClick();
         saveMeta();
         const sd = res.sleeve ? Data.SLEEVE_TYPES[res.sleeve] : null;
         showToast(sd ? `枠${i + 1}：${sd.name}（${sd.badge}）` : `枠${i + 1}：スリーブ解除`);
@@ -3326,7 +3326,7 @@
               showToast(res.message || 'セットできません');
               return;
             }
-            Audio.playCoin();
+            Audio.playUiClick();
             saveMeta();
             if (res.bypassedCooldownWithGoldGuard) {
               showToast(`👑 ${p.name} を金ガード枠にセット！（クールタイム無視）`);
@@ -3615,7 +3615,7 @@
               showToast(res.message || '装備できません');
               return;
             }
-            Audio.playCoin();
+            Audio.playUiClick();
             state.selectedCharmSlot = meta.equippedCharms.length - 1;
             saveMeta();
             renderBoxScreen();
@@ -5763,7 +5763,7 @@
           showToast(res.message || 'セットできません');
           return;
         }
-        Audio.playCoin();
+        Audio.playUiClick();
         saveMeta();
         renderBoxScreen();
         closeCloseupModal();
@@ -7617,7 +7617,7 @@
           showToast(res.message || 'PTが足りません');
           return;
         }
-        Audio.playCoin();
+        Audio.playUiClick();
         saveMeta();
         if (BombArena) BombArena.populateRing(state.meta, { includeCharms: true });
         renderTopHud();

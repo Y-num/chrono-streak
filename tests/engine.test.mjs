@@ -2853,19 +2853,20 @@ test('v76: Realistic horological SFX — mechanical stopwatch start/stop, tactil
   a.playEscapementTick(true);
   assert.ok(noiseCalls >= 4, 'Play escapement emits rapid high-Q mechanical ticking ("ちっちっちっち")');
 
-  // Tactile UI click debounces duplicate fires within 35ms
+  // Tactile UI click & stopwatch start/stop are unified onto playMechanicalClick ("カチッ！")
   noiseCalls = 0;
   a._lastUiClickMs = 0;
   a.playUiClick();
   const afterFirst = noiseCalls;
-  assert.ok(afterFirst >= 2, 'playUiClick emits crisp mechanical click impulse');
+  assert.ok(afterFirst >= 3, 'playUiClick emits unified 2-stage mechanical カチッ click');
   a.playUiClick();
   assert.equal(noiseCalls, afterFirst, 'playUiClick debounces immediate duplicate clicks');
+  assert.equal(audioSrc.includes('playMechanicalClick(') && audioSrc.includes('this.playMechanicalClick({ volume: 0.9, pitch: 1.0 })'), true, 'UI clicks and Start sound share the same mechanical カチッ synthesizer');
 
   // Verify app.js wires Title tick-tock, Play running escapement, stopwatch stop, and global button click delegate
   assert.equal(appJs.includes('Audio.playTitleTickTock('), true);
   assert.equal(appJs.includes('Audio.playEscapementTick('), true);
   assert.equal(appJs.includes('Audio.playStopwatchStop()'), true);
   assert.equal(appJs.includes('NON_CLICK_BUTTON_IDS') && appJs.includes("e.target.closest('button')"), true);
-  assert.equal(html.includes('css/style.css?v=76') && html.includes('js/audio.js?v=76') && html.includes('js/app.js?v=76'), true);
+  assert.equal(html.includes('css/style.css?v=77') && html.includes('js/audio.js?v=77') && html.includes('js/app.js?v=77'), true);
 });
