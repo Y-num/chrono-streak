@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=69" />
+  <link rel="stylesheet" href="css/style.css?v=70" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -669,6 +669,20 @@
                   <button class="dial-crown-hit dial-crown-hit--right" id="btn-crown-right" type="button" title="右リューズ：準備中はOK範囲確認 / 計測中はスロー・ストップ" aria-label="右リューズ（OK範囲確認・スロー）"></button>
 
                   <div class="dial-season-bg" id="dial-season-bg" aria-hidden="true"></div>
+                  <!-- Perpetual Calendar In-Dial Horological Complication (12h Pixel Moonphase, 6h Pixel Four Seasons, 3h Mechanical Stage/Play Twin Wheels!) -->
+                  <div class="dial-perpetual-layer" id="dial-perpetual-layer" aria-hidden="true">
+                    <div class="dial-cal-moon" id="dial-cal-moon">
+                      <img src="assets/pixel/calendar/moon_0.png" alt="ムーンフェイズ" class="px-sprite dial-cal-moon-img" id="dial-cal-moon-img" />
+                    </div>
+                    <div class="dial-cal-wheels" id="dial-cal-wheels">
+                      <span class="dial-cal-drum"><span class="dial-cal-num" id="dial-cal-stage">01</span></span>
+                      <span class="dial-cal-divider" aria-hidden="true"></span>
+                      <span class="dial-cal-drum dial-cal-drum--play"><span class="dial-cal-num" id="dial-cal-play">01</span></span>
+                    </div>
+                    <div class="dial-cal-season" id="dial-cal-season">
+                      <img src="assets/pixel/calendar/season_spring.png" alt="四季" class="px-sprite dial-cal-season-img" id="dial-cal-season-img" />
+                    </div>
+                  </div>
                   <div class="dial-beat-ring" id="dial-beat-ring"></div>
                   <svg class="dial-svg" viewBox="0 0 260 260" id="dial-svg" aria-hidden="true">
                     <circle cx="130" cy="130" r="118" fill="none" stroke="rgba(232,185,89,0.22)" stroke-width="2" />
@@ -693,7 +707,7 @@
                   <img src="assets/pixel/hand_needle.png" alt="" class="px-sprite dial-pixel-hand" id="dial-pixel-hand" aria-hidden="true" />
 
                     <div class="dial-center-readout" id="dial-center-readout">
-                      <div class="dial-mode-tag" id="dial-mode-tag">非表示</div>
+                      <div class="dial-mode-tag" id="dial-mode-tag"></div>
                       <div class="dial-digits" id="dial-digits">--.--</div>
                       <div class="dial-subreadout" id="dial-subreadout"></div>
                     </div>
@@ -963,12 +977,12 @@
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
 
-  <script defer src="js/data.js?v=69"></script>
-  <script defer src="js/engine.js?v=69"></script>
-  <script defer src="js/audio.js?v=69"></script>
-  <script defer src="js/effects.js?v=69"></script>
-  <script defer src="js/shateki.js?v=69"></script>
-  <script defer src="js/bomb_arena.js?v=69"></script>
-  <script defer src="js/app.js?v=69"></script>
+  <script defer src="js/data.js?v=70"></script>
+  <script defer src="js/engine.js?v=70"></script>
+  <script defer src="js/audio.js?v=70"></script>
+  <script defer src="js/effects.js?v=70"></script>
+  <script defer src="js/shateki.js?v=70"></script>
+  <script defer src="js/bomb_arena.js?v=70"></script>
+  <script defer src="js/app.js?v=70"></script>
 </body>
 </html>

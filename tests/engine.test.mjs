@@ -2659,7 +2659,53 @@ test('v69: Visual hierarchy (メリハリ) & radical noise reduction across Titl
   assert.equal(html.includes('cc-inv-header'), false, 'Verbose inventory header text removed');
   assert.equal(css.includes('.cc-tree-node.is-locked') && css.includes('.cc-tree-node.is-buyable'), true);
 
-  // 3) Quiet secondary controls vs loud Primary CTA & v69 cache-busters
+  // 3) Quiet secondary controls vs loud Primary CTA & cache-busters
   assert.equal(css.includes('v69: VISUAL HIERARCHY'), true);
-  assert.equal(html.includes('css/style.css?v=69') && html.includes('js/app.js?v=69'), true);
+  assert.equal(html.includes('css/style.css?v=') && html.includes('js/app.js?v='), true);
+});
+
+test('v70: Perpetual Calendar in-dial 3 o’clock twin wheels (01 03), 16-bit pixel Four Seasons & Moonphase sprites, and zero 非表示 text on watch face', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+
+  // 1) All 9 custom 16-bit pixel art sprites for Four Seasons & Moonphase exist!
+  const calSprites = [
+    'season_spring.png',
+    'season_summer.png',
+    'season_autumn.png',
+    'season_winter.png',
+    'season_moon.png',
+    'moon_0.png',
+    'moon_1.png',
+    'moon_2.png',
+    'moon_3.png',
+  ];
+  for (const fn of calSprites) {
+    assert.equal(fs.existsSync(path.join(ROOT, 'assets/pixel/calendar', fn)), true, `Missing pixel sprite: ${fn}`);
+  }
+
+  // 2) Moonphase progression across Stages 1..10
+  assert.equal(Engine.getCalendarMoonPhase(1).id, 'crescent');
+  assert.equal(Engine.getCalendarMoonPhase(2).index, 0);
+  assert.equal(Engine.getCalendarMoonPhase(3).id, 'half');
+  assert.equal(Engine.getCalendarMoonPhase(5).index, 1);
+  assert.equal(Engine.getCalendarMoonPhase(6).id, 'gibbous');
+  assert.equal(Engine.getCalendarMoonPhase(8).index, 2);
+  assert.equal(Engine.getCalendarMoonPhase(9).id, 'full');
+  assert.equal(Engine.getCalendarMoonPhase(10).index, 3);
+
+  // 3) In-dial Perpetual Calendar elements (12h Moonphase, 6h Seasons, 3h Stage/Play twin wheels)
+  assert.equal(html.includes('id="dial-perpetual-layer"'), true);
+  assert.equal(html.includes('id="dial-cal-moon-img"'), true);
+  assert.equal(html.includes('id="dial-cal-season-img"'), true);
+  assert.equal(html.includes('id="dial-cal-wheels"'), true);
+  assert.equal(html.includes('id="dial-cal-stage"'), true);
+  assert.equal(html.includes('id="dial-cal-play"'), true);
+  assert.equal(css.includes('.dial-perpetual-layer') && css.includes('.dial-cal-wheels') && css.includes('.dial-cal-drum'), true);
+
+  // 4) ZERO "非表示" text on the watch dial across HTML & app.js!
+  assert.equal(html.includes('非表示'), false, 'index.html must NOT render 非表示 on the watch dial');
+  assert.equal(appJs.includes('非表示'), false, 'app.js must NOT write 非表示 onto the watch dial');
+  assert.equal(html.includes('css/style.css?v=70') && html.includes('js/app.js?v=70'), true);
 });

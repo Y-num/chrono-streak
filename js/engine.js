@@ -790,6 +790,14 @@
     return list.find((it) => it.stages.includes(s)) || list[0] || { id: 'spring', icon: '🌸', name: '春', accent: '#f9a8d4' };
   }
 
+  function getCalendarMoonPhase(stageNum) {
+    const s = clamp(Number(stageNum) || 1, 1, 10);
+    if (s >= 9) return { index: 3, id: 'full', name: '満月', sprite: 'assets/pixel/calendar/moon_3.png' };
+    if (s >= 6) return { index: 2, id: 'gibbous', name: '十三夜', sprite: 'assets/pixel/calendar/moon_2.png' };
+    if (s >= 3) return { index: 1, id: 'half', name: '上弦', sprite: 'assets/pixel/calendar/moon_1.png' };
+    return { index: 0, id: 'crescent', name: '三日月', sprite: 'assets/pixel/calendar/moon_0.png' };
+  }
+
   function isNakedActive(run) {
     return Boolean(run && run.mode === 'ura' && run.uraGimmick && run.uraGimmick.id === 'naked' && !run.nakedNeutralized);
   }
@@ -6159,6 +6167,7 @@
     areGrandComplicationsUnlocked,
     getVisibleMilestones,
     getCalendarSeason,
+    getCalendarMoonPhase,
     isNakedActive,
     isComplicationActive,
     getDemeritLevel,

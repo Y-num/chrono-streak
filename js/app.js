@@ -3856,9 +3856,20 @@
     state.rouletteBuilt = true;
   }
 
+  function setCalendarWheelNum(el, val) {
+    if (!el) return;
+    if (el.textContent === val) return;
+    el.textContent = val;
+    el.classList.remove('is-ticking');
+    void el.offsetWidth;
+    el.classList.add('is-ticking');
+  }
+
   function renderComplicationsDial() {
     const run = state.run;
     const seasonBg = $('dial-season-bg');
+    const perpetualLayer = $('dial-perpetual-layer');
+    const dialFrame = $('dial-frame');
     const compBar = $('watch-complications-bar');
     const calWin = $('dial-calendar-win');
     const tourCage = $('dial-tourbillon-cage');
@@ -3870,14 +3881,39 @@
     const calOn = Engine.isComplicationActive(run, 'perpetual_calendar');
     const tourOn = Engine.isComplicationActive(run, 'tourbillon');
     const repOn = Engine.isComplicationActive(run, 'minute_repeater');
+    const rouletteOn = Boolean(run.stageAntiGravityActive && !Engine.isNakedActive(run));
 
-    // Pure soft seasonal / moonphase sky backdrop inside watch glass (ZERO overlapping text boxes!)
+    // Soft atmospheric seasonal sky glow + full in-dial Perpetual Calendar complication (12h Moonphase, 6h Four Seasons, 3h Stage/Play Wheels!)
     seasonBg.classList.remove('is-active', 'season-spring', 'season-summer', 'season-autumn', 'season-winter', 'season-moon');
+    if (dialFrame) dialFrame.classList.toggle('has-perpetual-cal', calOn && !rouletteOn);
+    if (perpetualLayer) perpetualLayer.classList.toggle('is-active', calOn && !rouletteOn);
+
     if (calOn) {
       const season = Engine.getCalendarSeason(run.round);
+      const moon = Engine.getCalendarMoonPhase(run.round);
       seasonBg.classList.add('is-active', `season-${season.id}`);
+
+      const moonImg = $('dial-cal-moon-img');
+      const moonWrap = $('dial-cal-moon');
+      if (moonImg) {
+        const nextMoonSrc = moon.sprite;
+        if (moonImg.getAttribute('src') !== nextMoonSrc) moonImg.setAttribute('src', nextMoonSrc);
+      }
+      if (moonWrap) moonWrap.classList.toggle('is-full-moon', moon.index === 3);
+
+      const seasonImg = $('dial-cal-season-img');
+      if (seasonImg) {
+        const nextSeasonSrc = `assets/pixel/calendar/season_${season.id}.png`;
+        if (seasonImg.getAttribute('src') !== nextSeasonSrc) seasonImg.setAttribute('src', nextSeasonSrc);
+      }
+
+      const stageStr = String(Engine.clamp(run.round || 1, 1, 99)).padStart(2, '0');
+      const playStr = String(Engine.clamp((run.totalStopsInRun || 0) + 1, 1, 99)).padStart(2, '0');
+      setCalendarWheelNum($('dial-cal-stage'), stageStr);
+      setCalendarWheelNum($('dial-cal-play'), playStr);
+
       calWin.style.display = 'inline-flex';
-      calWin.innerHTML = `<img src="assets/pixel/complications/perpetual_calendar.png" alt="" class="px-sprite watch-comp-icon" /><span>${season.name} S${run.round}·#${(run.totalStopsInRun || 0) + 1}</span>`;
+      calWin.innerHTML = `<img src="assets/pixel/complications/perpetual_calendar.png" alt="" class="px-sprite watch-comp-icon" /><span>${season.name} · ${moon.name}</span>`;
     } else {
       calWin.style.display = 'none';
     }
@@ -3886,7 +3922,6 @@
     if (repBadge) repBadge.style.display = repOn ? 'inline-flex' : 'none';
     if (compBar) compBar.style.display = calOn || tourOn || repOn ? 'flex' : 'none';
 
-    const rouletteOn = Boolean(run.stageAntiGravityActive && !Engine.isNakedActive(run));
     rouletteLayer.style.display = rouletteOn ? 'block' : 'none';
     if (centerReadout) centerReadout.style.display = rouletteOn ? 'none' : 'flex';
     if (rouletteOn) {
@@ -4059,28 +4094,14 @@
         Engine.hasPart(run, 'mod_whole_sec') ||
         Engine.hasPart(run, 'mod_first_second');
 
-      const calOn = Engine.isComplicationActive(run, 'perpetual_calendar');
       if (!hasAnyLcd) {
         digitsEl.textContent = '--.--';
         digitsEl.classList.add('is-hidden');
-        if (calOn) {
-          const season = Engine.getCalendarSeason(run.round);
-          modeTag.textContent = `${season.icon}S${run.round}·#${(run.totalStopsInRun || 0) + 1}`;
-          modeTag.style.color = '#fef08a';
-        } else {
-          modeTag.textContent = '非表示';
-          modeTag.style.color = '#7c92be';
-        }
+        modeTag.textContent = '';
       } else {
         digitsEl.textContent = rc.countdown ? Engine.formatTime(rc.target) : '00.00';
-        if (calOn) {
-          const season = Engine.getCalendarSeason(run.round);
-          modeTag.textContent = `${season.icon}S${run.round}·#${(run.totalStopsInRun || 0) + 1}`;
-          modeTag.style.color = '#fef08a';
-        } else {
-          modeTag.textContent = rc.countdown ? '逆算' : '';
-          modeTag.style.color = '#94a3b8';
-        }
+        modeTag.textContent = rc.countdown ? '逆算' : '';
+        modeTag.style.color = '#94a3b8';
       }
       setPixelHandTransform(handEl, 0);
       handEl.classList.remove('is-slow-intro');
