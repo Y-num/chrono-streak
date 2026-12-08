@@ -454,6 +454,9 @@
     const titleCrownR = $('title-crown-right');
     if (titleCrownL) titleCrownL.src = crownCapWatchSpritePath(leftCap ? leftCap.templateId : null, 'left');
     if (titleCrownR) titleCrownR.src = crownCapWatchSpritePath(rightCap ? rightCap.templateId : null, 'right');
+
+    // Reflect Perpetual Calendar on the Title pocket watch using real-world season, moonphase, date, and live time!
+    renderTitlePerpetualCalendar(new Date());
   }
 
   function switchScreen(name) {
@@ -4212,7 +4215,52 @@
     }
   }
 
-  // ==================== TITLE ANIMATED CLOCK ====================
+  // ==================== TITLE ANIMATED CLOCK & REAL-WORLD PERPETUAL CALENDAR ====================
+  function renderTitlePerpetualCalendar(nowDate = new Date()) {
+    const shell = $('title-watch-shell');
+    const layer = $('title-perpetual-layer');
+    const seasonBg = $('title-season-bg');
+    const emblem = $('title-emblem');
+    if (!shell || !layer || !state.meta) return;
+
+    const calOn = Engine.isComplicationActive(state.meta, 'perpetual_calendar');
+    shell.classList.toggle('has-perpetual-cal', calOn);
+    layer.classList.toggle('is-active', calOn);
+    if (seasonBg) {
+      seasonBg.classList.remove('is-active', 'season-spring', 'season-summer', 'season-autumn', 'season-winter', 'season-moon');
+    }
+
+    if (!calOn) {
+      if (emblem) emblem.title = 'タップで揺れる';
+      return;
+    }
+
+    const season = Engine.getRealCalendarSeason(nowDate);
+    const moon = Engine.getRealMoonPhase(nowDate);
+    const parts = Engine.getRealCalendarDateParts(nowDate);
+
+    if (seasonBg) seasonBg.classList.add('is-active', `season-${season.id}`);
+
+    const moonImg = $('title-cal-moon-img');
+    const moonWrap = $('title-cal-moon');
+    if (moonImg && moonImg.getAttribute('src') !== moon.sprite) {
+      moonImg.setAttribute('src', moon.sprite);
+    }
+    if (moonWrap) moonWrap.classList.toggle('is-full-moon', moon.index === 3);
+
+    const seasonImg = $('title-cal-season-img');
+    if (seasonImg && seasonImg.getAttribute('src') !== season.sprite) {
+      seasonImg.setAttribute('src', season.sprite);
+    }
+
+    setCalendarWheelNum($('title-cal-month'), parts.month);
+    setCalendarWheelNum($('title-cal-day'), parts.day);
+
+    if (emblem) {
+      emblem.title = `${season.name} · ${moon.name} · ${parts.month}/${parts.day} ${parts.hours}:${parts.minutes}（タップで揺れる）`;
+    }
+  }
+
   function buildTitleWatchDial() {
     const g = $('title-dial-ticks');
     if (!g) return;
@@ -4222,16 +4270,17 @@
       const deg = i * 6;
       const isMajor = i % 5 === 0;
       const isQuarter = i % 15 === 0;
-      const rOut = 51.5;
-      const rIn = isQuarter ? 44.8 : isMajor ? 46.2 : 48.2;
+      const rOut = 54.0;
+      const rIn = isQuarter ? 48.0 : isMajor ? 49.4 : 51.2;
       const rad = ((deg - 90) * Math.PI) / 180;
       const line = document.createElementNS(ns, 'line');
       line.setAttribute('x1', (60 + Math.cos(rad) * rIn).toFixed(2));
       line.setAttribute('y1', (60 + Math.sin(rad) * rIn).toFixed(2));
       line.setAttribute('x2', (60 + Math.cos(rad) * rOut).toFixed(2));
       line.setAttribute('y2', (60 + Math.sin(rad) * rOut).toFixed(2));
+      line.setAttribute('class', isMajor ? 'title-tick-major' : 'title-tick-minor');
       line.setAttribute('stroke', isMajor ? '#2c1b0e' : '#6c4d26');
-      line.setAttribute('stroke-width', isQuarter ? '2.1' : isMajor ? '1.5' : '0.8');
+      line.setAttribute('stroke-width', isQuarter ? '2.0' : isMajor ? '1.4' : '0.8');
       g.appendChild(line);
     }
   }
@@ -4240,6 +4289,7 @@
     stopTitleClock();
     const startTs = performance.now();
     let lastTs = startTs;
+    let lastCalMinuteKey = '';
     const hourHand = $('title-hand-hour');
     const minHand = $('title-hand-min');
     const secHand = $('title-hand-sec');
@@ -4274,9 +4324,9 @@
       const shellEl = $('title-watch-shell');
       const shattered = Boolean(shellEl && shellEl.classList.contains('is-glass-shattered'));
 
-      // Live real-time mechanical pocket watch hands (5Hz classic escapement sweep; reversed in shattered Ura mode!)
+      // Live real-time mechanical pocket watch hands (5Hz classic escapement sweep; reversed sec in shattered Ura mode) + real-world Perpetual Calendar sync!
+      const d = new Date();
       if (hourHand || minHand || secHand) {
-        const d = new Date();
         const ms = d.getMilliseconds();
         const mechSec = d.getSeconds() + Math.floor(ms / 200) * 0.2;
         const mins = d.getMinutes() + mechSec / 60;
@@ -4287,6 +4337,11 @@
           const secDeg = shattered ? -(mechSec * 6) : mechSec * 6;
           secHand.setAttribute('transform', `rotate(${secDeg.toFixed(2)} 60 60)`);
         }
+      }
+      const calMinuteKey = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}-${d.getHours()}-${d.getMinutes()}`;
+      if (calMinuteKey !== lastCalMinuteKey) {
+        lastCalMinuteKey = calMinuteKey;
+        renderTitlePerpetualCalendar(d);
       }
 
       // 5 Gems 3D Halo Orbit around the shattered Ura pocket watch!

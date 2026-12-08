@@ -2714,5 +2714,50 @@ test('v70: Perpetual Calendar in-dial 3 o’clock twin wheels (01 03), 16-bit pi
   assert.equal(css.includes('width: 46.0%;') && css.includes('height: 46.0%;'), true, 'Perpetual Calendar strictly clipped to exact 46% inner dial glass');
   assert.equal(css.includes('.dial-frame.is-running .dial-watch-rig'), true, 'Running tick motion animates the entire watch rig in lockstep');
   assert.equal(css.includes('.dial-frame.is-running .dial-watch-shell-wrap'), false, 'Shell must NOT animate independently from dial face');
-  assert.equal(html.includes('css/style.css?v=72') && html.includes('js/app.js?v=72'), true);
+  assert.equal(html.includes('css/style.css?v=') && html.includes('js/app.js?v='), true);
+});
+
+test('v73: Title pocket watch reflects Perpetual Calendar with real-world Four Seasons, Moonphase, Date (MM DD), live Time hands, and domed crystal lens', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+
+  // 1) Real-world Four Seasons mapping by calendar month
+  assert.equal(Engine.getRealCalendarSeason(new Date(2026, 2, 15)).id, 'spring');
+  assert.equal(Engine.getRealCalendarSeason(new Date(2026, 4, 31)).sprite, 'assets/pixel/calendar/season_spring.png');
+  assert.equal(Engine.getRealCalendarSeason(new Date(2026, 5, 1)).id, 'summer');
+  assert.equal(Engine.getRealCalendarSeason(new Date(2026, 7, 20)).sprite, 'assets/pixel/calendar/season_summer.png');
+  assert.equal(Engine.getRealCalendarSeason(new Date(2026, 8, 10)).id, 'autumn');
+  assert.equal(Engine.getRealCalendarSeason(new Date(2026, 10, 25)).sprite, 'assets/pixel/calendar/season_autumn.png');
+  assert.equal(Engine.getRealCalendarSeason(new Date(2026, 11, 8)).id, 'winter');
+  assert.equal(Engine.getRealCalendarSeason(new Date(2026, 0, 15)).sprite, 'assets/pixel/calendar/season_winter.png');
+
+  // 2) Real-world astronomical lunar phase mapping (New -> Half -> Gibbous -> Full)
+  const newMoonEpoch = Date.UTC(2000, 0, 6, 18, 14, 0);
+  const dayMs = 86400000;
+  assert.equal(Engine.getRealMoonPhase(new Date(newMoonEpoch)).index, 0);
+  assert.equal(Engine.getRealMoonPhase(new Date(newMoonEpoch + 7.38 * dayMs)).index, 1);
+  assert.equal(Engine.getRealMoonPhase(new Date(newMoonEpoch + 11.5 * dayMs)).index, 2);
+  assert.equal(Engine.getRealMoonPhase(new Date(newMoonEpoch + 14.765 * dayMs)).index, 3);
+  assert.equal(Engine.getRealMoonPhase(new Date(newMoonEpoch + 14.765 * dayMs)).sprite, 'assets/pixel/calendar/moon_3.png');
+
+  // 3) Real-world zero-padded Date & Time parts (MM | DD)
+  const parts = Engine.getRealCalendarDateParts(new Date(2026, 3, 5, 9, 7, 3));
+  assert.equal(parts.month, '04');
+  assert.equal(parts.day, '05');
+  assert.equal(parts.hours, '09');
+  assert.equal(parts.minutes, '07');
+
+  // 4) Title Watch DOM & Z-Index Stack: Face (3) < Season Glow (4) < Perpetual Calendar (5) < Real-Time Hands (6) < Domed Crystal Lens (7) < Ura Cracks (8)
+  assert.equal(html.includes('id="title-perpetual-layer"'), true);
+  assert.equal(html.includes('id="title-cal-moon-img"'), true);
+  assert.equal(html.includes('id="title-cal-season-img"'), true);
+  assert.equal(html.includes('id="title-cal-month"'), true);
+  assert.equal(html.includes('id="title-cal-day"'), true);
+  assert.equal(html.includes('id="title-watch-hands"'), true);
+  assert.equal(html.includes('id="title-crystal-lens"'), true);
+  assert.equal(css.includes('.title-perpetual-layer') && css.includes('.title-watch-dial--hands') && css.includes('.title-crystal-lens'), true);
+  assert.equal(appJs.includes('function renderTitlePerpetualCalendar('), true);
+  assert.equal((appJs.match(/renderTitlePerpetualCalendar\(/g) || []).length >= 3, true, 'renderTitlePerpetualCalendar defined and called in renderTitleScreen & startTitleClock');
+  assert.equal(html.includes('css/style.css?v=73') && html.includes('js/app.js?v=73'), true);
 });

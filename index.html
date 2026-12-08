@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=72" />
+  <link rel="stylesheet" href="css/style.css?v=73" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -71,12 +71,18 @@
                 <img src="assets/pixel/stopwatch_crown_left.png" alt="" class="px-sprite title-watch-layer" id="title-crown-left" />
                 <img src="assets/pixel/stopwatch_crown_right.png" alt="" class="px-sprite title-watch-layer" id="title-crown-right" />
                 <img src="assets/pixel/stopwatch_body.png" alt="ストップウォッチ" class="px-sprite title-watch-layer title-watch-body" />
-                <svg class="title-watch-dial" id="title-watch-dial" viewBox="0 0 120 120" aria-hidden="true">
+                <!-- Dial Face Enamel, Minute Track & Roman Numerals (strictly inside 46.2% inner glass) -->
+                <svg class="title-watch-dial title-watch-dial--face" id="title-watch-dial" viewBox="0 0 120 120" aria-hidden="true">
                   <defs>
                     <radialGradient id="titleDialEnamel" cx="44%" cy="38%" r="62%">
                       <stop offset="0%" stop-color="#fbf3dc" />
                       <stop offset="68%" stop-color="#e8d4a8" />
                       <stop offset="100%" stop-color="#be9c62" />
+                    </radialGradient>
+                    <radialGradient id="titleDialCalEnamel" cx="46%" cy="40%" r="64%">
+                      <stop offset="0%" stop-color="#1c3058" />
+                      <stop offset="64%" stop-color="#101c38" />
+                      <stop offset="100%" stop-color="#070d1d" />
                     </radialGradient>
                     <radialGradient id="titleDialUraEnamel" cx="46%" cy="42%" r="62%">
                       <stop offset="0%" stop-color="#3a1223" />
@@ -84,18 +90,39 @@
                       <stop offset="100%" stop-color="#090205" />
                     </radialGradient>
                   </defs>
-                  <circle cx="60" cy="60" r="58" class="title-dial-face-bg" fill="url(#titleDialEnamel)" stroke="#5c3e18" stroke-width="2.2" />
-                  <circle cx="60" cy="60" r="51.5" fill="none" stroke="#856232" stroke-width="0.9" opacity="0.7" />
-                  <circle cx="60" cy="60" r="46" fill="none" stroke="#856232" stroke-width="0.7" opacity="0.5" />
-                  <!-- Recessed antique sub-dial decoration -->
-                  <circle cx="60" cy="83" r="10.5" fill="rgba(130, 92, 38, 0.12)" stroke="#8b6532" stroke-width="0.9" />
-                  <g id="title-dial-ticks"></g>
-                  <!-- Classic Roman numerals -->
+                  <circle cx="60" cy="60" r="58.5" class="title-dial-face-bg" fill="url(#titleDialEnamel)" stroke="#5c3e18" stroke-width="2.2" />
+                  <circle cx="60" cy="60" r="54.2" class="title-dial-track-outer" fill="none" stroke="#856232" stroke-width="0.9" opacity="0.7" />
+                  <circle cx="60" cy="60" r="49.2" class="title-dial-track-inner" fill="none" stroke="#856232" stroke-width="0.7" opacity="0.5" />
+                  <!-- Recessed antique sub-dial decoration (base watch only) -->
+                  <circle cx="60" cy="83" r="10.5" class="title-dial-subdial" fill="rgba(130, 92, 38, 0.12)" stroke="#8b6532" stroke-width="0.9" />
+                  <g id="title-dial-ticks" class="title-dial-ticks"></g>
+                  <!-- Classic Roman numerals (base watch only; hidden cleanly when Perpetual Calendar is active) -->
                   <text x="60" y="25" text-anchor="middle" class="title-dial-roman">XII</text>
                   <text x="97" y="63.5" text-anchor="middle" class="title-dial-roman">III</text>
                   <text x="60" y="102.5" text-anchor="middle" class="title-dial-roman">VI</text>
                   <text x="23" y="63.5" text-anchor="middle" class="title-dial-roman">IX</text>
-                  <!-- Hour, Minute, and Sweep Seconds Hands -->
+                </svg>
+
+                <!-- Real-World Seasonal Ambient Glow strictly inside 46.0% inner dial -->
+                <div class="dial-season-bg title-season-bg" id="title-season-bg" aria-hidden="true"></div>
+
+                <!-- Real-World Perpetual Calendar Layer (12h Real Moonphase, 6h Real Four Seasons, 3h Real Date MM|DD!) -->
+                <div class="title-perpetual-layer" id="title-perpetual-layer" aria-hidden="true">
+                  <div class="dial-cal-moon title-cal-moon" id="title-cal-moon">
+                    <img src="assets/pixel/calendar/moon_0.png" alt="ムーンフェイズ" class="px-sprite dial-cal-moon-img" id="title-cal-moon-img" />
+                  </div>
+                  <div class="dial-cal-wheels title-cal-wheels" id="title-cal-wheels">
+                    <span class="dial-cal-drum title-cal-drum"><span class="dial-cal-num title-cal-num" id="title-cal-month">12</span></span>
+                    <span class="dial-cal-divider title-cal-divider" aria-hidden="true"></span>
+                    <span class="dial-cal-drum dial-cal-drum--play title-cal-drum"><span class="dial-cal-num title-cal-num" id="title-cal-day">08</span></span>
+                  </div>
+                  <div class="dial-cal-season title-cal-season" id="title-cal-season">
+                    <img src="assets/pixel/calendar/season_winter.png" alt="四季" class="px-sprite dial-cal-season-img" id="title-cal-season-img" />
+                  </div>
+                </div>
+
+                <!-- Live Real-Time Mechanical Watch Hands (ABOVE Perpetual Calendar complications, BENEATH Crystal Lens!) -->
+                <svg class="title-watch-dial title-watch-dial--hands" id="title-watch-hands" viewBox="0 0 120 120" aria-hidden="true">
                   <g id="title-hand-hour" transform="rotate(300 60 60)">
                     <path d="M57.6 66 L58.4 36 L60 31 L61.6 36 L62.4 66 Z" class="title-hand-hour-fill" fill="#1e1510" stroke="#0b0705" stroke-width="0.6" />
                     <circle cx="60" cy="40.5" r="2.2" fill="none" class="title-hand-hour-ring" stroke="#1e1510" stroke-width="1.3" />
@@ -104,15 +131,19 @@
                     <path d="M58.4 68 L59.1 21 L60 16.5 L60.9 21 L61.6 68 Z" class="title-hand-min-fill" fill="#232c45" stroke="#0b0705" stroke-width="0.5" />
                   </g>
                   <g id="title-hand-sec" transform="rotate(0 60 60)">
-                    <line x1="60" y1="74" x2="60" y2="15" stroke="#b91c2e" stroke-width="1.5" stroke-linecap="round" />
-                    <circle cx="60" cy="72" r="2.2" fill="#b91c2e" />
+                    <line x1="60" y1="74" x2="60" y2="15" class="title-hand-sec-line" stroke="#b91c2e" stroke-width="1.5" stroke-linecap="round" />
+                    <circle cx="60" cy="72" r="2.2" class="title-hand-sec-tail" fill="#b91c2e" />
                   </g>
                   <!-- Center golden brass pinion -->
                   <circle cx="60" cy="60" r="4.1" fill="#f3c456" stroke="#24160a" stroke-width="1.3" />
                   <circle cx="59.2" cy="59.2" r="1.3" fill="#fff6cc" />
-                  <!-- Subtle curved glass crystal reflection -->
-                  <path class="title-glass-glare" d="M22 44 A42 42 0 0 1 74 19" fill="none" stroke="rgba(255,255,255,0.42)" stroke-width="3.2" stroke-linecap="round" />
-                  <!-- Ura Mode Shattered Crystal Overlay (revealed when falling Gem breaks the glass!) -->
+                </svg>
+
+                <!-- Domed Sapphire Watch Crystal Glass Overlay (ABOVE dial, Perpetual Calendar, and hands!) -->
+                <img src="assets/pixel/calendar/crystal_lens.png" alt="" class="px-sprite title-crystal-lens" id="title-crystal-lens" aria-hidden="true" />
+
+                <!-- Ura Mode Shattered Crystal Overlay (revealed ON the broken glass when falling Gem breaks it!) -->
+                <svg class="title-watch-dial title-watch-dial--cracks" id="title-watch-cracks-svg" viewBox="0 0 120 120" aria-hidden="true">
                   <g class="title-watch-cracks" id="title-watch-cracks">
                     <!-- Missing chipped dark glass hole at impact crater -->
                     <polygon points="55,50 63,45 66,54 58,60 51,55" fill="rgba(8,2,6,0.68)" stroke="rgba(255,244,250,0.88)" stroke-width="1" />
@@ -981,12 +1012,12 @@
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
 
-  <script defer src="js/data.js?v=72"></script>
-  <script defer src="js/engine.js?v=72"></script>
-  <script defer src="js/audio.js?v=72"></script>
-  <script defer src="js/effects.js?v=72"></script>
-  <script defer src="js/shateki.js?v=72"></script>
-  <script defer src="js/bomb_arena.js?v=72"></script>
-  <script defer src="js/app.js?v=72"></script>
+  <script defer src="js/data.js?v=73"></script>
+  <script defer src="js/engine.js?v=73"></script>
+  <script defer src="js/audio.js?v=73"></script>
+  <script defer src="js/effects.js?v=73"></script>
+  <script defer src="js/shateki.js?v=73"></script>
+  <script defer src="js/bomb_arena.js?v=73"></script>
+  <script defer src="js/app.js?v=73"></script>
 </body>
 </html>

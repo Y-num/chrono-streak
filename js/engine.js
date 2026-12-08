@@ -798,6 +798,59 @@
     return { index: 0, id: 'crescent', name: '三日月', sprite: 'assets/pixel/calendar/moon_0.png' };
   }
 
+  function getRealCalendarSeason(date = new Date()) {
+    const d = date instanceof Date && !Number.isNaN(date.getTime()) ? date : new Date();
+    const month = d.getMonth() + 1; // 1..12
+    const list = Data.CALENDAR_SEASONS || [];
+    let id = 'winter';
+    if (month >= 3 && month <= 5) id = 'spring';
+    else if (month >= 6 && month <= 8) id = 'summer';
+    else if (month >= 9 && month <= 11) id = 'autumn';
+    const found = list.find((it) => it.id === id);
+    const fallbacks = {
+      spring: { id: 'spring', icon: '🌸', name: '春', accent: '#f9a8d4' },
+      summer: { id: 'summer', icon: '🌻', name: '夏', accent: '#38bdf8' },
+      autumn: { id: 'autumn', icon: '🍁', name: '秋', accent: '#fb923c' },
+      winter: { id: 'winter', icon: '❄', name: '冬', accent: '#bae6fd' },
+    };
+    const base = found || fallbacks[id];
+    return {
+      ...base,
+      sprite: `assets/pixel/calendar/season_${base.id}.png`,
+    };
+  }
+
+  function getRealMoonPhase(date = new Date()) {
+    const d = date instanceof Date && !Number.isNaN(date.getTime()) ? date : new Date();
+    // Reference astronomical New Moon: 2000-01-06 18:14 UTC; Synodic month: 29.53058867 days
+    const refMs = Date.UTC(2000, 0, 6, 18, 14, 0);
+    const synodicMs = 29.53058867 * 86400000;
+    const raw = (d.getTime() - refMs) % synodicMs;
+    const phase = ((raw + synodicMs) % synodicMs) / synodicMs; // 0 = new, 0.5 = full
+    const illumination = (1 - Math.cos(phase * Math.PI * 2)) / 2;
+    if (illumination >= 0.94) {
+      return { index: 3, id: 'full', name: '満月', illumination, sprite: 'assets/pixel/calendar/moon_3.png' };
+    }
+    if (illumination >= 0.65) {
+      return { index: 2, id: 'gibbous', name: '十三夜', illumination, sprite: 'assets/pixel/calendar/moon_2.png' };
+    }
+    if (illumination >= 0.25) {
+      return { index: 1, id: 'half', name: phase < 0.5 ? '上弦' : '下弦', illumination, sprite: 'assets/pixel/calendar/moon_1.png' };
+    }
+    return { index: 0, id: 'crescent', name: '三日月', illumination, sprite: 'assets/pixel/calendar/moon_0.png' };
+  }
+
+  function getRealCalendarDateParts(date = new Date()) {
+    const d = date instanceof Date && !Number.isNaN(date.getTime()) ? date : new Date();
+    return {
+      month: String(d.getMonth() + 1).padStart(2, '0'),
+      day: String(d.getDate()).padStart(2, '0'),
+      hours: String(d.getHours()).padStart(2, '0'),
+      minutes: String(d.getMinutes()).padStart(2, '0'),
+      seconds: String(d.getSeconds()).padStart(2, '0'),
+    };
+  }
+
   function isNakedActive(run) {
     return Boolean(run && run.mode === 'ura' && run.uraGimmick && run.uraGimmick.id === 'naked' && !run.nakedNeutralized);
   }
@@ -6168,6 +6221,9 @@
     getVisibleMilestones,
     getCalendarSeason,
     getCalendarMoonPhase,
+    getRealCalendarSeason,
+    getRealMoonPhase,
+    getRealCalendarDateParts,
     isNakedActive,
     isComplicationActive,
     getDemeritLevel,

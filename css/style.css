@@ -11589,8 +11589,8 @@ button .shateki-emblem-icon {
 }
 
 .watch-drop-shell--title {
-  width: clamp(104px, 19dvh, 146px) !important;
-  height: clamp(104px, 19dvh, 146px) !important;
+  width: clamp(118px, 22dvh, 176px) !important;
+  height: clamp(118px, 22dvh, 176px) !important;
 }
 
 .title-hero {
@@ -11976,4 +11976,169 @@ button .shateki-emblem-icon {
   pointer-events: none;
   object-fit: contain;
   opacity: 0.94;
+}
+
+/* ==================== v73: TITLE POCKET WATCH REAL-TIME PERPETUAL CALENDAR & DOMED CRYSTAL LENS ==================== */
+.title-watch-dial {
+  left: 49.8% !important;
+  top: 59.0% !important;
+  width: 46.2% !important;
+  height: 46.2% !important;
+}
+
+.title-watch-dial--face {
+  z-index: 3;
+}
+
+.title-season-bg {
+  z-index: 4 !important;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.title-season-bg.is-active {
+  opacity: 0.52;
+}
+
+.title-perpetual-layer {
+  position: absolute;
+  left: 49.8%;
+  top: 59.0%;
+  width: 46.0%;
+  height: 46.0%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  overflow: hidden;
+  container-type: size;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.title-perpetual-layer.is-active {
+  opacity: 1;
+}
+
+.title-cal-moon {
+  top: 7.5%;
+  width: 43%;
+}
+
+.title-cal-season {
+  bottom: 7.5%;
+  width: 41%;
+}
+
+.title-cal-wheels {
+  right: 5%;
+  top: 50%;
+}
+
+.title-cal-drum {
+  min-width: clamp(9.5px, 16.8cqw, 15px);
+  height: clamp(8.5px, 14.2cqw, 13px);
+}
+
+.title-cal-divider {
+  height: clamp(7.5px, 12.6cqw, 11.5px);
+}
+
+.title-cal-num {
+  font-size: clamp(4.5px, 7.6cqw, 7px);
+}
+
+/* Real-time mechanical watch hands sit ABOVE Perpetual Calendar complications & BENEATH domed crystal lens */
+.title-watch-dial--hands {
+  z-index: 6;
+  box-shadow: none !important;
+  filter: drop-shadow(0 1px 1.2px rgba(0, 0, 0, 0.58));
+}
+
+/* Domed pixel crystal lens overlay sits OVER hands & complications on Title watch too! */
+.title-crystal-lens {
+  position: absolute;
+  left: 49.8%;
+  top: 59.0%;
+  width: 46.8%;
+  height: 46.8%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  z-index: 7;
+  pointer-events: none;
+  object-fit: contain;
+  opacity: 0.94;
+  transition: opacity 0.2s ease;
+}
+
+.title-watch-dial--cracks {
+  width: 46.8% !important;
+  height: 46.8% !important;
+  z-index: 8;
+  box-shadow: none !important;
+}
+
+/* Midnight Sapphire Perpetual Calendar dial styling on Title watch */
+.watch-drop-shell--title.has-perpetual-cal .title-dial-face-bg {
+  fill: url(#titleDialCalEnamel);
+  stroke: #8a6427;
+}
+
+.watch-drop-shell--title.has-perpetual-cal .title-dial-track-outer,
+.watch-drop-shell--title.has-perpetual-cal .title-dial-track-inner {
+  stroke: rgba(232, 195, 114, 0.45);
+}
+
+.watch-drop-shell--title.has-perpetual-cal .title-dial-subdial,
+.watch-drop-shell--title.has-perpetual-cal .title-dial-roman {
+  opacity: 0;
+}
+
+.watch-drop-shell--title.has-perpetual-cal .title-dial-ticks .title-tick-major {
+  stroke: #ecd086;
+}
+
+.watch-drop-shell--title.has-perpetual-cal .title-dial-ticks .title-tick-minor {
+  stroke: rgba(214, 174, 102, 0.46);
+}
+
+.watch-drop-shell--title.has-perpetual-cal .title-hand-hour-fill,
+.watch-drop-shell--title.has-perpetual-cal .title-hand-min-fill {
+  fill: #fdf2d2;
+  stroke: #0d0906;
+  stroke-width: 0.75;
+}
+
+.watch-drop-shell--title.has-perpetual-cal .title-hand-hour-ring {
+  stroke: #fdf2d2;
+}
+
+.watch-drop-shell--title.has-perpetual-cal .title-hand-sec-line {
+  stroke: #ef4444;
+}
+
+.watch-drop-shell--title.has-perpetual-cal .title-hand-sec-tail {
+  fill: #ef4444;
+}
+
+/* Ura Shattered Mode overrides stay vivid both with and without Perpetual Calendar */
+.watch-drop-shell--title.is-glass-shattered .title-dial-face-bg {
+  fill: url(#titleDialUraEnamel) !important;
+  stroke: #b91c3c !important;
+}
+
+.watch-drop-shell--title.is-glass-shattered .title-dial-ticks .title-tick-major {
+  stroke: #fda4af;
+}
+
+.watch-drop-shell--title.is-glass-shattered .title-dial-ticks .title-tick-minor {
+  stroke: rgba(253, 164, 175, 0.42);
+}
+
+.watch-drop-shell--title.is-glass-shattered .title-crystal-lens {
+  opacity: 0.46;
+}
+
+.watch-drop-shell--title.is-shatter-flash .title-perpetual-layer {
+  filter: brightness(2.05) contrast(1.2);
 }
