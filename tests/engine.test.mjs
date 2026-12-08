@@ -2795,5 +2795,77 @@ test('v75: Locked secret buttons (Clone Company, 360° Bomb, Spread 3/5/10, Ura 
   assert.equal(Engine.isUraUnlocked(fresh), false);
   assert.equal(Engine.areGrandComplicationsUnlocked(fresh), false);
   assert.equal(appJs.includes('cancelTitleUraShatter();') && appJs.includes("state.invTab = 'cards';"), true);
-  assert.equal(html.includes('css/style.css?v=75') && html.includes('js/app.js?v=75'), true);
+  assert.equal(html.includes('css/style.css?v=') && html.includes('js/app.js?v='), true);
+});
+
+test('v76: Realistic horological SFX — mechanical stopwatch start/stop, tactile UI clicks, Title tick-tock, and Play running escapement ticking', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+  const audioSrc = fs.readFileSync(path.join(ROOT, 'js/audio.js'), 'utf8');
+
+  // Execute SoundEngine against a fake AudioContext verifying every new horological SFX method runs cleanly
+  let noiseCalls = 0;
+  let oscCalls = 0;
+  const makeNode = (kind) => ({
+    connect() {},
+    start() {
+      if (kind === 'buf') noiseCalls += 1;
+      if (kind === 'osc') oscCalls += 1;
+    },
+    stop() {},
+    frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} },
+    Q: { setValueAtTime() {} },
+    gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} },
+    type: 'sine',
+  });
+  class FakeAudioContext {
+    constructor() { this.sampleRate = 44100; this.currentTime = 0; this.state = 'running'; this.destination = {}; }
+    resume() { return Promise.resolve(); }
+    createOscillator() { return makeNode('osc'); }
+    createGain() { return makeNode('gain'); }
+    createBiquadFilter() { return makeNode('filter'); }
+    createBuffer(_ch, len) { return { duration: len / this.sampleRate, sampleRate: this.sampleRate, getChannelData: () => new Float32Array(len) }; }
+    createBufferSource() { return makeNode('buf'); }
+  }
+  const fakeWin = { AudioContext: FakeAudioContext };
+  vm.runInNewContext(audioSrc, { window: fakeWin, globalThis: fakeWin, Math, Date, performance: { now: () => Date.now() } });
+  const a = fakeWin.ChronoAudio;
+  assert.ok(a);
+
+  assert.equal(a.unlock(), true);
+  assert.equal(a.isRunning(), true);
+
+  noiseCalls = 0;
+  a.playStart();
+  assert.ok(noiseCalls >= 3, 'Realistic chronograph playStart uses multi-stage filtered mechanical impulses');
+
+  noiseCalls = 0;
+  a.playStopwatchStop();
+  assert.ok(noiseCalls >= 2, 'playStopwatchStop emits crisp mechanical brake-lever snap');
+
+  noiseCalls = 0;
+  a.playTitleTickTock(true);
+  a.playTitleTickTock(false, { dark: true });
+  assert.ok(noiseCalls >= 4, 'Title tick-tock alternates crisp mechanical tick and tock impulses');
+
+  noiseCalls = 0;
+  a.playEscapementTick(false);
+  a.playEscapementTick(true);
+  assert.ok(noiseCalls >= 4, 'Play escapement emits rapid high-Q mechanical ticking ("ちっちっちっち")');
+
+  // Tactile UI click debounces duplicate fires within 35ms
+  noiseCalls = 0;
+  a._lastUiClickMs = 0;
+  a.playUiClick();
+  const afterFirst = noiseCalls;
+  assert.ok(afterFirst >= 2, 'playUiClick emits crisp mechanical click impulse');
+  a.playUiClick();
+  assert.equal(noiseCalls, afterFirst, 'playUiClick debounces immediate duplicate clicks');
+
+  // Verify app.js wires Title tick-tock, Play running escapement, stopwatch stop, and global button click delegate
+  assert.equal(appJs.includes('Audio.playTitleTickTock('), true);
+  assert.equal(appJs.includes('Audio.playEscapementTick('), true);
+  assert.equal(appJs.includes('Audio.playStopwatchStop()'), true);
+  assert.equal(appJs.includes('NON_CLICK_BUTTON_IDS') && appJs.includes("e.target.closest('button')"), true);
+  assert.equal(html.includes('css/style.css?v=76') && html.includes('js/audio.js?v=76') && html.includes('js/app.js?v=76'), true);
 });

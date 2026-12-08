@@ -5,6 +5,8 @@
     constructor() {
       this.ctx = null;
       this.muted = false;
+      this._noiseBuf = null;
+      this._lastUiClickMs = 0;
       try {
         this.muted = localStorage.getItem('chrono_break_muted') === '1';
       } catch (_) {}
@@ -21,6 +23,72 @@
         this.ctx.resume().catch(() => {});
       }
       return this.ctx;
+    }
+
+    unlock() {
+      if (this.muted) return false;
+      const ctx = this.ensure();
+      return Boolean(ctx && ctx.state === 'running');
+    }
+
+    isRunning() {
+      return Boolean(!this.muted && this.ctx && this.ctx.state === 'running');
+    }
+
+    _getNoiseBuffer(ctx) {
+      if (this._noiseBuf && this._noiseBuf.sampleRate === ctx.sampleRate) {
+        return this._noiseBuf;
+      }
+      const len = Math.max(1024, Math.floor((ctx.sampleRate || 44100) * 0.16));
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate || 44100);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      this._noiseBuf = buf;
+      return buf;
+    }
+
+    _noiseImpulse({
+      duration = 0.012,
+      filterType = 'bandpass',
+      freq = 3600,
+      endFreq = null,
+      q = 4.5,
+      gain = 0.14,
+      delay = 0,
+      attack = 0.001,
+    }) {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime + delay;
+        const buf = this._getNoiseBuffer(ctx);
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const filter = ctx.createBiquadFilter();
+        filter.type = filterType;
+        if (filter.frequency && filter.frequency.setValueAtTime) {
+          filter.frequency.setValueAtTime(freq, now);
+          if (endFreq !== null && filter.frequency.exponentialRampToValueAtTime) {
+            filter.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+          }
+        }
+        if (filter.Q && filter.Q.setValueAtTime) {
+          filter.Q.setValueAtTime(q, now);
+        }
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(gain, now + Math.min(attack, duration * 0.35));
+        g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        src.connect(filter);
+        filter.connect(g);
+        g.connect(ctx.destination);
+        const maxOffset = Math.max(0, (buf.duration || 0.16) - duration - 0.01);
+        const offset = maxOffset > 0 ? Math.random() * maxOffset : 0;
+        src.start(now, offset, duration + 0.008);
+        if (src.stop) src.stop(now + duration + 0.015);
+      } catch (_) {}
     }
 
     setMuted(m) {
@@ -56,9 +124,47 @@
     }
 
     playStart() {
-      // Crisp mechanical chronograph crown click
-      this._tone({ freq: 1320, endFreq: 760, duration: 0.045, type: 'triangle', gain: 0.16 });
-      this._tone({ freq: 440, endFreq: 880, duration: 0.06, type: 'sine', gain: 0.09, delay: 0.015 });
+      // Realistic vintage mechanical chronograph crown push:
+      // 1) Brass pusher spring depression -> 2) Steel column-wheel latch snap ("カッ・チッ！") -> 3) Clutch engagement micro-tick
+      this._noiseImpulse({ freq: 2150, endFreq: 1350, q: 2.2, duration: 0.015, gain: 0.2 });
+      this._tone({ freq: 195, endFreq: 78, duration: 0.026, type: 'sine', gain: 0.15 });
+
+      this._noiseImpulse({ freq: 4700, q: 5.5, duration: 0.011, gain: 0.36, delay: 0.017 });
+      this._noiseImpulse({ freq: 7600, q: 6.5, duration: 0.007, gain: 0.22, delay: 0.017 });
+      this._tone({ freq: 540, endFreq: 190, duration: 0.018, type: 'triangle', gain: 0.11, delay: 0.016 });
+      this._tone({ freq: 3120, endFreq: 2960, duration: 0.02, type: 'sine', gain: 0.055, delay: 0.017 });
+
+      this._noiseImpulse({ freq: 3900, q: 4.5, duration: 0.008, gain: 0.12, delay: 0.044 });
+    }
+
+    playStopwatchStop() {
+      // Crisp mechanical chronograph brake-lever crown snap ("カチッ！")
+      this._tone({ freq: 175, endFreq: 72, duration: 0.022, type: 'sine', gain: 0.13 });
+      this._noiseImpulse({ freq: 3950, q: 5.2, duration: 0.01, gain: 0.3, delay: 0.01 });
+      this._noiseImpulse({ freq: 6500, q: 6.0, duration: 0.006, gain: 0.17, delay: 0.01 });
+    }
+
+    playTitleTickTock(isTick = true, { dark = false } = {}) {
+      // Antique pocket-watch alternating "チック・タック" escapement pulse for the Title screen
+      const pitch = dark ? 0.92 : 1.0;
+      if (isTick) {
+        this._noiseImpulse({ freq: 3850 * pitch, q: 5.8, duration: 0.009, gain: 0.1 });
+        this._noiseImpulse({ freq: 6200 * pitch, q: 6.5, duration: 0.006, gain: 0.048, delay: 0.001 });
+        this._tone({ freq: 820 * pitch, endFreq: 640 * pitch, duration: 0.014, type: 'sine', gain: 0.024 });
+      } else {
+        this._noiseImpulse({ freq: 2780 * pitch, q: 5.2, duration: 0.011, gain: 0.092 });
+        this._noiseImpulse({ freq: 4650 * pitch, q: 5.8, duration: 0.007, gain: 0.04, delay: 0.001 });
+        this._tone({ freq: 610 * pitch, endFreq: 470 * pitch, duration: 0.016, type: 'sine', gain: 0.026 });
+      }
+    }
+
+    playEscapementTick(odd = false) {
+      // Rapid 21,600 vph Swiss mechanical stopwatch balance-wheel chatter ("ちっちっちっち...") while measuring!
+      const f1 = odd ? 5450 : 6150;
+      const f2 = odd ? 8200 : 8900;
+      this._noiseImpulse({ freq: f1, q: 6.2, duration: 0.0065, gain: odd ? 0.075 : 0.088 });
+      this._noiseImpulse({ freq: f2, q: 7.0, duration: 0.0045, gain: 0.042, delay: 0.0008 });
+      this._tone({ freq: odd ? 2450 : 2720, endFreq: odd ? 2180 : 2420, duration: 0.008, type: 'sine', gain: 0.016 });
     }
 
     playTick(accent = false) {
@@ -247,7 +353,13 @@
     }
 
     playUiClick() {
-      this._tone({ freq: 720, endFreq: 520, duration: 0.035, type: 'triangle', gain: 0.08 });
+      // Crisp tactile mechanical micro-click (debounced 35ms so global button delegation never double-clicks)
+      const nowMs = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
+      if (nowMs - this._lastUiClickMs < 35) return;
+      this._lastUiClickMs = nowMs;
+      this._noiseImpulse({ freq: 3150, q: 2.8, duration: 0.0065, gain: 0.18 });
+      this._noiseImpulse({ filterType: 'highpass', freq: 5600, q: 1.0, duration: 0.004, gain: 0.085, delay: 0.001 });
+      this._tone({ freq: 390, endFreq: 150, duration: 0.011, type: 'sine', gain: 0.06 });
     }
 
     playOneUp() {

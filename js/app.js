@@ -4295,6 +4295,7 @@
     const startTs = performance.now();
     let lastTs = startTs;
     let lastCalMinuteKey = '';
+    let lastTickHalfSec = Math.floor(Date.now() / 500);
     const hourHand = $('title-hand-hour');
     const minHand = $('title-hand-min');
     const secHand = $('title-hand-sec');
@@ -4347,6 +4348,19 @@
       if (calMinuteKey !== lastCalMinuteKey) {
         lastCalMinuteKey = calMinuteKey;
         renderTitlePerpetualCalendar(d);
+      }
+
+      // Authentic antique pocket watch "チック・タック" sound every 0.5s on Title screen (when audio is unlocked & unmuted)
+      const curHalfSec = Math.floor(d.getTime() / 500);
+      if (curHalfSec !== lastTickHalfSec) {
+        lastTickHalfSec = curHalfSec;
+        if (
+          state.screen === 'title' &&
+          Audio.isRunning() &&
+          (!document.visibilityState || document.visibilityState === 'visible')
+        ) {
+          Audio.playTitleTickTock(curHalfSec % 2 === 0, { dark: shattered });
+        }
       }
 
       // 5 Gems 3D Halo Orbit around the shattered Ura pocket watch!
@@ -5075,7 +5089,7 @@
 
     clearPlayReadoutUi();
 
-    Audio.playStart();
+    Audio.playUiClick();
     switchScreen('play');
     prepareRound(1, false, { resetStage: true, dropWatch: 'full' });
   }
@@ -6560,6 +6574,8 @@
     state.lastFrameTs = performance.now();
     state.lastHalfTickIdx = 0;
     state.lastWholeSecIdx = 0;
+    state.escapementAcc = 0;
+    state.escapementTickCount = 0;
     state.hasTriggeredJamSfx = false;
     state.hasTriggeredBlackoutSfx = false;
     state.hasTriggeredHandBlackoutSfx = false;
@@ -6608,6 +6624,16 @@
 
       const speed = Engine.computeClockSpeed(state.roundConfig, state.elapsed, state.run, state.activeEffects);
       state.elapsed += dt * speed;
+
+      // Rapid 21,600 vph Swiss mechanical stopwatch escapement ticking ("ちっちっちっち...") while measuring!
+      if ((state.activeEffects.realElapsed || 0) >= 0.055) {
+        state.escapementAcc = (state.escapementAcc || 0) + dt * Engine.clamp(speed, 0.45, 2.2) * 6;
+        if (state.escapementAcc >= 1) {
+          state.escapementAcc %= 1;
+          state.escapementTickCount = (state.escapementTickCount || 0) + 1;
+          Audio.playEscapementTick(state.escapementTickCount % 2 === 1);
+        }
+      }
 
       const display = Engine.getClockDisplayState(
         state.roundConfig,
@@ -6721,6 +6747,7 @@
     const exactElapsed = timedOut ? state.roundConfig.timeoutAt : state.elapsed + dt * speed;
 
     cancelStopwatchLoop();
+    if (!timedOut) Audio.playStopwatchStop();
     state.phase = 'cooldown';
     const frameEl = $('dial-frame');
     frameEl.classList.remove('is-running', 'is-slowmo-active', 'is-start-kick');
@@ -7344,10 +7371,42 @@
 
   function bindEvents() {
     bindHudTooltips();
+
+    // Unlock Web Audio cleanly on first user gesture so Title pocket-watch "チック・タック" begins naturally
+    const unlockAudioOnce = () => {
+      Audio.unlock();
+    };
+    window.addEventListener('pointerdown', unlockAudioOnce, { passive: true });
+    window.addEventListener('touchstart', unlockAudioOnce, { passive: true });
+    window.addEventListener('keydown', unlockAudioOnce, { passive: true });
+
+    // Universal tactile mechanical click for all normal UI buttons (debounced 35ms inside Audio.playUiClick)
+    const NON_CLICK_BUTTON_IDS = new Set([
+      'btn-trigger',
+      'btn-crown-center',
+      'btn-crown-left',
+      'btn-crown-right',
+      'btn-peek',
+      'btn-slowmo',
+      'btn-bomb-throw',
+      'btn-mode-ura',
+      'btn-mute',
+    ]);
+    document.addEventListener(
+      'click',
+      (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest('button') : null;
+        if (!btn || btn.disabled) return;
+        if (btn.id && NON_CLICK_BUTTON_IDS.has(btn.id)) return;
+        Audio.playUiClick();
+      },
+      true
+    );
+
     $('btn-start-run').addEventListener('click', startNewRun);
 
     $('btn-mode-normal').addEventListener('click', () => {
-      Audio.playCoin();
+      Audio.playUiClick();
       cancelTitleUraShatter();
       Engine.setSelectedMode(state.meta, 'normal');
       saveMeta();
@@ -7398,7 +7457,7 @@
       openShateki('run');
     });
     $('btn-stage-advance').addEventListener('click', () => {
-      Audio.playCoin();
+      Audio.playUiClick();
       advanceClearedStage();
     });
     $('btn-shateki-run-slots').addEventListener('click', () => {
@@ -7437,7 +7496,7 @@
       closeShatekiRewardModal(state.shatekiRewardExitDest === 'ura_next');
     });
     $('btn-shateki-reward-ok').addEventListener('click', () => {
-      Audio.playCoin();
+      Audio.playUiClick();
       closeShatekiRewardModal(true);
     });
     $('shateki-reward-modal').addEventListener('click', (e) => {
@@ -7677,7 +7736,7 @@
     $('btn-deck-start').addEventListener('click', startNewRun);
 
     $('btn-deck-auto').addEventListener('click', () => {
-      Audio.playCoin();
+      Audio.playUiClick();
       const pref = Data.ARCHETYPES[state.deckTab] ? state.deckTab : null;
       Engine.autoFillStarterDeck(state.meta, pref);
       saveMeta();
@@ -7851,6 +7910,7 @@
     $('btn-mute').addEventListener('click', () => {
       Audio.toggleMute();
       updateMuteButton();
+      if (!Audio.muted) Audio.playUiClick();
     });
 
     window.addEventListener('resize', () => {
