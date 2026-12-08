@@ -2771,5 +2771,29 @@ test('v74: Research Tree top tab, tree node buttons, and inspector CTA never squ
   assert.equal(css.includes('.cc-subpage-bar .cc-mode-switch') && css.includes('grid-template-columns: repeat(2, minmax(0, 1fr)) !important;'), true, 'Mobile puts Factory & Research Tree tabs on full-width 2-column row');
   assert.equal(css.includes('flex: 0 0 116px !important;') && css.includes('min-height: 68px !important;'), true, 'Research tree node buttons keep uniform non-shrinking width & height');
   assert.equal(css.includes('width: max-content !important;') && css.includes('.cc-insp-upgrade-btn'), true, 'Research tree board expands smoothly inside scrollable viewport & CTA stays full-width on mobile');
-  assert.equal(html.includes('css/style.css?v=74') && html.includes('js/app.js?v=74'), true);
+  assert.equal(html.includes('css/style.css?v=') && html.includes('js/app.js?v='), true);
+});
+
+test('v75: Locked secret buttons (Clone Company, 360° Bomb, Spread 3/5/10, Ura Tab) hide cleanly after exiting Debug Mode (no CSS display !important override)', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+
+  // 1) None of the conditionally-hidden button selectors may declare `display: flex !important` or `display: inline-flex !important`
+  assert.equal(/\.title-sub-cta-row\s*>\s*button\s*\{[^}]*display\s*:\s*[^;]*!important/.test(css), false, 'Title sub-CTA rule must NOT use display !important (breaks hidden Clone Co / 360° Bomb)');
+  assert.equal(/\.shateki-shop-row\s+\.shateki-volley-btn\s*\{[^}]*display\s*:\s*[^;]*!important/.test(css), false, 'Shateki volley rule must NOT use display !important (breaks hidden 3/5/10 spread)');
+  assert.equal(/\.shateki-shop-row\s+\.shateki-util-btn\s*\{[^}]*display\s*:\s*[^;]*!important/.test(css), false, 'Shateki util rule must NOT use display !important (breaks hidden Bomb & Ticket)');
+  assert.equal(/\.equip-cat-bar\s+\.inv-tab-btn\s*\{[^}]*display\s*:\s*[^;]*!important/.test(css), false, 'Equipment inv-tab rule must NOT use display !important (breaks hidden Ura tab)');
+
+  // 2) Global defensive CSS guard ensures inline display:none ALWAYS wins
+  assert.equal(css.includes('[style*="display:none"]') && css.includes('[style*="display: none"]'), true);
+
+  // 3) Debug mode cleanly resets transient tabs/animations on toggle & default meta keeps all secrets locked
+  const fresh = Engine.createDefaultMeta();
+  assert.equal(Engine.isCardCloneUnlocked(fresh), false);
+  assert.equal(Engine.getBombShatekiStatus(fresh).unlocked, false);
+  assert.equal(Engine.isUraUnlocked(fresh), false);
+  assert.equal(Engine.areGrandComplicationsUnlocked(fresh), false);
+  assert.equal(appJs.includes('cancelTitleUraShatter();') && appJs.includes("state.invTab = 'cards';"), true);
+  assert.equal(html.includes('css/style.css?v=75') && html.includes('js/app.js?v=75'), true);
 });

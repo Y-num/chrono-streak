@@ -10033,7 +10033,7 @@ button .shateki-emblem-icon {
   line-height: 1.28 !important;
   white-space: normal !important;
   text-align: center;
-  display: inline-flex !important;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
@@ -10075,7 +10075,7 @@ button .shateki-emblem-icon {
 
 /* Equipment Category Tabs: 3 spacious tabs with ellipsis safety */
 .equip-cat-bar .inv-tab-btn {
-  display: inline-flex !important;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
@@ -10871,7 +10871,7 @@ button .shateki-emblem-icon {
 
 .bomb-throw-cta {
   width: 100%;
-  display: inline-flex !important;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
@@ -11160,7 +11160,7 @@ button .shateki-emblem-icon {
 #btn-summary-deck,
 #tt-name,
 .buff-row-name {
-  display: inline-flex !important;
+  display: inline-flex;
   align-items: center !important;
   justify-content: center;
   gap: 3px;
@@ -11287,7 +11287,7 @@ button .shateki-emblem-icon {
 }
 
 .mode-switch-btn {
-  display: inline-flex !important;
+  display: inline-flex;
   align-items: center !important;
   justify-content: center !important;
   gap: 6px !important;
@@ -11334,7 +11334,7 @@ button .shateki-emblem-icon {
 
 /* 2-Line Centered Action Tiles on Title — 100% immune to horizontal text collision! */
 .title-sub-cta-row > button {
-  display: flex !important;
+  display: flex;
   flex-direction: column !important;
   align-items: center !important;
   justify-content: center !important;
@@ -11395,7 +11395,7 @@ button .shateki-emblem-icon {
   flex: 1 1 70px !important;
   min-height: 44px;
   padding: 5px 6px !important;
-  display: flex !important;
+  display: flex;
   flex-direction: column !important;
   align-items: center !important;
   justify-content: center !important;
@@ -11406,7 +11406,7 @@ button .shateki-emblem-icon {
   flex: 1 1 88px !important;
   min-height: 42px;
   padding: 5px 8px !important;
-  display: flex !important;
+  display: flex;
   flex-direction: column !important;
   align-items: center !important;
   justify-content: center !important;
@@ -12284,4 +12284,12 @@ button .shateki-emblem-icon {
     min-height: 40px;
     padding: 9px 12px !important;
   }
+}
+
+/* ==================== v75: GLOBAL HIDDEN-SECRET SAFETY GUARD ==================== */
+/* Guarantee inline style="display:none" & [hidden] ALWAYS hide locked secret UI cleanly */
+[hidden],
+[style*="display:none"],
+[style*="display: none"] {
+  display: none !important;
 }

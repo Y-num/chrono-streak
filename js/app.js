@@ -251,12 +251,17 @@
   function toggleDebugMode() {
     stopCloneCompanyTicker();
     stopBombCooldownTicker();
+    stopBombArenaTicker();
+    cancelTitleUraShatter();
     disarmClearMold();
     state.charmSynthMode = false;
     state.charmSynthSelection = [];
     state.shatekiBombMode = false;
     state.shatekiShotCount = 1;
     state.lineMoldDrafts = {};
+    state.invTab = 'cards';
+    state.cloneCoTab = 'factory';
+    state.selectedResearchNode = null;
 
     if (!state.debugMode) {
       // Save real player meta safely to META_KEY first, then switch to isolated Debug Sandbox!
