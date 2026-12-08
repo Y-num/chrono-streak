@@ -1302,34 +1302,9 @@ test('v42: restored exhilarating Normal difficulty (0.905 OK shrink, uncapped as
   assert.equal(res5.triggeredParts.includes('mod_speedometer'), true, 'mod_speedometer triggers on Trial / speed-change stage');
 });
 
-test('v41/v43: Run Conditions rotate per run, affect targets/speed/scoring, Gold Guard on Ura S10, 2x Gold, Plan A 60% DUD Title Shateki, high Bonus Shateki 10-ball cost', () => {
-  assert.equal(Data.RUN_CONDITIONS.length, 6);
+test('v41/v43: Gold Guard on Ura S10, 2x Gold, 40% DUD Title Shateki distribution, and high Bonus Shateki 10-ball cost', () => {
   assert.equal(Data.SLEEVE_TYPES.gold.effectMult, 2);
   assert.equal(Data.SLEEVE_TYPES.gold_guard.effectMult, 2);
-
-  // Run Condition rotates automatically to a DIFFERENT condition on every real run start
-  const meta = Engine.createDefaultMeta();
-  meta.nextRunConditionId = 'longhand';
-  const run1 = Engine.createNewRun(meta, { consumeDeck: true });
-  assert.equal(run1.runCondition.id, 'longhand');
-  assert.notEqual(meta.nextRunConditionId, 'longhand', 'Next run condition rotates away from previous run');
-
-  // Verify Longhand extends target range & OK window
-  const rcLong = Engine.generateRoundConfig(2, run1, () => 0.5);
-  assert.ok(rcLong.target >= 3.2 && rcLong.target <= 5.2, `Longhand target in [3.2, 5.2], got ${rcLong.target}`);
-  const runCalm = Engine.createNewRun(Engine.createDefaultMeta());
-  assert.ok(Engine.getEffectiveWindows(2, run1).early > Engine.getEffectiveWindows(2, runCalm).early, 'Longhand grants +0.02s OK');
-
-  // Verify Tempest raises quota (+12%) and boosts 3rd+ combo base score (+22)
-  const metaTemp = Engine.createDefaultMeta();
-  metaTemp.nextRunConditionId = 'tempest';
-  const runTemp = Engine.createNewRun(metaTemp, { consumeDeck: false });
-  Engine.initStageState(runTemp, 3);
-  assert.ok(runTemp.stageQuota > Engine.getStageQuota(3), 'Tempest raises quota by +12%');
-  runTemp.stageCombo = 2;
-  const rcTemp = { round: 3, target: 3.0, baseSpeed: 1.0, speedMode: 'constant', isTrial: false };
-  const tempRes = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rcTemp, run: runTemp, rng: () => 0.5 });
-  assert.ok(tempRes.breakdown.some((b) => b.value === '+22'), 'Tempest awards +22 base on 3rd+ combo');
 
   // Verify Title Shateki 10-target shelf obeys 40% DUD + 325:215:48:12 prize distribution across 600 deterministic sweeps!
   const fullMeta = Engine.createDefaultMeta();
@@ -1350,11 +1325,6 @@ test('v41/v43: Run Conditions rotate per run, affect targets/speed/scoring, Gold
   const runS5 = Engine.createNewRun();
   Engine.initStageState(runS5, 5);
   assert.ok(Engine.getRunShatekiShotCost(runS5, fullMeta, 10).scoreCost >= 8000, 'S5 10-ball Bonus Shateki is >=8,000 pts');
-
-  // Structural check: Run condition strips exist in index.html
-  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.equal(html.includes('id="title-run-condition"'), true);
-  assert.equal(html.includes('id="deck-run-condition"'), true);
 });
 
 test('v44: starter card cooldowns trigger ONLY on STAGE 10 clear (not on failure), Gold Guard ignores cooldown, no Crown Cap CT stat, and free post-run Title Shateki refresh', () => {
@@ -2648,11 +2618,8 @@ test('v69: Visual hierarchy (メリハリ) & radical noise reduction across Titl
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
   const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
 
-  // 1) Title noise hidden & condition pill wired with tap tooltip
+  // 1) Title noise hidden
   assert.equal(css.includes('#title-demo-clock') && css.includes('.title-mini-strip'), true);
-  assert.equal(css.includes('#title-run-condition .run-cond-desc'), true);
-  assert.equal(appJs.includes("bindTooltipTrigger($('title-run-condition'), getCondTooltip)"), true);
-  assert.equal(appJs.includes("bindTooltipTrigger($('deck-run-condition'), getCondTooltip)"), true);
 
   // 2) Clone Company noise stripped (no legend bar, no inventory prose header, concise node copy)
   assert.equal(html.includes('cc-flow-legend'), false, 'Flow legend bar removed for clean blueprint canvas');
@@ -2881,5 +2848,28 @@ test('v78: Tapping a stage-clear draft card opens its full detail closeup first 
   assert.equal(renderBlock[0].includes('openStageChoicePreview(c)'), true, 'Card click & keyboard open detail preview instead of immediately picking');
   assert.equal(renderBlock[0].includes('pickStageChoice(p.id)'), false, 'Card click must NOT immediately pick without showing detail closeup');
   assert.equal(appJs.includes("opts.onPick ? '← 選び直す' : '閉じる'"), true, 'Detail closeup offers clean back-to-draft action alongside confirm CTA');
-  assert.equal(html.includes('css/style.css?v=78') && html.includes('js/app.js?v=78'), true);
+  assert.equal(html.includes('css/style.css?v=') && html.includes('js/app.js?v='), true);
+});
+
+test('v79: Run Conditions ("時の気流") completely removed from Title, Equipment, Play UI, and run simulation', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+
+  // 1) UI elements & labels removed from Title, Equipment, and Play
+  assert.equal(html.includes('id="title-run-condition"'), false, 'Title screen must not show 時の気流');
+  assert.equal(html.includes('id="deck-run-condition"'), false, 'Equipment screen must not show 時の気流');
+  assert.equal(html.includes('時の気流'), false, 'index.html contains zero 時の気流 copy');
+  assert.equal(appJs.includes('時の気流'), false, 'app.js contains zero 時の気流 copy');
+
+  // 2) Runs always start clean with runCondition = null and standard 1.00x base speed / quota
+  const meta = Engine.createDefaultMeta();
+  meta.nextRunConditionId = 'tempest'; // even if an older save had this stored
+  const run = Engine.createNewRun(meta, { consumeDeck: true });
+  assert.equal(run.runCondition, null, 'createNewRun no longer attaches any 時の気流 condition');
+  Engine.initStageState(run, 3);
+  assert.equal(run.stageQuota, Engine.getStageQuota(3), 'Normal Stage 3 quota is pure standard quota');
+  const rc1 = Engine.generateRoundConfig(1, run, () => 0.5);
+  assert.equal(rc1.target, 3.0);
+  assert.equal(rc1.baseSpeed, 1.0);
+  assert.equal(html.includes('css/style.css?v=79') && html.includes('js/app.js?v=79'), true);
 });

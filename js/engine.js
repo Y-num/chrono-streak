@@ -2126,16 +2126,14 @@
     } else {
       run.uraGimmick = null;
       run.uraOneWingSide = null;
-      const condQuotaMult = (run.runCondition && run.runCondition.quotaMult) || 1.0;
       let trialQuotaMult = 1.0;
       if (clampedStage > 0 && clampedStage % 5 === 0 && Array.isArray(Data.TRIALS) && Data.TRIALS.length > 0) {
         const tierIdx = Math.floor(clampedStage / 5) - 1;
         const tr = Data.TRIALS[tierIdx % Data.TRIALS.length];
         if (tr && tr.quotaMult) trialQuotaMult = tr.quotaMult;
       }
-      const totalQuotaMult = condQuotaMult * trialQuotaMult;
-      const rawQ = getStageQuota(clampedStage) * totalQuotaMult;
-      run.stageQuota = Math.abs(totalQuotaMult - 1.0) < 0.001 ? getStageQuota(clampedStage) : Math.round(rawQ / 10) * 10;
+      const rawQ = getStageQuota(clampedStage) * trialQuotaMult;
+      run.stageQuota = Math.abs(trialQuotaMult - 1.0) < 0.001 ? getStageQuota(clampedStage) : Math.round(rawQ / 10) * 10;
     }
     return run;
   }
@@ -2582,14 +2580,9 @@
         ? meta.equippedGems.slice(0, meta.gemSlotsUnlocked || 0).map((gid) => ({ id: gid, used: false }))
         : [];
 
-    const runCondition = runMode === 'normal' ? getRunCondition(meta) : null;
-    if (meta && consumeDeck && runMode === 'normal') {
-      meta.nextRunConditionId = rollNextRunCondition(runCondition ? runCondition.id : null).id;
-    }
-
     const run = {
       mode: runMode,
-      runCondition,
+      runCondition: null,
       round: 1,
       maxStages: Data.SHATEKI_CONFIG.maxStages || 10,
       victory: false,
@@ -3112,11 +3105,10 @@
 
       const charmSafe = getEffectiveCharmBonus(run).safeWindowSec || 0;
       const goldInstSafe = isNakedActive(run) ? 0 : ((run && run.goldToggleInstruments) || 0) * 0.02;
-      const condOkOffset = (run && run.mode === 'normal' && run.runCondition && run.runCondition.okOffset) || 0;
       const heavyCurse = getDemeritLevel(run, 'cur_heavy_hand') * 0.035;
 
-      let early = Math.max(0.02, round2(b + flat + earlyExtra + charmSafe + goldInstSafe + condOkOffset - heavyCurse));
-      let late = Math.max(0.02, round2(b + flat + lateExtra + charmSafe + goldInstSafe + condOkOffset - heavyCurse));
+      let early = Math.max(0.02, round2(b + flat + earlyExtra + charmSafe + goldInstSafe - heavyCurse));
+      let late = Math.max(0.02, round2(b + flat + lateExtra + charmSafe + goldInstSafe - heavyCurse));
 
       // 🪽 Ura Gimmick: One Wing (片翼の刻) bans either late (overshoot) or early (undershoot) stops while keeping 1.00x fair clock!
       if (run && run.mode === 'ura' && run.uraGimmick && run.uraGimmick.id === 'one_wing') {
@@ -3147,14 +3139,9 @@
   }
 
   function generateRoundConfig(round, run, rng = Math.random) {
-    const cond = run && run.mode === 'normal' ? run.runCondition : null;
     let target;
-    if (round === 1 && !(cond && cond.targetRange)) {
+    if (round === 1) {
       target = 3.0;
-    } else if (cond && Array.isArray(cond.targetRange)) {
-      const [lo, hi] = cond.targetRange;
-      const raw = lo + rng() * (hi - lo);
-      target = round2(Math.round(raw * 20) / 20);
     } else if (round <= 4) {
       const steps = [2.0, 2.5, 3.0, 3.5, 4.0];
       target = steps[Math.floor(rng() * steps.length)];
@@ -3199,9 +3186,6 @@
         speedMode = 'wave';
         waveAmp = g.amp;
       }
-    }
-    if (cond && cond.speedMult && cond.speedMult !== 1.0) {
-      baseSpeed = round2(baseSpeed * cond.speedMult);
     }
 
     return {
@@ -3362,13 +3346,12 @@
     const firstWindow = roundConfig.round <= 4 ? round2(firstBase * 2) : firstBase;
     const inInitialWindow = firstWindow > 0 && elapsed <= firstWindow;
 
-    const condBlackoutExtra = (run && run.mode === 'normal' && run.runCondition && run.runCondition.blackoutExtra) || 0;
     const wholePow = getPartEffectivePower(run, 'mod_whole_sec');
-    const wholeBlackoutSec = wholePow > 0 ? Math.max(0.55, round2(1.0 - (wholePow - 1) * 0.15 + condBlackoutExtra)) : 1.0;
+    const wholeBlackoutSec = wholePow > 0 ? Math.max(0.55, round2(1.0 - (wholePow - 1) * 0.15)) : 1.0;
     const wholeBlackedOut = wholePow > 0 && remaining <= wholeBlackoutSec;
 
     const hasTenth = hasPart(run, 'mod_tenth_digit');
-    const tenthBlackedOut = hasTenth && remaining <= round2(0.55 + condBlackoutExtra);
+    const tenthBlackedOut = hasTenth && remaining <= 0.55;
 
     let precision = 'hidden';
     let visibility = 'hidden';
@@ -3836,17 +3819,6 @@
         }
       }
 
-      // Run Condition ("時の気流") base-score bonuses!
-      const runCond = run && run.mode === 'normal' ? run.runCondition : null;
-      if (runCond && runCond.greatBaseBonus > 0 && (grade === 'JUST' || grade === 'PERFECT' || grade === 'GREAT')) {
-        subtotal += runCond.greatBaseBonus;
-        breakdown.push({ label: `${runCond.icon}気流`, value: `+${runCond.greatBaseBonus}`, type: 'relic' });
-      }
-      if (runCond && runCond.combo3BaseBonus > 0 && nextStageCombo >= 3) {
-        subtotal += runCond.combo3BaseBonus;
-        breakdown.push({ label: `${runCond.icon}連撃`, value: `+${runCond.combo3BaseBonus}`, type: 'relic' });
-      }
-
       subtotal = Math.max(5, subtotal);
 
       let mult = 1.0;
@@ -3926,12 +3898,6 @@
         mult *= gMult;
         triggeredParts.push('eco_golden_all');
         if (isGold || nextStreak % 2 === 0) freeTicketsEarned += 1;
-      }
-
-      // Run Condition ("時の気流") blind bonus multiplier (静寂の刻 +18%)
-      if (runCond && runCond.blindMult && runCond.blindMult > 1.0 && wasBlinded) {
-        mult *= runCond.blindMult;
-        breakdown.push({ label: `${runCond.icon}心眼`, value: `×${runCond.blindMult}`, type: 'relic' });
       }
 
       // 5-Color Archetype Resonance score multipliers!
@@ -4673,16 +4639,6 @@
     }
 
     const activeCount = categories.filter((c) => c.active && c.key !== 'curses').length;
-    if (run.mode === 'normal' && run.runCondition && run.runCondition.id !== 'calm') {
-      categories.unshift({
-        key: 'runCondition',
-        icon: run.runCondition.icon,
-        label: '時の気流',
-        totalText: run.runCondition.name,
-        detail: run.runCondition.shortDesc,
-        tone: 'warn',
-      });
-    }
 
     return {
       naked,

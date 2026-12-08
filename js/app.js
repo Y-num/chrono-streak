@@ -383,19 +383,6 @@
     }
 
     $('title-start-label').textContent = isUra ? '✦ 影刻へ挑む ✦' : '✦ 刻を刻む ✦';
-    const condStrip = $('title-run-condition');
-    if (condStrip) {
-      if (isUra) {
-        condStrip.style.display = 'none';
-      } else {
-        const cond = Engine.getRunCondition(m);
-        condStrip.style.display = 'flex';
-        condStrip.style.borderColor = cond.color || '#c99a4b';
-        $('title-run-cond-badge').innerHTML = `${condIconHtml(cond)}<span>${cond.name}</span>`;
-        $('title-run-cond-badge').style.color = cond.color || '#fde68a';
-        $('title-run-cond-desc').textContent = cond.shortDesc;
-      }
-    }
     const subEl = $('title-start-sub');
     if (subEl) {
       subEl.textContent = isUra
@@ -1623,25 +1610,6 @@
     $('unified-ura-slots').style.display = uraOpen ? '' : 'none';
     $('box-cards-count').textContent = String(Engine.getTotalStockCount(meta));
     $('box-equip-count').textContent = String(meta.charmBox.length);
-
-    const deckCondEl = $('deck-run-condition');
-    if (deckCondEl) {
-      const isUraSelected = uraOpen && meta.selectedMode === 'ura';
-      if (isUraSelected) {
-        deckCondEl.style.display = 'flex';
-        deckCondEl.style.borderColor = '#e05263';
-        $('deck-run-cond-badge').innerHTML = `${uiIconHtml('ui_mode_ura')}<span>裏ステージ</span>`;
-        $('deck-run-cond-badge').style.color = '#fda4af';
-        $('deck-run-cond-desc').textContent = '毎面ランダム裏ギミック＆強制射的・獲得PT大幅UP（研究に最適！）';
-      } else {
-        const cond = Engine.getRunCondition(meta);
-        deckCondEl.style.display = 'flex';
-        deckCondEl.style.borderColor = cond.color || '#c99a4b';
-        $('deck-run-cond-badge').innerHTML = `<span>次回：</span>${condIconHtml(cond)}<span>${cond.name}</span>`;
-        $('deck-run-cond-badge').style.color = cond.color || '#fde68a';
-        $('deck-run-cond-desc').textContent = cond.shortDesc;
-      }
-    }
 
     document.querySelectorAll('#box-mode-switch .box-mode-btn').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.box === state.boxMode);
@@ -4588,19 +4556,6 @@
       };
     });
 
-    const getCondTooltip = () => {
-      const c = Engine.getRunCondition(state.meta);
-      return {
-        iconHtml: condIconHtml(c, 'px-ui-icon px-ui-icon--xs'),
-        name: `時の気流：${c.name}`,
-        tag: '今回のラン環境',
-        tagColor: c.color || '#e8b959',
-        desc: c.desc || c.shortDesc || '',
-      };
-    };
-    bindTooltipTrigger($('title-run-condition'), getCondTooltip);
-    bindTooltipTrigger($('deck-run-condition'), getCondTooltip);
-
     bindTooltipTrigger($('trial-chip'), () => {
       if (state.run && state.run.mode === 'ura' && state.run.uraGimmick) {
         const g = state.run.uraGimmick;
@@ -4615,15 +4570,6 @@
         };
       }
       const tr = state.roundConfig && state.roundConfig.trial;
-      if (!tr && state.run && state.run.mode === 'normal' && state.run.runCondition) {
-        const c = state.run.runCondition;
-        return {
-          name: `${c.icon} 時の気流：${c.name}`,
-          tag: '今回のラン環境',
-          tagColor: c.color || '#e8b959',
-          desc: `${c.shortDesc}\n💡 ${c.hint}`,
-        };
-      }
       return {
         name: tr ? `⚡ ギミック戦：${tr.label}` : '⚡ ギミック戦',
         tag: '恒久PT+20 & 無料券',
@@ -5276,13 +5222,6 @@
       gDesc.textContent = trialDescMap[rc.trial.id] || '特殊ルールステージ！';
     } else {
       gBanner.style.display = 'none';
-      if (!isUra && run.runCondition && run.runCondition.id !== 'calm') {
-        const cond = run.runCondition;
-        const tc = $('trial-chip');
-        tc.style.display = 'inline-flex';
-        tc.innerHTML = `${condIconHtml(cond, 'px-ui-icon px-ui-icon--xs')}<span>${cond.name}</span>`;
-        tc.title = cond.shortDesc;
-      }
     }
 
     const spd = Engine.computeClockSpeed(rc, state.elapsed, run, state.activeEffects);

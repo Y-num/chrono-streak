@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=78" />
+  <link rel="stylesheet" href="css/style.css?v=79" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -198,11 +198,6 @@
           <button class="mode-switch-btn mode-switch-btn--ura" id="btn-mode-ura" data-mode="ura" type="button"><img src="assets/pixel/icons/ui_mode_ura.png" alt="" class="px-sprite px-ui-icon" /><span>裏ステージ</span></button>
         </div>
 
-        <div class="run-cond-strip" id="title-run-condition" title="毎回変わる今回のラン環境。装備画面で構成を合わせよう！">
-          <span class="run-cond-badge" id="title-run-cond-badge"><img src="assets/pixel/icons/cond_calm.png" alt="" class="px-sprite px-ui-icon" /><span>平穏の刻</span></span>
-          <span class="run-cond-desc" id="title-run-cond-desc">標準計測（全ビルド等倍・バランス型）</span>
-        </div>
-
         <div class="title-cta-stack">
           <button class="primary-cta title-start-cta" id="btn-start-run" type="button">
             <span class="title-start-main" id="title-start-label">✦ 刻を刻む ✦</span>
@@ -352,11 +347,6 @@
 
         <!-- ========== UNIFIED EQUIPMENT VIEW: SEPARATE PANES FOR CARDS / CROWN CAPS / GEMS ========== -->
         <div class="box-view is-active" id="box-view-loadout">
-          <div class="run-cond-strip run-cond-strip--deck" id="deck-run-condition" title="次のランの時の気流に合わせて構成を組もう">
-            <span class="run-cond-badge" id="deck-run-cond-badge"><img src="assets/pixel/icons/cond_calm.png" alt="" class="px-sprite px-ui-icon" /><span>平穏の刻</span></span>
-            <span class="run-cond-desc" id="deck-run-cond-desc">標準計測（全ビルド等倍・バランス型）</span>
-          </div>
-
           <div class="unified-inv-bar equip-cat-bar">
             <div class="unified-inv-tabs" id="unified-inv-tabs">
               <button class="inv-tab-btn is-active" id="btn-inv-cards" data-inv="cards" type="button"><img src="assets/pixel/icons/ui_cards.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" /><span>カード(<span id="box-cards-count">0</span>)</span></button>
@@ -1012,12 +1002,12 @@
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
 
-  <script defer src="js/data.js?v=78"></script>
-  <script defer src="js/engine.js?v=78"></script>
-  <script defer src="js/audio.js?v=78"></script>
-  <script defer src="js/effects.js?v=78"></script>
-  <script defer src="js/shateki.js?v=78"></script>
-  <script defer src="js/bomb_arena.js?v=78"></script>
-  <script defer src="js/app.js?v=78"></script>
+  <script defer src="js/data.js?v=79"></script>
+  <script defer src="js/engine.js?v=79"></script>
+  <script defer src="js/audio.js?v=79"></script>
+  <script defer src="js/effects.js?v=79"></script>
+  <script defer src="js/shateki.js?v=79"></script>
+  <script defer src="js/bomb_arena.js?v=79"></script>
+  <script defer src="js/app.js?v=79"></script>
 </body>
 </html>
