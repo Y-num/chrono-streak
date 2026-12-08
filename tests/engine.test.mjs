@@ -2759,5 +2759,17 @@ test('v73: Title pocket watch reflects Perpetual Calendar with real-world Four S
   assert.equal(css.includes('.title-perpetual-layer') && css.includes('.title-watch-dial--hands') && css.includes('.title-crystal-lens'), true);
   assert.equal(appJs.includes('function renderTitlePerpetualCalendar('), true);
   assert.equal((appJs.match(/renderTitlePerpetualCalendar\(/g) || []).length >= 3, true, 'renderTitlePerpetualCalendar defined and called in renderTitleScreen & startTitleClock');
-  assert.equal(html.includes('css/style.css?v=73') && html.includes('js/app.js?v=73'), true);
+  assert.equal(html.includes('css/style.css?v=') && html.includes('js/app.js?v='), true);
+});
+
+test('v74: Research Tree top tab, tree node buttons, and inspector CTA never squash on narrow viewports', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+
+  assert.equal(css.includes('v74: RESEARCH TREE BUTTONS ANTI-SQUASH FIX'), true);
+  assert.equal(css.includes('.cc-subpage-bar') && css.includes('flex-wrap: wrap !important;'), true, 'Clone Company header wraps cleanly instead of crushing Research Tree tab');
+  assert.equal(css.includes('.cc-subpage-bar .cc-mode-switch') && css.includes('grid-template-columns: repeat(2, minmax(0, 1fr)) !important;'), true, 'Mobile puts Factory & Research Tree tabs on full-width 2-column row');
+  assert.equal(css.includes('flex: 0 0 116px !important;') && css.includes('min-height: 68px !important;'), true, 'Research tree node buttons keep uniform non-shrinking width & height');
+  assert.equal(css.includes('width: max-content !important;') && css.includes('.cc-insp-upgrade-btn'), true, 'Research tree board expands smoothly inside scrollable viewport & CTA stays full-width on mobile');
+  assert.equal(html.includes('css/style.css?v=74') && html.includes('js/app.js?v=74'), true);
 });

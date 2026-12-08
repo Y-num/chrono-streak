@@ -1985,7 +1985,7 @@
         upBtn.innerHTML = `${ptIconHtml()}PT不足 (${cost.toLocaleString()}PT)`;
       } else {
         upBtn.disabled = false;
-        upBtn.innerHTML = `🔬 Lv.${selLv} ${selLv === 1 && (selKey === 'recycler' || selKey === 'synthesizer') ? '開発' : '研究'} (${ptIconHtml()}-${cost.toLocaleString()}PT)`;
+        upBtn.innerHTML = `🔬 Lv.${selLv} ${selLv === 1 && (selKey === 'recycler' || selKey === 'synthesizer') ? '開発' : '研究'} (${ptIconHtml()}${cost.toLocaleString()}PT)`;
       }
     }
   }
