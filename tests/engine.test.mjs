@@ -2704,8 +2704,11 @@ test('v70: Perpetual Calendar in-dial 3 o’clock twin wheels (01 03), 16-bit pi
   assert.equal(html.includes('id="dial-cal-play"'), true);
   assert.equal(css.includes('.dial-perpetual-layer') && css.includes('.dial-cal-wheels') && css.includes('.dial-cal-drum'), true);
 
-  // 4) ZERO "非表示" text on the watch dial across HTML & app.js!
+  // 4) ZERO "非表示" text on the watch dial across HTML & app.js, and unified rigid-body watch rig so dial displays move WITH the rocking watch!
   assert.equal(html.includes('非表示'), false, 'index.html must NOT render 非表示 on the watch dial');
   assert.equal(appJs.includes('非表示'), false, 'app.js must NOT write 非表示 onto the watch dial');
-  assert.equal(html.includes('css/style.css?v=70') && html.includes('js/app.js?v=70'), true);
+  assert.equal(html.includes('id="dial-watch-rig"'), true, 'Watch shell + dial face + Perpetual Calendar share one rigid rig');
+  assert.equal(css.includes('.dial-frame.is-running .dial-watch-rig'), true, 'Running tick motion animates the entire watch rig in lockstep');
+  assert.equal(css.includes('.dial-frame.is-running .dial-watch-shell-wrap'), false, 'Shell must NOT animate independently from dial face');
+  assert.equal(html.includes('css/style.css?v=71') && html.includes('js/app.js?v=71'), true);
 });
