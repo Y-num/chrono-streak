@@ -2868,5 +2868,18 @@ test('v76: Realistic horological SFX — mechanical stopwatch start/stop, tactil
   assert.equal(appJs.includes('Audio.playEscapementTick('), true);
   assert.equal(appJs.includes('Audio.playStopwatchStop()'), true);
   assert.equal(appJs.includes('NON_CLICK_BUTTON_IDS') && appJs.includes("e.target.closest('button')"), true);
-  assert.equal(html.includes('css/style.css?v=77') && html.includes('js/audio.js?v=77') && html.includes('js/app.js?v=77'), true);
+  assert.equal(html.includes('css/style.css?v=') && html.includes('js/audio.js?v=') && html.includes('js/app.js?v='), true);
+});
+
+test('v78: Tapping a stage-clear draft card opens its full detail closeup first before confirming selection', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+
+  assert.equal(appJs.includes('function openStageChoicePreview(choice)'), true);
+  const renderBlock = appJs.match(/function renderStageChoiceCards\([\s\S]*?\n  \}/);
+  assert.ok(renderBlock, 'renderStageChoiceCards found');
+  assert.equal(renderBlock[0].includes('openStageChoicePreview(c)'), true, 'Card click & keyboard open detail preview instead of immediately picking');
+  assert.equal(renderBlock[0].includes('pickStageChoice(p.id)'), false, 'Card click must NOT immediately pick without showing detail closeup');
+  assert.equal(appJs.includes("opts.onPick ? '← 選び直す' : '閉じる'"), true, 'Detail closeup offers clean back-to-draft action alongside confirm CTA');
+  assert.equal(html.includes('css/style.css?v=78') && html.includes('js/app.js?v=78'), true);
 });

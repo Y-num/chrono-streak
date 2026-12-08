@@ -5623,6 +5623,7 @@
 
   // ==================== CLOSE-UP CARD & CHARM INSPECTOR MODAL ====================
   function closeCloseupModal() {
+    state.closeupConfirmAction = null;
     $('closeup-modal').classList.remove('is-open');
   }
 
@@ -5665,6 +5666,8 @@
     if (locked) cornerBadge = `🔒 未解放・${cost}枠`;
     else if (opts.sleeveDef) cornerBadge = `${opts.sleeveDef.icon} ${opts.sleeveDef.name}`;
     else if (isGold) cornerBadge = '✨ ゴールド効果×2';
+    else if (opts.onPick && opts.triggersResonance) cornerBadge = `✨ 共鳴発動!・${cost}枠`;
+    else if (opts.onPick && !opts.isNew && opts.curLv) cornerBadge = `Lv.${opts.curLv}→${dispLv} (0枠)`;
     else if (opts.isNew) cornerBadge = `✨ NEW・${cost}枠`;
     else if (opts.onPick || state.screen === 'play') cornerBadge = `Lv.${dispLv} / MAX ${part.maxLv}・${cost}枠`;
 
@@ -5725,16 +5728,23 @@
     const actions = $('closeup-actions');
     actions.innerHTML = '';
 
+    state.closeupConfirmAction = null;
     if (opts.onPick) {
       const pickBtn = document.createElement('button');
       pickBtn.type = 'button';
       pickBtn.className = 'primary-cta';
       const needsSwap = state.run && !Engine.canFitCardInRun(state.run, part.id);
-      pickBtn.textContent = needsSwap ? `🔄 スロット入替で獲得 (${cost}枠)` : '⚡ このカードを選ぶ';
-      pickBtn.addEventListener('click', () => {
+      pickBtn.textContent = needsSwap
+        ? `🔄 スロット入替で獲得 (${cost}枠)`
+        : !opts.isNew && opts.curLv
+        ? `⚡ Lv.${dispLv} に強化する`
+        : '⚡ このカードを選ぶ';
+      const confirmPick = () => {
         closeCloseupModal();
         opts.onPick();
-      });
+      };
+      state.closeupConfirmAction = confirmPick;
+      pickBtn.addEventListener('click', confirmPick);
       actions.appendChild(pickBtn);
     } else if (opts.showDeckAction && !locked) {
       const blockedByCd = cd > 0 && !hasEmptyGG;
@@ -5857,7 +5867,7 @@
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
     closeBtn.className = 'secondary-btn';
-    closeBtn.textContent = '閉じる';
+    closeBtn.textContent = opts.onPick ? '← 選び直す' : '閉じる';
     closeBtn.addEventListener('click', closeCloseupModal);
     actions.appendChild(closeBtn);
 
@@ -5970,7 +5980,7 @@
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
     closeBtn.className = 'secondary-btn';
-    closeBtn.textContent = '閉じる';
+    closeBtn.textContent = opts.onPick ? '← 選び直す' : '閉じる';
     closeBtn.addEventListener('click', closeCloseupModal);
     actions.appendChild(closeBtn);
 
@@ -6079,6 +6089,24 @@
       : `余りスコアが足りません（必要 ${info.cost}点 ／ 残 ${info.stageScore}点）`;
   }
 
+  function openStageChoicePreview(choice) {
+    if (!choice || !choice.part || state.phase !== 'choosing') return;
+    const p = choice.part;
+    const curLv = (state.run && state.run.parts && state.run.parts[p.id]) || 0;
+    const archInfo = Engine.getActiveArchetypes(state.run);
+    const arch = Data.ARCHETYPES[p.archetype] || Data.ARCHETYPES.early;
+    const curArchCnt = archInfo.counts[p.archetype] || 0;
+    const triggersResonance = Boolean(choice.isNew && curArchCnt === arch.resonanceThreshold - 1);
+    openCardCloseup(p, {
+      lv: choice.nextLv,
+      displayLv: choice.nextLv,
+      curLv,
+      isNew: choice.isNew,
+      triggersResonance,
+      onPick: () => pickStageChoice(p.id),
+    });
+  }
+
   function renderStageChoiceCards(choices, { animateReroll = false } = {}) {
     const archInfo = Engine.getActiveArchetypes(state.run);
     const grid = $('vs-choice-grid');
@@ -6120,7 +6148,6 @@
               ? '<span class="mtg-syn-ribbon" style="background:rgba(251,113,133,0.92);color:#fff;">🔄入替必要</span>'
               : ''
           }
-          <button class="card-zoom-btn" type="button" title="拡大して詳細を見る">🔍</button>
           ${cardSpriteHtml(p, 'px-icon-lg')}
         </div>
         <div class="mtg-type-line">
@@ -6140,27 +6167,17 @@
           <span class="mtg-pt-box">${p.statBadge(c.nextLv)}</span>
         </div>
       `;
-      card.querySelector('.card-zoom-btn').addEventListener('click', (e) => {
-        e.stopPropagation();
-        openCardCloseup(p, {
-          lv: c.nextLv,
-          displayLv: c.nextLv,
-          isNew: c.isNew,
-          onPick: () => pickStageChoice(p.id),
-        });
-      });
-      card.addEventListener('click', (e) => {
-        if (e.target.closest('.card-zoom-btn')) return;
+      card.addEventListener('click', () => {
         if (card.dataset.wasDragging === '1') {
           card.dataset.wasDragging = '';
           return;
         }
-        pickStageChoice(p.id);
+        openStageChoicePreview(c);
       });
       card.addEventListener('keydown', (e) => {
         if (e.code === 'Enter' || e.code === 'Space') {
           e.preventDefault();
-          pickStageChoice(p.id);
+          openStageChoicePreview(c);
         }
       });
       grid.appendChild(card);
@@ -6186,6 +6203,7 @@
     }
 
     state.stageChoices = res.choices;
+    closeCloseupModal();
     Audio.playUiClick();
     renderStageChoiceCards(res.choices, { animateReroll: true });
     renderStageChoiceRerollButton();
@@ -7932,7 +7950,12 @@
         return;
       }
       if ($('closeup-modal').classList.contains('is-open')) {
-        if (e.code === 'Escape') closeCloseupModal();
+        if (e.code === 'Escape') {
+          closeCloseupModal();
+        } else if (e.code === 'Enter' && typeof state.closeupConfirmAction === 'function') {
+          e.preventDefault();
+          state.closeupConfirmAction();
+        }
         return;
       }
       if ($('swap-modal').classList.contains('is-open')) {
@@ -7954,7 +7977,7 @@
         const idxMap = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 };
         if (e.code in idxMap && state.stageChoices[idxMap[e.code]]) {
           e.preventDefault();
-          pickStageChoice(state.stageChoices[idxMap[e.code]].part.id);
+          openStageChoicePreview(state.stageChoices[idxMap[e.code]]);
         } else if (e.code === 'KeyR') {
           e.preventDefault();
           rerollStageChoiceModal();
