@@ -2669,7 +2669,7 @@ test('v70: Perpetual Calendar in-dial 3 o’clock twin wheels (01 03), 16-bit pi
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
   const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
 
-  // 1) All 9 custom 16-bit pixel art sprites for Four Seasons & Moonphase exist!
+  // 1) All 10 custom 16-bit pixel art sprites (Four Seasons, Moonphase, & Domed Crystal Lens) exist!
   const calSprites = [
     'season_spring.png',
     'season_summer.png',
@@ -2680,6 +2680,7 @@ test('v70: Perpetual Calendar in-dial 3 o’clock twin wheels (01 03), 16-bit pi
     'moon_1.png',
     'moon_2.png',
     'moon_3.png',
+    'crystal_lens.png',
   ];
   for (const fn of calSprites) {
     assert.equal(fs.existsSync(path.join(ROOT, 'assets/pixel/calendar', fn)), true, `Missing pixel sprite: ${fn}`);
@@ -2708,7 +2709,10 @@ test('v70: Perpetual Calendar in-dial 3 o’clock twin wheels (01 03), 16-bit pi
   assert.equal(html.includes('非表示'), false, 'index.html must NOT render 非表示 on the watch dial');
   assert.equal(appJs.includes('非表示'), false, 'app.js must NOT write 非表示 onto the watch dial');
   assert.equal(html.includes('id="dial-watch-rig"'), true, 'Watch shell + dial face + Perpetual Calendar share one rigid rig');
+  assert.equal(html.includes('id="dial-crystal-lens"'), true, 'Domed sapphire crystal lens overlay exists above dial face');
+  assert.equal(css.includes('.dial-crystal-lens') && css.includes('z-index: 5;'), true, 'Crystal lens sits above Perpetual Calendar, needle, and digits');
+  assert.equal(css.includes('width: 46.0%;') && css.includes('height: 46.0%;'), true, 'Perpetual Calendar strictly clipped to exact 46% inner dial glass');
   assert.equal(css.includes('.dial-frame.is-running .dial-watch-rig'), true, 'Running tick motion animates the entire watch rig in lockstep');
   assert.equal(css.includes('.dial-frame.is-running .dial-watch-shell-wrap'), false, 'Shell must NOT animate independently from dial face');
-  assert.equal(html.includes('css/style.css?v=71') && html.includes('js/app.js?v=71'), true);
+  assert.equal(html.includes('css/style.css?v=72') && html.includes('js/app.js?v=72'), true);
 });
