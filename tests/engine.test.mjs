@@ -2923,5 +2923,61 @@ test('v80: Swapping SSR (3 slots) -> R (1 slot) at 6/6 slots leaves 4/6 slots an
   assert.equal(appJs.includes('if (Engine.canFitCardInRun(state.run, partId)) {'), true);
   assert.equal(appJs.includes('claimRunShatekiPendingCard('), true);
   assert.equal(appJs.includes("actionMode = 'equip';"), true);
-  assert.equal(html.includes('css/style.css?v=80') && html.includes('js/app.js?v=80'), true);
+  assert.equal(html.includes('css/style.css?v=') && html.includes('js/app.js?v='), true);
+});
+
+test('v81: Violent Ura gem impact glass shatter SFX and Kenji Ito-style driving syncopated tick-tock for Ura mode', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+  const audioSrc = fs.readFileSync(path.join(ROOT, 'js/audio.js'), 'utf8');
+
+  let bufStarts = 0;
+  let oscStarts = 0;
+  const makeNode = (kind) => ({
+    connect() {},
+    start() {
+      if (kind === 'buf') bufStarts += 1;
+      if (kind === 'osc') oscStarts += 1;
+    },
+    stop() {},
+    frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} },
+    Q: { setValueAtTime() {} },
+    gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} },
+    type: 'sine',
+  });
+  class FakeAudioContext {
+    constructor() { this.sampleRate = 44100; this.currentTime = 0; this.state = 'running'; this.destination = {}; }
+    resume() { return Promise.resolve(); }
+    createOscillator() { return makeNode('osc'); }
+    createGain() { return makeNode('gain'); }
+    createBiquadFilter() { return makeNode('filter'); }
+    createBuffer(_ch, len) { return { duration: len / this.sampleRate, sampleRate: this.sampleRate, getChannelData: () => new Float32Array(len) }; }
+    createBufferSource() { return makeNode('buf'); }
+  }
+  const fakeWin = { AudioContext: FakeAudioContext };
+  vm.runInNewContext(audioSrc, { window: fakeWin, globalThis: fakeWin, Math, Date, performance: { now: () => Date.now() } });
+  const a = fakeWin.ChronoAudio;
+  assert.ok(a);
+
+  // 1) Violent multi-layered Ura gem glass shatter impact
+  bufStarts = 0;
+  oscStarts = 0;
+  a.playGlassShatter();
+  assert.ok(bufStarts >= 6, `playGlassShatter fires dual crunch/shatter bursts + crack + shard clatter (got ${bufStarts})`);
+  assert.ok(oscStarts >= 12, `playGlassShatter fires sub-bass shockwave + frame warp + 11 crystal shards (got ${oscStarts})`);
+
+  // 2) Full 16-step Kenji Ito-style syncopated Ura tick-tock cycle (both Title & Play compact mode)
+  bufStarts = 0;
+  oscStarts = 0;
+  for (let s = 0; s < 16; s++) {
+    a.playUraItoTick(s, { compact: false });
+    a.playUraItoTick(s, { compact: true });
+  }
+  assert.ok(bufStarts >= 64, '16-step Ito-Ken tick-tock emits crisp metallic clockwork impulses on every step');
+  assert.ok(oscStarts >= 48, '16-step Ito-Ken tick-tock layers driving minor-key staccato bass/harpsichord accents');
+
+  // 3) app.js wires Ura Title + Ura Play Ito-Ken tick-tock and heavy screen shake on impact
+  assert.equal((appJs.match(/Audio\.playUraItoTick\(/g) || []).length >= 2, true, 'Both Ura Title and Ura Play use playUraItoTick');
+  assert.equal(appJs.includes("FX.shake($('screen-title'), 'heavy');"), true, 'Gem shatter impact triggers heavy screen shake');
+  assert.equal(html.includes('css/style.css?v=81') && html.includes('js/audio.js?v=81') && html.includes('js/app.js?v=81'), true);
 });

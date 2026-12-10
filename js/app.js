@@ -4343,6 +4343,8 @@
     let lastTs = startTs;
     let lastCalMinuteKey = '';
     let lastTickHalfSec = Math.floor(Date.now() / 500);
+    let uraTickAcc = 0;
+    let uraTickStep = 0;
     const hourHand = $('title-hand-hour');
     const minHand = $('title-hand-min');
     const secHand = $('title-hand-sec');
@@ -4397,16 +4399,33 @@
         renderTitlePerpetualCalendar(d);
       }
 
-      // Authentic antique pocket watch "チック・タック" sound every 0.5s on Title screen (when audio is unlocked & unmuted)
+      // Title Screen Clock Sound:
+      // - Normal Mode: calm antique pocket watch "チック・タック" every 0.5s
+      // - Ura Mode (Shattered): driving Kenji Ito-style syncopated 156 BPM gothic clockwork tick-tock!
+      const canTickAudio =
+        state.screen === 'title' &&
+        Audio.isRunning() &&
+        (!document.visibilityState || document.visibilityState === 'visible');
       const curHalfSec = Math.floor(d.getTime() / 500);
-      if (curHalfSec !== lastTickHalfSec) {
+      if (shattered) {
         lastTickHalfSec = curHalfSec;
-        if (
-          state.screen === 'title' &&
-          Audio.isRunning() &&
-          (!document.visibilityState || document.visibilityState === 'visible')
-        ) {
-          Audio.playTitleTickTock(curHalfSec % 2 === 0, { dark: shattered });
+        const gemFalling = Boolean(state.titleShatterAnim && state.titleShatterAnim.phase === 'gem_fall');
+        if (canTickAudio && !gemFalling) {
+          uraTickAcc += dt * 5.2; // 156 BPM driving 8th-note pulse
+          if (uraTickAcc >= 1) {
+            uraTickAcc %= 1;
+            Audio.playUraItoTick(uraTickStep, { compact: false });
+            uraTickStep = (uraTickStep + 1) % 16;
+          }
+        }
+      } else {
+        uraTickAcc = 0;
+        uraTickStep = 0;
+        if (curHalfSec !== lastTickHalfSec) {
+          lastTickHalfSec = curHalfSec;
+          if (canTickAudio) {
+            Audio.playTitleTickTock(curHalfSec % 2 === 0, { dark: false });
+          }
         }
       }
 
@@ -4972,7 +4991,7 @@
             FX.burst(impactX, impactY, '#e0f2fe', 18, 230);
             FX.burst(impactX, impactY, '#f43f5e', 14, 195);
             FX.ring(impactX, impactY, '#f43f5e', 115);
-            FX.shake($('screen-title'), 'light');
+            FX.shake($('screen-title'), 'heavy');
           }
 
           anim.yVel = 460;
@@ -6683,13 +6702,21 @@
       const speed = Engine.computeClockSpeed(state.roundConfig, state.elapsed, state.run, state.activeEffects);
       state.elapsed += dt * speed;
 
-      // Rapid 21,600 vph Swiss mechanical stopwatch escapement ticking ("ちっちっちっち...") while measuring!
+      // Running mechanical stopwatch ticking:
+      // - Normal Mode: rapid 21,600 vph Swiss escapement ("ちっちっちっち...")
+      // - Ura Mode: driving Kenji Ito-style syncopated gothic clockwork tick-tock!
       if ((state.activeEffects.realElapsed || 0) >= 0.055) {
-        state.escapementAcc = (state.escapementAcc || 0) + dt * Engine.clamp(speed, 0.45, 2.2) * 6;
+        const isUraRun = Boolean(state.run && state.run.mode === 'ura');
+        const tickRate = isUraRun ? 5.4 : 6.0;
+        state.escapementAcc = (state.escapementAcc || 0) + dt * Engine.clamp(speed, 0.45, 2.2) * tickRate;
         if (state.escapementAcc >= 1) {
           state.escapementAcc %= 1;
           state.escapementTickCount = (state.escapementTickCount || 0) + 1;
-          Audio.playEscapementTick(state.escapementTickCount % 2 === 1);
+          if (isUraRun) {
+            Audio.playUraItoTick(state.escapementTickCount - 1, { compact: true });
+          } else {
+            Audio.playEscapementTick(state.escapementTickCount % 2 === 1);
+          }
         }
       }
 

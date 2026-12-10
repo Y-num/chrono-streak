@@ -236,6 +236,62 @@
       this._tone({ freq: odd ? 2550 : 2850, endFreq: odd ? 2150 : 2400, duration: 0.007, type: 'sine', attack: 0.0002, gain: 0.03 });
     }
 
+    playUraItoTick(step = 0, { compact = false } = {}) {
+      // Kenji Ito (Romancing SaGa / Seven Heroes) inspired urgent, syncopated 16-bit gothic clockwork tick-tock!
+      // 16-step (2-bar) D harmonic minor / Phrygian driving ostinato fused with razor-sharp mechanical tick-tock percussion!
+      const s = ((Math.floor(step) % 16) + 16) % 16;
+      const isTick = s % 2 === 0;
+      // Classic Ito-Ken syncopated accents on 0, 3, 6, 8, 11, 14 (driving 3+3+2 feel!)
+      const isStrong = s === 0 || s === 8;
+      const isSyncopated = s === 3 || s === 6 || s === 11 || s === 14;
+      const vol = compact ? 0.78 : 1.0;
+
+      // 1. Sharp metallic clockwork tick-tock percussion (always prominent so it reads unmistakably as チクタク!)
+      if (isTick) {
+        const g = (isStrong ? 0.34 : isSyncopated ? 0.28 : 0.2) * vol;
+        this._noiseImpulse({ freq: isStrong ? 4600 : 4100, q: 2.8, duration: 0.0085, attack: 0.00015, gain: g });
+        this._noiseImpulse({ filterType: 'highpass', freq: 6400, q: 1.0, duration: 0.005, attack: 0.00015, gain: g * 0.55, delay: 0.0008 });
+        this._tone({ freq: isStrong ? 1320 : 1080, endFreq: 720, duration: 0.014, type: 'triangle', attack: 0.0002, gain: (isStrong ? 0.08 : 0.045) * vol });
+      } else {
+        const g = (isSyncopated ? 0.3 : 0.19) * vol;
+        this._noiseImpulse({ freq: isSyncopated ? 3200 : 2650, q: 2.6, duration: 0.01, attack: 0.00015, gain: g });
+        this._noiseImpulse({ filterType: 'highpass', freq: 4700, q: 1.0, duration: 0.0055, attack: 0.00015, gain: g * 0.45, delay: 0.0008 });
+        this._tone({ freq: isSyncopated ? 840 : 640, endFreq: 430, duration: 0.015, type: 'triangle', attack: 0.0002, gain: (isSyncopated ? 0.07 : 0.04) * vol });
+      }
+
+      // 2. Driving 16-bit SNES staccato bass / harpsichord pulse (D harmonic minor: Dm -> Bb -> A7 turnaround!)
+      const bassNotes = [
+        146.83, null, 146.83, 174.61, 146.83, null, 220.0, 196.0,
+        116.54, null, 116.54, 138.59, 110.0,  null, 138.59, 164.81,
+      ];
+      const harpNotes = [
+        587.33, null, null, 698.46, null, null, 880.0, null,
+        466.16, null, null, 554.37, null, null, 659.25, 880.0,
+      ];
+      const bFreq = bassNotes[s];
+      if (bFreq) {
+        this._tone({
+          freq: bFreq,
+          endFreq: bFreq * 0.992,
+          duration: compact ? 0.048 : 0.068,
+          type: 'sawtooth',
+          attack: 0.0008,
+          gain: (isStrong ? 0.065 : 0.046) * vol,
+        });
+      }
+      const hFreq = harpNotes[s];
+      if (hFreq) {
+        this._tone({
+          freq: hFreq,
+          endFreq: hFreq * 0.996,
+          duration: compact ? 0.038 : 0.056,
+          type: 'square',
+          attack: 0.0005,
+          gain: (isStrong ? 0.036 : 0.028) * vol,
+        });
+      }
+    }
+
     playTick(accent = false) {
       this._tone({
         freq: accent ? 1680 : 1080,
@@ -496,49 +552,89 @@
     }
 
     playGlassShatter() {
-      // Dramatic pocket-watch crystal shatter: high-pass crack burst + falling glass shard tinkles + shadow thud!
+      // Violent, earth-shaking crystal & brass destruction impact ("ガッシャァァァン！！バキィッ！！")
       if (this.muted) return;
       const ctx = this.ensure();
       if (!ctx) return;
       try {
         const now = ctx.currentTime;
-        // 1. Crisp filtered noise burst for glass crack
-        const len = Math.floor(ctx.sampleRate * 0.11);
-        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-        const data = buf.getChannelData(0);
-        for (let i = 0; i < len; i++) {
-          data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.9);
+        // 1A. Heavy full-spectrum crunch detonation (sweeping low-mid smash)
+        const dur1 = 0.3;
+        const len1 = Math.floor(ctx.sampleRate * dur1);
+        const buf1 = ctx.createBuffer(1, len1, ctx.sampleRate);
+        const d1 = buf1.getChannelData(0);
+        for (let i = 0; i < len1; i++) {
+          const env = Math.pow(1 - i / len1, 1.35);
+          d1[i] = (Math.random() * 2 - 1) * env;
         }
-        const noise = ctx.createBufferSource();
-        noise.buffer = buf;
+        const n1 = ctx.createBufferSource();
+        n1.buffer = buf1;
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        if (lp.frequency && lp.frequency.setValueAtTime) {
+          lp.frequency.setValueAtTime(3400, now);
+          if (lp.frequency.exponentialRampToValueAtTime) lp.frequency.exponentialRampToValueAtTime(280, now + dur1);
+        }
+        const g1 = ctx.createGain();
+        g1.gain.setValueAtTime(0.58, now);
+        g1.gain.exponentialRampToValueAtTime(0.001, now + dur1);
+        n1.connect(lp);
+        lp.connect(g1);
+        g1.connect(ctx.destination);
+        n1.start(now);
+
+        // 1B. Razor-sharp high-frequency glass explosion burst
+        const dur2 = 0.24;
+        const len2 = Math.floor(ctx.sampleRate * dur2);
+        const buf2 = ctx.createBuffer(1, len2, ctx.sampleRate);
+        const d2 = buf2.getChannelData(0);
+        for (let i = 0; i < len2; i++) {
+          const env = Math.pow(1 - i / len2, 1.6);
+          d2[i] = (Math.random() * 2 - 1) * env;
+        }
+        const n2 = ctx.createBufferSource();
+        n2.buffer = buf2;
         const hp = ctx.createBiquadFilter();
         hp.type = 'highpass';
-        hp.frequency.setValueAtTime(2400, now);
-        const ng = ctx.createGain();
-        ng.gain.setValueAtTime(0.24, now);
-        ng.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
-        noise.connect(hp);
-        hp.connect(ng);
-        ng.connect(ctx.destination);
-        noise.start(now);
+        if (hp.frequency && hp.frequency.setValueAtTime) hp.frequency.setValueAtTime(1750, now);
+        const g2 = ctx.createGain();
+        g2.gain.setValueAtTime(0.5, now);
+        g2.gain.exponentialRampToValueAtTime(0.001, now + dur2);
+        n2.connect(hp);
+        hp.connect(g2);
+        g2.connect(ctx.destination);
+        n2.start(now);
       } catch (_) {}
 
-      // 2. Deep shadow impact beneath the crystal crack
-      this._tone({ freq: 155, endFreq: 52, duration: 0.22, type: 'sawtooth', gain: 0.14 });
-      this._tone({ freq: 92, endFreq: 42, duration: 0.28, type: 'sine', gain: 0.18 });
+      // 2. Massive sub-bass shockwave + metallic case crush
+      this._tone({ freq: 165, endFreq: 28, duration: 0.38, type: 'sine', attack: 0.0003, gain: 0.38 });
+      this._tone({ freq: 230, endFreq: 42, duration: 0.3, type: 'sawtooth', attack: 0.0003, gain: 0.24 });
+      this._tone({ freq: 118, endFreq: 34, duration: 0.22, type: 'square', attack: 0.0003, gain: 0.16 });
 
-      // 3. Staggered sparkling glass shard tinkles
+      // 3. Secondary violent fracture crack ("バキィッ！") + brass frame warp
+      this._noiseImpulse({ filterType: 'bandpass', freq: 3200, q: 1.8, duration: 0.038, attack: 0.0002, gain: 0.65, delay: 0.026 });
+      this._tone({ freq: 980, endFreq: 240, duration: 0.065, type: 'sawtooth', attack: 0.0002, gain: 0.16, delay: 0.024 });
+
+      // 4. Violent rain of flying & clattering glass shards ("パリン！ジャラララッ！")
+      this._noiseImpulse({ filterType: 'highpass', freq: 3600, q: 1.0, duration: 0.03, attack: 0.0002, gain: 0.38, delay: 0.065 });
+      this._noiseImpulse({ filterType: 'highpass', freq: 4200, q: 1.0, duration: 0.028, attack: 0.0002, gain: 0.28, delay: 0.13 });
+      this._noiseImpulse({ filterType: 'highpass', freq: 4800, q: 1.0, duration: 0.025, attack: 0.0002, gain: 0.2, delay: 0.21 });
+
       const shards = [
-        { t: 0.0,  f: 4186, d: 0.09, g: 0.09 },
-        { t: 0.02, f: 3322, d: 0.11, g: 0.08 },
-        { t: 0.045, f: 4978, d: 0.08, g: 0.075 },
-        { t: 0.08, f: 2793, d: 0.12, g: 0.07 },
-        { t: 0.12, f: 3951, d: 0.1,  g: 0.055 },
-        { t: 0.17, f: 5274, d: 0.09, g: 0.045 },
-        { t: 0.23, f: 3136, d: 0.11, g: 0.035 },
+        { t: 0.0,   f: 4435, d: 0.11, g: 0.14, type: 'square' },
+        { t: 0.015, f: 3322, d: 0.12, g: 0.13, type: 'triangle' },
+        { t: 0.035, f: 5274, d: 0.09, g: 0.12, type: 'triangle' },
+        { t: 0.055, f: 2637, d: 0.13, g: 0.11, type: 'square' },
+        { t: 0.08,  f: 6272, d: 0.08, g: 0.1,  type: 'triangle' },
+        { t: 0.11,  f: 3951, d: 0.11, g: 0.09, type: 'triangle' },
+        { t: 0.145, f: 4978, d: 0.1,  g: 0.08, type: 'triangle' },
+        { t: 0.185, f: 2960, d: 0.12, g: 0.07, type: 'triangle' },
+        { t: 0.23,  f: 5588, d: 0.09, g: 0.06, type: 'triangle' },
+        { t: 0.28,  f: 3520, d: 0.11, g: 0.045, type: 'triangle' },
+        { t: 0.34,  f: 4699, d: 0.09, g: 0.035, type: 'triangle' },
       ];
       for (const s of shards) {
-        this._tone({ freq: s.f, endFreq: s.f * 0.94, duration: s.d, type: 'triangle', gain: s.g, delay: s.t });
+        this._tone({ freq: s.f, endFreq: s.f * 0.93, duration: s.d, type: s.type, attack: 0.0003, gain: s.g, delay: s.t });
       }
     }
 
