@@ -4268,8 +4268,65 @@
       if (Array.isArray(run.pendingInstantCards)) {
         run.pendingInstantCards = run.pendingInstantCards.filter((id) => id !== newPartId);
       }
+      res.autoEquipped = resolvePendingInstantCards(run);
     }
     return res;
+  }
+
+  function claimPendingInstantCard(run, partId) {
+    const part = Data.PART_MAP[partId];
+    if (!run || !part) return { ok: false, reason: 'invalid' };
+    const prevLv = getPartLevel(run, partId);
+    const midCfg = Data.SHATEKI_CONFIG.midRunShateki || { maxLvRefundScore: 30 };
+
+    if (prevLv >= part.maxLv) {
+      const refund = midCfg.maxLvRefundScore || 30;
+      run.stageSpentScore = Math.max(0, (run.stageSpentScore || 0) - refund);
+      recomputeStageScore(run);
+      run.rewindCharges = (run.rewindCharges || 0) + 1;
+      if (Array.isArray(run.pendingInstantCards)) {
+        run.pendingInstantCards = run.pendingInstantCards.filter((id) => id !== partId);
+      }
+      return { ok: true, status: 'max_bonus', part, refundScore: refund, gainedRewind: 1 };
+    }
+
+    if (!canFitCardInRun(run, partId)) {
+      return { ok: false, reason: 'slots_full', neededSlots: getCardSlotCost(part) };
+    }
+
+    const applied = applyStageChoice(run, partId);
+    if (!applied || !applied.ok) {
+      return { ok: false, reason: 'slots_full', neededSlots: getCardSlotCost(part) };
+    }
+
+    if (!Array.isArray(run.instantPartIds)) run.instantPartIds = [];
+    if (prevLv === 0 && !run.instantPartIds.includes(partId)) {
+      run.instantPartIds.push(partId);
+    }
+    if (Array.isArray(run.pendingInstantCards)) {
+      run.pendingInstantCards = run.pendingInstantCards.filter((id) => id !== partId);
+    }
+    return { ok: true, status: 'equipped', part, prevLv, newLv: applied.newLv, isNew: prevLv === 0 };
+  }
+
+  function resolvePendingInstantCards(run) {
+    if (!run || !Array.isArray(run.pendingInstantCards) || run.pendingInstantCards.length === 0) return [];
+    const queue = [...run.pendingInstantCards];
+    const resolved = [];
+    for (const pid of queue) {
+      if (!run.pendingInstantCards.includes(pid)) continue;
+      const part = Data.PART_MAP[pid];
+      if (!part) {
+        run.pendingInstantCards = run.pendingInstantCards.filter((id) => id !== pid);
+        continue;
+      }
+      const prevLv = getPartLevel(run, pid);
+      if (prevLv >= part.maxLv || canFitCardInRun(run, pid)) {
+        const res = claimPendingInstantCard(run, pid);
+        if (res && res.ok) resolved.push(res);
+      }
+    }
+    return resolved;
   }
 
   // ==================== PACHINKO SHATEKI ENGINE (AUTO-PAY + 3/5/10 SPREAD MODES!) ====================
@@ -6288,6 +6345,8 @@
     applyStageChoice,
     removeRunPart,
     replaceRunCardsAndApply,
+    claimPendingInstantCard,
+    resolvePendingInstantCards,
     getSpreadMode,
     isSpreadModeUnlocked,
     getShotAutoPayCost,

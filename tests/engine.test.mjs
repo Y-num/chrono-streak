@@ -2871,5 +2871,57 @@ test('v79: Run Conditions ("時の気流") completely removed from Title, Equipm
   const rc1 = Engine.generateRoundConfig(1, run, () => 0.5);
   assert.equal(rc1.target, 3.0);
   assert.equal(rc1.baseSpeed, 1.0);
-  assert.equal(html.includes('css/style.css?v=79') && html.includes('js/app.js?v=79'), true);
+  assert.equal(html.includes('css/style.css?v=') && html.includes('js/app.js?v='), true);
+});
+
+test('v80: Swapping SSR (3 slots) -> R (1 slot) at 6/6 slots leaves 4/6 slots and equips/allows the next fitting card without demanding another swap', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+
+  // 1) Stage Choice flow: 6/6 [SSR(3) + SR(2) + R(1)] -> swap SSR(3) out for R(1) -> 4/6 -> SR(2) & R(1) fit immediately!
+  const meta = Engine.createDefaultMeta();
+  meta.unlockedParts = Data.PARTS.map((p) => p.id);
+  const run = Engine.createNewRun(meta);
+  assert.equal(Engine.getRunSlotCapacity(run), 6);
+  assert.equal(Engine.applyStageChoice(run, 'ast_rewind').ok, true); // SSR (3)
+  assert.equal(Engine.applyStageChoice(run, 'mod_whole_sec').ok, true); // SR (2)
+  assert.equal(Engine.applyStageChoice(run, 'ast_magnet').ok, true); // R (1)
+  assert.equal(Engine.getRunUsedSlots(run), 6);
+  assert.equal(Engine.canFitCardInRun(run, 'ast_wide_bezel'), false);
+
+  const swapped = Engine.replaceRunCardsAndApply(run, ['ast_rewind'], 'ast_wide_bezel');
+  assert.equal(swapped.ok, true);
+  assert.equal(Engine.getRunUsedSlots(run), 4, '6 - SSR(3) + R(1) = 4 slots used');
+  assert.equal(Engine.canFitCardInRun(run, 'ast_early_pad'), true, 'Next R(1) fits at 4/6');
+  assert.equal(Engine.canFitCardInRun(run, 'ast_time_slow'), true, 'Next SR(2) fits at 4/6');
+
+  // 2) Bonus Shateki / Forced Shateki pending queue: hitting 2 R cards + 1 SSR card while at 6/6,
+  //    then swapping SSR(3) out for R#1(1) -> 4/6 -> R#2(1) auto-equips immediately into 5/6 (and oversized SSR remains pending)!
+  const runSh = Engine.createNewRun(meta);
+  Engine.applyStageChoice(runSh, 'ast_rewind'); // SSR(3)
+  Engine.applyStageChoice(runSh, 'mod_whole_sec'); // SR(2)
+  Engine.applyStageChoice(runSh, 'ast_magnet'); // R(1)
+  assert.equal(Engine.getRunUsedSlots(runSh), 6);
+
+  const hit1 = Engine.awardInstantRunCard(runSh, 'ast_wide_bezel'); // R(1) -> pending
+  const hit2 = Engine.awardInstantRunCard(runSh, 'ast_early_pad'); // R(1) -> pending
+  const hit3 = Engine.awardInstantRunCard(runSh, 'eco_discount'); // SSR(3) -> pending
+  assert.equal(hit1.status, 'needs_swap');
+  assert.equal(hit2.status, 'needs_swap');
+  assert.equal(hit3.status, 'needs_swap');
+  assert.deepEqual(runSh.pendingInstantCards, ['ast_wide_bezel', 'ast_early_pad', 'eco_discount']);
+
+  const shSwapped = Engine.replaceRunCardsAndApply(runSh, ['ast_rewind'], 'ast_wide_bezel', { fromInstantShateki: true });
+  assert.equal(shSwapped.ok, true);
+  assert.equal(shSwapped.autoEquipped.length, 1, 'R#2 automatically equips into freed space after SSR -> R swap');
+  assert.equal(shSwapped.autoEquipped[0].part.id, 'ast_early_pad');
+  assert.equal(Engine.getPartLevel(runSh, 'ast_early_pad'), 1);
+  assert.equal(Engine.getRunUsedSlots(runSh), 5, '4 slots after swap + 1 auto-equipped R = 5/6');
+  assert.deepEqual(runSh.pendingInstantCards, ['eco_discount'], 'Only oversized SSR(3) stays queued for swap');
+
+  // 3) UI guards prevent openSwapModal / quick-equip / reward modal from asking to swap a card that fits
+  assert.equal(appJs.includes('if (Engine.canFitCardInRun(state.run, partId)) {'), true);
+  assert.equal(appJs.includes('claimRunShatekiPendingCard('), true);
+  assert.equal(appJs.includes("actionMode = 'equip';"), true);
+  assert.equal(html.includes('css/style.css?v=80') && html.includes('js/app.js?v=80'), true);
 });

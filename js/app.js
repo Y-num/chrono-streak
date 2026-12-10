@@ -560,7 +560,13 @@
       const pid = state.run.pendingInstantCards[0];
       const part = Data.PART_MAP[pid];
       if (part) {
-        state.lastShatekiPrize = { kind: 'instant_card', part, status: 'needs_swap', neededSlots: Engine.getCardSlotCost(part) };
+        const stillNeedsSwap = !Engine.canFitCardInRun(state.run, part.id);
+        state.lastShatekiPrize = {
+          kind: 'instant_card',
+          part,
+          status: stillNeedsSwap ? 'needs_swap' : 'ready_equip',
+          neededSlots: Engine.getCardSlotCost(part),
+        };
       }
     }
     Shateki.setMode(state.shatekiMode);
@@ -775,14 +781,17 @@
       const p = last.part;
       const rar = Data.RARITY[p.rarity];
       const cost = Engine.getCardSlotCost(p);
-      if (last.status === 'needs_swap') {
+      if (last.status === 'needs_swap' || last.status === 'ready_equip') {
         const isEq = Boolean(state.run && (state.run.parts[p.id] || 0) > 0);
+        const fitsNow = Boolean(state.run && (Engine.canFitCardInRun(state.run, p.id) || Engine.getPartLevel(state.run, p.id) >= p.maxLv));
         prizeEl.innerHTML = `${cardSpriteHtml(p, 'px-icon-xs')} ${
           isEq ? '<span class="equip-e-inline" title="装備中">E</span>' : ''
-        }<strong style="color:${rar.color};">⚡[${rar.label}·${cost}枠] ${p.name}</strong> <span style="color:#fda4af;font-size:10px;">満枠(入替で装備)</span>`;
+        }<strong style="color:${rar.color};">⚡[${rar.label}·${cost}枠] ${p.name}</strong> <span style="color:${
+          fitsNow ? '#86efac' : '#fda4af'
+        };font-size:10px;">${fitsNow ? '空き枠に装備OK' : '満枠(入替で装備)'}</span>`;
         equipBtn.disabled = false;
         equipBtn.classList.remove('is-done');
-        equipBtn.textContent = `🔄 入替装備`;
+        equipBtn.textContent = fitsNow ? '⚡ 装備する' : '🔄 入替装備';
       } else if (last.status === 'max_bonus') {
         prizeEl.innerHTML = `${cardSpriteHtml(p, 'px-icon-xs')} <span class="equip-e-inline" title="装備中">E</span><strong style="color:${rar.color};">💎 ${p.name} MAX還元</strong> <span style="color:#a5f3fc;font-size:10px;">+${last.refundScore}点 & 水色♥+1</span>`;
         equipBtn.disabled = true;
@@ -1366,13 +1375,23 @@
         row.style.borderColor = rar.color;
 
         let actionHtml = '';
-        if (item.kind === 'instant_card') {
-          if (item.status === 'needs_swap') {
-            actionHtml = '<button class="rates-btn sr-act-btn" type="button">🔄入替</button>';
-          } else if (item.status === 'max_bonus') {
+        let actionMode = null;
+        if (item.kind === 'instant_card' && state.run) {
+          const pendingIds = Array.isArray(state.run.pendingInstantCards) ? state.run.pendingInstantCards : [];
+          const isPending = pendingIds.includes(p.id);
+          const curLv = Engine.getPartLevel(state.run, p.id);
+          if (item.status === 'max_bonus') {
             actionHtml = `<span class="sr-tag">💎+${item.refundScore}点</span>`;
+          } else if (isPending) {
+            if (curLv >= p.maxLv || Engine.canFitCardInRun(state.run, p.id)) {
+              actionMode = 'equip';
+              actionHtml = '<button class="rates-btn sr-act-btn" type="button">⚡装備</button>';
+            } else {
+              actionMode = 'swap';
+              actionHtml = '<button class="rates-btn sr-act-btn" type="button">🔄入替</button>';
+            }
           } else {
-            actionHtml = `<span class="sr-tag">⚡Lv.${item.newLv}</span>`;
+            actionHtml = `<span class="sr-tag">⚡Lv.${Math.max(1, curLv || item.newLv || 1)}</span>`;
           }
         } else {
           const stockCnt = Engine.getStockCount(m, p.id);
@@ -1401,11 +1420,15 @@
           if (e.target.closest('button')) return;
           openCardCloseup(p, { lv: item.newLv || 1, displayLv: item.newLv || 1, showDeckAction: false });
         });
-        const swapBtn = row.querySelector('.sr-act-btn');
-        if (swapBtn) {
-          swapBtn.addEventListener('click', (e) => {
+        const actBtn = row.querySelector('.sr-act-btn');
+        if (actBtn) {
+          actBtn.addEventListener('click', (e) => {
             e.stopPropagation();
-            openSwapModal(p.id, 'run_shateki');
+            if (actionMode === 'equip') {
+              claimRunShatekiPendingCard(p.id);
+            } else {
+              openSwapModal(p.id, 'run_shateki');
+            }
           });
         }
       }
@@ -1413,12 +1436,68 @@
     }
   }
 
+  function syncShatekiLootAfterInstantEquip(claimedResults) {
+    if (!Array.isArray(claimedResults) || claimedResults.length === 0) return;
+    for (const c of claimedResults) {
+      if (!c || !c.part) continue;
+      for (const entry of state.shatekiSessionLoot || []) {
+        if (entry.kind === 'instant_card' && entry.part && entry.part.id === c.part.id && entry.status === 'needs_swap') {
+          entry.status = c.status || 'equipped';
+          if (c.newLv !== undefined) entry.newLv = c.newLv;
+          if (c.refundScore !== undefined) entry.refundScore = c.refundScore;
+        }
+      }
+    }
+  }
+
+  function claimRunShatekiPendingCard(partId) {
+    if (!state.run || !partId) return false;
+    const claimed = Engine.claimPendingInstantCard(state.run, partId);
+    if (!claimed || !claimed.ok) {
+      openSwapModal(partId, 'run_shateki');
+      return false;
+    }
+    const extraResolved = Engine.resolvePendingInstantCards(state.run) || [];
+    syncShatekiLootAfterInstantEquip([claimed, ...extraResolved]);
+    syncMidRunSkillCharges();
+    Audio.playCoin();
+    const rar = Data.RARITY[claimed.part.rarity];
+    FX.burst(window.innerWidth / 2, window.innerHeight / 2, rar.color, 26, 240);
+    if (claimed.status === 'max_bonus') {
+      state.lastShatekiPrize = { kind: 'instant_card', ...claimed };
+      showToast(`💎 ${claimed.part.name} MAX還元！+${claimed.refundScore}点 ＆ 水色♥+1`);
+    } else {
+      const nextQueued = state.run.pendingInstantCards && state.run.pendingInstantCards[0];
+      if (nextQueued && Data.PART_MAP[nextQueued]) {
+        const np = Data.PART_MAP[nextQueued];
+        const stillNeedsSwap = !Engine.canFitCardInRun(state.run, np.id);
+        state.lastShatekiPrize = {
+          kind: 'instant_card',
+          part: np,
+          status: stillNeedsSwap ? 'needs_swap' : 'ready_equip',
+          neededSlots: Engine.getCardSlotCost(np),
+        };
+      } else {
+        state.lastShatekiPrize = { kind: 'instant_card', part: claimed.part, status: 'equipped', newLv: claimed.newLv };
+      }
+      showToast(`⚡ ${claimed.part.name} を装備！(Lv.${claimed.newLv})`);
+    }
+    if ($('shateki-reward-modal').classList.contains('is-open')) renderShatekiRewardModal();
+    if (state.screen === 'shateki') renderShatekiUi();
+    else renderPlayUi(true);
+    return true;
+  }
+
   function handleShatekiQuickEquip() {
     const last = state.lastShatekiPrize;
     if (!last || last.kind === 'demerit' || last.kind === 'dud') return;
     if (last.kind === 'instant_card') {
-      if (last.status === 'needs_swap') {
-        openSwapModal(last.part.id, 'run_shateki');
+      if (last.status === 'needs_swap' || last.status === 'ready_equip') {
+        if (state.run && (Engine.canFitCardInRun(state.run, last.part.id) || Engine.getPartLevel(state.run, last.part.id) >= last.part.maxLv)) {
+          claimRunShatekiPendingCard(last.part.id);
+        } else {
+          openSwapModal(last.part.id, 'run_shateki');
+        }
       }
       return;
     }
@@ -6217,6 +6296,15 @@
   function openSwapModal(partId, context = 'stage_choice') {
     const part = Data.PART_MAP[partId];
     if (!part || !state.run) return;
+    // Never require a slot swap when the incoming card already fits into remaining slots (or is a 0-slot level-up)!
+    if (Engine.canFitCardInRun(state.run, partId)) {
+      if (context === 'run_shateki') {
+        claimRunShatekiPendingCard(partId);
+      } else {
+        pickStageChoice(partId);
+      }
+      return;
+    }
     state.swapContext = context;
     state.pendingSwapPartId = partId;
     state.pendingSwapDiscards = new Set();
@@ -6237,7 +6325,7 @@
     if (!run || !incoming) return;
 
     const rar = Data.RARITY[incoming.rarity];
-    const inCost = Engine.getCardSlotCost(incoming);
+    const inCost = Engine.getPartLevel(run, incoming.id) > 0 ? 0 : Engine.getCardSlotCost(incoming);
     const used = Engine.getRunUsedSlots(run);
     const cap = Engine.getRunSlotCapacity(run);
     const freed = Array.from(state.pendingSwapDiscards).reduce((sum, id) => sum + Engine.getCardSlotCost(id), 0);
@@ -6269,7 +6357,7 @@
     const listEl = $('swap-current-list');
     listEl.innerHTML = '';
 
-    const entries = Object.entries(run.parts).filter(([, lv]) => lv > 0);
+    const entries = Object.entries(run.parts).filter(([id, lv]) => lv > 0 && id !== incoming.id);
     for (const [id, lv] of entries) {
       const p = Data.PART_MAP[id];
       if (!p) continue;
@@ -6328,14 +6416,27 @@
     showToast(`🔄 ${res.part.name} と入れ替え完了！`);
 
     if (isRunShateki) {
+      const autoEq = Array.isArray(res.autoEquipped) ? res.autoEquipped : [];
+      syncShatekiLootAfterInstantEquip([res, ...autoEq]);
       syncMidRunSkillCharges();
+      if (autoEq.length > 0) {
+        const names = autoEq.map((a) => a.part.name).join('・');
+        showToast(`🔄 ${res.part.name} 入替完了！空き枠に ${names} も自動装備！`);
+      }
       const nextQueued = state.run.pendingInstantCards && state.run.pendingInstantCards[0];
       if (nextQueued && Data.PART_MAP[nextQueued]) {
         const np = Data.PART_MAP[nextQueued];
-        state.lastShatekiPrize = { kind: 'instant_card', part: np, status: 'needs_swap', neededSlots: Engine.getCardSlotCost(np) };
+        const stillNeedsSwap = !Engine.canFitCardInRun(state.run, np.id);
+        state.lastShatekiPrize = {
+          kind: 'instant_card',
+          part: np,
+          status: stillNeedsSwap ? 'needs_swap' : 'ready_equip',
+          neededSlots: Engine.getCardSlotCost(np),
+        };
       } else {
         state.lastShatekiPrize = { kind: 'instant_card', part: res.part, status: 'equipped', newLv: res.newLv };
       }
+      if ($('shateki-reward-modal').classList.contains('is-open')) renderShatekiRewardModal();
       if (state.screen === 'shateki') renderShatekiUi();
       else renderPlayUi(true);
       return;
