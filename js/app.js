@@ -1688,7 +1688,9 @@
     renderTopHud();
 
     const uraOpen = Engine.isUraUnlocked(meta);
-    if (!uraOpen && state.invTab === 'ura') {
+    const compOpen = Engine.areGrandComplicationsUnlocked(meta);
+    const showUraTab = uraOpen || compOpen;
+    if (!showUraTab && state.invTab === 'ura') {
       state.invTab = 'cards';
     }
     if (state.invTab === 'clone') {
@@ -1698,8 +1700,16 @@
       state.boxMode = 'loadout';
     }
 
-    $('btn-inv-ura').style.display = uraOpen ? '' : 'none';
+    $('btn-inv-ura').style.display = showUraTab ? '' : 'none';
+    const uraLabelEl = $('btn-inv-ura-label');
+    if (uraLabelEl) {
+      uraLabelEl.textContent = uraOpen && compOpen ? 'ジェム・機構' : compOpen ? '三大機構' : 'ジェム';
+    }
     $('unified-ura-slots').style.display = uraOpen ? '' : 'none';
+    const gemsSec = $('ura-gems-section');
+    if (gemsSec) gemsSec.style.display = uraOpen ? '' : 'none';
+    const compsSec = $('ura-complications-section');
+    if (compsSec) compsSec.style.display = compOpen ? '' : 'none';
     $('box-cards-count').textContent = String(Engine.getTotalStockCount(meta));
     $('box-equip-count').textContent = String(meta.charmBox.length);
 
@@ -1718,10 +1728,10 @@
       const activePane = $(`inv-pane-${state.invTab}`);
       if (activePane) activePane.classList.add('is-active');
 
-      // Always render ALL top loadout widgets live so Cards, Crown Caps, and Gems stay unified!
+      // Always render ALL top loadout widgets live so Cards, Crown Caps, and unlocked Gems/Complications stay unified!
       renderCardBoxView();
       renderEquipBoxView();
-      if (uraOpen) renderUraBoxView();
+      if (showUraTab) renderUraBoxView();
     } else {
       renderMilestonesView();
     }
@@ -2949,136 +2959,152 @@
 
   function renderUraBoxView() {
     const meta = state.meta;
-    Engine.syncEquippedGems(meta);
-    const maxSlots = (Data.URA_CONFIG && Data.URA_CONFIG.maxGemSlots) || 3;
-    const unlockedSlots = meta.gemSlotsUnlocked || 0;
-    const nextCost = Engine.getNextGemSlotCost(meta);
-
-    $('gem-slot-badge').textContent = `${unlockedSlots}/${maxSlots}枠`;
-    const drillBtn = $('btn-unlock-gem-slot');
-    if (nextCost === null) {
-      drillBtn.textContent = '✓ 最大(3枠)開放済';
-      drillBtn.disabled = true;
-    } else {
-      drillBtn.innerHTML = `${ptIconHtml()}スロット開孔 (${nextCost}PT)`;
-      drillBtn.disabled = (meta.points || 0) < nextCost;
-    }
-
-    const eqRow = $('equipped-gems-row');
-    eqRow.innerHTML = '';
-    for (let i = 0; i < maxSlots; i++) {
-      const box = document.createElement('button');
-      box.type = 'button';
-      if (i >= unlockedSlots) {
-        box.className = 'gem-slot-box is-locked';
-        box.disabled = true;
-        box.innerHTML = `<span>🔒 枠${i + 1}</span><span>未開孔</span>`;
-      } else {
-        const gid = meta.equippedGems[i];
-        const gem = gid ? Data.GEM_MAP[gid] : null;
-        if (gem) {
-          box.className = 'gem-slot-box is-filled';
-          box.style.borderColor = gem.color;
-          box.innerHTML = `${gemSpriteHtml(gem, 'gem-sprite-md')}<strong style="font-size:9.5px;">${gem.name}</strong><span style="font-size:8.5px;color:#fda4af;">タップで外す</span>`;
-          box.addEventListener('click', () => {
-            Audio.playUiClick();
-            Engine.unequipGem(meta, i);
-            saveMeta();
-            renderBoxScreen();
-          });
-          bindTooltipTrigger(box, () => ({
-            name: `${gem.icon} ${gem.name}`,
-            tag: `スロット${i + 1}装備中`,
-            tagColor: gem.color,
-            desc: `${gem.desc}\n（1ランにつき1度だけ使用可能）`,
-          }));
-        } else {
-          box.className = 'gem-slot-box is-open';
-          box.innerHTML = `<span>💎 枠${i + 1}</span><span style="font-size:9px;color:#94a3b8;">空き</span>`;
-        }
-      }
-      eqRow.appendChild(box);
-    }
-
-    const stockGrid = $('gem-stock-grid');
-    stockGrid.innerHTML = '';
-    for (const gem of Data.GEMS || []) {
-      const owned = Math.max(0, Math.floor((meta.gemStock && meta.gemStock[gem.id]) || 0));
-      const eqCnt = (meta.equippedGems || []).filter((id) => id === gem.id).length;
-      const avail = owned - eqCnt;
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = `gem-stock-card${owned > 0 ? ' is-owned' : ' is-empty'}`;
-      if (owned > 0) card.style.borderColor = gem.color;
-      card.innerHTML = `
-        ${gemSpriteHtml(gem, 'gem-sprite-lg')}
-        <span style="font-weight:700;line-height:1.2;">${gem.shortName || gem.name}</span>
-        <span style="font-family:var(--mono);font-size:9px;color:${avail > 0 ? '#86efac' : '#94a3b8'};">×${owned}${eqCnt > 0 ? ` (装${eqCnt})` : ''}</span>
-      `;
-      card.addEventListener('click', () => {
-        if (owned <= 0) {
-          Audio.playUiClick();
-          showToast(`${gem.icon} ${gem.name}：${gem.desc}（裏ステージ2面クリア毎に入手！）`);
-          return;
-        }
-        const res = Engine.equipGem(meta, gem.id);
-        if (!res.ok) {
-          Audio.playUiClick();
-          showToast(res.message || '装備できません');
-          return;
-        }
-        Audio.playUiClick();
-        saveMeta();
-        showToast(`${gem.icon} ${gem.name} を時計に装着！`);
-        renderBoxScreen();
-      });
-      bindTooltipTrigger(card, () => ({
-        name: `${gem.icon} ${gem.name}`,
-        tag: owned > 0 ? `所持 ×${owned}` : '裏ステージ2面毎に入手',
-        tagColor: gem.color,
-        desc: `${gem.desc}\n（時計のジェムスロットに装着すると1ランにつき1回発動可能）`,
-      }));
-      stockGrid.appendChild(card);
-    }
-
+    const uraOpen = Engine.isUraUnlocked(meta);
     const compOpen = Engine.areGrandComplicationsUnlocked(meta);
-    const reqClears = (Data.URA_CONFIG && Data.URA_CONFIG.gimmickClearsForComplications) || 10;
-    $('complications-progress-badge').textContent = compOpen
-      ? '✓ 三大機構 解放済！'
-      : `ギミック ${meta.gimmickClears || 0}/${reqClears}`;
+    Engine.syncEquippedGems(meta);
+
+    const gemsSec = $('ura-gems-section');
+    const compsSec = $('ura-complications-section');
+    $('unified-ura-slots').style.display = uraOpen ? '' : 'none';
+    if (gemsSec) gemsSec.style.display = uraOpen ? '' : 'none';
+    if (compsSec) compsSec.style.display = compOpen ? '' : 'none';
+
+    if (uraOpen) {
+      const maxSlots = (Data.URA_CONFIG && Data.URA_CONFIG.maxGemSlots) || 3;
+      const unlockedSlots = meta.gemSlotsUnlocked || 0;
+      const nextCost = Engine.getNextGemSlotCost(meta);
+
+      $('gem-slot-badge').textContent = `${unlockedSlots}/${maxSlots}枠`;
+      const drillBtn = $('btn-unlock-gem-slot');
+      if (nextCost === null) {
+        drillBtn.textContent = '✓ 最大(3枠)開放済';
+        drillBtn.disabled = true;
+      } else {
+        drillBtn.innerHTML = `${ptIconHtml()}スロット開孔 (${nextCost}PT)`;
+        drillBtn.disabled = (meta.points || 0) < nextCost;
+      }
+
+      const eqRow = $('equipped-gems-row');
+      eqRow.innerHTML = '';
+      for (let i = 0; i < maxSlots; i++) {
+        const box = document.createElement('button');
+        box.type = 'button';
+        if (i >= unlockedSlots) {
+          box.className = 'gem-slot-box is-locked';
+          box.disabled = true;
+          box.innerHTML = `<span>🔒 枠${i + 1}</span><span>未開孔</span>`;
+        } else {
+          const gid = meta.equippedGems[i];
+          const gem = gid ? Data.GEM_MAP[gid] : null;
+          if (gem) {
+            box.className = 'gem-slot-box is-filled';
+            box.style.borderColor = gem.color;
+            box.innerHTML = `${gemSpriteHtml(gem, 'gem-sprite-md')}<strong style="font-size:9.5px;">${gem.name}</strong><span style="font-size:8.5px;color:#fda4af;">タップで外す</span>`;
+            box.addEventListener('click', () => {
+              Audio.playUiClick();
+              Engine.unequipGem(meta, i);
+              saveMeta();
+              renderBoxScreen();
+            });
+            bindTooltipTrigger(box, () => ({
+              name: `${gem.icon} ${gem.name}`,
+              tag: `スロット${i + 1}装着中（非消耗）`,
+              tagColor: gem.color,
+              desc: `${gem.desc}\n（消耗しない永続レリック・1ランにつき1度発動可能）`,
+            }));
+          } else {
+            box.className = 'gem-slot-box is-open';
+            box.innerHTML = `<span>💎 枠${i + 1}</span><span style="font-size:9px;color:#94a3b8;">空き</span>`;
+          }
+        }
+        eqRow.appendChild(box);
+      }
+
+      const stockGrid = $('gem-stock-grid');
+      stockGrid.innerHTML = '';
+      for (const gem of Data.GEMS || []) {
+        const owned = Boolean(meta.gemStock && meta.gemStock[gem.id] > 0);
+        const eqIdx = (meta.equippedGems || []).indexOf(gem.id);
+        const isEquipped = eqIdx >= 0;
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = `gem-stock-card${owned ? ' is-owned' : ' is-empty'}${isEquipped ? ' is-equipped' : ''}`;
+        if (owned) card.style.borderColor = gem.color;
+        card.innerHTML = `
+          ${gemSpriteHtml(gem, 'gem-sprite-lg')}
+          <span style="font-weight:700;line-height:1.2;">${gem.shortName || gem.name}</span>
+          <span style="font-family:var(--mono);font-size:9px;color:${
+            isEquipped ? '#fde047' : owned ? '#86efac' : '#94a3b8'
+          };">${isEquipped ? '✓ 装着中' : owned ? '所持済・非消耗' : '未入手'}</span>
+        `;
+        card.addEventListener('click', () => {
+          if (!owned) {
+            Audio.playUiClick();
+            showToast(`${gem.icon} ${gem.name}：${gem.desc}（裏ステージ2面クリア毎に未所持ジェムを入手！）`);
+            return;
+          }
+          if (isEquipped) {
+            Audio.playUiClick();
+            Engine.unequipGem(meta, eqIdx);
+            saveMeta();
+            showToast(`${gem.icon} ${gem.name} を外しました`);
+            renderBoxScreen();
+            return;
+          }
+          const res = Engine.equipGem(meta, gem.id);
+          if (!res.ok) {
+            Audio.playUiClick();
+            showToast(res.message || '装備できません');
+            return;
+          }
+          Audio.playUiClick();
+          saveMeta();
+          showToast(`${gem.icon} ${gem.name} を時計に装着！`);
+          renderBoxScreen();
+        });
+        bindTooltipTrigger(card, () => ({
+          name: `${gem.icon} ${gem.name}`,
+          tag: isEquipped ? '装着中（非消耗）' : owned ? '永続所持（各1個限定）' : '裏ステージ2面毎に入手',
+          tagColor: gem.color,
+          desc: `${gem.desc}\n（消耗品ではなく各1個限定・装着中は毎ラン1回発動可能）`,
+        }));
+        stockGrid.appendChild(card);
+      }
+    }
 
     const compList = $('complications-list');
     compList.innerHTML = '';
-    for (const c of Data.GRAND_COMPLICATIONS || []) {
-      const enabled = compOpen && Boolean(meta.complicationsEnabled && meta.complicationsEnabled[c.id]);
-      const row = document.createElement('div');
-      row.className = `comp-row${compOpen ? ' is-unlocked' : ''}`;
-      row.innerHTML = `
-        <div class="comp-row-main">
-          <div class="comp-sprite-frame">${complicationSpriteHtml(c, 'comp-sprite-img')}</div>
-          <div class="comp-row-info">
-            <div class="comp-row-title">${c.name}</div>
-            <div class="comp-row-desc">${
-              compOpen ? c.desc : `🔒 ギミック戦を累計${reqClears}回クリアで解放（現在 ${meta.gimmickClears || 0}/${reqClears}）`
-            }</div>
+    if (compOpen) {
+      $('complications-progress-badge').textContent = '✓ 三大機構 解放済！';
+      for (const c of Data.GRAND_COMPLICATIONS || []) {
+        const enabled = Boolean(meta.complicationsEnabled && meta.complicationsEnabled[c.id]);
+        const row = document.createElement('div');
+        row.className = 'comp-row is-unlocked';
+        row.innerHTML = `
+          <div class="comp-row-main">
+            <div class="comp-sprite-frame">${complicationSpriteHtml(c, 'comp-sprite-img')}</div>
+            <div class="comp-row-info">
+              <div class="comp-row-title">${c.name}</div>
+              <div class="comp-row-desc">${c.desc}</div>
+            </div>
           </div>
-        </div>
-        <button class="comp-toggle-btn${enabled ? ' is-on' : ''}" type="button" ${compOpen ? '' : 'disabled'}>
-          ${compOpen ? (enabled ? 'ON' : 'OFF') : '🔒'}
-        </button>
-      `;
-      const togBtn = row.querySelector('.comp-toggle-btn');
-      if (compOpen && togBtn) {
-        togBtn.addEventListener('click', () => {
-          const res = Engine.toggleComplication(meta, c.id);
-          if (!res.ok) return;
-          Audio.playUiClick();
-          saveMeta();
-          showToast(`${c.icon} ${c.name}：${res.enabled ? 'ON' : 'OFF'}`);
-          renderUraBoxView();
-        });
+          <button class="comp-toggle-btn${enabled ? ' is-on' : ''}" type="button">
+            ${enabled ? 'ON' : 'OFF'}
+          </button>
+        `;
+        const togBtn = row.querySelector('.comp-toggle-btn');
+        if (togBtn) {
+          togBtn.addEventListener('click', () => {
+            const res = Engine.toggleComplication(meta, c.id);
+            if (!res.ok) return;
+            Audio.playUiClick();
+            saveMeta();
+            showToast(`${c.icon} ${c.name}：${res.enabled ? 'ON' : 'OFF'}`);
+            renderUraBoxView();
+          });
+        }
+        compList.appendChild(row);
       }
-      compList.appendChild(row);
     }
   }
 

@@ -701,7 +701,7 @@ test('secret unlocks hide Bonus Shateki, 3/5/10 spread, Ura mode, and Grand Comp
 
   const visibleAfterUra = Engine.getVisibleMilestones(meta).map((m) => m.id);
   assert.ok(visibleAfterUra.includes('u_ura_unlock'), 'Unlocked Ura milestone now visible');
-  assert.ok(visibleAfterUra.includes('u_grand_complications'), 'Grand Complications goal now visible after Ura unlock');
+  assert.equal(visibleAfterUra.includes('u_grand_complications'), false, 'Grand Complications stays secret until achieved');
   assert.equal(visibleAfterUra.includes('u_ura_clear'), false, 'Ura S10 clear stays secret until achieved');
 });
 
@@ -935,14 +935,14 @@ test('v29 polish: mid-run Shateki excludes crown caps, slow speed shows 1s intro
     assert.equal(items.filter((it) => it.kind === 'dud').length, 2, 'Mid-run Shateki keeps 2 DUD targets');
     assert.equal(items.filter((it) => it.kind === 'card').length, 8, 'Mid-run Shateki has 8 card prizes');
   }
-  // Title Shateki shelf obeys 40% DUD (4 DUD + 6 prizes including 2 guaranteed Crown Caps!)
+  // Title Shateki shelf (v83) has ultra-low DUD (0..1 DUD, 5% avg) + 9..10 prizes including 2 guaranteed Crown Caps!
   const metaShelves = Engine.generateShelfLineup(fullMeta, () => 0.2);
   const metaFlat = metaShelves.flat();
   assert.equal(metaFlat.filter((it) => it.kind === 'charm').length, 2, 'Title Shateki guarantees 2 Crown Caps per shelf');
-  assert.equal(metaFlat.filter((it) => it.kind === 'dud').length, 4, 'Title Shateki shelf has 4 DUD (40%) + 6 prizes');
-  assert.equal(metaFlat.filter((it) => it.kind !== 'dud').length, 6);
+  assert.ok(metaFlat.filter((it) => it.kind === 'dud').length <= 1, 'Title Shateki shelf has at most 1 DUD');
+  assert.ok(metaFlat.filter((it) => it.kind !== 'dud').length >= 9, 'Title Shateki shelf has 9..10 prizes');
 
-  // Title Shateki respawn replacement strictly obeys 40.0% DUD / 32.5% R / 21.5% SR / 4.8% SSR / 1.2% UR
+  // Title Shateki respawn replacement strictly obeys v83 5.0% DUD / 10.0% R / 25.0% SR / 38.0% SSR / 22.0% UR
   const repCounts = { DUD: 0, R: 0, SR: 0, SSR: 0, UR: 0 };
   for (let i = 0; i < 1000; i++) {
     const fixedRng = (() => {
@@ -955,7 +955,7 @@ test('v29 polish: mid-run Shateki excludes crown caps, slow speed shows 1s intro
     const rep = Engine.rollShatekiReplacementItem(fullMeta, 0, fixedRng, { includeCharms: true });
     repCounts[rep.kind === 'dud' ? 'DUD' : rep.rarity] += 1;
   }
-  assert.deepEqual(repCounts, { DUD: 400, R: 325, SR: 215, SSR: 48, UR: 12 }, 'Title respawn obeys exact 400/325/215/48/12 distribution');
+  assert.deepEqual(repCounts, { DUD: 50, R: 100, SR: 250, SSR: 380, UR: 220 }, 'Title respawn obeys exact 50/100/250/380/220 distribution');
 
   // 2) Slow-speed 1-second intro needle preview
   const run = Engine.createNewRun(meta);
@@ -1306,20 +1306,23 @@ test('v41/v43: Gold Guard on Ura S10, 2x Gold, 40% DUD Title Shateki distributio
   assert.equal(Data.SLEEVE_TYPES.gold.effectMult, 2);
   assert.equal(Data.SLEEVE_TYPES.gold_guard.effectMult, 2);
 
-  // Verify Title Shateki 10-target shelf obeys 40% DUD + 325:215:48:12 prize distribution across 600 deterministic sweeps!
+  // Verify Title Shateki 10-target shelf (v83) obeys 5% avg DUD + 100:250:380:220 prize distribution across 950 deterministic sweeps!
   const fullMeta = Engine.createDefaultMeta();
   fullMeta.unlockedParts = Data.PARTS.map((p) => p.id);
   const shelfCounts = { DUD: 0, R: 0, SR: 0, SSR: 0, UR: 0 };
-  for (let i = 0; i < 600; i++) {
+  for (let i = 0; i < 950; i++) {
     let calls = 0;
     const rng = () => {
-      if (calls < 6) { calls += 1; return (i + 0.5) / 600; }
+      calls += 1;
+      if (calls === 1) return (i % 2 === 0) ? 0.25 : 0.75; // alternates 1 DUD (9 prizes) & 0 DUD (10 prizes) -> exact 5% DUD
+      const prizeN = i % 2 === 0 ? 9 : 10;
+      if (calls <= 1 + prizeN) return (i + 0.5) / 950;
       return 0.5;
     };
     const sh = Engine.generateShelfLineup(fullMeta, rng, { includeCharms: true }).flat();
     for (const it of sh) shelfCounts[it.kind === 'dud' ? 'DUD' : it.rarity] += 1;
   }
-  assert.deepEqual(shelfCounts, { DUD: 2400, R: 1950, SR: 1290, SSR: 288, UR: 72 }, 'Title shelf matches 40% DUD + 325:215:48:12 prize split');
+  assert.deepEqual(shelfCounts, { DUD: 475, R: 950, SR: 2375, SSR: 3610, UR: 2090 }, 'Title shelf matches 5% DUD + 100:250:380:220 high-rare split');
 
   // High Bonus Shateki 10-ball cost makes 10-ball rare luxury
   const runS5 = Engine.createNewRun();
@@ -1646,12 +1649,12 @@ test('v55: UR & SSR spawn rates are genuinely rare across Title, Bonus, and Ura 
   assert.ok(uraMeritCounts.SSR <= 320, `Ura SSR count across 2000 merit slots should be balanced (~250), got ${uraMeritCounts.SSR}`);
   assert.ok(uraShelvesWithoutHigh >= 130, `Many Ura Forced shelves should have no UR/SSR (~168/400), got ${uraShelvesWithoutHigh}`);
 
-  // 4) v58: Title Shateki ALWAYS guarantees at least 2 distinct Crown Caps on every single fresh shelf!
+  // 4) v58/v83: Title Shateki ALWAYS guarantees at least 2 distinct Crown Caps and <= 1 DUD on every fresh shelf!
   for (let s = 0; s < 60; s++) {
     const flat = Engine.generateShelfLineup(fullMeta, seededRng, { includeCharms: true }).flat();
     const charms = flat.filter((it) => it.kind === 'charm');
     const duds = flat.filter((it) => it.kind === 'dud');
-    assert.equal(duds.length, 4, 'Title shelf always has 4 DUDs (40%)');
+    assert.ok(duds.length <= 1, 'Title shelf has at most 1 DUD (v83 ultra-low DUD)');
     assert.equal(charms.length, 2, 'Title shelf with all cards unlocked guarantees 2 Crown Caps');
     const uniqTpl = new Set(charms.map((c) => c.charmTemplate.id));
     assert.equal(uniqTpl.size, 2, 'The 2 Crown Caps on a fresh shelf have distinct templates');
@@ -1962,8 +1965,8 @@ test('v59: secret achievements 爆破技師 (8.98s -> 5-min 360° bomb) & カー
   let totalDuds = 0;
   let clue898 = 0;
   let clue1000 = 0;
-  for (let i = 0; i < 2500; i++) {
-    const it = Engine.rollShatekiReplacementItem(meta, 0, rng, { includeCharms: true });
+  for (let i = 0; i < 5000; i++) {
+    const it = Engine.rollShatekiReplacementItem(meta, 0, rng, { includeCharms: false });
     if (it.kind === 'dud') {
       totalDuds += 1;
       if (it.clue && it.clue.id === 'clue_bomb_898') clue898 += 1;
@@ -2391,7 +2394,7 @@ test('v65: Debug Mode triple-tap on CHRONO C unlocks all features losslessly wit
   assert.equal(Engine.getMaxRecycleSleeves(dbg), 3);
   assert.equal(dbg.gemSlotsUnlocked, 3);
   for (const g of Data.GEMS) {
-    assert.ok((dbg.gemStock[g.id] || 0) >= 9, `Debug has gem stock for ${g.id}`);
+    assert.equal(dbg.gemStock[g.id], 1, `Debug owns unique non-consumable gem ${g.id} (max 1)`);
   }
   const tplIds = new Set(dbg.charmBox.map((c) => c.templateId));
   assert.equal(tplIds.size, Data.CHARM_TEMPLATES.length, 'Debug includes all 8 Crown Cap templates');
@@ -3104,7 +3107,7 @@ test('v82: Card ability audit fixes (zero display-vs-blind contradictions, relia
   assert.equal(css.includes('.card-3d-inner') && css.includes('cardDealFlyIn') && css.includes('cardCloseupFlipIn') && css.includes('frame_ur.png'), true);
   assert.equal(appJs.includes('assets/pixel/cards/card_back.png'), true);
   assert.equal(appJs.includes('Audio.playCardDeal(') && appJs.includes('Audio.playCardFlip(') && appJs.includes('Audio.playCardShuffle(') && appJs.includes('Audio.playCardPlace('), true);
-  assert.equal(html.includes('css/style.css?v=82') && html.includes('js/audio.js?v=82') && html.includes('js/app.js?v=82'), true);
+  assert.equal(html.includes('css/style.css?v=') && html.includes('js/audio.js?v=') && html.includes('js/app.js?v='), true);
 
   // 11) Execute all 4 new physical card SFX cleanly
   let bufStarts = 0;
@@ -3142,4 +3145,112 @@ test('v82: Card ability audit fixes (zero display-vs-blind contradictions, relia
   a.playCardPlace();
   assert.ok(bufStarts >= 20, `Card SFX synthesize rich filtered paper noise transients (got ${bufStarts})`);
   assert.ok(oscStarts >= 12, `Card SFX synthesize crisp paper body & rarity foil glints (got ${oscStarts})`);
+});
+
+test('v83: Gems & Grand Complications hidden until unlocked, Gems unique (max 1) & non-consumable, and Title Shateki ultra-low DUD / ultra-high rare while Mid-Run Shateki unchanged', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+
+  // 1) Gems & Grand Complications are completely hidden in DOM & Milestones until unlocked
+  const fresh = Engine.createDefaultMeta();
+  assert.equal(Engine.isUraUnlocked(fresh), false);
+  assert.equal(Engine.areGrandComplicationsUnlocked(fresh), false);
+  const visFresh = Engine.getVisibleMilestones(fresh).map((m) => m.id);
+  assert.equal(visFresh.includes('u_ura_unlock'), false, 'Ura/Gems milestone hidden before achievement');
+  assert.equal(visFresh.includes('u_grand_complications'), false, 'Grand Complications milestone hidden before achievement');
+
+  // Even after Ura unlocks, Grand Complications stays secret until gimmickClears >= 10!
+  fresh.uraUnlocked = true;
+  const visUraOnly = Engine.getVisibleMilestones(fresh).map((m) => m.id);
+  assert.equal(visUraOnly.includes('u_grand_complications'), false, 'Grand Complications stays hidden until 10 gimmick clears');
+
+  fresh.gimmickClears = 10;
+  Engine.evaluateUnlocks(null, fresh);
+  assert.equal(Engine.areGrandComplicationsUnlocked(fresh), true);
+  assert.equal(Engine.getVisibleMilestones(fresh).map((m) => m.id).includes('u_grand_complications'), true);
+
+  assert.equal(html.includes('id="btn-inv-ura" data-inv="ura" type="button" style="display:none;"'), true);
+  assert.equal(html.includes('id="ura-gems-section" style="display:none;"'), true);
+  assert.equal(html.includes('id="ura-complications-section" style="display:none;"'), true);
+  assert.equal(appJs.includes("uraLabelEl.textContent = uraOpen && compOpen ? 'ジェム・機構' : compOpen ? '三大機構' : 'ジェム';"), true);
+
+  // 2) Gems are unique (max 1 per type, NEVER duplicates) and non-consumable!
+  const m = Engine.createDefaultMeta();
+  m.uraUnlocked = true;
+  m.gemSlotsUnlocked = 3;
+
+  const first = Engine.awardGem(m, 'gem_point');
+  assert.equal(first.count, 1);
+  assert.equal(first.isNew, true);
+  const dup = Engine.awardGem(m, 'gem_point');
+  assert.equal(dup.count, 1, 'Explicit duplicate award never exceeds 1');
+  assert.equal(dup.alreadyOwned, true);
+  assert.equal(m.gemStock.gem_point, 1);
+
+  // Random drops fill ONLY the remaining 4 unowned gems, then return null once all 5 are owned
+  const earnedIds = new Set(['gem_point']);
+  for (let i = 0; i < 4; i++) {
+    const aw = Engine.awardGem(m, null, () => 0);
+    assert.ok(aw && aw.isNew, `Drop ${i + 2} grants a new unowned gem`);
+    assert.equal(earnedIds.has(aw.gem.id), false, 'Random gem drop never duplicates owned gems');
+    earnedIds.add(aw.gem.id);
+  }
+  assert.equal(earnedIds.size, 5);
+  assert.equal(Engine.awardGem(m, null, () => 0), null, 'Once all 5 unique gems are owned, random drop returns null');
+
+  // normalizeMeta clamps legacy duplicate stacks (e.g. 9) to 1 & deduplicates equippedGems
+  const norm = Engine.normalizeMeta({
+    uraUnlocked: true,
+    gemSlotsUnlocked: 3,
+    gemStock: { gem_point: 9, gem_time: 4 },
+    equippedGems: ['gem_point', 'gem_point', 'gem_time'],
+  });
+  assert.equal(norm.gemStock.gem_point, 1);
+  assert.equal(norm.gemStock.gem_time, 1);
+  assert.deepEqual(norm.equippedGems, ['gem_point', 'gem_time']);
+
+  // Cannot equip the same gem twice; activating in a run NEVER consumes it from permanent stock or equippedGems!
+  assert.equal(Engine.equipGem(m, 'gem_point').ok, true);
+  assert.equal(Engine.equipGem(m, 'gem_point').reason, 'already_equipped');
+  const run1 = Engine.createNewRun(m, { mode: 'ura', consumeDeck: false });
+  assert.equal(run1.gems.length, 1);
+  const act1 = Engine.activateRunGem(run1, 0, m);
+  assert.equal(act1.ok, true);
+  assert.equal(m.gemStock.gem_point, 1, 'Gem is NOT consumed from inventory after activation');
+  assert.deepEqual(m.equippedGems, ['gem_point'], 'Gem stays equipped after activation');
+  // Next run starts with the same gem ready to use again!
+  const run2 = Engine.createNewRun(m, { mode: 'ura', consumeDeck: false });
+  assert.equal(run2.gems.length, 1);
+  assert.equal(run2.gems[0].used, false);
+  assert.equal(Engine.activateRunGem(run2, 0, m).ok, true);
+
+  // 3) Title Shateki ultra-low DUD (5%) & super-high SSR/UR (38%/22%), while Mid-Run Bonus & Ura Forced stay unchanged!
+  const fullMeta = Engine.createDefaultMeta();
+  fullMeta.unlockedParts = Data.PARTS.map((p) => p.id);
+  let seed = 98765;
+  const rng = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  let titleDuds = 0;
+  let titleHighRare = 0;
+  let titleTotal = 0;
+  for (let i = 0; i < 200; i++) {
+    const flat = Engine.generateShelfLineup(fullMeta, rng, { includeCharms: true }).flat();
+    assert.ok(flat.filter((x) => x.kind === 'dud').length <= 1, 'Title shelf never has more than 1 DUD');
+    for (const it of flat) {
+      titleTotal += 1;
+      if (it.kind === 'dud') titleDuds += 1;
+      else if (it.rarity === 'SSR' || it.rarity === 'UR') titleHighRare += 1;
+    }
+  }
+  assert.ok(titleDuds / titleTotal <= 0.08, `Title Shateki DUD rate must be ultra-low (~5%), got ${(titleDuds / titleTotal * 100).toFixed(1)}%`);
+  assert.ok(titleHighRare / titleTotal >= 0.54, `Title Shateki SSR+UR rate must be super-high (~60%), got ${(titleHighRare / titleTotal * 100).toFixed(1)}%`);
+
+  // Mid-run Bonus Shateki unchanged: always 2 DUD + 8 cards, ~9% SSR+UR!
+  const bonusFlat = Engine.generateShelfLineup(fullMeta, rng, { includeCharms: false }).flat();
+  assert.equal(bonusFlat.filter((x) => x.kind === 'dud').length, 2, 'Mid-run Bonus Shateki unchanged at 2 DUDs');
+  assert.equal(bonusFlat.filter((x) => x.kind === 'card').length, 8, 'Mid-run Bonus Shateki unchanged at 8 cards');
+
+  assert.equal(html.includes('css/style.css?v=83') && html.includes('js/engine.js?v=83') && html.includes('js/app.js?v=83'), true);
 });

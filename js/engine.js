@@ -591,7 +591,7 @@
 
     const gemStock = {};
     for (const g of Data.GEMS || []) {
-      gemStock[g.id] = 9;
+      gemStock[g.id] = 1;
     }
 
     // Deterministic sample Crown Caps across all 8 templates & UR/SSR/SR/R rarities (ready for equip & synthesis!)
@@ -882,15 +882,21 @@
     const maxSlots = clamp(Math.floor(Number(meta.gemSlotsUnlocked) || 0), 0, (Data.URA_CONFIG && Data.URA_CONFIG.maxGemSlots) || 3);
     meta.gemSlotsUnlocked = maxSlots;
     if (!meta.gemStock || typeof meta.gemStock !== 'object') meta.gemStock = {};
-    const usedCounts = {};
+    // Gems are unique (max 1 owned per type) and non-consumable!
+    for (const gid of Object.keys(meta.gemStock)) {
+      if (Data.GEM_MAP && Data.GEM_MAP[gid] && Number(meta.gemStock[gid]) > 0) {
+        meta.gemStock[gid] = 1;
+      } else {
+        delete meta.gemStock[gid];
+      }
+    }
+    const seen = new Set();
     const clean = [];
     for (const gid of Array.isArray(meta.equippedGems) ? meta.equippedGems : []) {
       if (clean.length >= maxSlots) break;
       if (!Data.GEM_MAP || !Data.GEM_MAP[gid]) continue;
-      const owned = Math.max(0, Math.floor(meta.gemStock[gid] || 0));
-      const used = usedCounts[gid] || 0;
-      if (used >= owned) continue;
-      usedCounts[gid] = used + 1;
+      if (!meta.gemStock[gid] || seen.has(gid)) continue;
+      seen.add(gid);
       clean.push(gid);
     }
     meta.equippedGems = clean;
@@ -922,12 +928,22 @@
 
   function awardGem(meta, gemId = null, rng = Math.random) {
     if (!meta) return null;
-    const pool = Data.GEMS || [];
-    const gem = (gemId && Data.GEM_MAP && Data.GEM_MAP[gemId]) || pool[Math.floor(rng() * pool.length)];
-    if (!gem) return null;
     if (!meta.gemStock || typeof meta.gemStock !== 'object') meta.gemStock = {};
-    meta.gemStock[gem.id] = (meta.gemStock[gem.id] || 0) + 1;
-    return { gem, count: meta.gemStock[gem.id] };
+    const pool = Data.GEMS || [];
+    let gem = null;
+    if (gemId && Data.GEM_MAP && Data.GEM_MAP[gemId]) {
+      gem = Data.GEM_MAP[gemId];
+      const alreadyOwned = Boolean(meta.gemStock[gem.id] > 0);
+      meta.gemStock[gem.id] = 1; // Unique collectible (max 1, never duplicates!)
+      return { gem, count: 1, alreadyOwned, isNew: !alreadyOwned };
+    }
+    // Random drop: ONLY grant unowned gems so duplicates can never be obtained!
+    const unowned = pool.filter((g) => !(meta.gemStock[g.id] > 0));
+    if (unowned.length === 0) return null;
+    gem = unowned[Math.floor(rng() * unowned.length)];
+    if (!gem) return null;
+    meta.gemStock[gem.id] = 1;
+    return { gem, count: 1, alreadyOwned: false, isNew: true };
   }
 
   function equipGem(meta, gemId) {
@@ -936,13 +952,15 @@
     if (meta.gemSlotsUnlocked <= 0) {
       return { ok: false, reason: 'no_slots', message: 'まず時計にジェムスロットを開けてください' };
     }
+    if (meta.equippedGems.includes(gemId)) {
+      return { ok: false, reason: 'already_equipped', message: 'このジェムはすでに装着中です' };
+    }
     if (meta.equippedGems.length >= meta.gemSlotsUnlocked) {
       return { ok: false, reason: 'slots_full', message: `ジェム枠が満杯です（${meta.gemSlotsUnlocked}枠）` };
     }
-    const owned = Math.max(0, Math.floor((meta.gemStock && meta.gemStock[gemId]) || 0));
-    const equippedSame = meta.equippedGems.filter((id) => id === gemId).length;
-    if (equippedSame >= owned) {
-      return { ok: false, reason: 'no_stock', message: '在庫がありません' };
+    const owned = meta.gemStock && meta.gemStock[gemId] > 0 ? 1 : 0;
+    if (owned <= 0) {
+      return { ok: false, reason: 'no_stock', message: '未入手のジェムです' };
     }
     meta.equippedGems.push(gemId);
     return { ok: true, gemId, equippedGems: [...meta.equippedGems] };
@@ -1427,7 +1445,7 @@
     if (raw.gemStock && typeof raw.gemStock === 'object') {
       for (const [gid, cnt] of Object.entries(raw.gemStock)) {
         if (Data.GEM_MAP && Data.GEM_MAP[gid] && Number(cnt) > 0) {
-          gemStock[gid] = Math.floor(Number(cnt));
+          gemStock[gid] = 1;
         }
       }
     }
@@ -2176,16 +2194,20 @@
           meta.funStats.nakedStage3 = (meta.funStats.nakedStage3 || 0) + 1;
         }
 
-        // Ura Mode: earn 1 powerful Gem every 2 stages cleared (S2, S4, S6, S8, S10)!
+        // Ura Mode: earn 1 unowned unique Gem every 2 stages cleared (S2, S4, S6, S8, S10)! (No duplicates!)
         const dropEvery = (Data.URA_CONFIG && Data.URA_CONFIG.gemDropEveryStages) || 2;
         if (isUra && run.round % dropEvery === 0) {
           const aw = awardGem(meta, null, rng);
-          if (aw) {
+          if (aw && aw.isNew) {
             gemEarned = aw.gem;
             run.lastGemEarned = aw.gem;
             // If player has an open gem slot in this run, auto-slot it so they can use it immediately!
             const maxSlots = meta.gemSlotsUnlocked || 0;
-            if (Array.isArray(run.gems) && run.gems.length < maxSlots) {
+            if (
+              Array.isArray(run.gems) &&
+              run.gems.length < maxSlots &&
+              !run.gems.some((s) => s && s.id === aw.gem.id)
+            ) {
               run.gems.push({ id: aw.gem.id, used: false });
               gemAutoEquipped = true;
             }
@@ -4734,14 +4756,12 @@
     };
   }
 
-  // Title Shateki (通常射的): 40.0% DUD / 32.5% R / 21.5% SR / 4.8% SSR / 1.2% UR (per 1000; 10-target shelf = 4 DUD + 6 prizes!)
-  // -> Fresh shelf (6 prizes = 2 guaranteed Crown Caps + 4 Cards): SSR ~39%, UR ~11.4% (balanced rarity + reliable Crown Caps!)
-  const TITLE_SHATEKI_DROP_WEIGHTS = Object.freeze({ DUD: 400, R: 325, SR: 215, SSR: 48, UR: 12 });
-  // Bonus Shateki (道中ボーナス射的): 20.0% DUD / 43.0% R / 28.0% SR / 7.2% SSR / 1.8% UR (per 1000; 10-target shelf = 2 DUD + 8 cards!)
-  // -> Fresh shelf (8 cards): SSR ~53%, UR ~16.6% (lively rare hunts without 100% guaranteed UR+SSR every shelf!)
+  // Title Shateki (タイトル射的 — v83): ultra-low DUD (5.0%) & super-high rare rates (38% SSR / 22% UR)!
+  // -> 5.0% DUD / 10.0% R / 25.0% SR / 38.0% SSR / 22.0% UR (per 1000; fresh shelf = 9..10 prizes + 0..1 DUD!)
+  const TITLE_SHATEKI_DROP_WEIGHTS = Object.freeze({ DUD: 50, R: 100, SR: 250, SSR: 380, UR: 220 });
+  // Bonus Shateki (道中ボーナス射的 — UNCHANGED): 20.0% DUD / 43.0% R / 28.0% SR / 7.2% SSR / 1.8% UR (2 DUD + 8 cards!)
   const SHATEKI_TIER_WEIGHTS = Object.freeze({ DUD: 200, R: 430, SR: 280, SSR: 72, UR: 18 });
-  // Ura Forced Shateki (裏・強制射的 メリット5枠): 48.0% R / 36.0% SR / 12.5% SSR / 3.5% UR (per 1000)
-  // -> Fresh shelf (5 merit slots): SSR ~48.7%, UR ~16.3%
+  // Ura Forced Shateki (裏・強制射的 メリット5枠 — UNCHANGED): 48.0% R / 36.0% SR / 12.5% SSR / 3.5% UR (per 1000)
   const URA_FORCED_MERIT_WEIGHTS = Object.freeze({ R: 480, SR: 360, SSR: 125, UR: 35 });
 
   function rollWeightedRarity(weights, rng, { excludeDud = false } = {}) {
@@ -4762,7 +4782,7 @@
   }
 
   function rollTitlePrizeRarity(rng) {
-    // Exact 325:215:48:12 rarity ratio among hits (60% prize rate -> 32.5% R / 21.5% SR / 4.8% SSR / 1.2% UR)
+    // Exact 100:250:380:220 rarity ratio among Title Shateki hits (95% prize rate -> 10% R / 25% SR / 38% SSR / 22% UR)
     return rollWeightedRarity(TITLE_SHATEKI_DROP_WEIGHTS, rng, { excludeDud: true });
   }
 
@@ -4871,26 +4891,32 @@
     const tierRank = { UR: 4, SSR: 3, SR: 2, R: 1 };
 
     if (includeCharms) {
+      // Title Shateki (v83): 50% 0 DUD (10 prizes) / 50% 1 DUD (9 prizes) -> exact 5.0% average DUD rate, super-high SSR/UR!
+      const dudCount = rng() < 0.5 ? 1 : 0;
+      const prizeCount = 10 - dudCount;
       const prizes = [];
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < prizeCount; i++) {
         prizes.push(rollTitlePrizeRarity(rng));
       }
       prizes.sort((a, b) => (tierRank[b] || 0) - (tierRank[a] || 0));
 
-      // Guarantee 2 Crown Caps on every fresh Title Shateki shelf: 1 in upper half (idx 0..2), 1 in lower half (idx 3..5)!
-      const upperCharmIdx = Math.floor(rng() * 3);
-      const lowerCharmIdx = 3 + Math.floor(rng() * 3);
+      // Guarantee 2 distinct Crown Caps on every fresh Title Shateki shelf: 1 in top half (0..3), 1 in lower half (4..prizeCount-1)!
+      const upperCharmIdx = Math.floor(rng() * 4);
+      const lowerCharmIdx = 4 + Math.floor(rng() * Math.max(1, prizeCount - 4));
       const prizeSpecs = prizes.map((tier, idx) => ({
         tier,
         forceCharm: idx === upperCharmIdx || idx === lowerCharmIdx,
       }));
 
-      // Place 2 prizes on each shelf row (top shelf gets top 2 rarest!) -> 4 DUD + 6 Prizes!
+      // Fill rows (4 + 3 + 3 = 10): top shelf gets the rarest 4 prizes; optional single DUD goes on bottom shelf!
       const dudSpec = { tier: 'DUD', forceCharm: false };
       const rowSpecs = [
-        shuffleWithRng([prizeSpecs[0], prizeSpecs[1], dudSpec, dudSpec], rng),
-        shuffleWithRng([prizeSpecs[2], prizeSpecs[3], dudSpec], rng),
-        shuffleWithRng([prizeSpecs[4], prizeSpecs[5], dudSpec], rng),
+        shuffleWithRng([prizeSpecs[0], prizeSpecs[1], prizeSpecs[2], prizeSpecs[3]], rng),
+        shuffleWithRng([prizeSpecs[4], prizeSpecs[5], prizeSpecs[6]], rng),
+        shuffleWithRng(
+          dudCount === 1 ? [prizeSpecs[7], prizeSpecs[8], dudSpec] : [prizeSpecs[7], prizeSpecs[8], prizeSpecs[9]],
+          rng
+        ),
       ];
 
       return rowSpecs.map((specs, rowIdx) =>
