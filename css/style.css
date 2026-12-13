@@ -12932,6 +12932,423 @@ button .shateki-emblem-icon {
   gap: 4px;
 }
 
+/* ==========================================================================
+   V85: AUTHENTIC 5:7 TCG CARD PROPORTIONS, PROTECTIVE PIXEL SLEEVE OVERLAYS,
+        SMOOTH PLAY CLOSEUP SCROLLING & GUARD-SLEEVE DISCARD WARNING POPUP
+   ========================================================================== */
+
+/* 1. Authentic 5:7 Portrait Trading Card Proportions across Deck, Draft & Closeup */
+.deck-cards-grid {
+  grid-template-columns: repeat(auto-fill, minmax(154px, 1fr)) !important;
+  grid-template-rows: none !important;
+  grid-auto-rows: auto !important;
+  align-content: start !important;
+  justify-items: center;
+  overflow-y: auto !important;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  gap: 10px !important;
+  padding: 10px 6px 12px;
+}
+
+.deck-card.card-3d {
+  width: 100%;
+  max-width: 192px;
+  aspect-ratio: 5 / 7;
+  height: auto !important;
+}
+
+.deck-card.card-3d .mtg-art {
+  flex: 0 0 36%;
+  height: auto !important;
+  min-height: 54px;
+}
+
+.deck-card.card-3d .mtg-rules-wrap {
+  flex: 1 1 0;
+  min-height: 44px;
+}
+
+.deck-card.card-3d .mtg-rules-box {
+  height: 100%;
+  max-height: none !important;
+}
+
+/* Stage-Clear 4-Card Draft: True 5:7 Portrait TCG Cards */
+.vs-choice-card {
+  max-width: 880px !important;
+}
+
+.vs-grid {
+  align-items: center;
+  justify-items: center;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 6px 2px;
+  gap: 10px;
+}
+
+.vs-mtg-btn.card-3d {
+  width: 100%;
+  max-width: 196px;
+  aspect-ratio: 5 / 7;
+  height: auto !important;
+}
+
+.vs-mtg-btn.card-3d .mtg-art--lg {
+  flex: 0 0 35%;
+  height: auto !important;
+  min-height: 62px;
+}
+
+@media (max-width: 880px) {
+  .deck-cards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    padding: 9px 4px 12px;
+  }
+  .deck-card.card-3d {
+    max-width: 178px;
+    aspect-ratio: 5 / 7;
+  }
+  .vs-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-template-rows: auto !important;
+    align-content: start;
+    gap: 8px !important;
+  }
+  .vs-mtg-btn.card-3d {
+    max-width: 168px;
+    aspect-ratio: 5 / 7;
+  }
+  .vs-mtg-btn.card-3d .mtg-art--lg {
+    flex: 0 0 34%;
+    min-height: 52px;
+  }
+}
+
+/* Closeup TCG Collector Card: Tall 5:7 Portrait Silhouette + Silky-Smooth Native Scroll! */
+.closeup-shell {
+  max-width: min(86vw, 300px) !important;
+  align-items: center;
+}
+
+.closeup-card-3d {
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  height: auto !important;
+  max-height: min(74dvh, 462px);
+  cursor: default;
+}
+
+.closeup-card-3d .card-face--front.closeup-card {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+}
+
+.closeup-card-3d .closeup-art {
+  flex: 0 0 32%;
+  height: auto !important;
+  min-height: 104px;
+  cursor: pointer;
+}
+
+/* Disable hover 3D tilt on closeup modal so touch-drag scrolling NEVER gets hijacked */
+.closeup-card-3d:hover .card-3d-inner,
+.closeup-card-3d:active .card-3d-inner {
+  transform: none !important;
+  filter: none !important;
+}
+
+.closeup-card-3d.is-closeup-flipped:hover .card-3d-inner,
+.closeup-card-3d.is-closeup-flipped:active .card-3d-inner {
+  transform: rotateY(180deg) !important;
+}
+
+/* Critical mobile Safari/Chrome fix: flatten 3D compositor when settled face-up so .closeup-rules scrolls natively! */
+.closeup-card-3d.is-closeup-settled:not(.is-closeup-flipped) {
+  perspective: none !important;
+}
+
+.closeup-card-3d.is-closeup-settled:not(.is-closeup-flipped) .card-3d-inner {
+  transform: none !important;
+  transform-style: flat !important;
+  -webkit-transform-style: flat !important;
+  will-change: auto !important;
+}
+
+.closeup-card-3d.is-closeup-settled:not(.is-closeup-flipped) .card-face--front {
+  transform: none !important;
+  backface-visibility: visible !important;
+  -webkit-backface-visibility: visible !important;
+}
+
+.closeup-card-3d.is-closeup-settled:not(.is-closeup-flipped) .card-face--back {
+  display: none;
+}
+
+.closeup-rules-wrap {
+  flex: 1 1 0;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 2px;
+  background: linear-gradient(180deg, rgba(248, 238, 212, 0.13), rgba(9, 11, 19, 0.92));
+  border: 1px solid rgba(255, 232, 168, 0.24);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.65);
+  z-index: 3;
+}
+
+.closeup-rules-wrap .closeup-rules {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: none !important;
+  height: 100%;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  overflow-y: auto !important;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y !important;
+  pointer-events: auto;
+  user-select: text;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(250, 204, 21, 0.45) transparent;
+}
+
+.closeup-rules-wrap.is-scrollable .closeup-rules {
+  padding-bottom: 22px;
+  cursor: grab;
+}
+
+.closeup-rules-wrap.is-scrollable .closeup-rules:active {
+  cursor: grabbing;
+}
+
+.closeup-rules-wrap.is-scrollable:not(.is-scrolled-end) .mtg-scroll-hint {
+  display: block;
+}
+
+/* 2. Protective 16-Bit Pixel-Art Card Sleeve Overlays */
+.card-sleeve-overlay {
+  position: absolute;
+  inset: -3px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 13px;
+  border-image-slice: 16;
+  border-image-repeat: round;
+  pointer-events: none;
+  z-index: 8;
+  image-rendering: pixelated;
+  border-radius: 4px;
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: rotateY(0deg);
+}
+
+.card-sleeve-overlay::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    126deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.04) 24%,
+    transparent 44%,
+    rgba(255, 255, 255, 0.14) 68%,
+    transparent 82%
+  );
+  pointer-events: none;
+}
+
+.card-sleeve-overlay--guard {
+  border-image-source: url(../assets/pixel/cards/sleeve_guard.png);
+  box-shadow: 0 0 12px rgba(0, 229, 255, 0.36);
+}
+
+.card-sleeve-overlay--gold {
+  border-image-source: url(../assets/pixel/cards/sleeve_gold.png);
+  box-shadow: 0 0 14px rgba(255, 184, 0, 0.44);
+}
+
+.card-sleeve-overlay--gold_guard {
+  border-image-source: url(../assets/pixel/cards/sleeve_gold_guard.png);
+  box-shadow: 0 0 16px rgba(250, 204, 21, 0.46), 0 0 8px rgba(0, 229, 255, 0.36);
+}
+
+.card-sleeve-overlay--recycle {
+  border-image-source: url(../assets/pixel/cards/sleeve_recycle.png);
+  box-shadow: 0 0 10px rgba(34, 197, 94, 0.34);
+}
+
+.closeup-card-3d .card-sleeve-overlay {
+  inset: -4px;
+  border-width: 17px;
+}
+
+@media (max-width: 880px) {
+  .deck-card.card-3d .card-sleeve-overlay {
+    inset: -2px;
+    border-width: 10px;
+  }
+}
+
+.card-sleeve-tag {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%) rotateY(0deg);
+  z-index: 9;
+  font-family: var(--mono);
+  font-size: 8px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 2px;
+  white-space: nowrap;
+  pointer-events: none;
+  letter-spacing: 0.03em;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.78);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.card-sleeve-tag--guard {
+  background: #082f49;
+  border: 1px solid #22d3ee;
+  color: #a5f3fc;
+}
+
+.card-sleeve-tag--gold {
+  background: #422006;
+  border: 1px solid #facc15;
+  color: #fef08a;
+}
+
+.card-sleeve-tag--gold_guard {
+  background: linear-gradient(90deg, #422006, #083344);
+  border: 1px solid #fde047;
+  color: #fef9c3;
+}
+
+.card-sleeve-tag--recycle {
+  background: #052e16;
+  border: 1px solid #4ade80;
+  color: #bbf7d0;
+}
+
+/* Sleeved mini-card frame inside Starter Slots */
+.slot-card-thumb {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+  border-radius: 3px;
+  background: rgba(10, 14, 26, 0.85);
+  border: 1.5px solid rgba(232, 185, 89, 0.45);
+  flex-shrink: 0;
+}
+
+.slot-card-thumb.is-sleeved-guard {
+  border-color: #22d3ee;
+  box-shadow: inset 0 0 0 1px rgba(165, 243, 252, 0.55), 0 0 8px rgba(0, 229, 255, 0.42);
+  background: linear-gradient(145deg, rgba(14, 116, 174, 0.42), rgba(8, 28, 48, 0.92));
+}
+
+.slot-card-thumb.is-sleeved-gold {
+  border-color: #facc15;
+  box-shadow: inset 0 0 0 1px rgba(254, 240, 138, 0.65), 0 0 9px rgba(255, 184, 0, 0.46);
+  background: linear-gradient(145deg, rgba(180, 108, 12, 0.46), rgba(48, 26, 6, 0.92));
+}
+
+.slot-card-thumb.is-sleeved-gold_guard {
+  border-color: #fde047;
+  box-shadow: inset 0 0 0 1px rgba(0, 229, 255, 0.65), 0 0 10px rgba(250, 204, 21, 0.5);
+  background: linear-gradient(145deg, rgba(180, 108, 12, 0.44), rgba(8, 51, 68, 0.92));
+}
+
+.part-chip--guard {
+  box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.55), 0 0 7px rgba(0, 229, 255, 0.28);
+}
+
+.part-chip--gold_guard {
+  box-shadow: inset 0 0 0 1px rgba(253, 224, 71, 0.7), 0 0 9px rgba(250, 204, 21, 0.38);
+}
+
+/* 3. Swap Modal Guard Warning Badge & Dedicated Confirmation Warning Popup */
+.swap-guard-warn-pill {
+  display: inline-block;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: rgba(225, 29, 72, 0.25);
+  border: 1px solid #fb7185;
+  color: #fecdd3;
+  margin-left: 3px;
+  white-space: nowrap;
+}
+
+.guard-warn-backdrop {
+  z-index: 185 !important;
+  background: rgba(8, 4, 10, 0.88) !important;
+  backdrop-filter: blur(4px);
+}
+
+.guard-warn-card {
+  max-width: 390px;
+  border: 2px solid #f43f5e !important;
+  box-shadow: 0 10px 0 #090306, 0 0 32px rgba(244, 63, 94, 0.45) !important;
+}
+
+.guard-warn-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #f8fafc;
+}
+
+.guard-warn-alert {
+  padding: 8px 10px;
+  border-radius: 3px;
+  background: rgba(225, 29, 72, 0.2);
+  border: 1.5px solid #fb7185;
+  color: #fecdd3;
+  font-weight: 700;
+}
+
+.guard-warn-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.guard-warn-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 3px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+}
+
+.guard-warn-danger-btn {
+  background: linear-gradient(180deg, #e11d48, #9f1239) !important;
+  border-color: #fda4af !important;
+  color: #fff !important;
+}
+
 /* ==================== v75: GLOBAL HIDDEN-SECRET SAFETY GUARD ==================== */
 /* Guarantee inline style="display:none" & [hidden] ALWAYS hide locked secret UI cleanly */
 [hidden],

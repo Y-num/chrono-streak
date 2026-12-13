@@ -942,7 +942,7 @@ test('v29 polish: mid-run Shateki excludes crown caps, slow speed shows 1s intro
   assert.ok(metaFlat.filter((it) => it.kind === 'dud').length <= 1, 'Title Shateki shelf has at most 1 DUD');
   assert.ok(metaFlat.filter((it) => it.kind !== 'dud').length >= 9, 'Title Shateki shelf has 9..10 prizes');
 
-  // Title Shateki respawn replacement strictly obeys v83 5.0% DUD / 10.0% R / 25.0% SR / 38.0% SSR / 22.0% UR
+  // Title Shateki respawn replacement strictly obeys v85 5.0% DUD / 68.0% R / 18.0% SR / 6.5% SSR / 2.5% UR
   const repCounts = { DUD: 0, R: 0, SR: 0, SSR: 0, UR: 0 };
   for (let i = 0; i < 1000; i++) {
     const fixedRng = (() => {
@@ -955,7 +955,7 @@ test('v29 polish: mid-run Shateki excludes crown caps, slow speed shows 1s intro
     const rep = Engine.rollShatekiReplacementItem(fullMeta, 0, fixedRng, { includeCharms: true });
     repCounts[rep.kind === 'dud' ? 'DUD' : rep.rarity] += 1;
   }
-  assert.deepEqual(repCounts, { DUD: 50, R: 100, SR: 250, SSR: 380, UR: 220 }, 'Title respawn obeys exact 50/100/250/380/220 distribution');
+  assert.deepEqual(repCounts, { DUD: 50, R: 680, SR: 180, SSR: 65, UR: 25 }, 'Title respawn obeys exact 50/680/180/65/25 distribution');
 
   // 2) Slow-speed 1-second intro needle preview
   const run = Engine.createNewRun(meta);
@@ -1322,7 +1322,7 @@ test('v41/v43: Gold Guard on Ura S10, 2x Gold, 40% DUD Title Shateki distributio
     const sh = Engine.generateShelfLineup(fullMeta, rng, { includeCharms: true }).flat();
     for (const it of sh) shelfCounts[it.kind === 'dud' ? 'DUD' : it.rarity] += 1;
   }
-  assert.deepEqual(shelfCounts, { DUD: 475, R: 950, SR: 2375, SSR: 3610, UR: 2090 }, 'Title shelf matches 5% DUD + 100:250:380:220 high-rare split');
+  assert.deepEqual(shelfCounts, { DUD: 475, R: 6460, SR: 1710, SSR: 617, UR: 238 }, 'Title shelf matches 5% DUD + 680:180:65:25 R-dominant split');
 
   // High Bonus Shateki 10-ball cost makes 10-ball rare luxury
   const runS5 = Engine.createNewRun();
@@ -3235,7 +3235,7 @@ test('v83: Gems & Grand Complications hidden until unlocked, Gems unique (max 1)
     return seed / 4294967296;
   };
   let titleDuds = 0;
-  let titleHighRare = 0;
+  let titleR = 0;
   let titleTotal = 0;
   for (let i = 0; i < 200; i++) {
     const flat = Engine.generateShelfLineup(fullMeta, rng, { includeCharms: true }).flat();
@@ -3243,11 +3243,11 @@ test('v83: Gems & Grand Complications hidden until unlocked, Gems unique (max 1)
     for (const it of flat) {
       titleTotal += 1;
       if (it.kind === 'dud') titleDuds += 1;
-      else if (it.rarity === 'SSR' || it.rarity === 'UR') titleHighRare += 1;
+      else if (it.rarity === 'R') titleR += 1;
     }
   }
   assert.ok(titleDuds / titleTotal <= 0.08, `Title Shateki DUD rate must be ultra-low (~5%), got ${(titleDuds / titleTotal * 100).toFixed(1)}%`);
-  assert.ok(titleHighRare / titleTotal >= 0.54, `Title Shateki SSR+UR rate must be super-high (~60%), got ${(titleHighRare / titleTotal * 100).toFixed(1)}%`);
+  assert.ok(titleR / titleTotal >= 0.62, `Title Shateki R rate must be predominantly R (~68%), got ${(titleR / titleTotal * 100).toFixed(1)}%`);
 
   // Mid-run Bonus Shateki unchanged: always 2 DUD + 8 cards, ~9% SSR+UR!
   const bonusFlat = Engine.generateShelfLineup(fullMeta, rng, { includeCharms: false }).flat();
@@ -3338,5 +3338,106 @@ test('v84: Pure mechanical analog watch dial (zero digital LCD on watch face) wi
   assert.equal(Data.PART_MAP.mod_full_display.mainEffect(1).includes('針'), true);
   assert.equal(Data.PART_MAP.mod_whole_sec.mainEffect(1).includes('針'), true);
   assert.equal(Data.PART_MAP.mod_tenth_digit.mainEffect(1).includes('針'), true);
-  assert.equal(html.includes('css/style.css?v=84') && html.includes('js/engine.js?v=84') && html.includes('js/app.js?v=84'), true);
+  assert.equal(html.includes('css/style.css?v=') && html.includes('js/engine.js?v=') && html.includes('js/app.js?v='), true);
+});
+
+test('v85: Title Shateki R-dominant ratio, 5:7 TCG card proportions, pixel card sleeve overlays, closeup scroll fix, and mid-run Guard Sleeve discard consumption + popup', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+
+  // 1) Title Shateki exact weights: 5% DUD + 68% R / 18% SR / 6.5% SSR / 2.5% UR (mostly R, almost no DUD)
+  assert.deepEqual(Engine.TITLE_SHATEKI_DROP_WEIGHTS, { DUD: 50, R: 680, SR: 180, SSR: 65, UR: 25 });
+  const fullMeta = Engine.createDefaultMeta();
+  fullMeta.unlockedParts = Data.PARTS.map((p) => p.id);
+  let seed = 424242;
+  const rng = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const counts = { DUD: 0, R: 0, SR: 0, SSR: 0, UR: 0 };
+  for (let i = 0; i < 300; i++) {
+    const flat = Engine.generateShelfLineup(fullMeta, rng, { includeCharms: true }).flat();
+    for (const it of flat) counts[it.kind === 'dud' ? 'DUD' : it.rarity] += 1;
+  }
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  assert.ok(counts.R / total >= 0.63 && counts.R / total <= 0.74, `Title Shateki R ratio should be ~68%, got ${(counts.R / total * 100).toFixed(1)}%`);
+  assert.ok(counts.DUD / total <= 0.07, `Title Shateki DUD ratio should be ~5%, got ${(counts.DUD / total * 100).toFixed(1)}%`);
+  assert.ok(counts.R > counts.SR * 2.5 && counts.SR > counts.SSR * 1.5, 'Title Shateki R >> SR > SSR > UR');
+  // Mid-run Bonus Shateki untouched (2 DUD + 8 cards)
+  const midFlat = Engine.generateShelfLineup(fullMeta, rng, { includeCharms: false }).flat();
+  assert.equal(midFlat.filter((x) => x.kind === 'dud').length, 2);
+  assert.equal(midFlat.filter((x) => x.kind === 'card').length, 8);
+
+  // 2) Guard-Sleeved & Gold-Guard-Sleeved cards removed mid-run via Swap Modal consume 1 stock + sync deckSlots
+  const m = Engine.createDefaultMeta();
+  Engine.evaluateUnlocks({ mode: 'ura', maxStreak: 10, streak: 10, victory: true, stats: { maxBlindStreak: 0, bestError: 0.2, justCount: 0 } }, m);
+  m.unlockedParts = Data.PARTS.map((p) => p.id);
+  m.stock.ast_magnet = 2;      // R (1 slot) -> Guard Sleeve
+  m.stock.mod_metronome = 1;   // SR (2 slots) -> Gold Guard Sleeve
+  m.deckSlots = [
+    { partId: 'ast_magnet', sleeve: 'guard' },
+    { partId: 'mod_metronome', sleeve: 'gold_guard' },
+    { partId: null, sleeve: null },
+  ];
+  Engine.syncStarterDeckWithStock(m);
+
+  const run = Engine.createNewRun(m, { consumeDeck: true });
+  // At run start, Guard & Gold Guard sleeves do NOT consume stock!
+  assert.equal(Engine.getStockCount(m, 'ast_magnet'), 2, 'Guard sleeve preserves stock at run start');
+  assert.equal(Engine.getStockCount(m, 'mod_metronome'), 1, 'Gold Guard sleeve preserves stock at run start');
+  assert.equal(Engine.getRunCardSleeve(run, 'ast_magnet'), 'guard');
+  assert.equal(Engine.getRunCardSleeve(run, 'mod_metronome'), 'gold_guard');
+  assert.equal(Engine.isRunCardGuardProtected(run, 'ast_magnet'), true);
+  assert.equal(Engine.isRunCardGuardProtected(run, 'mod_metronome'), true);
+
+  // Fill remaining run slots (1 + 2 + 3 = 6/6)
+  assert.equal(Engine.applyStageChoice(run, 'mod_tenth_digit').ok, true);
+  assert.equal(Engine.getRunUsedSlots(run), Engine.getRunSlotCapacity(run));
+  assert.equal(Engine.isRunCardGuardProtected(run, 'mod_tenth_digit'), false, 'Stage-picked card is not guard-protected');
+
+  // Discarding a non-guard card does NOT consume any stock
+  const resNoGuard = Engine.replaceRunCardsAndApply(run, ['mod_tenth_digit'], 'eco_odd_pulse', { meta: m });
+  assert.equal(resNoGuard.ok, true);
+  assert.equal(resNoGuard.consumedGuardCards.length, 0);
+  assert.equal(Engine.getStockCount(m, 'ast_magnet'), 2);
+  assert.equal(Engine.getStockCount(m, 'mod_metronome'), 1);
+
+  // Discarding Guard-sleeved ast_magnet mid-run consumes 1 copy (2 -> 1) and marks discardedMidRun!
+  const resGuard = Engine.replaceRunCardsAndApply(run, ['ast_magnet'], 'ast_wide_bezel', { meta: m });
+  assert.equal(resGuard.ok, true);
+  assert.equal(resGuard.consumedGuardCards.length, 1);
+  assert.equal(resGuard.consumedGuardCards[0].partId, 'ast_magnet');
+  assert.equal(Engine.getStockCount(m, 'ast_magnet'), 1, 'Discarding guard-sleeved card mid-run consumes 1 stock');
+  assert.equal(Engine.isRunCardGuardProtected(run, 'ast_magnet'), false, 'No longer guard-protected after removal');
+
+  // Discarding Gold-Guard-sleeved mod_metronome (last copy: 1 -> 0) removes it from meta.stock AND clears its deckSlot!
+  const resGG = Engine.replaceRunCardsAndApply(run, ['mod_metronome'], 'eco_even_pt', { meta: m });
+  assert.equal(resGG.ok, true);
+  assert.equal(resGG.consumedGuardCards.length, 1);
+  assert.equal(resGG.consumedGuardCards[0].partId, 'mod_metronome');
+  assert.equal(Engine.getStockCount(m, 'mod_metronome'), 0, 'Discarding last gold-guard copy consumes it to 0');
+  assert.equal(m.deckSlots[1].partId, null, 'Deck slot cleared when last guarded copy is consumed mid-run');
+  assert.equal(m.deckSlots[1].sleeve, 'gold_guard', 'Sleeve itself stays in the slot');
+
+  // 3) Guard discard warning popup markup & wiring exist
+  assert.equal(html.includes('id="guard-discard-modal"'), true);
+  assert.equal(html.includes('id="btn-guard-discard-confirm"'), true);
+  assert.equal(html.includes('id="btn-guard-discard-cancel"'), true);
+  assert.equal(appJs.includes('function openGuardDiscardWarningModal('), true);
+  assert.equal(appJs.includes('swap-guard-warn-pill'), true);
+
+  // 4) Authentic 5:7 TCG proportions, 4 pixel-art card sleeve overlays, and smooth Play closeup scrolling
+  for (const fn of ['sleeve_guard.png', 'sleeve_gold.png', 'sleeve_gold_guard.png', 'sleeve_recycle.png']) {
+    const p = path.join(ROOT, 'assets/pixel/cards', fn);
+    assert.equal(fs.existsSync(p), true, `Missing sleeve overlay sprite: ${fn}`);
+    assert.ok(fs.statSync(p).size > 200, `Sleeve overlay sprite too small: ${fn}`);
+  }
+  assert.equal(css.includes('aspect-ratio: 5 / 7'), true);
+  assert.equal(css.includes('.card-sleeve-overlay--guard') && css.includes('.card-sleeve-overlay--gold_guard') && css.includes('.card-sleeve-overlay--recycle'), true);
+  assert.equal(css.includes('.closeup-card-3d.is-closeup-settled:not(.is-closeup-flipped)'), true);
+  assert.equal(css.includes('.closeup-rules-wrap'), true);
+  assert.equal(appJs.includes('function sleeveOverlayHtml('), true);
+  assert.equal(appJs.includes('.mtg-rules-wrap, .closeup-rules-wrap'), true);
+  assert.equal(html.includes('css/style.css?v=85') && html.includes('js/engine.js?v=85') && html.includes('js/app.js?v=85'), true);
 });

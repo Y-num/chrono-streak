@@ -4382,7 +4382,22 @@
     return true;
   }
 
-  function replaceRunCardsAndApply(run, discardIds = [], newPartId, { fromInstantShateki = false } = {}) {
+  function getRunCardSleeve(run, partId) {
+    if (!run || !Array.isArray(run.carriedIn) || !partId) return null;
+    const entry = run.carriedIn.find((e) => e && e.partId === partId && !e.discardedMidRun && e.sleeve);
+    return entry ? entry.sleeve : null;
+  }
+
+  function isRunCardGuardProtected(run, partId) {
+    if (!run || !Array.isArray(run.carriedIn) || !partId) return false;
+    return run.carriedIn.some((e) => {
+      if (!e || e.partId !== partId || e.discardedMidRun || !e.sleeve) return false;
+      const sd = Data.SLEEVE_TYPES && Data.SLEEVE_TYPES[e.sleeve];
+      return Boolean(sd && !sd.consumesStock);
+    });
+  }
+
+  function replaceRunCardsAndApply(run, discardIds = [], newPartId, { fromInstantShateki = false, meta = null } = {}) {
     const part = Data.PART_MAP[newPartId];
     if (!part) return { ok: false, reason: 'invalid' };
     const uniqueDiscards = Array.from(new Set(discardIds)).filter((id) => getPartLevel(run, id) > 0 && id !== newPartId);
@@ -4392,10 +4407,31 @@
     if (afterUsed > getRunSlotCapacity(run)) {
       return { ok: false, reason: 'still_full', overflow: afterUsed - getRunSlotCapacity(run) };
     }
+    const consumedGuardCards = [];
     for (const id of uniqueDiscards) {
+      // Removing a Guard-Sleeved (non-consuming) card mid-run breaks its guard protection and consumes 1 copy from stock!
+      if (Array.isArray(run.carriedIn)) {
+        for (const entry of run.carriedIn) {
+          if (!entry || entry.partId !== id || entry.discardedMidRun || !entry.sleeve) continue;
+          const sd = Data.SLEEVE_TYPES && Data.SLEEVE_TYPES[entry.sleeve];
+          if (sd && !sd.consumesStock) {
+            entry.discardedMidRun = true;
+            if (meta && run.deckConsumed !== false) {
+              consumeOneCardFromStock(meta, id, { preferCloned: true });
+            }
+            consumedGuardCards.push({ partId: id, sleeve: entry.sleeve, part: Data.PART_MAP[id] || null });
+          }
+        }
+      }
       removeRunPart(run, id);
     }
+    if (consumedGuardCards.length > 0 && meta) {
+      syncStarterDeckWithStock(meta);
+    }
     const res = applyStageChoice(run, newPartId, { forceIgnoreSlots: true });
+    if (res && res.ok) {
+      res.consumedGuardCards = consumedGuardCards;
+    }
     if (res && res.ok && fromInstantShateki) {
       if (!Array.isArray(run.instantPartIds)) run.instantPartIds = [];
       if (!run.instantPartIds.includes(newPartId)) run.instantPartIds.push(newPartId);
@@ -4839,9 +4875,9 @@
     };
   }
 
-  // Title Shateki (タイトル射的 — v83): ultra-low DUD (5.0%) & super-high rare rates (38% SSR / 22% UR)!
-  // -> 5.0% DUD / 10.0% R / 25.0% SR / 38.0% SSR / 22.0% UR (per 1000; fresh shelf = 9..10 prizes + 0..1 DUD!)
-  const TITLE_SHATEKI_DROP_WEIGHTS = Object.freeze({ DUD: 50, R: 100, SR: 250, SSR: 380, UR: 220 });
+  // Title Shateki (タイトル射的 — v85): ultra-low DUD (5.0%) & predominantly R (68% R / 18% SR / 6.5% SSR / 2.5% UR)!
+  // -> Fresh 10-target shelf: 0 DUD + 10 prizes (50%) or 1 DUD + 9 prizes (50%) -> avg 5.0% DUD, mostly R + exciting SR/SSR/UR!
+  const TITLE_SHATEKI_DROP_WEIGHTS = Object.freeze({ DUD: 50, R: 680, SR: 180, SSR: 65, UR: 25 });
   // Bonus Shateki (道中ボーナス射的 — UNCHANGED): 20.0% DUD / 43.0% R / 28.0% SR / 7.2% SSR / 1.8% UR (2 DUD + 8 cards!)
   const SHATEKI_TIER_WEIGHTS = Object.freeze({ DUD: 200, R: 430, SR: 280, SSR: 72, UR: 18 });
   // Ura Forced Shateki (裏・強制射的 メリット5枠 — UNCHANGED): 48.0% R / 36.0% SR / 12.5% SSR / 3.5% UR (per 1000)
@@ -4865,7 +4901,7 @@
   }
 
   function rollTitlePrizeRarity(rng) {
-    // Exact 100:250:380:220 rarity ratio among Title Shateki hits (95% prize rate -> 10% R / 25% SR / 38% SSR / 22% UR)
+    // Exact 680:180:65:25 rarity ratio among Title Shateki hits (95% prize rate -> 68% R / 18% SR / 6.5% SSR / 2.5% UR)
     return rollWeightedRarity(TITLE_SHATEKI_DROP_WEIGHTS, rng, { excludeDud: true });
   }
 
@@ -6482,6 +6518,8 @@
     rerollStageChoices,
     applyStageChoice,
     removeRunPart,
+    getRunCardSleeve,
+    isRunCardGuardProtected,
     replaceRunCardsAndApply,
     claimPendingInstantCard,
     resolvePendingInstantCards,

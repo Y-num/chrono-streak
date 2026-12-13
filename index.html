@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=84" />
+  <link rel="stylesheet" href="css/style.css?v=85" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -980,6 +980,21 @@
     </div>
   </div>
 
+  <!-- GUARD SLEEVE MID-RUN DISCARD WARNING POPUP -->
+  <div class="modal-backdrop guard-warn-backdrop" id="guard-discard-modal" role="dialog" aria-modal="true" aria-labelledby="guard-discard-title">
+    <div class="modal-card guard-warn-card">
+      <div class="modal-head">
+        <h2 class="modal-title" id="guard-discard-title">⚠️ ガードスリーブ保護解除の注意</h2>
+        <button class="icon-btn" id="btn-guard-discard-x" type="button">✕</button>
+      </div>
+      <div class="guard-warn-body" id="guard-discard-body"></div>
+      <div class="closeup-actions">
+        <button class="primary-cta guard-warn-danger-btn" id="btn-guard-discard-confirm" type="button">⚠️ 消滅を承知で入れ替える</button>
+        <button class="secondary-btn" id="btn-guard-discard-cancel" type="button">← やめる</button>
+      </div>
+    </div>
+  </div>
+
   <!-- SHATEKI SESSION REWARDS RESULT MODAL -->
   <div class="modal-backdrop" id="shateki-reward-modal" role="dialog" aria-modal="true" aria-labelledby="shateki-reward-title">
     <div class="modal-card shateki-reward-card">
@@ -1015,12 +1030,12 @@
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
 
-  <script defer src="js/data.js?v=84"></script>
-  <script defer src="js/engine.js?v=84"></script>
-  <script defer src="js/audio.js?v=84"></script>
-  <script defer src="js/effects.js?v=84"></script>
-  <script defer src="js/shateki.js?v=84"></script>
-  <script defer src="js/bomb_arena.js?v=84"></script>
-  <script defer src="js/app.js?v=84"></script>
+  <script defer src="js/data.js?v=85"></script>
+  <script defer src="js/engine.js?v=85"></script>
+  <script defer src="js/audio.js?v=85"></script>
+  <script defer src="js/effects.js?v=85"></script>
+  <script defer src="js/shateki.js?v=85"></script>
+  <script defer src="js/bomb_arena.js?v=85"></script>
+  <script defer src="js/app.js?v=85"></script>
 </body>
 </html>
