@@ -703,6 +703,179 @@
       src.start(now);
     }
 
+    playCardDeal(index = 0) {
+      // Crisp physical cardstock slide-whoosh ("シュッ！") from the deck
+      const p = 1 + Math.min(5, Math.max(0, index)) * 0.045;
+      // Linen paper sliding across cardstock + air flutter
+      this._noiseImpulse({
+        filterType: 'bandpass',
+        freq: 1150 * p,
+        endFreq: 3150 * p,
+        q: 1.5,
+        duration: 0.056,
+        attack: 0.009,
+        gain: 0.28,
+      });
+      // Crisp trailing edge release flick
+      this._noiseImpulse({
+        filterType: 'highpass',
+        freq: 3200 * p,
+        q: 1.0,
+        duration: 0.014,
+        attack: 0.0005,
+        gain: 0.22,
+        delay: 0.022,
+      });
+      // Soft felt table settle cushion
+      this._tone({
+        freq: 220 * p,
+        endFreq: 112 * p,
+        duration: 0.026,
+        type: 'sine',
+        attack: 0.002,
+        gain: 0.065,
+        delay: 0.026,
+      });
+    }
+
+    playCardFlip(rarity = 'R') {
+      // Snappy physical cardstock bend & flip ("ペラッ！パシッ！")
+      // Stage 1: Paper arc whoosh
+      this._noiseImpulse({
+        filterType: 'bandpass',
+        freq: 920,
+        endFreq: 3650,
+        q: 1.8,
+        duration: 0.044,
+        attack: 0.006,
+        gain: 0.26,
+      });
+      // Stage 2: Crisp cardstock snap peak ("パシッ！")
+      const tSnap = 0.028;
+      this._noiseImpulse({
+        filterType: 'highpass',
+        freq: 2650,
+        q: 1.0,
+        duration: 0.015,
+        attack: 0.0003,
+        gain: 0.42,
+        delay: tSnap,
+      });
+      this._noiseImpulse({
+        filterType: 'bandpass',
+        freq: 4300,
+        q: 2.2,
+        duration: 0.018,
+        attack: 0.0004,
+        gain: 0.32,
+        delay: tSnap,
+      });
+      this._tone({
+        freq: 540,
+        endFreq: 195,
+        duration: 0.024,
+        type: 'triangle',
+        attack: 0.0004,
+        gain: 0.14,
+        delay: tSnap,
+      });
+      // Delicate foil glint for high-rarity card reveals
+      if (rarity === 'UR') {
+        this._tone({ freq: 1318.5, duration: 0.16, type: 'triangle', gain: 0.085, delay: 0.042 });
+        this._tone({ freq: 1975.5, duration: 0.22, type: 'sine', gain: 0.075, delay: 0.078 });
+      } else if (rarity === 'SSR') {
+        this._tone({ freq: 1174.66, duration: 0.14, type: 'triangle', gain: 0.07, delay: 0.044 });
+        this._tone({ freq: 1567.98, duration: 0.16, type: 'sine', gain: 0.055, delay: 0.08 });
+      }
+    }
+
+    playCardShuffle(count = 6) {
+      // Rapid physical riffle-shuffle cascade ("パララララッ！") + square-up deck tap
+      const n = Math.min(9, Math.max(3, Math.floor(count) || 6));
+      for (let i = 0; i < n; i++) {
+        const t = i * 0.024;
+        const p = 0.94 + i * 0.05;
+        this._noiseImpulse({
+          filterType: 'bandpass',
+          freq: 2750 * p,
+          endFreq: 4200 * p,
+          q: 2.0,
+          duration: 0.016,
+          attack: 0.0004,
+          gain: 0.26,
+          delay: t,
+        });
+        this._tone({
+          freq: 660 * p,
+          endFreq: 240 * p,
+          duration: 0.015,
+          type: 'triangle',
+          attack: 0.0004,
+          gain: 0.075,
+          delay: t,
+        });
+      }
+      // Clean square-up deck tap at the end
+      const tEnd = n * 0.024 + 0.024;
+      this._noiseImpulse({
+        filterType: 'lowpass',
+        freq: 1900,
+        q: 1.0,
+        duration: 0.02,
+        attack: 0.0003,
+        gain: 0.24,
+        delay: tEnd,
+      });
+      this._tone({
+        freq: 210,
+        endFreq: 88,
+        duration: 0.032,
+        type: 'sine',
+        attack: 0.0005,
+        gain: 0.12,
+        delay: tEnd,
+      });
+    }
+
+    playCardPlace() {
+      // Tactile felt-table card slap / slot snap ("パチン！")
+      this._tone({
+        freq: 185,
+        endFreq: 72,
+        duration: 0.038,
+        type: 'sine',
+        attack: 0.0004,
+        gain: 0.22,
+      });
+      this._noiseImpulse({
+        filterType: 'bandpass',
+        freq: 2250,
+        endFreq: 1250,
+        q: 1.8,
+        duration: 0.02,
+        attack: 0.0003,
+        gain: 0.44,
+      });
+      this._noiseImpulse({
+        filterType: 'highpass',
+        freq: 3600,
+        q: 1.0,
+        duration: 0.011,
+        attack: 0.0002,
+        gain: 0.32,
+        delay: 0.004,
+      });
+      this._tone({
+        freq: 820,
+        endFreq: 310,
+        duration: 0.018,
+        type: 'triangle',
+        attack: 0.0003,
+        gain: 0.14,
+        delay: 0.003,
+      });
+    }
+
     playCardClone() {
       // Mechanical press stamp + sparkling twin-card chime
       this._tone({ freq: 220, endFreq: 110, duration: 0.08, type: 'square', gain: 0.12 });

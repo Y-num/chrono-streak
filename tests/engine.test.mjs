@@ -2979,5 +2979,167 @@ test('v81: Violent Ura gem impact glass shatter SFX and Kenji Ito-style driving 
   // 3) app.js wires Ura Title + Ura Play Ito-Ken tick-tock and heavy screen shake on impact
   assert.equal((appJs.match(/Audio\.playUraItoTick\(/g) || []).length >= 2, true, 'Both Ura Title and Ura Play use playUraItoTick');
   assert.equal(appJs.includes("FX.shake($('screen-title'), 'heavy');"), true, 'Gem shatter impact triggers heavy screen shake');
-  assert.equal(html.includes('css/style.css?v=81') && html.includes('js/audio.js?v=81') && html.includes('js/app.js?v=81'), true);
+  assert.equal(html.includes('css/style.css?v=') && html.includes('js/audio.js?v=') && html.includes('js/app.js?v='), true);
+});
+
+test('v82: Card ability audit fixes (zero display-vs-blind contradictions, reliable triggers) + 16-bit pixel card assets, 3D deal/flip UI, and card SFX', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+  const audioSrc = fs.readFileSync(path.join(ROOT, 'js/audio.js'), 'utf8');
+
+  // 1) Zero display cards inside 🔴 risk (心眼ビルド)!
+  const displayCardIds = new Set([
+    'mod_full_display',
+    'mod_tenth_digit',
+    'mod_analog_hand',
+    'mod_whole_sec',
+    'mod_first_second',
+    'mod_peek_unit',
+    'mod_half_flash',
+  ]);
+  const riskCards = Data.PARTS.filter((p) => p.archetype === 'risk');
+  assert.ok(riskCards.length >= 7, 'Risk archetype stays >= 7 pure non-display cards');
+  for (const p of riskCards) {
+    assert.equal(displayCardIds.has(p.id), false, `Risk (心眼) card ${p.id} must NOT be a display card`);
+  }
+  assert.equal(Data.PART_MAP.mod_full_display.archetype, 'precision', 'mod_full_display belongs to 🟡 技巧ビルド');
+  assert.equal(Data.PART_MAP.mod_tenth_digit.archetype, 'mid', 'mod_tenth_digit belongs to 🔵 中盤ビルド');
+  assert.equal(Data.PART_MAP.mod_analog_hand.archetype, 'mid', 'mod_analog_hand belongs to 🔵 中盤ビルド');
+
+  // 2) mod_first_second caps pre-target shutoff at target - 0.65s so blind & blackout cards ALWAYS trigger!
+  const rcShort = { round: 2, target: 2.0, splitTarget: 1.0, isTrial: false, baseSpeed: 1.0, speedMode: 'constant', countdown: false };
+  const runFirstAndTenth = Engine.createNewRun();
+  runFirstAndTenth.parts.mod_first_second = 4; // Raw S1..4 window would be 5.0s > 2.0s!
+  runFirstAndTenth.parts.mod_tenth_digit = 1;
+  runFirstAndTenth.parts.eco_dark_foundry = 1;
+  const dispAtTarget = Engine.getClockDisplayState(rcShort, 1.98, runFirstAndTenth, {});
+  assert.equal(dispAtTarget.visibility, 'blackout', 'mod_first_second never prevents mod_tenth_digit blackout at target');
+  assert.equal(dispAtTarget.isBlindStop, true, 'blackout stop counts as blind stop');
+  const resCombo = Engine.evaluateAttempt({
+    rawElapsed: 1.98,
+    roundConfig: rcShort,
+    run: runFirstAndTenth,
+    wasBlinded: dispAtTarget.isBlindStop,
+    wasBlackout: dispAtTarget.isBlackout,
+  });
+  assert.equal(resCombo.triggeredParts.includes('mod_tenth_digit'), true, 'mod_tenth_digit x1.35 triggers with mod_first_second Lv4');
+  assert.equal(resCombo.triggeredParts.includes('eco_dark_foundry'), true, 'eco_dark_foundry +65 triggers with mod_first_second Lv4');
+
+  // 3) mod_whole_sec gives permanent +0.025s OK window AND +22/Lv blackout base score!
+  const runWhole = Engine.createNewRun();
+  runWhole.parts.mod_whole_sec = 2;
+  const runPlain = Engine.createNewRun();
+  assert.ok(
+    Engine.getEffectiveWindows(2, runWhole).early > Engine.getEffectiveWindows(2, runPlain).early,
+    'mod_whole_sec grants permanent OK window bonus'
+  );
+  const rc3 = { round: 2, target: 3.0, splitTarget: 1.5, isTrial: false, baseSpeed: 1.0, speedMode: 'constant', countdown: false };
+  const wholeRes = Engine.evaluateAttempt({ rawElapsed: 2.95, roundConfig: rc3, run: runWhole, wasBlinded: true, wasBlackout: true });
+  const plainRes = Engine.evaluateAttempt({ rawElapsed: 2.95, roundConfig: rc3, run: runPlain, wasBlinded: true, wasBlackout: false });
+  assert.equal(wholeRes.triggeredParts.includes('mod_whole_sec'), true, 'mod_whole_sec triggers blackout base bonus');
+  assert.ok(wholeRes.stagePointsEarned > plainRes.stagePointsEarned, 'mod_whole_sec boosts score on blackout');
+
+  // 4) mod_analog_hand triggers cleanly from its own 70% needle blackout (wasHandBlackout), not unrelated digital blind
+  const runHand = Engine.createNewRun();
+  runHand.parts.mod_analog_hand = 1;
+  const handOn = Engine.evaluateAttempt({ rawElapsed: 2.98, roundConfig: rc3, run: runHand, wasHandBlackout: true });
+  const handOff = Engine.evaluateAttempt({ rawElapsed: 2.98, roundConfig: rc3, run: runHand, wasHandBlackout: false });
+  assert.equal(handOn.triggeredParts.includes('mod_analog_hand'), true);
+  assert.ok(handOn.breakdown.some((b) => b.label === '紅針精'), 'mod_analog_hand adds +30 base chip in breakdown');
+  assert.equal(handOff.triggeredParts.includes('mod_analog_hand'), false);
+  assert.ok(handOn.stagePointsEarned > handOff.stagePointsEarned);
+
+  // 5) mod_countdown_ring still fires approachingAlert on slightly late stops (+0.20s)
+  const runRing = Engine.createNewRun();
+  runRing.parts.mod_countdown_ring = 1;
+  const lateRingDisp = Engine.getClockDisplayState(rc3, 3.2, runRing, {});
+  assert.equal(lateRingDisp.approachingAlert, true, 'mod_countdown_ring grace window covers +0.20s late stops');
+  const ringRes = Engine.evaluateAttempt({ rawElapsed: 3.2, roundConfig: rc3, run: runRing, wasApproachingAlert: lateRingDisp.approachingAlert });
+  assert.equal(ringRes.triggeredParts.includes('mod_countdown_ring'), true);
+
+  // 6) mod_half_flash uses separate halfFlashRemaining & shuts off within 0.45s of target (never triggers peek penalty!)
+  const runHalf = Engine.createNewRun();
+  runHalf.parts.mod_half_flash = 1;
+  assert.equal(Engine.getClockDisplayState(rc3, 1.55, runHalf, { halfFlashRemaining: 0.3 }).visibility, 'half_flash');
+  assert.equal(Engine.getClockDisplayState(rc3, 2.75, runHalf, { halfFlashRemaining: 0.3 }).isBlindStop, true);
+
+  // 7) JUST protects eco_odd_pulse, eco_early_sniper, eco_late_gambler from unfair magnet penalties
+  const runOdd = Engine.createNewRun();
+  runOdd.parts.eco_odd_pulse = 1;
+  const oddJust = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc3, run: runOdd });
+  assert.equal(oddJust.breakdown.some((b) => b.label === '偶数減'), false, 'JUST (3.00) is exempt from eco_odd_pulse -10 penalty');
+  const runSnipMag = Engine.createNewRun();
+  runSnipMag.parts.eco_early_sniper = 1;
+  runSnipMag.parts.ast_magnet = 2; // 0.05s magnet snaps 3.02 -> 3.00 JUST
+  const snipMagRes = Engine.evaluateAttempt({ rawElapsed: 3.02, roundConfig: rc3, run: runSnipMag });
+  assert.equal(snipMagRes.grade, 'JUST');
+  assert.equal(snipMagRes.breakdown.some((b) => b.label === '先制遅'), false, 'Magnet-snapped JUST never triggers 先制遅 penalty');
+
+  // 8) eco_blind_master & risk resonance strictly respect !mod_full_display
+  const runBlindFull = Engine.createNewRun();
+  runBlindFull.parts.eco_blind_master = 1;
+  runBlindFull.parts.mod_full_display = 1;
+  const blindFullRes = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc3, run: runBlindFull, wasBlinded: true });
+  assert.equal(blindFullRes.triggeredParts.includes('eco_blind_master'), false, 'eco_blind_master never triggers with mod_full_display');
+
+  // 9) All new 16-bit pixel-art card assets exist
+  const cardAssets = [
+    'assets/pixel/cards/card_back.png',
+    'assets/pixel/cards/frame_r.png',
+    'assets/pixel/cards/frame_sr.png',
+    'assets/pixel/cards/frame_ssr.png',
+    'assets/pixel/cards/frame_ur.png',
+    'assets/pixel/cards/art_mat.png',
+    'assets/pixel/cards/card_grain.png',
+    'assets/pixel/cards/deck_stack.png',
+  ];
+  for (const rel of cardAssets) {
+    const p = path.join(ROOT, rel);
+    assert.equal(fs.existsSync(p), true, `Missing 16-bit pixel card asset: ${rel}`);
+    assert.ok(fs.statSync(p).size > 80, `Card asset ${rel} should be non-empty`);
+  }
+
+  // 10) 3D card markup, animations, and card SFX wiring
+  assert.equal(css.includes('.card-3d-inner') && css.includes('cardDealFlyIn') && css.includes('cardCloseupFlipIn') && css.includes('frame_ur.png'), true);
+  assert.equal(appJs.includes('assets/pixel/cards/card_back.png'), true);
+  assert.equal(appJs.includes('Audio.playCardDeal(') && appJs.includes('Audio.playCardFlip(') && appJs.includes('Audio.playCardShuffle(') && appJs.includes('Audio.playCardPlace('), true);
+  assert.equal(html.includes('css/style.css?v=82') && html.includes('js/audio.js?v=82') && html.includes('js/app.js?v=82'), true);
+
+  // 11) Execute all 4 new physical card SFX cleanly
+  let bufStarts = 0;
+  let oscStarts = 0;
+  const makeNode = (kind) => ({
+    connect() {},
+    start() {
+      if (kind === 'buf') bufStarts += 1;
+      if (kind === 'osc') oscStarts += 1;
+    },
+    stop() {},
+    frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} },
+    Q: { setValueAtTime() {} },
+    gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} },
+    type: 'sine',
+  });
+  class FakeAudioContext {
+    constructor() { this.sampleRate = 44100; this.currentTime = 0; this.state = 'running'; this.destination = {}; }
+    resume() { return Promise.resolve(); }
+    createOscillator() { return makeNode('osc'); }
+    createGain() { return makeNode('gain'); }
+    createBiquadFilter() { return makeNode('filter'); }
+    createBuffer(_ch, len) { return { duration: len / this.sampleRate, sampleRate: this.sampleRate, getChannelData: () => new Float32Array(len) }; }
+    createBufferSource() { return makeNode('buf'); }
+  }
+  const fakeWin = { AudioContext: FakeAudioContext };
+  vm.runInNewContext(audioSrc, { window: fakeWin, globalThis: fakeWin, Math, Date, performance: { now: () => Date.now() } });
+  const a = fakeWin.ChronoAudio;
+  a.playCardDeal(0);
+  a.playCardDeal(3);
+  a.playCardFlip('R');
+  a.playCardFlip('SSR');
+  a.playCardFlip('UR');
+  a.playCardShuffle(6);
+  a.playCardPlace();
+  assert.ok(bufStarts >= 20, `Card SFX synthesize rich filtered paper noise transients (got ${bufStarts})`);
+  assert.ok(oscStarts >= 12, `Card SFX synthesize crisp paper body & rarity foil glints (got ${oscStarts})`);
 });

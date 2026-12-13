@@ -3080,6 +3080,7 @@
       const lateExtra = latePow * 0.07;
       if (latePow > 0 && run && run.lives <= 2) flat += 0.09; // 🟣【背水】赤♥2以下 bonus
 
+      if (hasPart(run, 'mod_whole_sec')) flat += 0.025; // 🔵【中盤】砂時計の刻印（常時OK拡大）
       if (hasPart(run, 'mod_half_flash')) flat += r >= 5 && r <= 10 ? 0.04 : 0.025; // 🔵【中盤】折り返しの閃光
       if (hasPart(run, 'mod_metronome')) flat += 0.03; // 🔵【中盤】調律メトロノーム
       if (hasPart(run, 'eco_high_target_hunter')) flat += 0.02; // 🔵SSR 長針の支配者
@@ -3339,12 +3340,18 @@
     const trialAlertBonus = roundConfig.isTrial ? 0.25 : 0;
     const alertSpan = alertPow > 0 ? round2(0.55 + (alertPow - 1) * 0.2 + trialAlertBonus) : 0;
     const remaining = roundConfig.target - elapsed;
-    const approachingAlert = alertPow > 0 && remaining <= alertSpan && remaining >= -0.08;
+    const approachingAlert = alertPow > 0 && remaining <= alertSpan && remaining >= -0.35;
 
     const firstPow = getPartEffectivePower(run, 'mod_first_second');
     const firstBase = firstPow > 0 ? round2(1.0 + (firstPow - 1) * 0.5) : 0;
-    const firstWindow = roundConfig.round <= 4 ? round2(firstBase * 2) : firstBase;
+    const rawFirstWindow = roundConfig.round <= 4 ? round2(firstBase * 2) : firstBase;
+    const firstWindow =
+      rawFirstWindow > 0
+        ? Math.min(rawFirstWindow, Math.max(0.55, round2(roundConfig.target - 0.65)))
+        : 0;
     const inInitialWindow = firstWindow > 0 && elapsed <= firstWindow;
+
+    const halfFlashing = Boolean(activeEffects && activeEffects.halfFlashRemaining > 0 && remaining > 0.45);
 
     const wholePow = getPartEffectivePower(run, 'mod_whole_sec');
     const wholeBlackoutSec = wholePow > 0 ? Math.max(0.55, round2(1.0 - (wholePow - 1) * 0.15)) : 1.0;
@@ -3366,25 +3373,21 @@
       if (hasPart(run, 'mod_full_display')) {
         precision = 'full';
         visibility = 'full';
+      } else if (tenthBlackedOut || (!hasTenth && wholeBlackedOut)) {
+        precision = 'blackout';
+        visibility = 'blackout';
+      } else if (halfFlashing) {
+        precision = 'full';
+        visibility = 'half_flash';
       } else if (inInitialWindow) {
         precision = 'full';
         visibility = 'initial';
       } else if (hasTenth) {
-        if (tenthBlackedOut) {
-          precision = 'blackout';
-          visibility = 'blackout';
-        } else {
-          precision = 'tenth';
-          visibility = 'tenth';
-        }
+        precision = 'tenth';
+        visibility = 'tenth';
       } else if (wholePow > 0) {
-        if (wholeBlackedOut) {
-          precision = 'blackout';
-          visibility = 'blackout';
-        } else {
-          precision = 'whole';
-          visibility = 'whole';
-        }
+        precision = 'whole';
+        visibility = 'whole';
       }
     } else {
       const ownsDigital = hasPart(run, 'mod_full_display') || firstPow > 0 || hasTenth || wholePow > 0;
@@ -3396,6 +3399,7 @@
       precision,
       visibility,
       isFullyVisible: precision === 'full',
+      isBlindStop: precision === 'hidden' || precision === 'blackout',
       isBlackout: visibility === 'blackout',
       showHand,
       slowIntroHand,
@@ -3446,6 +3450,7 @@
     run,
     wasBlinded = true,
     wasBlackout = false,
+    wasHandBlackout = null,
     wasApproachingAlert = false,
     wasSlowmo = false,
     speedAtStop = 1.0,
@@ -3571,6 +3576,21 @@
       }
 
       // 🔵 中盤 cards
+      const wholeSecPow = getPartEffectivePower(run, 'mod_whole_sec');
+      if (wholeSecPow > 0 && wasBlackout) {
+        const wBonus = wholeSecPow * 22;
+        subtotal += wBonus;
+        breakdown.push({ label: '砂時計', value: `+${wBonus}`, type: 'relic' });
+        triggeredParts.push('mod_whole_sec');
+      }
+      const handBlackoutActive =
+        hasPart(run, 'mod_analog_hand') &&
+        (wasHandBlackout !== null ? Boolean(wasHandBlackout) : rawElapsed >= target * 0.7);
+      if (handBlackoutActive && (absDelta <= 0.05 || grade === 'JUST')) {
+        subtotal += 30;
+        breakdown.push({ label: '紅針精', value: '+30', type: 'relic' });
+        triggeredParts.push('mod_analog_hand');
+      }
       if (hasPart(run, 'mod_half_flash')) {
         subtotal += 14;
         triggeredParts.push('mod_half_flash');
@@ -3596,13 +3616,13 @@
 
       // 🟡 狙撃手の報酬
       const precPow = getPartEffectivePower(run, 'eco_precision_pt');
-      if (precPow > 0 && absDelta <= 0.07) {
+      if (precPow > 0 && (absDelta <= 0.07 || grade === 'JUST')) {
         subtotal += precPow * (grade === 'JUST' ? 45 : 16);
         triggeredParts.push('eco_precision_pt');
       }
 
       // 🟡 技巧共鳴 bonus
-      if (syn.has('precision') && absDelta <= 0.07) {
+      if (syn.has('precision') && (absDelta <= 0.07 || grade === 'JUST')) {
         subtotal += 20;
       }
 
@@ -3644,7 +3664,7 @@
       const tryIndex = (run.stageTriesUsed || 0) + 1;
       const triesRemainingBefore = Math.max(1, (run.stageTriesTotal || run.lives || 3) - (run.stageTriesUsed || 0));
 
-      // 1) 🟢R 先制の刻印 (早止め+28/Lv, 遅止め-14)
+      // 1) 🟢R 先制の刻印 (早止め+28/Lv, 遅止め-14 ※ピタリ免除)
       const earlySniperPow = getPartEffectivePower(run, 'eco_early_sniper');
       if (earlySniperPow > 0) {
         if (rawDelta <= -0.005) {
@@ -3652,13 +3672,13 @@
           subtotal += v;
           breakdown.push({ label: '先制', value: `+${v}`, type: 'relic' });
           triggeredParts.push('eco_early_sniper');
-        } else if (rawDelta >= 0.005) {
+        } else if (rawDelta >= 0.005 && delta > 0) {
           subtotal -= 14;
           breakdown.push({ label: '先制遅', value: '-14', type: 'skill' });
         }
       }
 
-      // 2) 🟣R 残響の賭け (遅止め+32/Lv, 早止め-14)
+      // 2) 🟣R 残響の賭け (遅止め+32/Lv, 早止め-14 ※ピタリ免除)
       const lateGamblePow = getPartEffectivePower(run, 'eco_late_gambler');
       if (lateGamblePow > 0) {
         if (rawDelta >= 0.005) {
@@ -3666,13 +3686,13 @@
           subtotal += v;
           breakdown.push({ label: '残響', value: `+${v}`, type: 'relic' });
           triggeredParts.push('eco_late_gambler');
-        } else if (rawDelta <= -0.005) {
+        } else if (rawDelta <= -0.005 && delta < 0) {
           subtotal -= 14;
           breakdown.push({ label: '残響早', value: '-14', type: 'skill' });
         }
       }
 
-      // 3) 🟡R 奇数の拍動 (末尾奇数+24/Lv, 偶数-10)
+      // 3) 🔴R 奇数の拍動 (末尾奇数+24/Lv, 偶数-10 ※ピタリ賞免除)
       const oddPow = getPartEffectivePower(run, 'eco_odd_pulse');
       if (oddPow > 0) {
         if (digits.isOddLast) {
@@ -3680,7 +3700,7 @@
           subtotal += v;
           breakdown.push({ label: '奇数', value: `+${v}`, type: 'relic' });
           triggeredParts.push('eco_odd_pulse');
-        } else {
+        } else if (grade !== 'JUST') {
           subtotal -= 10;
           breakdown.push({ label: '偶数減', value: '-10', type: 'skill' });
         }
@@ -3742,10 +3762,10 @@
         }
       }
 
-      // 8) 🔴SR 硝子の大砲 (±0.07s以内 +58/Lv, ±0.13s超 -18)
+      // 8) 🔴SR 硝子の大砲 (±0.07s以内/JUST +58/Lv, ±0.13s超 -18)
       const glassPow = getPartEffectivePower(run, 'eco_glass_cannon');
       if (glassPow > 0) {
-        if (absDelta <= 0.07) {
+        if (absDelta <= 0.07 || grade === 'JUST') {
           const v = glassPow * 58;
           subtotal += v;
           breakdown.push({ label: '硝子砲', value: `+${v}`, type: 'relic' });
@@ -3785,9 +3805,10 @@
       }
 
       // 11) 🔴SSR 闇の鋳造炉 (非表示 +65/Lv, 表示中 -25)
+      const pureBlind = Boolean(wasBlinded && !hasPart(run, 'mod_full_display'));
       const darkFoundryPow = getPartEffectivePower(run, 'eco_dark_foundry');
       if (darkFoundryPow > 0) {
-        if (wasBlinded && !hasPart(run, 'mod_full_display')) {
+        if (pureBlind) {
           const v = darkFoundryPow * 65;
           subtotal += v;
           breakdown.push({ label: '闇鋳造', value: `+${v}`, type: 'relic' });
@@ -3798,10 +3819,10 @@
         }
       }
 
-      // 12) 🟡UR クロノスの出納帳 (GREAT以上±0.11sで桁和×6 + ±0.05sで+55, セーフ±0.11s超で-15のみ)
+      // 12) 🟡UR クロノスの出納帳 (GREAT以上±0.11s/JUSTで桁和×6 + ±0.05sで+55, セーフ±0.11s超で-15のみ)
       if (hasPart(run, 'eco_chronos_ledger')) {
-        if (absDelta <= 0.11) {
-          const sumBonus = digits.digitSum * 6 + (absDelta <= 0.05 ? 55 : 0);
+        if (absDelta <= 0.11 || grade === 'JUST') {
+          const sumBonus = digits.digitSum * 6 + (absDelta <= 0.05 || grade === 'JUST' ? 55 : 0);
           subtotal += sumBonus;
           breakdown.push({ label: '出納帳', value: `+${sumBonus}`, type: 'relic' });
           triggeredParts.push('eco_chronos_ledger');
@@ -3835,6 +3856,7 @@
       // 🔵 警告の蒼輪: +24% on stopping while lit
       if (hasPart(run, 'mod_countdown_ring') && wasApproachingAlert) {
         mult *= 1.24;
+        breakdown.push({ label: '蒼輪', value: '+24%', type: 'relic' });
         triggeredParts.push('mod_countdown_ring');
       }
 
@@ -3864,25 +3886,28 @@
         triggeredParts.push('eco_discount');
       }
 
-      // 🔴 心眼の極意 (1.38/1.63/1.88x) & 紅の秒針 (1.35x + ±0.05s +30) & 残像のコンマ計 (1.35x)
+      // 🔴 心眼の極意 (1.38/1.63/1.88x) & 🔵 紅の秒針 (70%針消灯後 1.35x) & 🔵 残像のコンマ計 (暗転後 1.35x)
       const blindPow = getPartEffectivePower(run, 'eco_blind_master');
-      if (blindPow > 0 && wasBlinded) {
-        mult *= round2(1.38 + (blindPow - 1) * 0.25);
+      if (blindPow > 0 && pureBlind) {
+        const bMult = round2(1.38 + (blindPow - 1) * 0.25);
+        mult *= bMult;
+        breakdown.push({ label: '心眼', value: `×${bMult}`, type: 'relic' });
         triggeredParts.push('eco_blind_master');
       }
-      if (hasPart(run, 'mod_analog_hand') && wasBlinded) {
-        if (absDelta <= 0.05) subtotal += 30;
+      if (handBlackoutActive) {
         mult *= 1.35;
+        breakdown.push({ label: '紅針暗転', value: '×1.35', type: 'relic' });
         triggeredParts.push('mod_analog_hand');
       }
       if (hasPart(run, 'mod_tenth_digit') && wasBlackout) {
         mult *= 1.35;
+        breakdown.push({ label: '残像暗転', value: '×1.35', type: 'relic' });
         triggeredParts.push('mod_tenth_digit');
       }
 
-      // 🔴UR 禁断の全知眼: ±0.04s -> 1.45x + ball, sloppy -> -22%
+      // 🟡UR 禁断の全知眼: ±0.04s -> 1.45x + ball, sloppy -> -22%
       if (hasPart(run, 'mod_full_display')) {
-        if (absDelta <= 0.04) {
+        if (absDelta <= 0.04 || grade === 'JUST') {
           mult *= 1.45;
           bonusBallsEarned += 1;
           triggeredParts.push('mod_full_display');
@@ -3904,7 +3929,7 @@
       if (syn.has('early') && roundConfig.round <= 4) mult *= 1.15;
       if (syn.has('mid') && roundConfig.isTrial) mult *= 1.25;
       if (syn.has('late') && (roundConfig.round >= 7 || nextStreak >= 5)) mult *= 1.25;
-      if (syn.has('risk') && wasBlinded) mult *= 1.2;
+      if (syn.has('risk') && pureBlind) mult *= 1.2;
 
       // Gold Sleeve bonus on maxLv:1 instrument cards (2x sleeve balanced)
       if (!isNakedActive(run) && (run.goldToggleInstruments || 0) > 0) {
@@ -4118,6 +4143,10 @@
       if (SCORE_BOOSTER_PART_IDS.has(p.id)) w *= scoreWeight;
       if (getPartLevel(run, p.id) > 0) w *= 1.15;
       if ((archCounts[p.archetype] || 0) > 0) w *= 1.25;
+      // Avoid anti-synergy draft trolling between permanent full-display and pure blind builds
+      const ownsBlindCore = hasPart(run, 'eco_dark_foundry') || hasPart(run, 'eco_blind_master');
+      if (ownsBlindCore && p.id === 'mod_full_display') w *= 0.35;
+      if (hasPart(run, 'mod_full_display') && (p.id === 'eco_dark_foundry' || p.id === 'eco_blind_master')) w *= 0.35;
       const boostPct = getStockDraftBoostPct(meta, p);
       if (boostPct > 0) w *= 1 + boostPct / 100;
       return w;
