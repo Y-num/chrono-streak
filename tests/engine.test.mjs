@@ -3213,6 +3213,7 @@ test('v83: Gems & Grand Complications hidden until unlocked, Gems unique (max 1)
   assert.equal(Engine.equipGem(m, 'gem_point').ok, true);
   assert.equal(Engine.equipGem(m, 'gem_point').reason, 'already_equipped');
   const run1 = Engine.createNewRun(m, { mode: 'ura', consumeDeck: false });
+  run1.uraGimmick = Data.URA_GIMMICK_MAP.big_point;
   assert.equal(run1.gems.length, 1);
   const act1 = Engine.activateRunGem(run1, 0, m);
   assert.equal(act1.ok, true);
@@ -3220,6 +3221,7 @@ test('v83: Gems & Grand Complications hidden until unlocked, Gems unique (max 1)
   assert.deepEqual(m.equippedGems, ['gem_point'], 'Gem stays equipped after activation');
   // Next run starts with the same gem ready to use again!
   const run2 = Engine.createNewRun(m, { mode: 'ura', consumeDeck: false });
+  run2.uraGimmick = Data.URA_GIMMICK_MAP.big_point;
   assert.equal(run2.gems.length, 1);
   assert.equal(run2.gems[0].used, false);
   assert.equal(Engine.activateRunGem(run2, 0, m).ok, true);
@@ -3252,5 +3254,89 @@ test('v83: Gems & Grand Complications hidden until unlocked, Gems unique (max 1)
   assert.equal(bonusFlat.filter((x) => x.kind === 'dud').length, 2, 'Mid-run Bonus Shateki unchanged at 2 DUDs');
   assert.equal(bonusFlat.filter((x) => x.kind === 'card').length, 8, 'Mid-run Bonus Shateki unchanged at 8 cards');
 
-  assert.equal(html.includes('css/style.css?v=83') && html.includes('js/engine.js?v=83') && html.includes('js/app.js?v=83'), true);
+  assert.equal(html.includes('css/style.css?v=') && html.includes('js/engine.js?v=') && html.includes('js/app.js?v='), true);
+});
+
+test('v84: Pure mechanical analog watch dial (zero digital LCD on watch face) with calibrated ticks, target pin, and per-card hand behaviors', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+
+  // 1) Digital LCD completely removed from the watch face; mechanical dial elements + post-stop readout present
+  assert.equal(html.includes('id="dial-digits"'), false, 'Digital LCD #dial-digits removed from watch face');
+  assert.equal(html.includes('id="dial-center-readout"'), false, 'Center digital readout overlay removed from watch face');
+  assert.equal(html.includes('id="dial-mode-tag"'), false, 'Digital mode tag removed from watch face');
+  assert.equal(html.includes('id="dial-subreadout"'), false, 'Digital subreadout removed from watch face');
+  assert.equal(html.includes('id="dial-fine-ticks"'), true, 'Fine 0.1s mechanical chapter-ring ticks exist');
+  assert.equal(html.includes('id="dial-target-pin"'), true, 'Golden target index pin exists on dial');
+  assert.equal(html.includes('id="dial-center-hub"'), true, 'Brass & ruby center pinion cap exists on dial');
+  assert.equal(html.includes('id="dial-result-readout"'), true, 'Post-stop result readout exists below watch');
+  assert.equal(css.includes('.hand-style--jump_whole') && css.includes('.hand-style--step_tenth') && css.includes('.hand-style--crimson') && css.includes('.hand-style--gold'), true);
+  assert.equal(appJs.includes('display.handAngleDeg') && appJs.includes('display.showDialHand'), true);
+
+  const rc = { round: 2, target: 3.0, splitTarget: 1.5, isTrial: false, baseSpeed: 1.0, speedMode: 'constant', countdown: false };
+
+  // 2) Blind (no display card): no hand while running
+  const dBlind = Engine.getClockDisplayState(rc, 1.5, Engine.createNewRun(), {});
+  assert.equal(dBlind.showDialHand, false);
+  assert.equal(dBlind.dialMode, 'hidden');
+
+  // 3) mod_whole_sec: 1-second deadbeat jumping hand (1.7s -> snaps to 1.0s = 90deg), blacks out <= 1.0s remaining
+  const runWhole = Engine.createNewRun();
+  runWhole.parts.mod_whole_sec = 1;
+  const dWhole = Engine.getClockDisplayState(rc, 1.7, runWhole, {});
+  assert.equal(dWhole.showDialHand, true);
+  assert.equal(dWhole.handStyle, 'jump_whole');
+  assert.equal(dWhole.handAngleDeg, 90, '1.7s on 3.0s target quantizes to 1.0s (90deg) jumping hand');
+  const dWholeOut = Engine.getClockDisplayState(rc, 2.2, runWhole, {});
+  assert.equal(dWholeOut.showDialHand, false);
+  assert.equal(dWholeOut.dialMode, 'blackout');
+
+  // 4) mod_tenth_digit: 0.1-second stepping hand + fine ticks (1.27s -> 1.2s = 108deg), blacks out <= 0.55s remaining
+  const runTenth = Engine.createNewRun();
+  runTenth.parts.mod_tenth_digit = 1;
+  const dTenth = Engine.getClockDisplayState(rc, 1.27, runTenth, {});
+  assert.equal(dTenth.showDialHand, true);
+  assert.equal(dTenth.handStyle, 'step_tenth');
+  assert.equal(dTenth.showFineTicks, true);
+  assert.equal(dTenth.handAngleDeg, 108, '1.27s on 3.0s target quantizes to 1.2s (108deg) stepping hand');
+  assert.equal(Engine.getClockDisplayState(rc, 2.5, runTenth, {}).showDialHand, false);
+
+  // 5) mod_analog_hand: crimson smooth hand to 70%, then blacks out
+  const runHand = Engine.createNewRun();
+  runHand.parts.mod_analog_hand = 1;
+  const dHand = Engine.getClockDisplayState(rc, 1.5, runHand, {});
+  assert.equal(dHand.showDialHand, true);
+  assert.equal(dHand.handStyle, 'crimson');
+  assert.equal(dHand.handAngleDeg, 135);
+  assert.equal(Engine.getClockDisplayState(rc, 2.2, runHand, {}).showDialHand, false);
+
+  // 6) mod_full_display: royal gold smooth hand & fine ticks stay visible all the way at 100% (270deg)
+  const runFull = Engine.createNewRun();
+  runFull.parts.mod_full_display = 1;
+  const dFull = Engine.getClockDisplayState(rc, 3.0, runFull, {});
+  assert.equal(dFull.showDialHand, true);
+  assert.equal(dFull.handStyle, 'gold');
+  assert.equal(dFull.showFineTicks, true);
+  assert.equal(dFull.handAngleDeg, 270);
+
+  // 7) Peek (チラ見): luminous cyan hand & fine ticks
+  const dPeek = Engine.getClockDisplayState(rc, 2.0, Engine.createNewRun(), { peekRemaining: 0.25 });
+  assert.equal(dPeek.showDialHand, true);
+  assert.equal(dPeek.handStyle, 'cyan');
+  assert.equal(dPeek.handAngleDeg, 180);
+
+  // 8) Reverse countdown trial sweeps hand counter-clockwise from 270deg -> 0deg (12 o'clock target!)
+  const rcRev = { ...rc, countdown: true };
+  const dRevStart = Engine.getClockDisplayState(rcRev, 0.0, runFull, {});
+  const dRevTarget = Engine.getClockDisplayState(rcRev, 3.0, runFull, {});
+  assert.equal(dRevStart.targetAngleDeg, 0);
+  assert.equal(dRevStart.handAngleDeg, 270);
+  assert.equal(dRevTarget.handAngleDeg, 0);
+
+  // 9) Display card texts describe watch dial & hands rather than digital digits
+  assert.equal(Data.PART_MAP.mod_full_display.mainEffect(1).includes('針'), true);
+  assert.equal(Data.PART_MAP.mod_whole_sec.mainEffect(1).includes('針'), true);
+  assert.equal(Data.PART_MAP.mod_tenth_digit.mainEffect(1).includes('針'), true);
+  assert.equal(html.includes('css/style.css?v=84') && html.includes('js/engine.js?v=84') && html.includes('js/app.js?v=84'), true);
 });

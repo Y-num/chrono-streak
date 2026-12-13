@@ -3416,6 +3416,82 @@
       visibility = ownsDigital ? 'jammed' : 'hidden';
     }
 
+    // Pure mechanical analog dial readout (ZERO digital LCD on watch face!)
+    const targetSec = Math.max(0.1, roundConfig.target || 3.0);
+    const isReverse = Boolean(roundConfig.countdown);
+    const targetAngleDeg = isReverse ? 0 : 270;
+    const toDialAngle = (secVal) => {
+      if (isReverse) {
+        const remRatio = (targetSec - secVal) / targetSec;
+        return clamp(remRatio * 270, -85, 270);
+      }
+      return clamp((secVal / targetSec) * 270, 0, 355);
+    };
+
+    const showDialHand = Boolean(
+      showHand || precision === 'full' || precision === 'tenth' || precision === 'whole'
+    );
+    let handStyle = 'hidden';
+    let dialMode = 'hidden';
+    let dialSecForHand = elapsed;
+
+    if (showDialHand) {
+      if (peeking) {
+        handStyle = 'cyan';
+        dialMode = 'smooth';
+      } else if (hasPart(run, 'mod_full_display') && !blindVeilActive && !jammed) {
+        handStyle = 'gold';
+        dialMode = 'smooth';
+      } else if (timeStoneHand || repeaterHand) {
+        handStyle = 'gold';
+        dialMode = 'smooth';
+      } else if (hasAnalogHand && !handBlackedOut) {
+        handStyle = 'crimson';
+        dialMode = 'smooth';
+      } else if (halfFlashing || inInitialWindow) {
+        handStyle = 'amber';
+        dialMode = 'smooth';
+      } else if (precision === 'tenth') {
+        handStyle = 'step_tenth';
+        dialMode = 'tenth';
+        dialSecForHand = Math.floor(elapsed * 10) / 10;
+      } else if (precision === 'whole') {
+        handStyle = 'jump_whole';
+        dialMode = 'whole';
+        dialSecForHand = Math.floor(elapsed);
+      } else if (slowIntroHand) {
+        handStyle = 'slow_intro';
+        dialMode = 'smooth';
+      } else {
+        handStyle = 'amber';
+        dialMode = 'smooth';
+      }
+    } else if (visibility === 'blackout' || handBlackedOut) {
+      dialMode = 'blackout';
+    } else if (visibility === 'jammed') {
+      dialMode = 'jammed';
+    }
+
+    const handAngleDeg = round2(toDialAngle(dialSecForHand));
+    const showFineTicks = Boolean(
+      peeking ||
+      timeStoneHand ||
+      repeaterHand ||
+      precision === 'full' ||
+      precision === 'tenth' ||
+      (hasAnalogHand && !handBlackedOut)
+    );
+    const showZoneArcs = Boolean(
+      showDialHand ||
+      hasPart(run, 'mod_full_display') ||
+      hasPart(run, 'mod_analog_hand') ||
+      hasPart(run, 'mod_tenth_digit') ||
+      hasPart(run, 'mod_whole_sec') ||
+      hasPart(run, 'mod_first_second') ||
+      hasPart(run, 'mod_peek_unit') ||
+      hasPart(run, 'mod_half_flash')
+    );
+
     return {
       digitsText: formatDisplayValue(roundConfig, elapsed, precision),
       precision,
@@ -3424,6 +3500,13 @@
       isBlindStop: precision === 'hidden' || precision === 'blackout',
       isBlackout: visibility === 'blackout',
       showHand,
+      showDialHand,
+      dialMode,
+      handStyle,
+      handAngleDeg,
+      targetAngleDeg,
+      showFineTicks,
+      showZoneArcs,
       slowIntroHand,
       currentSpeed: round2(currentSpeed),
       handBlackedOut,

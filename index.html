@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=83" />
+  <link rel="stylesheet" href="css/style.css?v=84" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -716,28 +716,33 @@
                       <circle cx="130" cy="130" r="112" fill="none" stroke="rgba(232,185,89,0.62)" stroke-width="2.5" stroke-dasharray="10 14 3 14" stroke-linecap="butt" />
                       <circle cx="130" cy="18" r="4" fill="#ffd670" stroke="#1a120a" stroke-width="1.5" />
                     </g>
+                    <g id="dial-fine-ticks"></g>
                     <g id="dial-ticks"></g>
-                    <path id="dial-safe-arc" fill="none" stroke="rgba(82,201,133,0.68)" stroke-width="6.5" stroke-linecap="butt" />
-                    <path id="dial-perfect-arc" fill="none" stroke="rgba(255,214,112,0.92)" stroke-width="6.5" stroke-linecap="butt" />
+                    <path id="dial-safe-arc" fill="none" stroke="rgba(82,201,133,0.72)" stroke-width="7" stroke-linecap="butt" />
+                    <path id="dial-perfect-arc" fill="none" stroke="rgba(255,214,112,0.96)" stroke-width="7" stroke-linecap="butt" />
                     <circle id="dial-half-marker" cx="205" cy="205" r="3.5" fill="#ffd670" stroke="#140e08" stroke-width="1.5" />
                     <path id="dial-sweep-arc" fill="none" stroke="#e8b959" stroke-width="4.5" stroke-linecap="butt" />
+                    <g id="dial-target-pin">
+                      <polygon points="8,130 24,123 24,137" fill="#ffd670" stroke="#140e08" stroke-width="1.6" />
+                      <circle cx="19" cy="130" r="2.2" fill="#e11d48" />
+                    </g>
+                    <g id="dial-center-hub">
+                      <circle cx="130" cy="130" r="10" fill="#2c1d0f" stroke="#d4a13c" stroke-width="2.2" />
+                      <circle cx="130" cy="130" r="5.5" fill="#ffd670" stroke="#5a3812" stroke-width="1.2" />
+                      <circle cx="130" cy="130" r="2.6" fill="#e11d48" />
+                    </g>
                   </svg>
 
-                  <!-- Anti-Gravity Stone Roulette Overlay (cleanly replaces center readout when active) -->
+                  <!-- Anti-Gravity Stone Roulette Overlay (cleanly replaces analog watch hands when active) -->
                   <div class="dial-roulette-layer" id="dial-roulette-layer" style="display:none;" aria-hidden="true">
                     <div class="dial-roulette-pointer" id="dial-roulette-pointer">▼</div>
                     <svg class="dial-roulette-wheel" id="dial-roulette-wheel" viewBox="0 0 200 200"></svg>
                   </div>
 
-                  <!-- Real 16-bit Pixel Art Rotating Watch Hand! -->
+                  <!-- Real 16-bit Pixel Art Rotating Mechanical Watch Hand (PURE ANALOG — ZERO DIGITAL LCD!) -->
                   <img src="assets/pixel/hand_needle.png" alt="" class="px-sprite dial-pixel-hand" id="dial-pixel-hand" aria-hidden="true" />
 
-                    <div class="dial-center-readout" id="dial-center-readout">
-                      <div class="dial-mode-tag" id="dial-mode-tag"></div>
-                      <div class="dial-digits" id="dial-digits">--.--</div>
-                      <div class="dial-subreadout" id="dial-subreadout"></div>
-                    </div>
-                    <!-- Domed Sapphire Watch Crystal Glass Overlay (sits OVER Moonphase, Seasons, 01 03 wheels, needle, & digits!) -->
+                    <!-- Domed Sapphire Watch Crystal Glass Overlay (sits OVER Moonphase, Seasons, 01 03 wheels, ticks & needle!) -->
                     <img src="assets/pixel/calendar/crystal_lens.png" alt="" class="px-sprite dial-crystal-lens" id="dial-crystal-lens" aria-hidden="true" />
                       </div>
                   </div>
@@ -769,6 +774,7 @@
 
               <div class="result-line-wrap">
                 <div class="dial-grade-badge" id="dial-grade-badge">ピタリ賞</div>
+                <span class="dial-result-readout" id="dial-result-readout"></span>
                 <div class="result-line" id="breakdown-chips"></div>
               </div>
             </div>
@@ -1009,12 +1015,12 @@
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
 
-  <script defer src="js/data.js?v=83"></script>
-  <script defer src="js/engine.js?v=83"></script>
-  <script defer src="js/audio.js?v=83"></script>
-  <script defer src="js/effects.js?v=83"></script>
-  <script defer src="js/shateki.js?v=83"></script>
-  <script defer src="js/bomb_arena.js?v=83"></script>
-  <script defer src="js/app.js?v=83"></script>
+  <script defer src="js/data.js?v=84"></script>
+  <script defer src="js/engine.js?v=84"></script>
+  <script defer src="js/audio.js?v=84"></script>
+  <script defer src="js/effects.js?v=84"></script>
+  <script defer src="js/shateki.js?v=84"></script>
+  <script defer src="js/bomb_arena.js?v=84"></script>
+  <script defer src="js/app.js?v=84"></script>
 </body>
 </html>

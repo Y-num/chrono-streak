@@ -3912,12 +3912,93 @@
     return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 0 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
   }
 
-  function buildDialTicks() {
-    const g = $('dial-ticks');
-    if (g) g.innerHTML = ''; // Pixel stopwatch bezel already has crisp hand-drawn golden tick marks!
-    const halfPos = polarToCartesian(130, 130, 114, 135);
-    $('dial-half-marker').setAttribute('cx', halfPos.x.toFixed(1));
-    $('dial-half-marker').setAttribute('cy', halfPos.y.toFixed(1));
+  function buildDialTicks(roundConfig = null) {
+    const majorG = $('dial-ticks');
+    const fineG = $('dial-fine-ticks');
+    const targetPin = $('dial-target-pin');
+    const halfMarker = $('dial-half-marker');
+    const target = Math.max(0.5, (roundConfig && roundConfig.target) || 3.0);
+    const isReverse = Boolean(roundConfig && roundConfig.countdown);
+    const toAngle = (secVal) => (isReverse ? ((target - secVal) / target) * 270 : (secVal / target) * 270);
+
+    if (majorG) {
+      majorG.innerHTML = '';
+      // Start index notch (0.00s: 12 o'clock normal, 9 o'clock reverse)
+      const startDeg = isReverse ? 270 : 0;
+      const sp0 = polarToCartesian(130, 130, 118, startDeg);
+      const sp1 = polarToCartesian(130, 130, 104, startDeg);
+      const startLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      startLine.setAttribute('x1', sp0.x.toFixed(1));
+      startLine.setAttribute('y1', sp0.y.toFixed(1));
+      startLine.setAttribute('x2', sp1.x.toFixed(1));
+      startLine.setAttribute('y2', sp1.y.toFixed(1));
+      startLine.setAttribute('stroke', '#f8fafc');
+      startLine.setAttribute('stroke-width', '3');
+      majorG.appendChild(startLine);
+
+      // Calibrated 1.0-second brass baton ticks around chapter ring!
+      const maxSec = Math.floor(target * 1.25);
+      for (let s = 1; s <= maxSec; s++) {
+        const deg = toAngle(s);
+        if (deg < -65 || deg > 342) continue;
+        const isTargetSec = Math.abs(s - target) < 0.02;
+        const pOuter = polarToCartesian(130, 130, 118, deg);
+        const pInner = polarToCartesian(130, 130, isTargetSec ? 101 : 106, deg);
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', pOuter.x.toFixed(1));
+        line.setAttribute('y1', pOuter.y.toFixed(1));
+        line.setAttribute('x2', pInner.x.toFixed(1));
+        line.setAttribute('y2', pInner.y.toFixed(1));
+        line.setAttribute('stroke', isTargetSec ? '#ffd670' : 'rgba(255, 224, 138, 0.85)');
+        line.setAttribute('stroke-width', isTargetSec ? '3' : '2.2');
+        majorG.appendChild(line);
+
+        // Subtle miniature antique brass index dot just inside each whole-second baton
+        if (!isTargetSec) {
+          const pDot = polarToCartesian(130, 130, 99, deg);
+          const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          dot.setAttribute('cx', pDot.x.toFixed(1));
+          dot.setAttribute('cy', pDot.y.toFixed(1));
+          dot.setAttribute('r', '1.8');
+          dot.setAttribute('fill', 'rgba(255, 224, 138, 0.72)');
+          majorG.appendChild(dot);
+        }
+      }
+    }
+
+    if (fineG) {
+      fineG.innerHTML = '';
+      // Fine 0.1s sub-ticks for high-precision analog dial reading
+      const maxTenth = Math.floor(target * 12);
+      for (let t = 1; t <= maxTenth; t++) {
+        if (t % 10 === 0) continue;
+        const sec = t / 10;
+        const deg = toAngle(sec);
+        if (deg < -60 || deg > 338) continue;
+        const isHalf = t % 5 === 0;
+        const pOuter = polarToCartesian(130, 130, 118, deg);
+        const pInner = polarToCartesian(130, 130, isHalf ? 110 : 113, deg);
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', pOuter.x.toFixed(1));
+        line.setAttribute('y1', pOuter.y.toFixed(1));
+        line.setAttribute('x2', pInner.x.toFixed(1));
+        line.setAttribute('y2', pInner.y.toFixed(1));
+        line.setAttribute('stroke', isHalf ? 'rgba(255, 232, 168, 0.62)' : 'rgba(232, 185, 89, 0.36)');
+        line.setAttribute('stroke-width', isHalf ? '1.5' : '1');
+        fineG.appendChild(line);
+      }
+    }
+
+    if (targetPin) {
+      // Base polygon points inward at 9 o'clock (270deg). Rotate +90deg -> 12 o'clock (0deg) on Reverse Countdown!
+      targetPin.setAttribute('transform', isReverse ? 'rotate(90 130 130)' : 'rotate(0 130 130)');
+    }
+
+    if (halfMarker) {
+      const halfPos = polarToCartesian(130, 130, 114, 135);
+      halfMarker.setAttribute('cx', halfPos.x.toFixed(1));
+      halfMarker.setAttribute('cy', halfPos.y.toFixed(1));
+    }
   }
 
   function buildRouletteSvg() {
@@ -3993,7 +4074,6 @@
     const tourCage = $('dial-tourbillon-cage');
     const repBadge = $('dial-repeater-badge');
     const rouletteLayer = $('dial-roulette-layer');
-    const centerReadout = $('dial-center-readout');
     if (!run || !seasonBg || !calWin || !tourCage || !rouletteLayer) return;
 
     const calOn = Engine.isComplicationActive(run, 'perpetual_calendar');
@@ -4041,7 +4121,8 @@
     if (compBar) compBar.style.display = calOn || tourOn || repOn ? 'flex' : 'none';
 
     rouletteLayer.style.display = rouletteOn ? 'block' : 'none';
-    if (centerReadout) centerReadout.style.display = rouletteOn ? 'none' : 'flex';
+    const dialSvg = $('dial-svg');
+    if (dialSvg) dialSvg.style.opacity = rouletteOn ? '0.18' : '1';
     if (rouletteOn) {
       buildRouletteSvg();
       $('dial-roulette-wheel').style.transform = `rotate(${state.rouletteAngle.toFixed(1)}deg)`;
@@ -4122,23 +4203,34 @@
 
   function updateDialZones() {
     if (!state.roundConfig || !state.run) return;
-    const target = state.roundConfig.target;
-    const win = Engine.getEffectiveWindows(state.roundConfig.round, state.run);
+    const rc = state.roundConfig;
+    const target = rc.target;
+    const win = Engine.getEffectiveWindows(rc.round, state.run);
+    buildDialTicks(rc);
 
     const earlyDeg = Math.min(88, (win.early / target) * 270);
     const lateDeg = Math.min(84, (win.late / target) * 270);
     const perfDeg = Math.min(earlyDeg, lateDeg, (0.04 / target) * 270);
 
-    const hasHand =
+    const hasDialGuide =
       Engine.hasPart(state.run, 'mod_analog_hand') ||
+      Engine.hasPart(state.run, 'mod_full_display') ||
+      Engine.hasPart(state.run, 'mod_tenth_digit') ||
+      Engine.hasPart(state.run, 'mod_whole_sec') ||
+      Engine.hasPart(state.run, 'mod_first_second') ||
+      Engine.hasPart(state.run, 'mod_peek_unit') ||
+      Engine.hasPart(state.run, 'mod_half_flash') ||
       (!Engine.isNakedActive(state.run) && (state.run.stageTimeStoneActive || state.run.repeaterNextHand));
     const safeArc = $('dial-safe-arc');
     const perfArc = $('dial-perfect-arc');
-    safeArc.setAttribute('d', describeArc(130, 130, 114, 270 - earlyDeg, 270 + lateDeg));
-    perfArc.setAttribute('d', describeArc(130, 130, 114, 270 - perfDeg, 270 + perfDeg));
-    safeArc.style.opacity = hasHand ? '0.92' : '0';
-    perfArc.style.opacity = hasHand ? '0.95' : '0';
-    $('dial-half-marker').style.opacity = Engine.hasPart(state.run, 'mod_half_flash') ? '0.9' : '0';
+    const targetCenterDeg = rc.countdown ? 0 : 270;
+    const arcStart = rc.countdown ? targetCenterDeg - lateDeg : targetCenterDeg - earlyDeg;
+    const arcEnd = rc.countdown ? targetCenterDeg + earlyDeg : targetCenterDeg + lateDeg;
+    safeArc.setAttribute('d', describeArc(130, 130, 114, arcStart, arcEnd));
+    perfArc.setAttribute('d', describeArc(130, 130, 114, targetCenterDeg - perfDeg, targetCenterDeg + perfDeg));
+    safeArc.style.opacity = hasDialGuide ? '0.88' : '0.18';
+    perfArc.style.opacity = hasDialGuide ? '0.95' : '0.28';
+    $('dial-half-marker').style.opacity = Engine.hasPart(state.run, 'mod_half_flash') ? '0.95' : '0.28';
 
     const halfSpan = 0.65;
     const leftPct = Math.max(0, 50 - (win.early / halfSpan) * 50);
@@ -4159,173 +4251,154 @@
     handEl.style.transform = `translate(-50%, -50%) rotate(${angleDeg.toFixed(2)}deg)`;
   }
 
-  function updateDialVisual(elapsed, revealOverride = false) {
+  const HAND_STYLE_CLASSES = [
+    'is-slow-intro',
+    'hand-style--gold',
+    'hand-style--crimson',
+    'hand-style--cyan',
+    'hand-style--step_tenth',
+    'hand-style--jump_whole',
+    'hand-style--amber',
+    'hand-style--slow_intro',
+    'hand-style--stopped-hit',
+    'hand-style--stopped-miss',
+  ];
+
+  function updateDialVisual(elapsed, revealOverride = false, stopSuccess = null) {
     const rc = state.roundConfig;
     const run = state.run;
     if (!rc || !run) return;
 
-    const digitsEl = $('dial-digits');
     const handEl = $('dial-pixel-hand');
     const sweepEl = $('dial-sweep-arc');
-    const modeTag = $('dial-mode-tag');
-    const subEl = $('dial-subreadout');
+    const safeArc = $('dial-safe-arc');
+    const perfArc = $('dial-perfect-arc');
+    const fineTicks = $('dial-fine-ticks');
     const frameEl = $('dial-frame');
 
-    const ratio = elapsed / rc.target;
-    const angle = Math.min(355, Math.max(0, ratio * 270));
-    const hasAnyCard = Object.values(run.parts).some((lv) => lv > 0);
+    const isReverse = Boolean(rc.countdown);
+    const targetSec = Math.max(0.1, rc.target || 3.0);
+    const rawAngle = isReverse
+      ? Engine.clamp(((targetSec - elapsed) / targetSec) * 270, -85, 270)
+      : Engine.clamp((elapsed / targetSec) * 270, 0, 355);
 
-    digitsEl.classList.remove('is-blinded', 'is-hidden', 'is-partial', 'is-slowmo', 'is-peek');
-    modeTag.classList.remove('is-live-rec');
-    frameEl.classList.remove('is-approaching');
+    const drawSweepTo = (deg) => {
+      if (isReverse) {
+        if (Math.abs(270 - deg) < 0.5) return '';
+        return deg <= 270 ? describeArc(130, 130, 114, deg, 270) : '';
+      }
+      if (deg < 0.5) return '';
+      return describeArc(130, 130, 114, 0, deg);
+    };
+
+    handEl.classList.remove(...HAND_STYLE_CLASSES);
+    frameEl.classList.remove('is-approaching', 'is-dial-blackout', 'is-dial-jammed', 'is-dial-peek');
     frameEl.classList.toggle('is-slowmo-active', state.phase === 'running' && state.activeEffects.slowmoRemaining > 0);
     syncSkillCrownLocks();
 
+    // STOPPED: lock the mechanical watch hand at exact stop angle over revealed OK/JUST arcs (ZERO digital LCD!)
     if (revealOverride) {
-      subEl.classList.remove('is-running-dots');
-      digitsEl.textContent = Engine.formatTime(elapsed);
-      handEl.style.opacity = '0';
-      sweepEl.style.opacity = '0.78';
-      sweepEl.setAttribute('d', describeArc(130, 130, 114, 0, angle));
-      sweepEl.setAttribute('stroke', '#ffb800');
-      modeTag.textContent = '';
+      setPixelHandTransform(handEl, rawAngle);
+      handEl.style.opacity = '1';
+      handEl.classList.add(stopSuccess === false ? 'hand-style--stopped-miss' : 'hand-style--stopped-hit');
+      sweepEl.style.opacity = '0.84';
+      sweepEl.setAttribute('d', drawSweepTo(rawAngle));
+      sweepEl.setAttribute('stroke', stopSuccess === false ? '#ff3355' : '#ffb800');
+      if (safeArc) safeArc.style.opacity = '0.94';
+      if (perfArc) perfArc.style.opacity = '0.98';
+      if (fineTicks) fineTicks.style.opacity = '0.72';
       return;
     }
 
+    // READY / CHOOSING: pure antique pocket watch face — hand parked cleanly at Start!
     if (state.phase === 'ready' || state.phase === 'choosing') {
-      if (subEl.classList.contains('is-running-dots')) {
-        subEl.classList.remove('is-running-dots');
-        subEl.textContent = '';
-      }
       if (run.stageAntiGravityActive && !Engine.isNakedActive(run)) {
-        digitsEl.textContent = 'SPIN';
-        modeTag.textContent = '🌀 ルーレット';
-        modeTag.style.color = '#38bdf8';
         handEl.style.opacity = '0';
         sweepEl.style.opacity = '0';
         sweepEl.setAttribute('d', '');
         return;
       }
-      const hasAnyLcd =
+      const startDeg = isReverse ? 270 : 0;
+      setPixelHandTransform(handEl, startDeg);
+      sweepEl.setAttribute('d', '');
+      sweepEl.style.opacity = '0';
+
+      const startSpeed = Engine.computeClockSpeed(rc, 0, run, null);
+      const readyDisplay = Engine.getClockDisplayState(rc, 0, run, { realElapsed: 0 });
+      const hasReadyHand =
+        readyDisplay.showDialHand ||
+        startSpeed < 0.995 ||
+        Engine.hasPart(run, 'mod_analog_hand') ||
         Engine.hasPart(run, 'mod_full_display') ||
         Engine.hasPart(run, 'mod_tenth_digit') ||
         Engine.hasPart(run, 'mod_whole_sec') ||
-        Engine.hasPart(run, 'mod_first_second');
-
-      if (!hasAnyLcd) {
-        digitsEl.textContent = '--.--';
-        digitsEl.classList.add('is-hidden');
-        modeTag.textContent = '';
-      } else {
-        digitsEl.textContent = rc.countdown ? Engine.formatTime(rc.target) : '00.00';
-        modeTag.textContent = rc.countdown ? '逆算' : '';
-        modeTag.style.color = '#94a3b8';
-      }
-      setPixelHandTransform(handEl, 0);
-      handEl.classList.remove('is-slow-intro');
-      sweepEl.setAttribute('d', '');
-      const startSpeed = Engine.computeClockSpeed(rc, 0, run, null);
-      const hasHandReady =
-        Engine.hasPart(run, 'mod_analog_hand') ||
-        startSpeed < 0.995 ||
+        Engine.hasPart(run, 'mod_first_second') ||
         (!Engine.isNakedActive(run) && (run.stageTimeStoneActive || run.repeaterNextHand));
-      handEl.style.opacity = hasHandReady ? '1' : '0';
-      if (startSpeed < 0.995 && !Engine.hasPart(run, 'mod_analog_hand')) {
-        handEl.classList.add('is-slow-intro');
+      handEl.style.opacity = hasReadyHand ? '0.96' : '0';
+      if (hasReadyHand) {
+        const readyStyle =
+          readyDisplay.handStyle !== 'hidden'
+            ? readyDisplay.handStyle
+            : startSpeed < 0.995
+            ? 'slow_intro'
+            : 'amber';
+        handEl.classList.add(`hand-style--${readyStyle}`);
+        if (readyStyle === 'slow_intro') handEl.classList.add('is-slow-intro');
       }
-      sweepEl.style.opacity = '0';
+      if (fineTicks) {
+        fineTicks.style.opacity =
+          Engine.hasPart(run, 'mod_full_display') || Engine.hasPart(run, 'mod_tenth_digit') ? '0.82' : '0.32';
+      }
       return;
     }
 
+    // RUNNING: Pure mechanical analog watch dial & hands (ZERO digital numbers!)
     const display = Engine.getClockDisplayState(rc, elapsed, run, state.activeEffects);
-    digitsEl.textContent = display.digitsText;
 
     if (display.approachingAlert) frameEl.classList.add('is-approaching');
+    if (display.peeking) frameEl.classList.add('is-dial-peek');
+    else if (display.dialMode === 'blackout') frameEl.classList.add('is-dial-blackout');
+    else if (display.dialMode === 'jammed') frameEl.classList.add('is-dial-jammed');
 
-    const isOnlySlowIntro =
-      display.slowIntroHand &&
-      !display.peeking &&
-      !Engine.hasPart(run, 'mod_analog_hand') &&
-      !(run.stageTimeStoneActive && !Engine.isNakedActive(run)) &&
-      !(run.repeaterNextHand && !Engine.isNakedActive(run));
-    handEl.classList.toggle('is-slow-intro', isOnlySlowIntro);
-
-    if (display.showHand) {
+    if (display.showDialHand) {
       handEl.style.opacity = '1';
-      sweepEl.style.opacity = isOnlySlowIntro ? '0.68' : '0.9';
-      setPixelHandTransform(handEl, angle);
-      sweepEl.setAttribute('d', describeArc(130, 130, 114, 0, angle));
-      if (isOnlySlowIntro) sweepEl.setAttribute('stroke', '#7dd3fc');
-    } else if (display.visibility === 'full' || display.visibility === 'tenth') {
-      handEl.style.opacity = '0';
-      sweepEl.style.opacity = '0.55';
-      sweepEl.setAttribute('d', describeArc(130, 130, 114, 0, angle));
-    } else if (display.visibility === 'whole') {
-      const steppedAngle = Math.min(355, Math.max(0, (Math.floor(elapsed) / rc.target) * 270));
-      handEl.style.opacity = '0';
-      sweepEl.style.opacity = '0.42';
-      sweepEl.setAttribute('d', describeArc(130, 130, 114, 0, steppedAngle));
+      handEl.classList.add(`hand-style--${display.handStyle}`);
+      if (display.handStyle === 'slow_intro') handEl.classList.add('is-slow-intro');
+      setPixelHandTransform(handEl, display.handAngleDeg);
+
+      sweepEl.style.opacity =
+        display.handStyle === 'jump_whole'
+          ? '0.52'
+          : display.handStyle === 'step_tenth'
+          ? '0.68'
+          : display.handStyle === 'slow_intro'
+          ? '0.65'
+          : '0.88';
+      sweepEl.setAttribute('d', drawSweepTo(display.handAngleDeg));
     } else {
       handEl.style.opacity = '0';
       sweepEl.style.opacity = '0';
       sweepEl.setAttribute('d', '');
     }
 
+    if (fineTicks) {
+      fineTicks.style.opacity = display.showFineTicks ? '0.88' : '0.2';
+    }
+    if (safeArc && perfArc) {
+      const showZonesLive = display.showZoneArcs && display.showDialHand;
+      safeArc.style.opacity = showZonesLive ? '0.9' : display.showZoneArcs ? '0.24' : '0.14';
+      perfArc.style.opacity = showZonesLive ? '0.96' : display.showZoneArcs ? '0.32' : '0.2';
+    }
+
     if (display.peeking) {
-      digitsEl.classList.add('is-peek');
       sweepEl.setAttribute('stroke', '#00e5ff');
-      modeTag.textContent = 'チラ見';
-      modeTag.style.color = '#00e5ff';
-    } else if (display.visibility === 'blackout') {
-      digitsEl.classList.add('is-blinded');
-      modeTag.textContent = '制約暗転!';
-      modeTag.style.color = '#fb7185';
-    } else if (display.visibility === 'jammed') {
-      digitsEl.classList.add('is-blinded');
-      modeTag.textContent = '妨害!';
-      modeTag.style.color = '#ff3355';
-    } else if (display.visibility === 'hidden') {
-      digitsEl.classList.add('is-hidden');
-      if (display.handBlackedOut) {
-        modeTag.textContent = '針消灯!';
-        modeTag.style.color = '#fb7185';
-      } else if (display.approachingAlert) {
-        modeTag.textContent = 'もうすぐ!';
-        modeTag.style.color = '#ffb800';
-      } else if (isOnlySlowIntro) {
-        modeTag.textContent = `⏱ 減速×${display.currentSpeed.toFixed(2)}`;
-        modeTag.style.color = '#7dd3fc';
-      } else {
-        modeTag.textContent = '● 計測中';
-        modeTag.style.color = '';
-        modeTag.classList.add('is-live-rec');
-      }
-    } else if (display.visibility === 'whole' || display.visibility === 'tenth') {
-      digitsEl.classList.add('is-partial');
-      modeTag.textContent = '● 計測中';
-      modeTag.style.color = '';
-      modeTag.classList.add('is-live-rec');
-    } else {
-      modeTag.textContent = '';
-    }
-
-    if (state.phase === 'running') {
-      // Non-counting decorative running equalizer (137ms cadence — never leaks 1.00s!)
-      const dotFrames = ['▪▫▫▫', '▫▪▫▫', '▫▫▪▫', '▫▫▫▪', '▫▫▪▫', '▫▪▫▫'];
-      const frameIdx = Math.floor(performance.now() / 137) % dotFrames.length;
-      subEl.classList.add('is-running-dots');
-      subEl.textContent = dotFrames[frameIdx];
-    } else if (subEl.classList.contains('is-running-dots')) {
-      subEl.classList.remove('is-running-dots');
-      subEl.textContent = '';
-    }
-
-    if (state.activeEffects.slowmoRemaining > 0 && !display.peeking) {
-      digitsEl.classList.add('is-slowmo');
+    } else if (state.activeEffects.slowmoRemaining > 0) {
       sweepEl.setAttribute('stroke', '#a78bfa');
-      modeTag.textContent = 'スロー';
-      modeTag.style.color = '#a78bfa';
-    } else if (!display.peeking) {
+    } else if (display.handStyle === 'crimson') {
+      sweepEl.setAttribute('stroke', '#fb7185');
+    } else if (display.handStyle === 'slow_intro') {
+      sweepEl.setAttribute('stroke', '#7dd3fc');
+    } else {
       sweepEl.setAttribute('stroke', display.approachingAlert ? '#ff3355' : '#ffb800');
     }
   }
@@ -5173,11 +5246,11 @@
       badge.classList.remove('is-shown');
       badge.textContent = '';
     }
-    const sub = $('dial-subreadout');
-    if (sub) {
-      sub.classList.remove('is-running-dots');
-      sub.textContent = '';
-      sub.style.color = '';
+    const resReadout = $('dial-result-readout');
+    if (resReadout) {
+      resReadout.classList.remove('is-shown');
+      resReadout.textContent = '';
+      resReadout.style.color = '';
     }
     const needle = $('pbar-needle');
     if (needle) needle.classList.remove('is-visible');
@@ -6915,8 +6988,6 @@
         Audio.playHalfwayFlash();
         triggerBeatRing('is-half-flash');
         triggerBellRattle();
-        $('dial-subreadout').textContent = `半分 ${state.roundConfig.splitTarget.toFixed(2)}s`;
-        $('dial-subreadout').style.color = '#ffb800';
       }
 
       if (display.approachingAlert && !state.hasTriggeredApproachBeep) {
@@ -7004,7 +7075,6 @@
     // Chronograph mechanical feel: center crown springs back up while right pusher clicks down to lock the time!
     popCrown('center');
     pulseCrown('right', 240, 'is-glow-amber');
-    $('dial-subreadout').classList.remove('is-running-dots');
 
     let res;
     if (isRoulette) {
@@ -7020,8 +7090,6 @@
         run: state.run,
       });
       state.elapsed = res.effectiveTime;
-      $('dial-digits').textContent = res.rouletteWedge ? res.rouletteWedge.label : res.grade;
-      $('dial-mode-tag').textContent = '🌀 確定';
     } else {
       const displayAtStop = Engine.getClockDisplayState(
         state.roundConfig,
@@ -7044,7 +7112,7 @@
       });
 
       state.elapsed = res.effectiveTime;
-      updateDialVisual(res.effectiveTime, true);
+      updateDialVisual(res.effectiveTime, true, res.success);
     }
 
     applyAttemptResult(res);
@@ -7082,9 +7150,18 @@
     badge.className = `dial-grade-badge dial-grade-badge--${res.grade} is-shown`;
     badge.textContent = gradeTextMap[res.grade] || res.grade;
 
-    const sub = $('dial-subreadout');
-    sub.textContent = res.magnetApplied > 0 ? `${Engine.formatDelta(res.delta)} 🧲` : Engine.formatDelta(res.delta);
-    sub.style.color = res.success ? '#00e68a' : '#ff3355';
+    const resReadout = $('dial-result-readout');
+    if (resReadout) {
+      if (res.isRoulette) {
+        resReadout.textContent = `🌀 ${res.rouletteWedge ? res.rouletteWedge.label : res.grade}`;
+      } else {
+        resReadout.textContent = `${Engine.formatTime(res.effectiveTime)}秒 (${Engine.formatDelta(res.delta)})${
+          res.magnetApplied > 0 ? ' 🧲' : ''
+        }`;
+      }
+      resReadout.style.color = res.success ? '#86efac' : '#fda4af';
+      resReadout.classList.add('is-shown');
+    }
 
     const needlePct = Engine.clamp(50 + (res.delta / 0.65) * 50, 2, 98);
     const needle = $('pbar-needle');

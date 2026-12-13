@@ -12839,6 +12839,99 @@ button .shateki-emblem-icon {
   }
 }
 
+/* ==========================================================================
+   V84: PURE MECHANICAL ANALOG WATCH DIAL (ZERO DIGITAL LCD ON WATCH FACE)
+   ========================================================================== */
+
+/* Distinct horological hand finishes per dial card (rendered beneath sapphire crystal!) */
+.dial-pixel-hand {
+  transition: opacity 0.14s ease, filter 0.16s ease;
+}
+
+.dial-pixel-hand.hand-style--gold {
+  filter: brightness(1.22) saturate(1.38) drop-shadow(0 0 6px rgba(255, 208, 64, 0.8));
+}
+
+.dial-pixel-hand.hand-style--crimson {
+  filter: hue-rotate(-46deg) saturate(2.45) brightness(1.08) drop-shadow(0 0 6px rgba(251, 64, 96, 0.82));
+}
+
+.dial-pixel-hand.hand-style--cyan {
+  filter: hue-rotate(148deg) saturate(1.9) brightness(1.24) drop-shadow(0 0 7px rgba(0, 229, 255, 0.86));
+}
+
+.dial-pixel-hand.hand-style--step_tenth {
+  filter: hue-rotate(138deg) saturate(0.95) brightness(1.26) drop-shadow(0 0 5px rgba(125, 211, 252, 0.72));
+}
+
+.dial-pixel-hand.hand-style--jump_whole {
+  filter: sepia(0.32) contrast(1.2) brightness(1.1) drop-shadow(0 0 5px rgba(245, 192, 86, 0.65));
+}
+
+.dial-pixel-hand.hand-style--amber {
+  filter: brightness(1.14) saturate(1.18) drop-shadow(0 0 5px rgba(255, 196, 64, 0.68));
+}
+
+.dial-pixel-hand.hand-style--slow_intro {
+  filter: hue-rotate(155deg) saturate(1.45) brightness(1.2) drop-shadow(0 0 5px rgba(125, 211, 252, 0.7));
+}
+
+.dial-pixel-hand.hand-style--stopped-hit {
+  filter: hue-rotate(78deg) saturate(1.75) brightness(1.22) drop-shadow(0 0 7px rgba(52, 211, 153, 0.85));
+}
+
+.dial-pixel-hand.hand-style--stopped-miss {
+  filter: hue-rotate(-52deg) saturate(2.3) brightness(1.06) drop-shadow(0 0 6px rgba(255, 51, 85, 0.82));
+}
+
+/* Subtle mechanical bezel feedback for blackout / jam / peek (ZERO ugly text on watch face!) */
+.dial-frame.is-dial-blackout #dial-svg {
+  filter: drop-shadow(0 0 6px rgba(244, 63, 94, 0.45));
+}
+
+.dial-frame.is-dial-jammed #dial-svg {
+  filter: drop-shadow(0 0 7px rgba(255, 51, 85, 0.65));
+}
+
+.dial-frame.is-dial-peek #dial-svg {
+  filter: drop-shadow(0 0 8px rgba(0, 229, 255, 0.62));
+}
+
+#dial-center-hub {
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
+}
+
+#dial-target-pin {
+  filter: drop-shadow(0 0 4px rgba(255, 214, 112, 0.72));
+  transform-origin: 130px 130px;
+  transition: transform 0.2s ease;
+}
+
+#dial-fine-ticks {
+  transition: opacity 0.16s ease;
+}
+
+/* Post-stop numeric result readout cleanly BELOW the pocket watch (never inside dial!) */
+.dial-result-readout {
+  display: none;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: rgba(12, 16, 28, 0.9);
+  border: 1px solid rgba(232, 185, 89, 0.42);
+  color: #fde68a;
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+}
+
+.dial-result-readout.is-shown {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 /* ==================== v75: GLOBAL HIDDEN-SECRET SAFETY GUARD ==================== */
 /* Guarantee inline style="display:none" & [hidden] ALWAYS hide locked secret UI cleanly */
 [hidden],
