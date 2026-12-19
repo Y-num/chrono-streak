@@ -815,7 +815,7 @@
           x: clamp(ball.x, 76, this.width - 76),
           y: Math.max(66, ball.y - 12),
           text: `GET! ${item.part.name}`,
-          sub: this.mode === 'run' || this.mode === 'ura_forced' ? `[${rar.label}] ⚡ラン限定・即装備!` : `[${rar.label}] カードBOX+1`,
+          sub: this.mode === 'run' || this.mode === 'ura_forced' ? `[${rar.label}] ⚡この挑戦限定・即装備!` : `[${rar.label}] 在庫 +1`,
           color: rar.color,
           life: 1.2,
           maxLife: 1.2,
@@ -1758,7 +1758,7 @@
             ? `↓ 引っ張って発射（×${this.shotCount}・${costStr}）`
             : `PT不足（×${this.shotCount}には ${costInfo.ptCost}PT 必要）`;
         }
-        ctx.fillText(cueText, L.W * 0.5, by + 10);
+        ctx.fillText(cueText, L.W * 0.5, by + 10, bw - 16);
         ctx.restore();
       }
     }

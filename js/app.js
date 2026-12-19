@@ -859,7 +859,7 @@
       prizeEl.innerHTML = `${charmSpriteHtml(ch, 'px-icon-xs')} <strong style="color:${rar.color};">[${rar.label}] ${ch.name}</strong> <span style="color:#a5f3fc;font-size:10px;">${statsText}</span>`;
       equipBtn.disabled = isEquipped;
       equipBtn.classList.toggle('is-done', isEquipped);
-      equipBtn.textContent = isEquipped ? '✓ 装着済' : canEquip ? '👑 装着' : '👑 BOX';
+      equipBtn.textContent = isEquipped ? '✓ 装着済' : canEquip ? '👑 装着' : '👑 装備へ';
     } else {
       prizeBar.style.display = 'flex';
       const p = last.part;
@@ -896,7 +896,7 @@
         : eqCnt > 0
         ? '✓ セット済'
         : p.rarity === 'UR' && (m.equippedCharms || []).length >= maxCharms
-        ? '👑1枠空け'
+        ? 'キャップ1枠空け'
         : '枠不足';
     }
   }
@@ -996,17 +996,26 @@
   function handleBombArenaDetonate({ items = [], dudCount = 0, dudClue = null } = {}) {
     state.shatekiSessionLoot = [];
     state.shatekiSessionDuds = dudCount;
+    const prevHits = state.meta.totalShatekiHits || 0;
+    let lastAwarded = null;
     for (const item of items) {
       if (item.kind === 'charm' && item.charm) {
-        const res = Engine.awardShatekiCharm(state.meta, item.charm);
-        state.shatekiSessionLoot.push({ kind: 'charm', charm: res.charm || item.charm, rarity: item.charm.rarity });
+        const ch = Engine.awardShatekiCharm(state.meta, item.charm);
+        const entry = { kind: 'charm', charm: ch, rarity: ch.rarity };
+        state.shatekiSessionLoot.push(entry);
+        lastAwarded = entry;
       } else if (item.kind === 'card' && item.partId) {
         const res = Engine.awardShatekiPrize(state.meta, item.partId);
         if (res && res.part) {
-          state.shatekiSessionLoot.push({ kind: 'card', part: res.part, rarity: res.part.rarity, stock: res.stock });
+          const entry = { kind: 'card', part: res.part, rarity: res.part.rarity, newStock: res.newStock };
+          state.shatekiSessionLoot.push(entry);
+          lastAwarded = entry;
         }
       }
     }
+    if (lastAwarded) state.lastShatekiPrize = lastAwarded;
+    settleCloneCompanyAndNotify({ quiet: true });
+    checkLiveShatekiUnlocks(null, prevHits);
     saveMeta();
     renderTopHud();
     renderBombArenaUi();
@@ -1196,11 +1205,11 @@
       state.lastShatekiPrize = entry;
       state.shatekiSessionLoot.push(entry);
       if (awarded.status === 'equipped') {
-        showToast(`⚡【ラン限定】${part.name} 即装備！(Lv.${awarded.newLv})`);
+        showToast(`⚡【この挑戦限定】${part.name} 即装備！(Lv.${awarded.newLv})`);
       } else if (awarded.status === 'max_bonus') {
         showToast(`💎 ${part.name} MAX還元！+${awarded.refundScore}点 ＆ 水色♥+1`);
       } else {
-        showToast(`🔄 ${part.name} (${awarded.neededSlots}枠) は枠超過！「報酬画面」から入替できます`);
+        showToast(`🔄 ${part.name} (${awarded.neededSlots}枠) は枠超過！下の「🔄 入替装備」または「🎁 獲得」から入替できます`);
       }
       renderShatekiUi();
       requestAnimationFrame(() => Shateki.resize());
@@ -3207,7 +3216,7 @@
       const slotCdTag = part
         ? sleeveDef && sleeveDef.ignoresCooldown
           ? '連投OK'
-          : `クリアCT${slotEffCd}`
+          : `クリア後休${slotEffCd}戦`
         : '';
       const emptyLabel = usingUrCharm
         ? 'URで満枠(👑-1)'
@@ -3396,7 +3405,7 @@
               ? '👑 金ガードへ'
               : `＋ セット(${cost}枠)`
             : p.rarity === 'UR' && (meta.equippedCharms || []).length >= maxCharms
-            ? '👑1枠空け'
+            ? 'キャップ1枠空け'
             : `枠不足(${cost}枠)`;
 
         const origCnt = Engine.getOriginalStockCount(meta, p.id);
@@ -3587,9 +3596,9 @@
     const parts = [];
     if (cb.safeWindowSec > 0) parts.push(`範囲+${cb.safeWindowSec.toFixed(3).replace(/0$/, '')}s`);
     if (cb.magnetSec > 0) parts.push(`補正+${cb.magnetSec.toFixed(3).replace(/0$/, '')}s`);
-    if (cb.ptPct > 0) parts.push(`PT+${cb.ptPct}%`);
+    if (cb.ptPct > 0) parts.push(`スコア+${cb.ptPct}%`);
     if (cb.slowPct > 0) parts.push(`減速-${cb.slowPct}%`);
-    if (cb.justBonusPt > 0) parts.push(`ピタリ+${cb.justBonusPt}`);
+    if (cb.justBonusPt > 0) parts.push(`ピタリ+${Math.round(cb.justBonusPt * 0.5)}点`);
     if (cb.shatekiBallChance > 0) parts.push(`玉+${cb.shatekiBallChance}%`);
     if (cb.startRewind > 0) parts.push(`水色♥+${cb.startRewind}`);
     if (cb.startLife > 0) parts.push(`♥+${cb.startLife}`);
@@ -3606,10 +3615,12 @@
       (uid) => byUid.has(uid) && !eqUidSet.has(uid)
     );
     const synthToggle = $('btn-charm-synth-mode');
+    const cloneUnlocked = Engine.isCardCloneUnlocked(meta);
+    synthToggle.style.display = cloneUnlocked || synthUnlocked ? '' : 'none';
     synthToggle.classList.toggle('is-active', state.charmSynthMode);
     synthToggle.classList.toggle('is-locked', !synthUnlocked);
     synthToggle.textContent = !synthUnlocked
-      ? '🔒 合成 (研究)'
+      ? '🔒 合成 (研究へ)'
       : state.charmSynthMode
       ? '✕ 合成終了'
       : '⚗️ 合成';
@@ -4843,7 +4854,7 @@
         tag: '恒久PT+20 & 無料券',
         tagColor: '#fb7185',
         desc: tr
-          ? `5ステージごと（STAGE 5＝時計1.28倍速／STAGE 10＝残り時間カウントダウン逆算）の特殊ルール！クリアすると恒久PT＋20＆🎟無料玉券を1枚獲得！`
+          ? `5ステージごとの試練ステージ！（STAGE 5＝精密の試練［セーフ半減・GREAT以上+15点］／STAGE 10＝逆回転ダイヤル。クリアで恒久PT＋20＆🎟無料玉券！）`
           : '5ステージごとに発生する特殊ルールステージです。',
       };
     });
@@ -5478,9 +5489,9 @@
       const trialDescMap = {
         precision_trial: '時計1.00×公平！セーフ得点半減・GREAT以上+15点＆ノルマ-18%（クリアでPT+20＆無料券）',
         fast_beat: '1.28倍速進行！クリアでPT+20＆無料券',
-        reverse_count: '残り時間カウントダウン逆算！（クリアでPT+20＆無料券）',
+        reverse_count: '文字盤の針が逆回転！（クリアでPT+20＆無料券）',
         ramp_accel: '経過で徐々に加速！',
-        lcd_jam: '後半45%でノイズ妨害！',
+        lcd_jam: '後半45%で針が霧に隠れる！',
         wave_pulse: '時計速度が波状に変動！',
       };
       const cleanLabel = String(rc.trial.label || '').replace(/^🎯\s*/, '');
@@ -6137,7 +6148,7 @@
           if (!notified) {
             showToast(
               !inRecSleeve
-                ? `♻ ${part.name} をリサイクルスリーブ登録！（割合は複製会社タブで10〜100%変更可）`
+                ? `♻ ${part.name} をリサイクルスリーブ登録！（割合は複製会社画面で10〜100%変更可）`
                 : `♻ ${part.name} のリサイクルスリーブを解除しました`
             );
           }
@@ -6206,7 +6217,7 @@
     const isInstant = Boolean(charm.isInstant);
     const sideName = eqIdx === 0 ? '左リューズ' : '右リューズ';
     const angleText = isInstant
-      ? '⚡ このトライ限定で即装着中（終了時リセット）'
+      ? '⚡ この挑戦限定で即装着中（終了時リセット）'
       : isEquipped
       ? `${sideName}に装着中`
       : '未装着（保管庫）';
@@ -6221,7 +6232,7 @@
         </div>
         <div class="closeup-art" style="border-color:${rar.color};">
           <span class="closeup-corner-badge" style="border-color:${rar.color};color:${rar.color};">${
-            isInstant ? '⚡ ラン限定・即装着' : isEquipped ? `👑 ${sideName}装着中` : '📦 所持品'
+            isInstant ? '⚡ この挑戦限定・即装着' : isEquipped ? `👑 ${sideName}装着中` : '📦 所持品'
           }</span>
           ${charmSpriteHtml(charm, 'px-icon-lg')}
         </div>
@@ -6633,7 +6644,7 @@
 
     const usedSlots = Engine.getRunUsedSlots(state.run);
     const capSlots = Engine.getRunSlotCapacity(state.run);
-    $('vs-slot-pill').textContent = `スロット ${usedSlots}/${capSlots}枠（R:1 / SR:2 / SSR:3 / UR:4・超過時は入替可）`;
+    $('vs-slot-pill').textContent = `枠 ${usedSlots}/${capSlots}（R:1 / SR:2 / SSR:3 / UR:4・超過時は入替可）`;
 
     // Live 5-color build progress strip so player knows which color completes Resonance!
     const archInfo = Engine.getActiveArchetypes(state.run);
@@ -8129,7 +8140,7 @@
       btnBombBack.addEventListener('click', () => {
         Audio.playUiClick();
         const dest = state.bombReturnScreen || 'shateki';
-        if (dest === 'shateki') openShatekiScreen('meta');
+        if (dest === 'shateki') openShateki('meta');
         else switchScreen(dest);
       });
     }
@@ -8147,7 +8158,7 @@
         if (BombArena) BombArena.populateRing(state.meta, { includeCharms: true });
         renderTopHud();
         renderBombArenaUi();
-        showToast(res.wasFree ? '🔄 360°棚を無料シャッフル！' : `🔄 360°棚をシャッフル！（-${res.costPaid}PT）`);
+        showToast(res.free || res.costPaid === 0 ? '🔄 360°棚を無料シャッフル！' : `🔄 360°棚をシャッフル！（-${res.costPaid}PT）`);
       });
     }
     const sliderAng = $('bomb-slider-angle');
@@ -8307,7 +8318,11 @@
     $('btn-charm-synth-mode').addEventListener('click', () => {
       Audio.playUiClick();
       if (!Engine.isCharmSynthUnlocked(state.meta)) {
-        showToast('🔒 リューズキャップ合成はカード複製会社の「⚗️ 合成装置の研究 Lv.1」で解放されます！');
+        if (Engine.isCardCloneUnlocked(state.meta)) {
+          state.selectedResearchNode = { key: 'synthesizer', level: 1 };
+          openCloneCompanyScreen({ tab: 'research', returnScreen: 'deck' });
+          showToast('🔬「⚗️ 合成装置の研究 Lv.1」でリューズキャップ合成を解放できます！');
+        }
         return;
       }
       state.charmSynthMode = !state.charmSynthMode;
@@ -8531,27 +8546,6 @@
           startNewRun();
         }
       }
-
-      // 360-degree Clockwork Bomb button (unlocked by secret achievement 爆破技師; 5-min real-time cooldown!)
-      const bombBtn = $('btn-shateki-bomb');
-      const bombStatusEl = $('shateki-bomb-status');
-      if (bombBtn && bombStatusEl) {
-        const bStatus = Engine.getBombShatekiStatus(m);
-        if (bStatus.unlocked) {
-          bombBtn.style.display = '';
-          if (!bStatus.ready && state.shatekiBombMode) {
-            state.shatekiBombMode = false;
-            Shateki.setBombMode(false);
-          }
-          bombBtn.classList.toggle('is-active', state.shatekiBombMode && bStatus.ready);
-          bombBtn.classList.toggle('is-ready', bStatus.ready);
-          bombBtn.classList.toggle('is-cooling', !bStatus.ready);
-          bombStatusEl.textContent = bStatus.ready ? '準備OK!' : Engine.formatCooldownMMSS(bStatus.remainingSec);
-          bombStatusEl.style.color = bStatus.ready ? '#fde047' : '#cbd5e1';
-        } else {
-          bombBtn.style.display = 'none';
-        }
-      }
     });
   }
 
@@ -8605,7 +8599,7 @@
           const sDist = $('bomb-slider-dist');
           if (degEl) degEl.textContent = `${info.angleDeg}°`;
           if (distEl) distEl.textContent = `${info.distPct}%`;
-          if (hitsEl) hitsEl.textContent = `${info.prizesInBlast}枚 獲得圏内`;
+          if (hitsEl) hitsEl.textContent = `${info.prizesInBlast}枚`;
           if (sAng && document.activeElement !== sAng) sAng.value = String(info.angleDeg);
           if (sDist && document.activeElement !== sDist) sDist.value = String(Math.max(15, Math.min(94, info.distPct)));
           renderBombArenaUi();

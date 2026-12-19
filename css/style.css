@@ -68,7 +68,7 @@ button {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 90;
+  z-index: 195;
 }
 
 /* Crisp Pixel Sprites */
@@ -2182,7 +2182,7 @@ button {
 /* Tooltip, Toast, Floating Text, Shakes */
 .floating-tooltip {
   position: fixed;
-  z-index: 200;
+  z-index: 220;
   max-width: 260px;
   padding: 8px 10px;
   background: #101424;
@@ -2229,7 +2229,7 @@ button {
   top: 10px;
   left: 50%;
   transform: translateX(-50%) translateY(-18px);
-  z-index: 180;
+  z-index: 210;
   padding: 7px 14px;
   background: #121728;
   border: 2px solid var(--amber);
@@ -13347,6 +13347,226 @@ button .shateki-emblem-icon {
   background: linear-gradient(180deg, #e11d48, #9f1239) !important;
   border-color: #fda4af !important;
   color: #fff !important;
+}
+
+/* ==========================================================================
+   V86: FINAL GLOBAL UI LAYOUT POLISH (CROWN CAP CLOSEUP, MOBILE 4-CHOICE FIT,
+        SLEEVE CLEARANCE, NARROW-PHONE TYPOGRAPHY & MULTI-SCREEN OVERFLOW GUARD)
+   ========================================================================== */
+
+/* 1. Crown Cap Closeup (.collect-card.closeup-card) & Scrollable Closeup Shell */
+.closeup-shell {
+  max-height: 94dvh !important;
+  overflow-y: auto;
+  overflow-x: visible;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px 4px 4px;
+}
+
+.closeup-card-3d {
+  max-height: min(64dvh, 438px) !important;
+}
+
+.collect-card.closeup-card {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between;
+  gap: 6px !important;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  max-height: min(64dvh, 438px);
+  padding: 10px !important;
+  border: 2.5px solid var(--mtg-pinline, var(--amber)) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 10px 0 #040509, 0 0 28px rgba(0, 0, 0, 0.8) !important;
+}
+
+.collect-card.closeup-card .closeup-art {
+  flex: 0 0 32%;
+  height: auto !important;
+  min-height: 92px;
+}
+
+/* 2. Prevent .mtg-type-line horizontal overflow when paired with right-side status labels */
+.mtg-type-line > span:first-child {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mtg-type-line > span:last-child {
+  flex-shrink: 0;
+}
+
+/* 3. Deck Card Grid sleeve tag / hover clearance & mobile unified scroll */
+.deck-cards-grid {
+  padding: 14px 10px 14px !important;
+}
+
+/* 4. Desktop Crown Cap grid: auto-rows + scroll so opening Synthesis bar never crushes stat lines */
+.charm-box-grid {
+  grid-template-rows: none !important;
+  grid-auto-rows: minmax(182px, auto) !important;
+  align-content: start !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 5. Milestones list: prevent multi-line reward clipping & title/condition collision */
+.milestones-list {
+  grid-auto-rows: auto !important;
+  align-content: start;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.milestone-item {
+  overflow: visible;
+}
+
+.ms-top {
+  gap: 6px;
+}
+
+.ms-cond {
+  flex-shrink: 0;
+}
+
+/* 6. Stats modal header wrap so armed "もう一度押すと削除" never crushes modal title */
+#stats-modal .modal-head {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+/* 7. Starter slot top row: never clip ✕ button when long sleeve label is active */
+.starter-slot .slot-top-row {
+  gap: 4px;
+}
+
+.starter-slot .slot-sleeve-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.starter-slot .slot-remove-btn {
+  flex-shrink: 0;
+}
+
+/* 8. Responsive mobile adjustments (Stage 4-Choice 2x2 fit, Narrow-phone card text, Title 4-tile grid, Clone Co bar) */
+@media (max-width: 880px) {
+  #box-view-loadout .deck-cards-grid {
+    overflow: visible !important;
+    padding: 12px 6px 12px !important;
+  }
+
+  .deck-card.card-3d .card-face--front {
+    padding: 8px 8px 7px !important;
+  }
+
+  .vs-choice-card {
+    max-height: 96dvh !important;
+    height: auto !important;
+    padding: 8px !important;
+    gap: 5px !important;
+  }
+
+  .vs-choice-head {
+    gap: 2px;
+  }
+
+  .vs-choice-title {
+    font-size: 14px;
+  }
+
+  .vs-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 4px 2px !important;
+    gap: 7px !important;
+  }
+
+  .vs-mtg-btn.card-3d {
+    max-height: calc((96dvh - 178px) / 2);
+    max-width: min(168px, calc((96dvh - 178px) * 0.5 * 5 / 7)) !important;
+  }
+
+  .vs-mtg-btn.card-3d .mtg-art--lg {
+    flex: 0 0 28% !important;
+    min-height: 40px !important;
+  }
+
+  .vs-footer {
+    flex-wrap: nowrap !important;
+    gap: 6px !important;
+  }
+
+  .vs-reroll-btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 6px 7px;
+    font-size: 10.5px;
+  }
+
+  #btn-vs-skip {
+    flex: 0 0 auto;
+    padding: 6px 8px;
+    font-size: 10.5px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 480px) {
+  .deck-card.card-3d .mtg-head,
+  .vs-mtg-btn.card-3d .mtg-head {
+    padding: 2px 4px !important;
+    gap: 2px;
+  }
+
+  .deck-card.card-3d .mtg-name,
+  .vs-mtg-btn.card-3d .mtg-name {
+    font-size: 10px !important;
+  }
+
+  .deck-card.card-3d .mtg-mana,
+  .vs-mtg-btn.card-3d .mtg-mana {
+    font-size: 8.5px !important;
+    gap: 1px !important;
+  }
+
+  .deck-card.card-3d .slot-cost-pip,
+  .vs-mtg-btn.card-3d .slot-cost-pip {
+    font-size: 8px !important;
+    padding: 0 3px !important;
+  }
+
+  .deck-card.card-3d .dc-btn {
+    font-size: 9px !important;
+    padding: 3px 4px !important;
+  }
+
+  .deck-card.card-3d .mtg-pt-box,
+  .vs-mtg-btn.card-3d .mtg-pt-box {
+    font-size: 8.5px !important;
+    padding: 1px 4px !important;
+    max-width: 43%;
+  }
+
+  .cc-subpage-bar {
+    flex-wrap: wrap !important;
+    row-gap: 5px;
+  }
+}
+
+@media (max-width: 420px) {
+  .title-sub-cta-row {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(124px, 1fr)) !important;
+    gap: 6px !important;
+  }
 }
 
 /* ==================== v75: GLOBAL HIDDEN-SECRET SAFETY GUARD ==================== */

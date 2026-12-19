@@ -1794,10 +1794,15 @@
     return def ? def.format(stat.value) : `${stat.type}:${stat.value}`;
   }
 
-  function awardShatekiCharm(meta, { rarity = null, templateId = null, shelfRow = 1, rng = Math.random } = {}) {
-    const charm = rollRandomCharm({ rarity, templateId, shelfRow, rng });
+  function awardShatekiCharm(meta, opts = {}) {
+    const charm =
+      opts && opts.uid && Array.isArray(opts.stats)
+        ? opts
+        : rollRandomCharm(opts);
     if (!Array.isArray(meta.charmBox)) meta.charmBox = [];
-    meta.charmBox.unshift(charm);
+    if (!meta.charmBox.some((c) => c && c.uid === charm.uid)) {
+      meta.charmBox.unshift(charm);
+    }
     meta.totalShatekiHits = (meta.totalShatekiHits || 0) + 1;
     return charm;
   }
@@ -4802,14 +4807,14 @@
     if (run.repeaterNextHand && !naked) assists.push('🔔0.33針表示');
     if (run.stageTimeStoneActive && !naked) assists.push('⏳針常時表示');
     if (curSpd < 0.995) assists.push('減速1秒針');
-    if (hasPart(run, 'mod_beat_pulse')) assists.push('心拍ビート');
+    if (hasPart(run, 'mod_heartbeat_1s')) assists.push('旅立ちの鐘');
     if (hasPart(run, 'mod_half_flash')) assists.push('折返し閃光');
     if (hasPart(run, 'mod_countdown_ring')) assists.push('警告蒼輪');
     const peekCfg = getPeekConfig(run);
     if (peekCfg.unlocked) assists.push(`覗き×${peekCfg.charges}`);
     const slowCfg = getSlowmoConfig(run);
     if (slowCfg.unlocked) assists.push(`スロー×${slowCfg.charges}`);
-    if ((run.rewindLeft || 0) > 0 && !naked) assists.push(`巻戻×${run.rewindLeft}`);
+    if ((run.rewindCharges || 0) > 0 && !naked) assists.push(`水色♥×${run.rewindCharges}`);
     if (run.stageParadigmActive && !naked) assists.push('🛡ミス得点化');
     if (run.stageAntiGravityActive && !naked) assists.push('🌀ルーレット');
     categories.push({
@@ -4826,7 +4831,7 @@
     const activeSynNames = (syn.active || []).map(
       (arch) => `${arch.mana || ''}${arch.resonanceName || arch.name}`
     );
-    const demeritEntries = Object.entries(run.demeritCards || {}).filter(([, lv]) => lv > 0);
+    const demeritEntries = Object.entries(run.demerits || {}).filter(([, lv]) => lv > 0);
     if (activeSynNames.length > 0) {
       categories.push({
         key: 'resonance',
@@ -4998,7 +5003,7 @@
 
   /**
    * Generates 3 shooting shelves (4 + 3 + 3 = 10 targets total):
-   * - Title Shateki (includeCharms !== false): 4 DUD (40%) + 6 Prizes (2 guaranteed Crown Caps + 4 Cards) rolled at R:325 / SR:215 / SSR:48 / UR:12 (deduped!)
+   * - Title Shateki (includeCharms !== false): 0..1 DUD (5.0% avg) + 9..10 Prizes (2 guaranteed Crown Caps + Cards) at R:68% / SR:18% / SSR:6.5% / UR:2.5% (deduped!)
    * - Bonus Shateki (includeCharms === false): 2 DUD (20%) + 8 Card Prizes rolled at R:430 / SR:280 / SSR:72 / UR:18 (deduped!)
    */
   function generateShelfLineup(meta, rng = Math.random, options = {}) {
@@ -5010,7 +5015,7 @@
     const tierRank = { UR: 4, SSR: 3, SR: 2, R: 1 };
 
     if (includeCharms) {
-      // Title Shateki (v83): 50% 0 DUD (10 prizes) / 50% 1 DUD (9 prizes) -> exact 5.0% average DUD rate, super-high SSR/UR!
+      // Title Shateki (v85): 50% 0 DUD (10 prizes) / 50% 1 DUD (9 prizes) -> exact 5.0% average DUD rate, predominantly R (68% R)!
       const dudCount = rng() < 0.5 ? 1 : 0;
       const prizeCount = 10 - dudCount;
       const prizes = [];
@@ -5088,7 +5093,7 @@
 
   /**
    * Rolls a single respawn target:
-   * - Title Shateki (includeCharms !== false): 40.0% DUD / 32.5% R / 21.5% SR / 4.8% SSR / 1.2% UR (35% of non-DUD prizes are Crown Caps!)
+   * - Title Shateki (includeCharms !== false): 5.0% DUD / 68.0% R / 18.0% SR / 6.5% SSR / 2.5% UR (35% of non-DUD prizes are Crown Caps!)
    * - Bonus Shateki (includeCharms === false): 20.0% DUD / 43.0% R / 28.0% SR / 7.2% SSR / 1.8% UR
    */
   function rollShatekiReplacementItem(meta, rowIdx = 0, rng = Math.random, options = {}) {

@@ -3439,5 +3439,84 @@ test('v85: Title Shateki R-dominant ratio, 5:7 TCG card proportions, pixel card 
   assert.equal(css.includes('.closeup-rules-wrap'), true);
   assert.equal(appJs.includes('function sleeveOverlayHtml('), true);
   assert.equal(appJs.includes('.mtg-rules-wrap, .closeup-rules-wrap'), true);
-  assert.equal(html.includes('css/style.css?v=85') && html.includes('js/engine.js?v=85') && html.includes('js/app.js?v=85'), true);
+  assert.equal(html.includes('css/style.css?v=') && html.includes('js/engine.js?v=') && html.includes('js/app.js?v='), true);
+});
+
+test('v86: Global consistency audit — milestone card names/colors match PARTS, Bomb Arena charm UID preservation, Buff Drawer curses/bell/rewind, honest charm score labels, runtime safety & layout guards', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+  const shatekiJs = fs.readFileSync(path.join(ROOT, 'js/shateki.js'), 'utf8');
+
+  // 1) Programmatic cross-check: EVERY quoted card name「...」and color+rarity tag in UNLOCK_MILESTONES.rewardText matches Data.PARTS!
+  const allCardNames = new Map(Data.PARTS.map((p) => [p.name, p]));
+  for (const ms of Data.UNLOCK_MILESTONES) {
+    const reward = String(ms.rewardText || '');
+    const referencedIds = [...(ms.unlockParts || []), ...(ms.grantCards || [])];
+    if (referencedIds.length === 0) continue;
+    const quotedMatches = [...reward.matchAll(/(🟢|🔵|🟣|🟡|🔴)?(UR|SSR|SR|R)?「([^」]+)」/gu)];
+    for (const [, manaEmoji, rarTag, quotedName] of quotedMatches) {
+      const part = allCardNames.get(quotedName);
+      assert.ok(part, `Milestone ${ms.id} quotes nonexistent card name 「${quotedName}」 in rewardText: ${reward}`);
+      assert.ok(
+        referencedIds.includes(part.id),
+        `Milestone ${ms.id} quotes 「${quotedName}」 (${part.id}) not in unlockParts/grantCards`
+      );
+      if (manaEmoji) {
+        const expectedMana = Data.ARCHETYPES[part.archetype].mana;
+        assert.equal(
+          manaEmoji,
+          expectedMana,
+          `Milestone ${ms.id} shows ${manaEmoji} for 「${quotedName}」, expected ${expectedMana}`
+        );
+      }
+      if (rarTag) {
+        assert.equal(
+          rarTag,
+          part.rarity,
+          `Milestone ${ms.id} shows ${rarTag} for 「${quotedName}」, expected ${part.rarity}`
+        );
+      }
+    }
+  }
+
+  // 2) Pre-rolled 360° Bomb Arena charm keeps its exact UID & stats when awarded via awardShatekiCharm
+  const m = Engine.createDefaultMeta();
+  const preRolled = Engine.rollRandomCharm({ rarity: 'SSR', templateId: 'charm_wing', shelfRow: 0, rng: () => 0.42 });
+  const awardedCharm = Engine.awardShatekiCharm(m, preRolled);
+  assert.equal(awardedCharm.uid, preRolled.uid, 'Pre-rolled Bomb Arena charm preserves exact UID');
+  assert.deepEqual(awardedCharm.stats, preRolled.stats, 'Pre-rolled Bomb Arena charm preserves exact stats');
+  assert.equal(Engine.equipCharm(m, awardedCharm.uid).ok, true, 'Bomb Arena charm equips cleanly from reward modal');
+
+  // 3) computeActiveBuffSummary displays Ura Demerit Curses, 旅立ちの鐘 (mod_heartbeat_1s), and 水色♥ (rewindCharges)
+  const uraMeta = Engine.createDefaultMeta();
+  uraMeta.uraUnlocked = true;
+  const uraRun = Engine.createNewRun(uraMeta, { mode: 'ura' });
+  uraRun.uraGimmick = Data.URA_GIMMICK_MAP.big_point;
+  uraRun.parts.mod_heartbeat_1s = 1;
+  uraRun.rewindCharges = 2;
+  Engine.awardDemeritRunCard(uraRun, 'cur_heavy_hand');
+  const rc = { round: 2, target: 3.0, splitTarget: 1.5, isTrial: false, baseSpeed: 1.0, speedMode: 'constant', countdown: false };
+  const buffSum = Engine.computeActiveBuffSummary(uraRun, rc);
+  const byKey = Object.fromEntries(buffSum.categories.map((c) => [c.key, c]));
+  assert.ok(byKey.assists && byKey.assists.detail.includes('旅立ちの鐘'), 'Buff drawer includes 旅立ちの鐘');
+  assert.ok(byKey.assists && byKey.assists.detail.includes('水色♥×2'), 'Buff drawer includes 水色♥×2');
+  assert.ok(byKey.curses && byKey.curses.detail.includes('鉛の秒針Lv1'), 'Buff drawer includes active Ura Demerit Curse');
+  assert.equal(byKey.curses.totalText, '1呪い');
+
+  // 4) Crown Cap ptPct & justBonusPt describe Stage Score honestly without hidden 0.5x mismatch or PT currency confusion
+  assert.equal(Data.CHARM_STAT_DEFS.ptPct.format(40), '獲得スコア +40%');
+  assert.equal(Data.CHARM_STAT_DEFS.justBonusPt.format(120), 'ピタリ基礎 +60点');
+
+  // 5) Runtime safety, copy cleanup & layout CSS guards
+  assert.equal(appJs.includes('openShatekiScreen('), false, 'No broken openShatekiScreen reference');
+  assert.equal(appJs.includes('Engine.getBombShatekiStatus(m)'), true, 'Valid inside renderShatekiUi');
+  const keydownBlock = appJs.slice(appJs.indexOf("window.addEventListener('keydown'"));
+  assert.equal(keydownBlock.includes('getBombShatekiStatus(m)'), false, 'No undeclared m inside keydown handler');
+  assert.equal(appJs.includes('残り時間カウントダウン逆算'), false, 'Legacy digital countdown copy removed');
+  assert.equal(appJs.includes('STAGE 5＝時計1.28倍速'), false, 'Legacy Stage 5 1.28x copy removed');
+  assert.equal(shatekiJs.includes('カードBOX+1'), false, 'Legacy BOX copy replaced with 在庫 +1');
+  assert.equal(css.includes('.collect-card.closeup-card'), true, 'Crown Cap closeup 5:7 flex frame defined');
+  assert.equal(css.includes('z-index: 210') && css.includes('z-index: 195'), true, 'Toast & FX canvas render above modals');
+  assert.equal(html.includes('css/style.css?v=86') && html.includes('js/engine.js?v=86') && html.includes('js/app.js?v=86'), true);
 });
