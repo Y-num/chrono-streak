@@ -1,0 +1,16 @@
+{
+  "appId": "com.chronostreak.game",
+  "appName": "CHRONO STREAK",
+  "webDir": "dist/full",
+  "bundledWebRuntime": false,
+  "backgroundColor": "#140f0c",
+  "ios": {
+    "contentInset": "always",
+    "backgroundColor": "#140f0c",
+    "preferredContentMode": "mobile"
+  },
+  "android": {
+    "backgroundColor": "#140f0c",
+    "allowMixedContent": false
+  }
+}

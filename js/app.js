@@ -272,14 +272,21 @@
   }
 
   function loadMeta() {
-    try {
-      if (localStorage.getItem(DEBUG_MODE_KEY) === '1') {
-        state.debugMode = true;
-        const dbgRaw = localStorage.getItem(DEBUG_META_KEY);
-        if (dbgRaw) return Engine.normalizeMeta(JSON.parse(dbgRaw));
-        return Engine.createDebugUnlockedMeta();
-      }
-    } catch (_) {}
+    if (Engine.isDebugAllowed()) {
+      try {
+        if (localStorage.getItem(DEBUG_MODE_KEY) === '1') {
+          state.debugMode = true;
+          const dbgRaw = localStorage.getItem(DEBUG_META_KEY);
+          if (dbgRaw) return Engine.normalizeMeta(JSON.parse(dbgRaw));
+          return Engine.createDebugUnlockedMeta();
+        }
+      } catch (_) {}
+    } else {
+      try {
+        localStorage.removeItem(DEBUG_MODE_KEY);
+        localStorage.removeItem(DEBUG_META_KEY);
+      } catch (_) {}
+    }
     state.debugMode = false;
     return loadNormalMeta();
   }
@@ -292,6 +299,7 @@
   }
 
   function toggleDebugMode() {
+    if (!Engine.isDebugAllowed()) return;
     stopCloneCompanyTicker();
     stopBombCooldownTicker();
     stopBombArenaTicker();
@@ -402,7 +410,17 @@
     );
 
     const dbgBadge = $('title-debug-badge');
-    if (dbgBadge) dbgBadge.style.display = state.debugMode ? '' : 'none';
+    if (dbgBadge) dbgBadge.style.display = state.debugMode && Engine.isDebugAllowed() ? '' : 'none';
+    const edBadge = $('title-edition-badge');
+    if (edBadge) {
+      const bcfg = Engine.getBuildConfig();
+      if (bcfg.edition === 'demo') {
+        edBadge.textContent = `TRIAL DEMO (〜STAGE ${bcfg.demoMaxStage || 5})`;
+        edBadge.style.display = '';
+      } else {
+        edBadge.style.display = 'none';
+      }
+    }
 
     $('rec-streak').textContent = `${m.bestStreak || 0}連続`;
     $('rec-init-lives').textContent = `♥${initLives}`;
@@ -5555,9 +5573,12 @@
       showToast(`💎 ジェム入手：${fin.gemEarned.icon} ${fin.gemEarned.name}！${fin.gemAutoEquipped ? '（時計に自動装着！）' : ''}`);
     }
 
-    if (fin.isVictory) {
+    if (fin.isVictory || fin.isDemoVictory) {
       state.phase = 'over';
-      showSummary({ effectiveTime: state.roundConfig ? state.roundConfig.target : 3.0 }, { victory: true });
+      showSummary(
+        { effectiveTime: state.roundConfig ? state.roundConfig.target : 3.0 },
+        { victory: Boolean(fin.isVictory), demoVictory: Boolean(fin.isDemoVictory) }
+      );
       return;
     }
 
@@ -5578,7 +5599,7 @@
 
     const budget = Engine.getRunShatekiBudget(run, state.meta);
     const bonusUnlocked = Engine.isBonusShatekiUnlocked(state.meta);
-    const maxStages = run.maxStages || 10;
+    const maxStages = run.demoMaxStages || run.maxStages || 10;
     const showClearBar = state.phase === 'ready' && budget.isQuotaMet && run.round < maxStages;
     const isRoulette = Boolean(run.stageAntiGravityActive && !Engine.isNakedActive(run));
 
@@ -7495,10 +7516,13 @@
       renderOwnedParts($('parts-grid'), res.triggeredParts);
       renderControls();
 
-      if (stageRes.outcome === 'victory') {
+      if (stageRes.outcome === 'victory' || stageRes.outcome === 'demo_victory') {
         state.phase = 'over';
         schedulePhaseTimer(() => {
-          showSummary(res, { victory: true });
+          showSummary(res, {
+            victory: stageRes.outcome === 'victory',
+            demoVictory: stageRes.outcome === 'demo_victory',
+          });
         }, 950);
       } else if (stageRes.outcome === 'stage_clear') {
         schedulePhaseTimer(() => {
@@ -7636,7 +7660,7 @@
   }
 
   // ==================== SUMMARY & RESULT UNLOCKS ====================
-  function showSummary(lastAttempt, { victory = false } = {}) {
+  function showSummary(lastAttempt, { victory = false, demoVictory = false } = {}) {
     clearPendingPhaseTimer();
     cancelStopwatchLoop();
     closeSwapModal();
@@ -7655,6 +7679,8 @@
     const isNewRecord = bestInRun > 0 && bestInRun >= meta.bestStreak;
     const avgErrMs =
       run.stats.attempts > 0 ? Math.round((run.stats.totalAbsError / run.stats.attempts) * 1000) : 0;
+    const isDemoClear = Boolean(demoVictory || run.demoCleared);
+    const runStageCap = run.demoMaxStages || run.maxStages || 10;
 
     if (victory || run.victory) {
       Audio.playOneUp();
@@ -7662,13 +7688,41 @@
       $('summary-kicker').style.color = run.mode === 'ura' ? '#fda4af' : '#ffb800';
       $('summary-title').textContent = run.mode === 'ura' ? '裏ステージ全10面完全制覇！' : '全10ステージ完全制覇！';
       $('summary-sub').textContent = `${run.mode === 'ura' ? '裏 ' : ''}STAGE 10 CLEAR (${run.stageScore}/${run.stageQuota}点) ／ 累計 ${run.totalScoreEarned || 0}点`;
+    } else if (isDemoClear) {
+      Audio.playOneUp();
+      $('summary-kicker').textContent = '🎉 TRIAL CLEAR!';
+      $('summary-kicker').style.color = '#fde047';
+      $('summary-title').textContent = `体験版 全${runStageCap}ステージ突破！`;
+      $('summary-sub').textContent = `STAGE ${runStageCap} CLEAR (${run.stageScore}/${run.stageQuota}点) ／ 累計 ${run.totalScoreEarned || 0}点`;
     } else {
       $('summary-kicker').textContent = isNewRecord ? '🏆 自己ベスト更新！' : 'GAME OVER';
       $('summary-kicker').style.color = isNewRecord ? '#ffb800' : '#ff3355';
-      $('summary-title').textContent = `${run.mode === 'ura' ? '🌑 裏 ' : ''}STAGE ${run.round}/${run.maxStages || 10} で終了`;
+      $('summary-title').textContent = `${run.mode === 'ura' ? '🌑 裏 ' : ''}STAGE ${run.round}/${runStageCap} で終了`;
       $('summary-sub').textContent = `スコア ${run.stageScore || 0}/${run.stageQuota || 100}点（目標 ${state.roundConfig.target.toFixed(
         2
       )}秒 → ${Engine.formatTime(lastAttempt.effectiveTime)}秒）`;
+    }
+
+    const demoCtaEl = $('summary-demo-cta');
+    const demoLinksEl = $('summary-demo-store-links');
+    if (demoCtaEl) {
+      const showDemoCta = Engine.isDemoEdition() && (isDemoClear || (run.stagesCleared || 0) >= 3);
+      demoCtaEl.style.display = showDemoCta ? 'flex' : 'none';
+      if (showDemoCta && demoLinksEl) {
+        const links = (Engine.getBuildConfig().storeLinks) || {};
+        const defs = [
+          { key: 'itch', label: '🛒 itch.io 製品版へ' },
+          { key: 'booth', label: '🛒 BOOTH 製品版へ' },
+          { key: 'steam', label: '🎮 Steam 製品版へ' },
+          { key: 'appStore', label: '📱 App Store へ' },
+          { key: 'googlePlay', label: '📱 Google Play へ' },
+        ];
+        demoLinksEl.innerHTML = defs
+          .filter((d) => typeof links[d.key] === 'string' && links[d.key].trim().length > 0)
+          .map((d) => `<a class="demo-store-link" href="${links[d.key]}" target="_blank" rel="noopener noreferrer">${d.label}</a>`)
+          .join('');
+        demoLinksEl.style.display = demoLinksEl.innerHTML ? 'flex' : 'none';
+      }
     }
 
     const unlockBox = $('summary-unlocks');
@@ -7698,7 +7752,7 @@
     }
 
     $('summary-stats').innerHTML = `
-      <div class="sum-stat"><span class="sum-stat-label">クリア数</span><span class="sum-stat-val">${run.stagesCleared}/${run.maxStages || 10}</span></div>
+      <div class="sum-stat"><span class="sum-stat-label">クリア数</span><span class="sum-stat-val">${run.stagesCleared}/${runStageCap}</span></div>
       <div class="sum-stat"><span class="sum-stat-label px-inline-label">${ptIconHtml()}獲得PT</span><span class="sum-stat-val" style="color:var(--amber)">+${run.runPointsEarned}PT</span></div>
       <div class="sum-stat"><span class="sum-stat-label">累計スコア</span><span class="sum-stat-val" style="color:var(--cyan)">${run.totalScoreEarned || 0}</span></div>
       <div class="sum-stat"><span class="sum-stat-label">平均ズレ</span><span class="sum-stat-val" style="color:var(--mint)">${avgErrMs}ms</span></div>
@@ -7743,6 +7797,78 @@
       carried > 0 ? (consumed === 0 ? `▶ もう1回` : `▶ もう1回(-${consumed})`) : '▶ もう1回';
 
     switchScreen('summary');
+  }
+
+  // ==================== SAVE DATA BACKUP & DEMO->FULL CARRY-OVER MODAL ====================
+  function openSaveTransferModal() {
+    if (state.debugMode) {
+      showToast('⚠️ debug mode 中は引き継ぎコードを発行できません（通常モードに戻してください）');
+      return;
+    }
+    const exportEl = $('save-export-code');
+    const importEl = $('save-import-code');
+    if (exportEl) exportEl.value = Engine.exportSaveCode(state.meta);
+    if (importEl) importEl.value = '';
+    $('save-transfer-modal').classList.add('is-open');
+  }
+
+  function closeSaveTransferModal() {
+    $('save-transfer-modal').classList.remove('is-open');
+  }
+
+  function copySaveExportCode() {
+    const exportEl = $('save-export-code');
+    if (!exportEl) return;
+    const code = exportEl.value || Engine.exportSaveCode(state.meta);
+    exportEl.value = code;
+    exportEl.focus();
+    exportEl.select();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(code).then(
+        () => showToast('📋 引き継ぎコードをクリップボードにコピーしました！'),
+        () => showToast('📋 コードを選択しました（コピーして保存してください）')
+      );
+    } else {
+      try {
+        document.execCommand('copy');
+        showToast('📋 引き継ぎコードをコピーしました！');
+      } catch (_) {
+        showToast('📋 コードを選択しました（手動でコピーしてください）');
+      }
+    }
+    Audio.playUiClick();
+  }
+
+  function applyImportedSaveCode() {
+    if (state.debugMode) {
+      showToast('⚠️ debug mode を解除してから読み込んでください');
+      return;
+    }
+    const importEl = $('save-import-code');
+    const res = Engine.importSaveCode(importEl ? importEl.value : '');
+    if (!res.ok) {
+      Audio.playUiClick();
+      showToast(`⚠️ ${res.message || '引き継ぎコードが無効です'}`);
+      return;
+    }
+    stopCloneCompanyTicker();
+    stopBombCooldownTicker();
+    stopBombArenaTicker();
+    cancelStopwatchLoop();
+    state.meta = res.meta;
+    if (Engine.isDemoEdition() && state.meta.selectedMode === 'ura') {
+      Engine.setSelectedMode(state.meta, 'normal');
+    }
+    saveMeta();
+    Audio.playModuleUnlock();
+    closeSaveTransferModal();
+    $('stats-modal').classList.remove('is-open');
+    renderTopHud();
+    if (state.screen === 'title') renderTitleScreen();
+    else if (state.screen === 'deck') renderBoxScreen();
+    else if (state.screen === 'shateki') renderShatekiUi();
+    else if (state.screen === 'clone-co') renderCloneCompanyView();
+    showToast('✨ セーブデータの引き継ぎ・復元が完了しました！');
   }
 
   // ==================== MISS & TIMING ANALYTICS MODAL ====================
@@ -8184,6 +8310,7 @@
     const titleDebugC = $('title-debug-c');
     if (titleDebugC) {
       titleDebugC.addEventListener('click', () => {
+        if (!Engine.isDebugAllowed()) return;
         const now = Date.now();
         state.debugTapTimes = (state.debugTapTimes || []).filter((t) => now - t <= 900);
         state.debugTapTimes.push(now);
@@ -8463,6 +8590,30 @@
       renderStatsModal();
       showToast('🗑 統計データをリセットしました');
     });
+    const btnOpenTransfer = $('btn-open-save-transfer');
+    if (btnOpenTransfer) {
+      btnOpenTransfer.addEventListener('click', () => {
+        disarmDeleteSave();
+        Audio.playUiClick();
+        openSaveTransferModal();
+      });
+    }
+    const btnDemoTransfer = $('btn-demo-open-transfer');
+    if (btnDemoTransfer) {
+      btnDemoTransfer.addEventListener('click', () => {
+        Audio.playUiClick();
+        openSaveTransferModal();
+      });
+    }
+    $('btn-close-save-transfer').addEventListener('click', () => {
+      Audio.playUiClick();
+      closeSaveTransferModal();
+    });
+    $('save-transfer-modal').addEventListener('click', (e) => {
+      if (e.target === $('save-transfer-modal')) closeSaveTransferModal();
+    });
+    $('btn-copy-save-code').addEventListener('click', copySaveExportCode);
+    $('btn-apply-save-code').addEventListener('click', applyImportedSaveCode);
     $('btn-delete-save').addEventListener('click', handleDeleteSaveClick);
 
     $('btn-mute').addEventListener('click', () => {

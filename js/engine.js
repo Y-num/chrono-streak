@@ -3,6 +3,97 @@
 
   const Data = root.ChronoData;
 
+  function getBuildConfig() {
+    const raw = root.CHRONO_BUILD;
+    if (raw && typeof raw === 'object') return raw;
+    return {
+      version: '1.0.0',
+      edition: 'dev',
+      allowDebug: true,
+      demoMaxStage: 5,
+      storeLinks: {},
+    };
+  }
+
+  function isDemoEdition() {
+    return getBuildConfig().edition === 'demo';
+  }
+
+  function isDebugAllowed() {
+    const cfg = getBuildConfig();
+    if (cfg.edition === 'full' || cfg.edition === 'demo') return false;
+    return cfg.allowDebug !== false;
+  }
+
+  function fnv1aHex(str) {
+    let h = 0x811c9dc5;
+    const salted = `CHRONO_STREAK_V1::${str}`;
+    for (let i = 0; i < salted.length; i++) {
+      h ^= salted.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h.toString(16).padStart(8, '0');
+  }
+
+  function encodeBase64UrlUtf8(str) {
+    let b64;
+    if (typeof Buffer !== 'undefined') {
+      b64 = Buffer.from(str, 'utf8').toString('base64');
+    } else {
+      const bytes = new TextEncoder().encode(str);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      b64 = btoa(bin);
+    }
+    return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  }
+
+  function decodeBase64UrlUtf8(b64url) {
+    const b64 = String(b64url).replace(/-/g, '+').replace(/_/g, '/');
+    const pad = b64.length % 4 === 0 ? '' : '='.repeat(4 - (b64.length % 4));
+    if (typeof Buffer !== 'undefined') {
+      return Buffer.from(b64 + pad, 'base64').toString('utf8');
+    }
+    const bin = atob(b64 + pad);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+
+  function exportSaveCode(meta) {
+    const clean = normalizeMeta(JSON.parse(JSON.stringify(meta || createDefaultMeta())));
+    const json = JSON.stringify(clean);
+    const payload = encodeBase64UrlUtf8(json);
+    const sig = fnv1aHex(payload);
+    return `CS1-${payload}-${sig}`;
+  }
+
+  function importSaveCode(codeString) {
+    const trimmed = String(codeString || '').trim();
+    if (!trimmed) {
+      return { ok: false, reason: 'empty', message: '引き継ぎコードを入力してください' };
+    }
+    const m = trimmed.match(/^CS1-([A-Za-z0-9_-]+)-([0-9a-fA-F]{8})$/);
+    if (!m) {
+      return { ok: false, reason: 'bad_format', message: '引き継ぎコードの形式が正しくありません（CS1-... を確認してください）' };
+    }
+    const [, payload, sig] = m;
+    if (fnv1aHex(payload) !== sig.toLowerCase()) {
+      return { ok: false, reason: 'bad_checksum', message: '引き継ぎコードが破損しています（コピー漏れがないか確認してください）' };
+    }
+    try {
+      const json = decodeBase64UrlUtf8(payload);
+      const parsed = JSON.parse(json);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return { ok: false, reason: 'invalid_payload', message: 'セーブデータの形式が不正です' };
+      }
+      const normalized = normalizeMeta(parsed);
+      return { ok: true, meta: normalized };
+    } catch (_) {
+      return { ok: false, reason: 'parse_error', message: '引き継ぎコードの復元に失敗しました' };
+    }
+  }
+
   function clamp(v, min, max) {
     return Math.max(min, Math.min(max, v));
   }
@@ -2168,8 +2259,10 @@
       return { ok: false, reason: 'below_quota', stageScore: run.stageScore, stageQuota: run.stageQuota };
     }
     const maxStages = run.maxStages || Data.SHATEKI_CONFIG.maxStages || 10;
+    const demoCap = run.demoMaxStages ? clamp(Number(run.demoMaxStages), 1, maxStages - 1) : null;
     const remainingTries = Math.max(0, run.stageTriesTotal - run.stageTriesUsed);
     const isVictory = run.round >= maxStages;
+    const isDemoVictory = !isVictory && Boolean(demoCap && run.round >= demoCap);
     const isUra = run.mode === 'ura';
     const isGimmickStage = isUra || (run.round > 0 && run.round % 5 === 0);
     let gemEarned = null;
@@ -2182,6 +2275,7 @@
       run.streak = (run.streak || 0) + 1;
       if (run.streak > (run.maxStreak || 0)) run.maxStreak = run.streak;
       if (isVictory) run.victory = true;
+      if (isDemoVictory) run.demoCleared = true;
 
       if (meta) {
         if (!meta.funStats) meta.funStats = createDefaultFunStats();
@@ -2253,8 +2347,9 @@
       : Math.round(baseStagePt);
     return {
       ok: true,
-      outcome: isVictory ? 'victory' : 'stage_clear',
+      outcome: isVictory ? 'victory' : isDemoVictory ? 'demo_victory' : 'stage_clear',
       isVictory,
+      isDemoVictory,
       isUra,
       shatekiPtEarned,
       remainingTries,
@@ -2519,7 +2614,7 @@
   }
 
   // ==================== RUN START ====================
-  function createNewRun(meta = null, { consumeDeck = true, mode = null, rng = Math.random } = {}) {
+  function createNewRun(meta = null, { consumeDeck = true, mode = null, demoMaxStages = null, rng = Math.random } = {}) {
     const parts = {};
     const goldParts = {};
     let rewindCharges = 0;
@@ -2530,8 +2625,18 @@
     let goldToggleInstruments = 0;
     let urCharmPledged = false;
 
+    const bcfg = getBuildConfig();
+    const resolvedDemoCap =
+      demoMaxStages !== null && demoMaxStages !== undefined
+        ? clamp(Number(demoMaxStages) || 5, 1, 9)
+        : bcfg.edition === 'demo'
+        ? clamp(Number(bcfg.demoMaxStage) || 5, 1, 9)
+        : null;
+
     const runMode =
-      mode === 'ura' || (mode === null && meta && meta.selectedMode === 'ura' && isUraUnlocked(meta))
+      resolvedDemoCap
+        ? 'normal'
+        : mode === 'ura' || (mode === null && meta && meta.selectedMode === 'ura' && isUraUnlocked(meta))
         ? 'ura'
         : 'normal';
 
@@ -2612,6 +2717,8 @@
       runCondition: null,
       round: 1,
       maxStages: Data.SHATEKI_CONFIG.maxStages || 10,
+      demoMaxStages: resolvedDemoCap,
+      demoCleared: false,
       victory: false,
       lives: startLives,
       initialLives: startLives,
@@ -2733,7 +2840,7 @@
       run.stageGemBonusScore = (run.stageGemBonusScore || 0) + 1000;
       recomputeStageScore(run);
       message = '💎 ポイントストーン発動！ステージスコア +1,000点！';
-      if (run.stageScore >= run.stageQuota && run.round >= (run.maxStages || 10)) {
+      if (run.stageScore >= run.stageQuota && run.round >= (run.demoMaxStages || run.maxStages || 10)) {
         clearResult = completeCurrentStage(run, meta);
         triggeredStageClear = Boolean(clearResult && clearResult.ok);
       }
@@ -2830,8 +2937,9 @@
       const scoredCount = Math.min(maxScored, run.stageHitScores.length);
 
       if (run.stageScore >= run.stageQuota) {
-        // Final STAGE 10 clears immediately into Victory!
-        if (run.round >= maxStages) {
+        // Final STAGE 10 (or Demo STAGE 5 cap) clears immediately into Victory / Demo Clear!
+        const effectiveFinalStage = run.demoMaxStages || maxStages;
+        if (run.round >= effectiveFinalStage) {
           const fin = completeCurrentStage(run, meta);
           return {
             ...fin,
@@ -6593,5 +6701,10 @@
     setCardRecycleSleeve,
     setRecycleSleevePercent,
     cycleRecycleSleeveMode,
+    getBuildConfig,
+    isDemoEdition,
+    isDebugAllowed,
+    exportSaveCode,
+    importSaveCode,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

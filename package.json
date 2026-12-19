@@ -1,9 +1,12 @@
 {
-  "name": "chrono-break",
+  "name": "chrono-streak",
   "version": "1.0.0",
-  "description": "CHRONO BREAK — Roguelike Precision Stopwatch Game",
+  "description": "CHRONO STREAK — 懐中時計ビタ止め × TCGローグライク × 射的",
+  "main": "desktop/main.cjs",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test tests/engine.test.mjs"
+    "test": "node --test tests/engine.test.mjs",
+    "build": "node scripts/build-release.mjs",
+    "build:release": "node scripts/build-release.mjs"
   }
 }

@@ -3518,5 +3518,96 @@ test('v86: Global consistency audit — milestone card names/colors match PARTS,
   assert.equal(shatekiJs.includes('カードBOX+1'), false, 'Legacy BOX copy replaced with 在庫 +1');
   assert.equal(css.includes('.collect-card.closeup-card'), true, 'Crown Cap closeup 5:7 flex frame defined');
   assert.equal(css.includes('z-index: 210') && css.includes('z-index: 195'), true, 'Toast & FX canvas render above modals');
-  assert.equal(html.includes('css/style.css?v=86') && html.includes('js/engine.js?v=86') && html.includes('js/app.js?v=86'), true);
+  assert.equal(html.includes('css/style.css?v=') && html.includes('js/engine.js?v=') && html.includes('js/app.js?v='), true);
+});
+
+test('v87: Commercial release readiness — 100% offline WOFF2 fonts + OFL licenses, PWA/store icons, Demo STAGE 5 cap without premature S10 unlocks, Save Transfer Code checksum round-trip, and Full/Demo dist packages', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
+
+  // 1) 100% offline fonts: no external Google Fonts CDN in index.html; local WOFF2 + OFL licenses present & wired via @font-face
+  assert.equal(html.includes('fonts.googleapis.com'), false, 'External Google Fonts link removed for offline play');
+  assert.equal(html.includes('fonts.gstatic.com'), false, 'External gstatic preconnect removed');
+  for (const f of ['DotGothic16-Regular.woff2', 'PressStart2P-Regular.woff2', 'OFL-DotGothic16.txt', 'OFL-PressStart2P.txt']) {
+    const p = path.join(ROOT, 'assets/fonts', f);
+    assert.equal(fs.existsSync(p), true, `Missing bundled font/license file: ${f}`);
+    assert.ok(fs.statSync(p).size > 1000, `Font/license file unexpectedly small: ${f}`);
+  }
+  assert.equal(css.includes("url(../assets/fonts/DotGothic16-Regular.woff2) format('woff2')"), true);
+  assert.equal(css.includes("url(../assets/fonts/PressStart2P-Regular.woff2) format('woff2')"), true);
+
+  // 2) Commercial app icons & store cover exist and are wired into manifest.webmanifest & index.html
+  for (const ic of ['icon-1024.png', 'icon-512.png', 'icon-192.png', 'apple-touch-icon.png', 'favicon.png']) {
+    const p = path.join(ROOT, 'assets/icons', ic);
+    assert.equal(fs.existsSync(p), true, `Missing app icon: ${ic}`);
+    assert.ok(fs.statSync(p).size > 2000, `App icon too small: ${ic}`);
+  }
+  assert.equal(fs.existsSync(path.join(ROOT, 'assets/store/cover-630x500.png')), true, 'Store cover banner exists');
+  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 3, 'PWA manifest lists 192/512/1024 icons');
+  assert.equal(html.includes('assets/icons/apple-touch-icon.png') && html.includes('assets/icons/favicon.png'), true);
+
+  // 3) Checksummed Save Carry-Over Code (Demo -> Full / Cross-Device Backup) round-trips losslessly & rejects tampering
+  const m = Engine.createDefaultMeta();
+  m.points = 1480;
+  m.recyclePoints = 95;
+  m.bestStreak = 5;
+  m.stock.ast_magnet = 3;
+  m.clonedStock.mod_first_second = 2;
+  const ch = Engine.awardShatekiCharm(m, { rarity: 'SR', templateId: 'charm_star', shelfRow: 1, rng: () => 0.33 });
+  Engine.equipCharm(m, ch.uid);
+
+  const code = Engine.exportSaveCode(m);
+  assert.ok(code.startsWith('CS1-'), 'Save code uses CS1- versioned prefix');
+  const restored = Engine.importSaveCode(code);
+  assert.equal(restored.ok, true);
+  assert.equal(restored.meta.points, 1480);
+  assert.equal(restored.meta.recyclePoints, 95);
+  assert.equal(restored.meta.bestStreak, 5);
+  assert.equal(restored.meta.stock.ast_magnet, 3);
+  assert.equal(restored.meta.clonedStock.mod_first_second, 2);
+  assert.equal(restored.meta.equippedCharms.length, 1);
+  assert.equal(restored.meta.equippedCharms[0].uid, ch.uid);
+
+  // Tampering with 1 character must fail checksum verification
+  const tampered = `${code.slice(0, -1)}${code.endsWith('a') ? 'b' : 'a'}`;
+  const badRes = Engine.importSaveCode(tampered);
+  assert.equal(badRes.ok, false);
+  assert.equal(badRes.reason, 'bad_checksum');
+  assert.equal(Engine.importSaveCode('').ok, false);
+  assert.equal(Engine.importSaveCode('not-a-code').ok, false);
+
+  // 4) Demo STAGE 5 cap triggers demo_victory cleanly without prematurely setting run.victory = true or unlocking Ura/S10
+  const demoMeta = Engine.createDefaultMeta();
+  demoMeta.stock.ast_magnet = 2;
+  demoMeta.deckSlots[0] = { partId: 'ast_magnet', sleeve: null };
+  Engine.syncStarterDeckWithStock(demoMeta);
+  const demoRun = Engine.createNewRun(demoMeta, { consumeDeck: true, demoMaxStages: 5 });
+  assert.equal(demoRun.demoMaxStages, 5);
+  Engine.initStageState(demoRun, 5);
+  demoRun.stageHitScores = [900];
+  const rc5 = Engine.generateRoundConfig(5, demoRun, () => 0.5);
+  const hit5 = Engine.evaluateAttempt({ rawElapsed: rc5.target, roundConfig: rc5, run: demoRun });
+  const stageRes5 = Engine.applyStageAttempt(demoRun, hit5, demoMeta);
+  assert.equal(stageRes5.outcome, 'demo_victory', 'STAGE 5 clear in Demo triggers demo_victory');
+  assert.equal(demoRun.demoCleared, true);
+  assert.equal(demoRun.victory, false, 'Demo STAGE 5 clear must NOT set full S10 victory=true');
+  Engine.completeRunCooldowns(demoRun, demoMeta);
+  assert.equal(Engine.getCardCooldownRemaining(demoMeta, 'ast_magnet'), 0, 'Demo STAGE 5 clear must not trigger S10-only cooldowns');
+  Engine.evaluateUnlocks(demoRun, demoMeta);
+  assert.equal(Engine.isUraUnlocked(demoMeta), false, 'Demo STAGE 5 clear must not prematurely unlock Ura mode');
+
+  // 5) Release build config & packaging files exist (and dist/full + dist/demo if built have allowDebug: false & no test leaks)
+  assert.equal(fs.existsSync(path.join(ROOT, 'js/build_config.js')), true);
+  assert.equal(fs.existsSync(path.join(ROOT, 'scripts/build-release.mjs')), true);
+  assert.equal(fs.existsSync(path.join(ROOT, 'capacitor.config.json')), true);
+  assert.equal(fs.existsSync(path.join(ROOT, 'desktop/main.cjs')), true);
+  if (fs.existsSync(path.join(ROOT, 'dist/full/js/build_config.js'))) {
+    const fullCfg = fs.readFileSync(path.join(ROOT, 'dist/full/js/build_config.js'), 'utf8');
+    const demoCfg = fs.readFileSync(path.join(ROOT, 'dist/demo/js/build_config.js'), 'utf8');
+    assert.equal(fullCfg.includes('"edition": "full"') && fullCfg.includes('"allowDebug": false'), true);
+    assert.equal(demoCfg.includes('"edition": "demo"') && demoCfg.includes('"allowDebug": false'), true);
+    assert.equal(fs.existsSync(path.join(ROOT, 'dist/full/tests')), false, 'No test files leaked into commercial dist/full');
+  }
+  assert.equal(html.includes('js/build_config.js?v=87') && html.includes('css/style.css?v=87') && html.includes('js/app.js?v=87'), true);
 });

@@ -1,3 +1,19 @@
+@font-face {
+  font-family: 'DotGothic16';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(../assets/fonts/DotGothic16-Regular.woff2) format('woff2');
+}
+
+@font-face {
+  font-family: 'Press Start 2P';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(../assets/fonts/PressStart2P-Regular.woff2) format('woff2');
+}
+
 :root {
   --bg-deep: #140f0c;
   --bg-panel: #211914;
@@ -13567,6 +13583,103 @@ button .shateki-emblem-icon {
     grid-template-columns: repeat(auto-fit, minmax(124px, 1fr)) !important;
     gap: 6px !important;
   }
+}
+
+/* 9. Commercial Release: Trial Demo Badge, Demo Clear CTA Box & Save Transfer Modal */
+.title-edition-badge {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: #fde68a;
+  background: rgba(232, 185, 89, 0.16);
+  border: 1px solid rgba(232, 185, 89, 0.55);
+  padding: 2px 8px;
+  border-radius: 2px;
+  margin-top: 2px;
+}
+
+.demo-cta-box {
+  padding: 10px 12px;
+  border-radius: 4px;
+  background: linear-gradient(165deg, rgba(44, 31, 14, 0.94), rgba(16, 20, 36, 0.96));
+  border: 2px solid var(--amber);
+  box-shadow: 0 4px 0 #070503, 0 0 18px rgba(232, 185, 89, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  text-align: left;
+}
+
+.demo-cta-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #fde68a;
+}
+
+.demo-cta-desc {
+  font-size: 11px;
+  line-height: 1.5;
+  color: #e2e8f0;
+}
+
+.demo-cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.demo-store-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 3px;
+  border: 1.5px solid #fde047;
+  background: linear-gradient(180deg, #b45309, #78350f);
+  color: #fef9c3;
+  text-decoration: none;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.save-transfer-card {
+  max-width: 430px;
+}
+
+.save-transfer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-main);
+}
+
+.save-transfer-block {
+  padding: 9px 10px;
+  border-radius: 3px;
+  background: rgba(12, 16, 28, 0.88);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.save-transfer-textarea {
+  width: 100%;
+  min-height: 64px;
+  padding: 7px 8px;
+  border-radius: 3px;
+  border: 1.5px solid rgba(102, 194, 198, 0.5);
+  background: #080b14;
+  color: #e2e8f0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  line-height: 1.35;
+  resize: vertical;
+  user-select: text !important;
+  -webkit-user-select: text !important;
 }
 
 /* ==================== v75: GLOBAL HIDDEN-SECRET SAFETY GUARD ==================== */
