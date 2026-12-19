@@ -9,14 +9,24 @@
 ストアURLが決まったら [release.config.json](./release.config.json) の `storeLinks` にURLを入力して以下を実行します（未入力のままでもビルド可能です）：
 
 ```bash
+# Web版（製品版ZIP＋無料体験版ZIP）のみ再生成する場合
 npm run build
+
+# Windows(.exe)・Mac(.app)・Web版の全配布ZIPを一括生成する場合
+npm run build:desktop
 ```
 
 生成されるファイル（すべて `dist/` 配下・Git管理外）：
-- **`dist/chrono-streak-v1.0.0-full.zip`（製品版）**
+- **`dist/chrono-streak-v1.0.0-win64.zip`（Windows 10/11 64bit 製品版）**
+  - 解凍して `CHRONO STREAK.exe` をダブルクリックするだけですぐ遊べるスタンドアロン版（カスタム懐中時計アイコン＆ASAR保護パッケージ済み）
+- **`dist/chrono-streak-v1.0.0-mac-arm64.zip`（Mac Apple Silicon M1〜M4 製品版）**
+  - `CHRONO STREAK.app` スタンドアロンアプリ版（Retinaアイコン＆ad-hoc署名済み）
+- **`dist/chrono-streak-v1.0.0-mac-x64.zip`（Mac Intel 製品版）**
+  - Intel Mac向け `CHRONO STREAK.app` スタンドアロンアプリ版
+- **`dist/chrono-streak-v1.0.0-full.zip`（Web / モバイルラップ用 製品版）**
   - 全10ステージ ＋ 裏ステージ ＋ 全40種カード ＋ 5種ジェム ＋ 三大機構 ＋ 360°ボム射的 ＋ カード複製会社
   - デバッグモード完全無効化済み・フォント完全オフライン同梱済み
-- **`dist/chrono-streak-v1.0.0-demo.zip`（無料体験版）**
+- **`dist/chrono-streak-v1.0.0-demo.zip`（ブラウザ公開用 無料体験版）**
   - 表 STAGE 5（精密の試練）クリアまでプレイ可能 ＋ 射的場 ＋ 装備編成
   - クリア画面に「製品版のご案内」リンク＆**ワンタップ引き継ぎコード発行ボタン**を自動表示
   - デバッグモード完全無効化済み
@@ -64,17 +74,11 @@ npx cap sync
 ```
 - `npx cap open ios` で Xcode、`npx cap open android` で Android Studio が開き、そのまま実機ビルド＆ストア申請用アーカイブを作成できます（アイコンは `dist/store-assets/icon-1024.png` を使用）。
 
-### D. Windows (.exe) / Mac (.app) / Steam デスクトップ版（Electron設定済み）
-[desktop/main.cjs](./desktop/main.cjs) を設定済みです。
+### D. Windows (.exe) / Mac (.app) / Steam デスクトップ版（一括ビルド対応済み）
+[scripts/build-desktop.mjs](./scripts/build-desktop.mjs) と [desktop/main.cjs](./desktop/main.cjs) により、以下の1コマンドで Windows 64bit (`.exe`)・Mac Apple Silicon (`.app`)・Mac Intel (`.app`) の全ZIPが `dist/` に生成されます：
 
 ```bash
-npm install --save-dev electron electron-builder
-npm run build
-npx electron .
-```
-パッケージ出力例：
-```bash
-npx electron-builder --mac --win --config.directories.output=release-builds
+npm run build:desktop
 ```
 
 ---

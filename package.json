@@ -7,6 +7,11 @@
     "start": "node server.mjs",
     "test": "node --test tests/engine.test.mjs",
     "build": "node scripts/build-release.mjs",
-    "build:release": "node scripts/build-release.mjs"
+    "build:release": "node scripts/build-release.mjs",
+    "build:desktop": "node scripts/build-desktop.mjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "resedit": "^3.1.1"
   }
 }
