@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="assets/icons/favicon.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=88" />
+  <link rel="stylesheet" href="css/style.css?v=89" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -286,7 +286,7 @@
           </div>
 
           <div class="shateki-forced-bar" id="shateki-forced-bar" style="display:none;">
-            <span class="shateki-forced-status" id="shateki-forced-status">🌑 強制射的：一斉バースト（メリット50% / 呪い50%）</span>
+            <span class="shateki-forced-status" id="shateki-forced-status">🌑 裏・強制射的</span>
             <button class="primary-cta shateki-forced-next" id="btn-shateki-forced-next" type="button" style="display:none;">▶ 次ステージへ</button>
           </div>
         </div>
@@ -326,7 +326,7 @@
           </div>
           <button class="primary-cta bomb-throw-cta" id="btn-bomb-throw" type="button">
             <img src="assets/pixel/icons/ui_bomb.png" alt="" class="px-sprite px-ui-icon" />
-            <span id="btn-bomb-throw-label">ボムを投擲！（着弾即爆破）</span>
+            <span id="btn-bomb-throw-label">ボムを投擲</span>
           </button>
         </div>
       </section>
@@ -638,7 +638,7 @@
                 <strong>違法キメラ偽造ミキサー</strong>
                 <span class="cc-forger-lv-badge" id="cc-forger-lv-badge">Lv.1</span>
               </div>
-              <div class="cc-forger-sub">未装着カード2〜4枚＋♻RPをミキサーに投入！レア度ランダム・絵柄も文字列も性能＆デメリットも混ざり合った偽造カードを1枚生成します。</div>
+              <div class="cc-forger-sub">素材 2〜4枚を縫合</div>
             </div>
             <div class="cc-forger-slots" id="cc-forger-slots"></div>
             <div class="cc-forger-action-bar">
@@ -653,7 +653,7 @@
           <div class="cc-forger-columns">
             <div class="panel cc-forger-stock-panel">
               <div class="deck-controls-top">
-                <span class="deck-sec-label">📦 素材カードを選択（複製カード優先消費）</span>
+                <span class="deck-sec-label">📦 素材カード</span>
               </div>
               <div class="cc-forger-picker" id="cc-forger-picker"></div>
             </div>
@@ -928,10 +928,10 @@
       <div class="vs-choice-head">
         <div class="vs-choice-head-top">
           <span class="vs-deck-badge" aria-hidden="true"><img src="assets/pixel/cards/deck_stack.png" alt="" />山札</span>
-          <div class="vs-clear-badge" id="vs-clear-badge">CLEAR! +48PT</div>
+          <div class="vs-clear-badge" id="vs-clear-badge">CLEAR</div>
         </div>
-        <h2 class="vs-choice-title">⚡ タップで詳細を見て1枚選択</h2>
-        <div class="vs-slot-pill" id="vs-slot-pill">スロット 0/6枠（R:1 / SR:2 / SSR:3 / UR:4）</div>
+        <h2 class="vs-choice-title">カード選択</h2>
+        <div class="vs-slot-pill" id="vs-slot-pill">枠 0/6</div>
         <div class="vs-build-progress" id="vs-build-progress"></div>
       </div>
 
@@ -942,7 +942,7 @@
           <span class="vs-reroll-label"><img src="assets/pixel/icons/ui_reroll.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />リロール</span>
           <span class="vs-reroll-cost" id="vs-reroll-cost">-40点（残0点）</span>
         </button>
-        <button class="secondary-btn" id="btn-vs-skip" type="button">スキップ (<img src="assets/pixel/icons/ui_coin.png" alt="PT" class="px-sprite px-ui-icon px-ui-icon--xs" />+15PT)</button>
+        <button class="secondary-btn" id="btn-vs-skip" type="button">スキップ</button>
       </div>
     </div>
   </div>
@@ -1150,10 +1150,10 @@
           <h2 class="modal-title" id="hangout-title">💬 ふらっと話しに行く？</h2>
         </div>
       </div>
-      <div class="hangout-sub">雑談すると親密度が上がり、<strong>次ステージ限定「メリット＋デメリット」バフ</strong>をもらえます（※解放済みの相手のみ訪問可能）。</div>
+      <div class="hangout-sub" style="display:none;"></div>
       <div class="hangout-char-list" id="hangout-char-list"></div>
       <div class="closeup-actions">
-        <button class="secondary-btn" id="btn-hangout-skip" type="button">▶ どこにも寄らず次のステージへ直行</button>
+        <button class="secondary-btn" id="btn-hangout-skip" type="button">▶ そのまま進む</button>
       </div>
     </div>
   </div>
@@ -1172,13 +1172,13 @@
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
 
-  <script defer src="js/build_config.js?v=88"></script>
-  <script defer src="js/data.js?v=88"></script>
-  <script defer src="js/engine.js?v=88"></script>
-  <script defer src="js/audio.js?v=88"></script>
-  <script defer src="js/effects.js?v=88"></script>
-  <script defer src="js/shateki.js?v=88"></script>
-  <script defer src="js/bomb_arena.js?v=88"></script>
-  <script defer src="js/app.js?v=88"></script>
+  <script defer src="js/build_config.js?v=89"></script>
+  <script defer src="js/data.js?v=89"></script>
+  <script defer src="js/engine.js?v=89"></script>
+  <script defer src="js/audio.js?v=89"></script>
+  <script defer src="js/effects.js?v=89"></script>
+  <script defer src="js/shateki.js?v=89"></script>
+  <script defer src="js/bomb_arena.js?v=89"></script>
+  <script defer src="js/app.js?v=89"></script>
 </body>
 </html>

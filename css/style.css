@@ -12751,6 +12751,44 @@ button .shateki-emblem-icon {
   }
 }
 
+@keyframes cardPickupLiftToFocus {
+  0% {
+    opacity: 0.92;
+    transform: translate3d(var(--pickup-x, 0px), var(--pickup-y, 72px), 0)
+      scale(var(--pickup-scale, 0.56));
+  }
+  54% {
+    opacity: 1;
+    transform: translate3d(calc(var(--pickup-x, 0px) * 0.12), -18px, 0) scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes cardPickupTurn3D {
+  0% {
+    transform: rotateX(28deg) rotateY(-180deg) rotateZ(var(--pickup-tilt, -9deg));
+    filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.65));
+  }
+  52% {
+    transform: rotateX(-11deg) rotateY(-20deg) rotateZ(2deg);
+    filter: brightness(1.16) drop-shadow(0 24px 28px rgba(0, 0, 0, 0.82));
+  }
+  100% {
+    transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg);
+    filter: brightness(1) drop-shadow(0 10px 18px rgba(0, 0, 0, 0.6));
+  }
+}
+
+.is-card-picked-up {
+  opacity: 0.22 !important;
+  transform: scale(0.94) !important;
+  filter: brightness(0.55) !important;
+  transition: opacity 0.18s ease, transform 0.18s ease, filter 0.18s ease;
+}
+
 .card-3d.is-dealing {
   animation: cardDealFlyIn 0.34s cubic-bezier(0.2, 0.96, 0.32, 1) var(--deal-delay, 0ms) both;
 }
@@ -12769,8 +12807,12 @@ button .shateki-emblem-icon {
   animation: cardFlipPop 0.36s ease-out;
 }
 
+.closeup-card-3d.is-closeup-entering {
+  animation: cardPickupLiftToFocus 0.48s cubic-bezier(0.18, 1.06, 0.32, 1) both;
+}
+
 .closeup-card-3d.is-closeup-entering .card-3d-inner {
-  animation: cardCloseupFlipIn 0.42s cubic-bezier(0.16, 1.08, 0.32, 1) both;
+  animation: cardPickupTurn3D 0.48s cubic-bezier(0.18, 1.06, 0.32, 1) both;
 }
 
 .card-3d.is-deck-deal {

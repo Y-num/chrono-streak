@@ -97,6 +97,10 @@
     activeStory: null,
     pendingHangoutDone: null,
     lastRunEnding: null,
+    lastTappedCardEl: null,
+    lastTappedCardRect: null,
+    activePickedSourceEl: null,
+    closeupEnterTimer: null,
   };
 
   function clearStageChoiceAnimTimers() {
@@ -670,7 +674,7 @@
     switchScreen('shateki');
     if (isForced && state.run) {
       const balls = state.run.forcedShatekiBallsLeft || 0;
-      showToast(`🌑 裏・強制射的！全${balls}玉を一括発射！（呪いを避けてメリットを狙え！）`);
+      showToast(`🌑 裏・強制射的（${balls}玉）`);
     }
   }
 
@@ -1257,11 +1261,11 @@
       state.lastShatekiPrize = entry;
       state.shatekiSessionLoot.push(entry);
       if (awarded.status === 'equipped') {
-        showToast(`⚡【この挑戦限定】${part.name} 即装備！(Lv.${awarded.newLv})`);
+        showToast(`🃏 ${part.name}`);
       } else if (awarded.status === 'max_bonus') {
-        showToast(`💎 ${part.name} MAX還元！+${awarded.refundScore}点 ＆ 水色♥+1`);
+        showToast(`💎 ${part.name} MAX還元`);
       } else {
-        showToast(`🔄 ${part.name} (${awarded.neededSlots}枠) は枠超過！下の「🔄 入替装備」または「🎁 獲得」から入替できます`);
+        showToast(`🔄 ${part.name}（枠超過）`);
       }
       renderShatekiUi();
       requestAnimationFrame(() => Shateki.resize());
@@ -1276,7 +1280,7 @@
     state.shatekiSessionLoot.push(entry);
     const autoRecycled = settleCloneCompanyAndNotify({ quiet: false });
     if (!autoRecycled) {
-      checkLiveShatekiUnlocks(`🃏 ${part.name} GET（在庫×${awarded.newStock}）`, prevHits);
+      checkLiveShatekiUnlocks(`🃏 ${part.name}`, prevHits);
     } else {
       checkLiveShatekiUnlocks(null, prevHits);
     }
@@ -1292,7 +1296,7 @@
     const entry = { kind: 'demerit', curse: awarded.curse, newLv: awarded.newLv };
     state.lastShatekiPrize = entry;
     state.shatekiSessionLoot.push(entry);
-    showToast(`💀【呪い強制取得】${awarded.curse.name} (Lv.${awarded.newLv})：${awarded.curse.shortDesc}`);
+    showToast(`💀 ${awarded.curse.name} Lv.${awarded.newLv}`);
     renderShatekiUi();
     requestAnimationFrame(() => Shateki.resize());
   }
@@ -1340,7 +1344,7 @@
     const entry = { kind: 'charm', charm };
     state.lastShatekiPrize = entry;
     state.shatekiSessionLoot.push(entry);
-    checkLiveShatekiUnlocks(`👑 [${charm.rarity}] ${charm.name} GET！`, prevHits);
+    checkLiveShatekiUnlocks(`👑 ${charm.name}`, prevHits);
     saveMeta();
     renderShatekiUi();
     requestAnimationFrame(() => Shateki.resize());
@@ -1497,7 +1501,13 @@
               actionHtml = '<button class="rates-btn sr-act-btn" type="button">🔄入替</button>';
             }
           } else {
-            actionHtml = `<span class="sr-tag">⚡Lv.${Math.max(1, curLv || item.newLv || 1)}</span>`;
+            const canDiscardForCardless =
+              (state.shatekiMode === 'ura_forced' || state.shatekiMode === 'run') &&
+              curLv > 0 &&
+              !Engine.isRunCardGuardProtected(state.run, p.id);
+            actionHtml = canDiscardForCardless
+              ? `<span class="sr-tag">Lv.${Math.max(1, curLv || item.newLv || 1)}</span><button class="rates-btn sr-discard-btn" type="button" style="border-color:#fb7185;color:#fda4af;">破棄</button>`
+              : `<span class="sr-tag">Lv.${Math.max(1, curLv || item.newLv || 1)}</span>`;
           }
         } else {
           const stockCnt = Engine.getStockCount(m, p.id);
@@ -1534,6 +1544,20 @@
               claimRunShatekiPendingCard(p.id);
             } else {
               openSwapModal(p.id, 'run_shateki');
+            }
+          });
+        }
+        const disBtn = row.querySelector('.sr-discard-btn');
+        if (disBtn) {
+          disBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const dr = Engine.discardRunCard(state.run, p.id);
+            if (dr && dr.ok) {
+              Audio.playUiClick();
+              showToast(`🗑 ${p.name} を破棄`);
+              renderShatekiRewardModal();
+              if (state.screen === 'shateki') renderShatekiUi();
+              else renderPlayUi(true);
             }
           });
         }
@@ -5974,10 +5998,7 @@
       renderResonanceBadges($('play-resonance-bar'), syn.active);
     }
     if (entries.length === 0 && demeritEntries.length === 0) {
-      targetEl.innerHTML =
-        run.mode === 'ura'
-          ? '<div class="parts-empty">裏クリアで強制射的（メリット＆呪い）</div>'
-          : '<div class="parts-empty">クリアで4択カード追加（計6枠）</div>';
+      targetEl.innerHTML = '<div class="parts-empty">カードなし</div>';
       return;
     }
 
@@ -6137,6 +6158,14 @@
 
   // ==================== CLOSE-UP CARD & CHARM INSPECTOR MODAL ====================
   function closeCloseupModal() {
+    if (state.closeupEnterTimer) {
+      clearTimeout(state.closeupEnterTimer);
+      state.closeupEnterTimer = null;
+    }
+    if (state.activePickedSourceEl && state.activePickedSourceEl.classList) {
+      state.activePickedSourceEl.classList.remove('is-card-picked-up');
+    }
+    state.activePickedSourceEl = null;
     state.closeupConfirmAction = null;
     $('closeup-modal').classList.remove('is-open');
   }
@@ -6144,7 +6173,45 @@
   function openCardCloseup(part, opts = {}) {
     if (!part) return;
     hideTooltip();
-    Audio.playCardFlip(part.rarity);
+
+    if (state.closeupEnterTimer) {
+      clearTimeout(state.closeupEnterTimer);
+      state.closeupEnterTimer = null;
+    }
+    if (state.activePickedSourceEl && state.activePickedSourceEl.classList) {
+      state.activePickedSourceEl.classList.remove('is-card-picked-up');
+    }
+    state.activePickedSourceEl = null;
+
+    const rawSrcEl = opts.sourceEl || state.lastTappedCardEl;
+    const validSrcEl = rawSrcEl && rawSrcEl.isConnected && rawSrcEl.getBoundingClientRect ? rawSrcEl : null;
+    const srcRect = validSrcEl ? validSrcEl.getBoundingClientRect() : state.lastTappedCardRect;
+    state.lastTappedCardRect = null;
+    state.lastTappedCardEl = null;
+
+    if (validSrcEl && validSrcEl.classList) {
+      validSrcEl.classList.add('is-card-picked-up');
+      state.activePickedSourceEl = validSrcEl;
+    }
+
+    const vw = typeof window !== 'undefined' ? window.innerWidth || 390 : 390;
+    const vh = typeof window !== 'undefined' ? window.innerHeight || 720 : 720;
+    const targetW = Math.min(vw * 0.86, 300);
+    let pickupX = 0;
+    let pickupY = 72;
+    let pickupScale = 0.56;
+    let pickupTilt = '-9deg';
+    if (srcRect && srcRect.width > 0 && srcRect.height > 0) {
+      const dx = Math.round(srcRect.left + srcRect.width * 0.5 - vw * 0.5);
+      const dy = Math.round(srcRect.top + srcRect.height * 0.5 - vh * 0.46);
+      pickupX = Engine.clamp(dx, -220, 220);
+      pickupY = Engine.clamp(dy, -260, 260);
+      pickupScale = Engine.clamp(Math.round((srcRect.width / targetW) * 100) / 100, 0.28, 0.86);
+      pickupTilt = dx < 0 ? '-10deg' : '10deg';
+    }
+
+    if (Audio.playCardDeal) Audio.playCardDeal(0);
+    setTimeout(() => Audio.playCardFlip(part.rarity), 95);
 
     const meta = state.meta;
     const rar = Data.RARITY[part.rarity];
@@ -6204,17 +6271,13 @@
     else if (opts.onPick || state.screen === 'play') cornerBadge = `Lv.${dispLv} / MAX ${part.maxLv}・${cost}枠`;
 
     const guardDiscardNote = isGuardProtected
-      ? '<div class="closeup-desc-note" style="color:#fda4af;">⚠️ ガード保護の注意：プレイ中（道中）のスロット入替で取り外すと保護が解除され、在庫から1枚消滅します。</div>'
+      ? '<div class="closeup-desc-note" style="color:#fda4af;">⚠️ 道中の入替で外すと1枚消滅</div>'
       : '';
 
     const cdDescLine =
       cd > 0
-        ? `<div class="closeup-desc-note" style="color:#93c5fd;">⏳ クリア後クールタイム中：あと ${cd}戦 休憩（出撃不可／👑金ガード枠なら連投OK！）</div>`
-        : `<div class="closeup-desc-note" style="color:#cbd5e1;">⏳ クリア後クールタイム：${effCd}戦${
-            effCd < baseCd
-              ? '（👑金ガード枠で無効！）'
-              : '（STAGE 10クリア時のみ発生・途中敗退なら連投OK／👑金ガード枠で無効）'
-          }</div>`;
+        ? `<div class="closeup-desc-note" style="color:#93c5fd;">⏳ あと ${cd}戦 休憩</div>`
+        : '';
 
     const isEquippedInContext =
       !locked &&
@@ -6223,7 +6286,7 @@
         : equippedCnt > 0);
     const host = $('closeup-card-host');
     host.innerHTML = `
-      <div class="card-3d closeup-card-3d is-closeup-entering mtg-card--${arch.colorKey} mtg-rar--${part.rarity}" id="closeup-card-3d">
+      <div class="card-3d closeup-card-3d is-closeup-entering mtg-card--${arch.colorKey} mtg-rar--${part.rarity}" id="closeup-card-3d" style="--pickup-x:${pickupX}px;--pickup-y:${pickupY}px;--pickup-scale:${pickupScale};--pickup-tilt:${pickupTilt};">
         <div class="card-3d-inner">
           <div class="card-face card-face--front mtg-card closeup-card closeup-card-front mtg-card--${arch.colorKey} mtg-rar--${part.rarity}${part.isForged ? ' is-forged-card' : ''}">
             <div class="mtg-head">
@@ -6245,15 +6308,11 @@
               <div class="closeup-rules">
                 ${
                   locked
-                    ? `<div class="closeup-main-fx" style="color:#fde68a;">解放条件：${Engine.getUnlockConditionForPart(part.id)}</div>
-                       <div class="closeup-desc-note">条件を達成すると4択カード＆射的場に出現するようになります（消費スロット：${cost}枠）！</div>`
+                    ? `<div class="closeup-main-fx" style="color:#fde68a;">解放：${Engine.getUnlockConditionForPart(part.id)}</div>`
                     : `<div class="closeup-main-fx">${part.mainEffect(effLv)}</div>
                        <div class="closeup-sub-fx${part.hasConstraint ? ' is-warn' : ''}">${part.subEffect(effLv)}</div>
                        <div class="closeup-desc-note">${part.desc(effLv)}</div>
                        ${guardDiscardNote}
-                       <div class="closeup-desc-note" style="color:#a5f3fc;">📦 必要スロット：${cost}枠（初期3枠[道中入替可]＋道中3枠＝計6枠／LvUPは0枠）${
-                         part.rarity === 'UR' ? ' ※UR初期持込時はリューズキャップ枠が1枠に制限されます' : ''
-                       }</div>
                        ${cdDescLine}
                        <div class="closeup-desc-note" style="color:${arch.accent};">${arch.mana} 共鳴(${arch.resonanceThreshold}枚〜)：${arch.resonanceDesc}</div>
                        ${part.flavor ? `<div class="closeup-flavor">${part.flavor}</div>` : ''}`
@@ -6277,14 +6336,15 @@
 
     const closeup3d = host.querySelector('.closeup-card-3d');
     if (closeup3d) {
-      setTimeout(() => {
+      state.closeupEnterTimer = setTimeout(() => {
+        state.closeupEnterTimer = null;
         if (!closeup3d.isConnected) return;
         closeup3d.classList.remove('is-closeup-entering');
         if (!closeup3d.classList.contains('is-closeup-flipped')) {
           closeup3d.classList.add('is-closeup-settled');
         }
         initScrollableRulesBoxes(host);
-      }, 440);
+      }, 500);
       const toggleCloseupFlip = () => {
         closeup3d.classList.remove('is-closeup-entering');
         const willFlip = !closeup3d.classList.contains('is-closeup-flipped');
@@ -6544,7 +6604,6 @@
                 .join('')}
             </div>
             ${tpl && tpl.flavor ? `<div class="closeup-flavor">「${tpl.flavor}」</div>` : ''}
-            <div class="closeup-desc-note">装着中は懐中時計の左・右リューズが専用キャップに換装され、プッシュ動作と連動して沈み込みます！</div>
           </div>
           <span class="mtg-scroll-hint" aria-hidden="true">↕ スライド</span>
         </div>
@@ -6734,6 +6793,7 @@
       curLv,
       isNew: choice.isNew,
       triggersResonance,
+      sourceEl: state.lastTappedCardEl,
       onPick: () => pickStageChoice(p.id),
     });
   }
@@ -6929,15 +6989,14 @@
 
     state.phase = 'choosing';
     state.stageChoices = choices;
-    const rewardPt = lastResult.shatekiPtEarned || lastResult.pointsEarned || 0;
     $('vs-clear-badge').innerHTML = gainedLife
-      ? `STAGE ${state.run.round} CLEAR! ${ptIconHtml()}+${rewardPt}PT ＆ ♥1UP!`
-      : `STAGE ${state.run.round} CLEAR! ${ptIconHtml()}+${rewardPt}PT`;
-    $('btn-vs-skip').innerHTML = `スキップ (${ptIconHtml()}+${cfg.stageSkipPt}PT)`;
+      ? `STAGE ${state.run.round} CLEAR · ♥1UP`
+      : `STAGE ${state.run.round} CLEAR`;
+    $('btn-vs-skip').textContent = 'スキップ';
 
     const usedSlots = Engine.getRunUsedSlots(state.run);
     const capSlots = Engine.getRunSlotCapacity(state.run);
-    $('vs-slot-pill').textContent = `枠 ${usedSlots}/${capSlots}（R:1 / SR:2 / SSR:3 / UR:4・超過時は入替可）`;
+    $('vs-slot-pill').textContent = `枠 ${usedSlots}/${capSlots}`;
 
     // Live 5-color build progress strip so player knows which color completes Resonance!
     const archInfo = Engine.getActiveArchetypes(state.run);
@@ -7750,9 +7809,9 @@
         }</span>`,
       ];
       if (stageRes.outcome === 'victory') {
-        chips.push(`<span class="b-chip b-chip--grade">🏆 制覇 ${ptIconHtml()}+${stageRes.shatekiPtEarned}PT</span>`);
+        chips.push(`<span class="b-chip b-chip--grade">🏆 STAGE 10</span>`);
       } else if (stageRes.outcome === 'stage_clear') {
-        chips.push(`<span class="b-chip b-chip--grade">CLEAR! ${ptIconHtml()}+${stageRes.shatekiPtEarned}PT</span>`);
+        chips.push(`<span class="b-chip b-chip--grade">CLEAR</span>`);
       } else if (stageRes.outcome === 'quota_met_continue') {
         chips.push(`<span class="b-chip b-chip--grade">✓ ノルマ達成</span>`);
       } else if (stageRes.outcome === 'quota_met_final') {
@@ -7890,7 +7949,7 @@
         }, 760);
       } else if (stageRes.outcome === 'stage_clear') {
         Audio.playCoin();
-        bEl.innerHTML = `<span class="b-chip b-chip--grade">CLEAR! ${ptIconHtml()}+${stageRes.shatekiPtEarned}PT</span>`;
+        bEl.innerHTML = `<span class="b-chip b-chip--grade">CLEAR</span>`;
         renderTopHud();
         renderRoundBanner();
         renderComplicationsDial();
@@ -8081,21 +8140,41 @@
       }
       if (run.mode === 'normal') {
         meta.story.seenNormalStages['10'] = true;
-        saveMeta();
-        const s10 = Data.STORY_SCENES && Data.STORY_SCENES.normalStages && Data.STORY_SCENES.normalStages[10];
-        if (s10 && endingBannerEl) {
-          endingBannerEl.style.display = 'flex';
-          endingBannerEl.innerHTML = `
-            <span class="summary-ending-kicker">${s10.kicker}</span>
-            <div class="summary-ending-title">💎 ${s10.title}</div>
-            <div class="summary-ending-sub">飛来した封印の宝石が時計を砕き『裏ステージ』が出現！（タップでイベント再生）</div>
-          `;
-          endingBannerEl.onclick = () => {
+        const recDef =
+          Engine.isCardlessClear(run) &&
+          Data.STORY_SCENES &&
+          Data.STORY_SCENES.endings &&
+          Data.STORY_SCENES.endings.reconcile;
+        if (recDef) {
+          meta.story.seenEndings.reconcile = true;
+          saveMeta();
+          if (endingBannerEl) {
+            endingBannerEl.style.display = 'flex';
+            endingBannerEl.innerHTML = `
+              <span class="summary-ending-kicker">${recDef.kicker}</span>
+              <div class="summary-ending-title">🤝 ${recDef.title}</div>
+            `;
+            endingBannerEl.onclick = () => {
+              openStoryScene({ kicker: recDef.kicker, title: recDef.title, lines: recDef.lines, canAutoSkip: false });
+            };
+          }
+          openStoryScene({ kicker: recDef.kicker, title: recDef.title, lines: recDef.lines, canAutoSkip: false });
+        } else {
+          saveMeta();
+          const s10 = Data.STORY_SCENES && Data.STORY_SCENES.normalStages && Data.STORY_SCENES.normalStages[10];
+          if (s10 && endingBannerEl) {
+            endingBannerEl.style.display = 'flex';
+            endingBannerEl.innerHTML = `
+              <span class="summary-ending-kicker">${s10.kicker}</span>
+              <div class="summary-ending-title">💎 ${s10.title}</div>
+            `;
+            endingBannerEl.onclick = () => {
+              openStoryScene({ kicker: s10.kicker, title: s10.title, lines: s10.lines, canAutoSkip: false });
+            };
+          }
+          if (s10) {
             openStoryScene({ kicker: s10.kicker, title: s10.title, lines: s10.lines, canAutoSkip: false });
-          };
-        }
-        if (s10) {
-          openStoryScene({ kicker: s10.kicker, title: s10.title, lines: s10.lines, canAutoSkip: false });
+          }
         }
       } else if (run.mode === 'ura') {
         const endRes = Engine.determineUraEnding(run, meta);
@@ -8106,12 +8185,11 @@
 
         const renderEndingBanner = (er) => {
           if (!endingBannerEl || !er) return;
-          const biasStr = `${er.avgSignedDelta >= 0 ? '+' : ''}${er.avgSignedDelta.toFixed(3)}s`;
           endingBannerEl.style.display = 'flex';
           endingBannerEl.innerHTML = `
             <span class="summary-ending-kicker">${er.kicker}</span>
             <div class="summary-ending-title">${er.title}</div>
-            <div class="summary-ending-sub">${er.summaryBadge}（ビタ止め ${er.justCount}回 ／ 平均ズレ ${Math.round(er.avgAbsError * 1000)}ms ／ 傾向 ${biasStr}）— タップで再生</div>
+            <div class="summary-ending-sub">${er.summaryBadge}</div>
           `;
           endingBannerEl.onclick = () => playUraEndingStory(run, meta, er.partnerId);
         };
@@ -8166,12 +8244,8 @@
 
     const rewEl = $('story-reward-pill');
     if (rewEl) {
-      if (st.rewardText) {
-        rewEl.style.display = 'block';
-        rewEl.textContent = st.rewardText;
-      } else {
-        rewEl.style.display = 'none';
-      }
+      rewEl.style.display = 'none';
+      rewEl.textContent = '';
     }
 
     const autoBtn = $('btn-story-autoskip');
@@ -8210,8 +8284,8 @@
           btn.innerHTML = `
             <img src="${thumb}" alt="" class="px-sprite" style="width:36px;height:36px;border-radius:3px;border:1px solid ${cand.color};object-fit:cover;" />
             <div>
-              <div style="color:${cand.color};">${cand.name}（${cand.role}）</div>
-              <div style="font-size:10px;color:#cbd5e1;">親密度 ♥×${cand.affection} — ${cand.name}と付き合うエピローグへ</div>
+              <div style="color:${cand.color};">${cand.name}</div>
+              <div style="font-size:10px;color:#cbd5e1;">${cand.role}</div>
             </div>
           `;
           btn.addEventListener('click', () => {
@@ -8248,7 +8322,6 @@
       return;
     }
     if (canAutoSkip && state.meta && state.meta.story && state.meta.story.autoSkipSeen) {
-      if (rewardText) showToast(rewardText);
       if (typeof onComplete === 'function') onComplete();
       return;
     }
@@ -8361,10 +8434,9 @@
         <div class="hangout-char-info">
           <div class="hangout-char-top">
             <span class="hangout-char-name" style="color:${ch.color};">${ch.shopLabel || ch.name}（${ch.name}）</span>
-            <span class="hangout-aff-pill">親密度 ♥×${ch.affection}</span>
+            <span class="hangout-aff-pill">♥×${ch.affection}</span>
           </div>
-          <div class="hangout-char-role">${ch.role} — 雑談して次ステージ限定メリット＆デメリットバフを獲得</div>
-          <div class="hangout-char-rel">${ch.relationshipNote || ''}</div>
+          <div class="hangout-char-role">${ch.role}</div>
         </div>
       `;
       btn.addEventListener('click', () => {
@@ -8380,14 +8452,11 @@
         }
         saveMeta();
         renderTopHud();
-        const buffText = visit.buff
-          ? `🎁 次ステージ限定【${visit.buff.name}】\n◎ メリット：${visit.buff.meritText}\n▲ デメリット：${visit.buff.demeritText}`
-          : null;
         openStoryScene({
-          kicker: `INTERMISSION — ${ch.name}との雑談 (親密度 ♥${visit.affection})`,
+          kicker: `INTERMISSION — ${ch.name}`,
           title: `${ch.role}・${ch.name}`,
           lines: visit.lines,
-          rewardText: buffText,
+          rewardText: null,
           canAutoSkip: false,
           onComplete: doneCb,
         });
@@ -8423,17 +8492,16 @@
       const wasSeen = Boolean(
         meta && meta.story && meta.story.seenNormalStages && meta.story.seenNormalStages[String(clearedStage)]
       );
-      const claim = Engine.claimStageStoryReward(run, meta, clearedStage);
+      Engine.claimStageStoryReward(run, meta, clearedStage);
       saveMeta();
       renderTopHud();
-      const scene = Data.STORY_SCENES && Data.STORY_SCENES.normalStages && Data.STORY_SCENES.normalStages[clearedStage];
-      const rewardLabel = claim && claim.reward ? `🎁 時計からの段階報酬：${claim.reward.label}` : null;
+      const scene = Engine.buildStageIntermissionScene(run, meta, clearedStage);
       if (scene && Array.isArray(scene.lines) && scene.lines.length > 0) {
         openStoryScene({
           kicker: scene.kicker,
           title: scene.title,
           lines: scene.lines,
-          rewardText: rewardLabel,
+          rewardText: null,
           canAutoSkip: wasSeen,
           onComplete: openIntermissionThenNext,
         });
@@ -8444,7 +8512,7 @@
     }
 
     if (run.mode === 'ura' && clearedStage >= 1 && clearedStage <= 9) {
-      const scene = Data.STORY_SCENES && Data.STORY_SCENES.uraStages && Data.STORY_SCENES.uraStages[clearedStage];
+      const scene = Engine.buildStageIntermissionScene(run, meta, clearedStage);
       if (scene && Array.isArray(scene.lines) && scene.lines.length > 0) {
         const wasSeen = Boolean(
           meta && meta.story && meta.story.seenUraStages && meta.story.seenUraStages[String(clearedStage)]
@@ -8457,6 +8525,7 @@
           kicker: scene.kicker,
           title: scene.title,
           lines: scene.lines,
+          rewardText: null,
           canAutoSkip: wasSeen,
           onComplete: openIntermissionThenNext,
         });
@@ -8539,6 +8608,13 @@
         unlocked: Boolean(st.seenEndings && st.seenEndings.bad_late),
         label: '⏩ 遅押しバッドエンド：美しき時計廃人',
         play: () => openStoryScene({ kicker: ends.bad_late.kicker, title: ends.bad_late.title, lines: ends.bad_late.lines }),
+      });
+    }
+    if (ends.reconcile) {
+      entries.push({
+        unlocked: Boolean(st.seenEndings && st.seenEndings.reconcile),
+        label: '🤝 時計との和解',
+        play: () => openStoryScene({ kicker: ends.reconcile.kicker, title: ends.reconcile.title, lines: ends.reconcile.lines }),
       });
     }
 
@@ -8799,6 +8875,26 @@
     window.addEventListener('touchstart', unlockAudioOnce, { passive: true });
     window.addEventListener('keydown', unlockAudioOnce, { passive: true });
 
+    // Record last tapped card element & rect so closeup modal can perform a physical flip-and-pickup entrance!
+    document.addEventListener(
+      'pointerdown',
+      (e) => {
+        const hit =
+          e.target && e.target.closest
+            ? e.target.closest('.card-3d, .starter-slot, .part-chip, .shateki-reward-item, .cc-forger-pick-row, .swap-item')
+            : null;
+        if (hit && !hit.closest('#closeup-modal')) {
+          state.lastTappedCardEl = hit;
+          try {
+            state.lastTappedCardRect = hit.getBoundingClientRect();
+          } catch (_) {
+            state.lastTappedCardRect = null;
+          }
+        }
+      },
+      true
+    );
+
     // Universal tactile mechanical click for all normal UI buttons (debounced 35ms inside Audio.playUiClick)
     const NON_CLICK_BUTTON_IDS = new Set([
       'btn-trigger',
@@ -9027,7 +9123,7 @@
         FX.burst(window.innerWidth * 0.5, window.innerHeight * 0.45, rar.color, 34, 300);
         renderTopHud();
         renderCloneCompanyView();
-        showToast(`🧪 偽造カード完成！[${res.card.rarity}] ${res.card.name}（-♻${res.rpPaid}RP）`);
+        showToast(`🧪 [${res.card.rarity}] ${res.card.name}`);
         openCardCloseup(res.card, { lv: 1, displayLv: 1, showDeckAction: true });
       });
     }

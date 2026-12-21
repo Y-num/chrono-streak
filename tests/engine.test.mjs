@@ -3787,16 +3787,19 @@ test('v88: Counterfeit Chimera Card Mixer (RP-revealed & unlocked, random rarity
 
   // 5) Ura Stage 10 3-Way Statistical Endings (Good + Romance Partner vs Bad Early vs Bad Late)
   const uraEarlyRun = Engine.createNewRun(storyMeta, { consumeDeck: false, mode: 'ura' });
+  uraEarlyRun.everUsedCard = true;
   uraEarlyRun.stats = { attempts: 12, timedStops: 12, totalAbsError: 1.44, totalSignedDelta: -1.32, justCount: 2 };
   const endEarly = Engine.determineUraEnding(uraEarlyRun, storyMeta);
   assert.equal(endEarly.endingId, 'bad_early', 'Early stop tendency -> protagonist dies, watch seeks new host');
 
   const uraLateRun = Engine.createNewRun(storyMeta, { consumeDeck: false, mode: 'ura' });
+  uraLateRun.everUsedCard = true;
   uraLateRun.stats = { attempts: 12, timedStops: 12, totalAbsError: 1.44, totalSignedDelta: 1.56, justCount: 3 };
   const endLate = Engine.determineUraEnding(uraLateRun, storyMeta);
   assert.equal(endLate.endingId, 'bad_late', 'Late stop tendency -> hollow watch polisher ending');
 
   const uraGoodRun = Engine.createNewRun(storyMeta, { consumeDeck: false, mode: 'ura' });
+  uraGoodRun.everUsedCard = true;
   uraGoodRun.visitedChars = { natsume: 1, rokka: 2, shion: 3 };
   uraGoodRun.stats = { attempts: 14, timedStops: 14, totalAbsError: 0.42, totalSignedDelta: -0.02, justCount: 6 };
   const endGoodTop = Engine.determineUraEnding(uraGoodRun, storyMeta);
@@ -3804,4 +3807,133 @@ test('v88: Counterfeit Chimera Card Mixer (RP-revealed & unlocked, random rarity
   assert.equal(endGoodTop.partnerId, 'shion', 'Defaults to highest-bonded unlocked heroine');
   const endGoodChoice = Engine.determineUraEnding(uraGoodRun, storyMeta, 'natsume');
   assert.equal(endGoodChoice.partnerId, 'natsume', 'Honors player romance partner choice on Good Ending');
+});
+
+test('v89: Dynamic intermissions (timing/cards/relationships), Cardless Watch Reconciliation ending, minimal non-explanatory UI, and card pickup-flip focus animation', () => {
+  // 1) Dynamic intermission analyzer & branching dialogues (timing: bita/early/late, deck: cardless/forged/archetype, relationships)
+  const meta = Engine.createDefaultMeta();
+  meta.unlockedMilestones.push('u_secret_bomb_tech', 'u_secret_card_clone');
+
+  // Cardless + Bita profile
+  const runBita = Engine.createNewRun(meta, { consumeDeck: false });
+  runBita.stats = {
+    attempts: 3,
+    totalAbsError: 0.03,
+    totalSignedDelta: 0.0,
+    timedStops: 3,
+    stageJustCount: 2,
+    stageTimedStops: 3,
+    stageSignedDeltaSum: 0.0,
+    stageAbsErrorSum: 0.03,
+    justCount: 2,
+  };
+  assert.equal(Engine.analyzeRunTimingProfile(runBita).profile, 'bita');
+  assert.equal(Engine.analyzeRunCardProfile(runBita).kind, 'cardless');
+  const sBita = Engine.buildStageIntermissionScene(runBita, meta, 1);
+  assert.equal(sBita.timingProfile, 'bita');
+  assert.equal(sBita.deckProfile, 'cardless');
+  assert.ok(sBita.lines.some((l) => l.text.includes('鳥肌')), 'Watch reacts to Bita stop');
+  assert.ok(sBita.lines.some((l) => l.text.includes('素手')), 'Watch reacts to cardless run');
+
+  // Early + Risk archetype profile
+  const runEarly = Engine.createNewRun(meta, { consumeDeck: false });
+  runEarly.parts = { eco_blind_master: 1 };
+  runEarly.stats = {
+    attempts: 3,
+    totalAbsError: 0.45,
+    totalSignedDelta: -0.45,
+    timedStops: 3,
+    stageJustCount: 0,
+    stageTimedStops: 3,
+    stageSignedDeltaSum: -0.45,
+    stageAbsErrorSum: 0.45,
+    justCount: 0,
+  };
+  assert.equal(Engine.analyzeRunTimingProfile(runEarly).profile, 'early');
+  assert.equal(Engine.analyzeRunCardProfile(runEarly).kind, 'risk');
+  const sEarly = Engine.buildStageIntermissionScene(runEarly, meta, 2);
+  assert.ok(sEarly.lines.some((l) => l.text.includes('前のめり')), 'Watch reacts to early stop');
+
+  // Late + Forged chimera card profile
+  meta.recyclePoints = 500;
+  meta.cloneCompany.research.forger = 1;
+  meta.cloneCompany.forgerRevealed = true;
+  meta.clonedStock.ast_magnet = 2;
+  meta.clonedStock.mod_half_flash = 2;
+  const forgedRes = Engine.forgeChimeraCard(meta, ['ast_magnet', 'mod_half_flash']);
+  assert.equal(forgedRes.ok, true);
+  const runLateForged = Engine.createNewRun(meta, { consumeDeck: false });
+  Engine.applyStageChoice(runLateForged, forgedRes.card.id, { forceIgnoreSlots: true });
+  runLateForged.stats = {
+    attempts: 3,
+    totalAbsError: 0.48,
+    totalSignedDelta: 0.48,
+    timedStops: 3,
+    stageJustCount: 0,
+    stageTimedStops: 3,
+    stageSignedDeltaSum: 0.48,
+    stageAbsErrorSum: 0.48,
+    justCount: 0,
+  };
+  assert.equal(Engine.analyzeRunTimingProfile(runLateForged).profile, 'late');
+  assert.equal(Engine.analyzeRunCardProfile(runLateForged).kind, 'forged');
+  const visitNatsumeFirst = Engine.applyHangoutVisit(runLateForged, meta, 'natsume');
+  assert.equal(visitNatsumeFirst.ok, true);
+  assert.ok(visitNatsumeFirst.lines.some((l) => l.text.includes('縫い合わせた')), 'Natsume notices forged card');
+  assert.ok(visitNatsumeFirst.lines.some((l) => l.text.includes('遅れ気味')), 'Natsume notices late stop');
+
+  // Visiting Rokka right after Natsume triggers inter-character crossover line!
+  const visitRokkaAfter = Engine.applyHangoutVisit(runLateForged, meta, 'rokka');
+  assert.equal(visitRokkaAfter.ok, true);
+  assert.equal(visitRokkaAfter.relationKey, 'after_natsume');
+  assert.ok(visitRokkaAfter.lines.some((l) => l.text.includes('ナツメのとこで油売ってきた')), 'Rokka reacts to prior Natsume visit');
+
+  // Locked characters remain strictly unvisitable
+  const lockedMeta = Engine.createDefaultMeta();
+  const lockedRun = Engine.createNewRun(lockedMeta, { consumeDeck: false });
+  assert.equal(Engine.applyHangoutVisit(lockedRun, lockedMeta, 'rokka').reason, 'char_locked');
+  assert.equal(Engine.applyHangoutVisit(lockedRun, lockedMeta, 'shion').reason, 'char_locked');
+
+  // 2) Cardless Reconciliation Ending + discardRunCard for Forced Shateki
+  const cardlessUra = Engine.createNewRun(meta, { consumeDeck: false, mode: 'ura' });
+  assert.equal(Engine.isCardlessClear(cardlessUra), true);
+  // Accidentally hit a merit card in Forced Shateki, then discard it before playing next stage
+  Engine.awardInstantRunCard(cardlessUra, 'ast_magnet');
+  assert.equal(Engine.isCardlessClear(cardlessUra), false);
+  assert.equal(Engine.discardRunCard(cardlessUra, 'ast_magnet').ok, true);
+  assert.equal(Engine.isCardlessClear(cardlessUra), true, 'Discarding stray Forced Shateki card before stopping preserves cardless run');
+  const recEnd = Engine.determineUraEnding(cardlessUra, meta);
+  assert.equal(recEnd.endingId, 'reconcile');
+  assert.equal(recEnd.title, '時計との和解');
+
+  // Playing even 1 stopwatch attempt with an equipped card marks everUsedCard = true -> no reconcile ending
+  const usedCardRun = Engine.createNewRun(meta, { consumeDeck: false, mode: 'ura' });
+  Engine.applyStageChoice(usedCardRun, 'ast_magnet', { forceIgnoreSlots: true });
+  const rc1 = Engine.generateRoundConfig(1, usedCardRun, () => 0.5);
+  const hit1 = Engine.evaluateAttempt({ rawElapsed: rc1.target + 0.12, roundConfig: rc1, run: usedCardRun });
+  Engine.applyStageAttempt(usedCardRun, hit1, meta);
+  Engine.discardRunCard(usedCardRun, 'ast_magnet');
+  assert.equal(Engine.isCardlessClear(usedCardRun), false, 'Using a card during play disqualifies reconcile ending');
+  assert.notEqual(Engine.determineUraEnding(usedCardRun, meta).endingId, 'reconcile');
+
+  // 3) Explanatory story/UI annotations trimmed & card pickup-flip focus animations wired
+  const dataJs = fs.readFileSync(path.join(ROOT, 'js/data.js'), 'utf8');
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+  const shatekiJs = fs.readFileSync(path.join(ROOT, 'js/shateki.js'), 'utf8');
+
+  assert.equal(dataJs.includes('竜頭（ボタン）'), false);
+  assert.equal(dataJs.includes('金貨（PT）'), false);
+  assert.equal(dataJs.includes('『宝石（ジェム）』'), false);
+  assert.equal(dataJs.includes('“装飾品（ジェム）”'), false);
+  assert.equal(shatekiJs.includes('在庫 +1'), false);
+  assert.equal(appJs.includes('GET（在庫×'), false);
+  assert.equal(appJs.includes('🎁 時計からの段階報酬：'), false);
+  assert.equal(appJs.includes('rewEl.style.display = \'none\';'), true, 'Story reward pill kept hidden');
+  assert.equal(css.includes('@keyframes cardPickupLiftToFocus'), true);
+  assert.equal(css.includes('@keyframes cardPickupTurn3D'), true);
+  assert.equal(css.includes('.is-card-picked-up'), true);
+  assert.equal(appJs.includes('--pickup-x:') && appJs.includes('is-card-picked-up'), true);
+  assert.equal(html.includes('css/style.css?v=89') && html.includes('js/app.js?v=89'), true);
 });

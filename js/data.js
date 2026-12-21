@@ -2147,7 +2147,7 @@
         {
           speaker: 'watch',
           expr: 'normal',
-          text: '『いいことを教えてやるよ、兄ちゃん。骨董屋なんざに行く前に――俺が指定する秒数ピッタリに、その竜頭（ボタン）で針を止めてみな』',
+          text: '『いいことを教えてやるよ、兄ちゃん。骨董屋なんざに行く前に――俺が指定する秒数ピッタリに、その竜頭で針を止めてみな』',
         },
         {
           speaker: 'watch',
@@ -2175,7 +2175,7 @@
           {
             speaker: 'jin',
             expr: 'smirk',
-            text: '「おうよ、ざっとこんなもんだ…って、おい！？ ポケットの中に勝手に金貨（PT）が湧いて出たぞ！？」',
+            text: '「おうよ、ざっとこんなもんだ…って、おい！？ ポケットの中に勝手に金貨が湧いて出たぞ！？」',
           },
           {
             speaker: 'watch',
@@ -2209,7 +2209,7 @@
           {
             speaker: 'watch',
             expr: 'normal',
-            text: '『ほらよ、約束通り色をつけてやったぜ。PTだけじゃねえ、射的の玉もくれてやろう』',
+            text: '『ほらよ、約束通り色をつけてやったぜ。ポケットの中を見てみな、射的の玉まで入ってるぞ』',
           },
           {
             speaker: 'jin',
@@ -2343,7 +2343,7 @@
             portraitChar: 'watch',
             expr: 'normal',
             sfx: 'stone_crash',
-            text: '――ガシャアアアンッ！！ その刹那、夜空の彼方から鋭い閃光を放つ『宝石（ジェム）』が飛来し、懐中時計の風防ガラスを激しく撃ち砕いた！',
+            text: '――ガシャアアアンッ！！ その刹那、夜空の彼方から鋭い閃光を放つ『宝石』が飛来し、懐中時計の風防ガラスを激しく撃ち砕いた！',
           },
           {
             speaker: 'watch',
@@ -2363,7 +2363,7 @@
           {
             speaker: 'watch',
             expr: 'normal',
-            text: '『おいジン！ さらなる深淵《裏ステージ》へ潜り込み、飛んでくる封印の宝石を全部かき集めろ！ 封印なんざ捻じ伏せて、俺の最高の“装飾品（ジェム）”に仕立て上げてやるぜ！！』',
+            text: '『おいジン！ さらなる深淵《裏ステージ》へ潜り込み、飛んでくる封印の宝石を全部かき集めろ！ 封印なんざ捻じ伏せて、俺の最高の“装飾品”に仕立て上げてやるぜ！！』',
           },
         ],
       },
@@ -2372,7 +2372,7 @@
       2: {
         id: 'ura_s2',
         kicker: '裏STAGE 2 — 封印石の脈動',
-        title: '装飾品か、楔（くさび）か',
+        title: '装飾品か、楔か',
         lines: [
           {
             speaker: 'watch',
@@ -2382,7 +2382,7 @@
           {
             speaker: 'jin',
             expr: 'normal',
-            text: '「（…妙だ。宝石を握っていると、時計に呑まれかけた意識が少しだけ澄んでいく気がする…）」',
+            text: '「…妙だ。宝石を握っていると、時計に呑まれかけた意識が少しだけ澄んでいく気がする…」',
           },
         ],
       },
@@ -2471,7 +2471,7 @@
             {
               speaker: 'natsume',
               expr: 'worry',
-              text: '「ジンさんっ！（両手でジンの頬を包む）…ダメです、そんな虚ろな目しちゃ！ ごろつきでもなんでも、私、いつもの憎まれ口を叩くジンさんが好きなんですから…！」',
+              text: '「ジンさんっ！ …ダメです、そんな虚ろな目しちゃ！ ほら、頬を冷やして。私、いつもの憎まれ口を叩くジンさんが好きなんですから…！」',
             },
             {
               speaker: 'jin',
@@ -2533,7 +2533,7 @@
             {
               speaker: 'rokka',
               expr: 'annoyed',
-              text: '「シャキッとしろジン！（背中をバシンと叩く）時計なんかに魂売ったら、アタシが特大ボムでその時計ごと吹っ飛ばしてやるからな！」',
+              text: '「シャキッとしろジン！ 背中が丸まってんぞ！ 時計なんかに魂売ったら、アタシが特大ボムでその時計ごと吹っ飛ばしてやるからな！」',
             },
             {
               speaker: 'rokka',
@@ -2611,7 +2611,7 @@
         id: 'bad_early',
         kicker: 'BAD ENDING [EARLY] — 削り切られた命刻',
         title: '急ぎすぎた秒針と、次の持ち主',
-        summaryBadge: '⏪ 早押し統計エンド（時計止めの平均が早い）',
+        summaryBadge: '早すぎた秒針',
         lines: [
           {
             speaker: 'narrator',
@@ -2653,7 +2653,7 @@
         id: 'bad_late',
         kicker: 'BAD ENDING [LATE] — 永遠の研磨部屋',
         title: '美しき時計廃人',
-        summaryBadge: '⏩ 遅押し統計エンド（時計止めの平均が遅い）',
+        summaryBadge: '終わらない研磨',
         lines: [
           {
             speaker: 'narrator',
@@ -2697,7 +2697,7 @@
         id: 'good',
         kicker: 'TRUE GOOD ENDING — 零秒の封印と夜明け',
         title: '呪いを断ち切った男、晴れて陽の下へ',
-        summaryBadge: '🌟 グッドエンド（ビタ止め5回以上 ＆ 極小平均ズレ達成！）',
+        summaryBadge: '零秒の夜明け',
         baseLines: [
           {
             speaker: 'watch',
@@ -2804,6 +2804,615 @@
           },
         },
       },
+      reconcile: {
+        id: 'reconcile',
+        kicker: 'SECRET ENDING — 素手の刻み屋',
+        title: '時計との和解',
+        summaryBadge: '素手の相棒',
+        lines: [
+          {
+            speaker: 'watch',
+            expr: 'normal',
+            text: '『……おい、マジかよジン。本当に最初から最後まで、カードの一枚も借りずに10ステージ全部止め切りやがったのか……』',
+          },
+          {
+            speaker: 'jin',
+            expr: 'smirk',
+            text: '「ああ。お前の囁きにも、誰かのインチキな紙切れにも頼りたくなかったんだ。俺の親指と脈拍だけで、正々堂々ケリをつけたぜ」',
+          },
+          {
+            speaker: 'watch',
+            expr: 'normal',
+            text: '『……ハッ、ハハハッ！ 完敗だわ、ちくしょう！ 何百年も色んな欲深え連中を喰ってきたが、素手ひとつで俺を黙らせた男はお前が初めてだ！』',
+          },
+          {
+            speaker: 'watch',
+            expr: 'normal',
+            text: '『封印なんて野暮な真似はいらねえ。……どうだジン、お前を喰うのはやめてやる。代わりにその腕で、これからも俺の隣で刻を刻んでみねえか？』',
+          },
+          {
+            speaker: 'jin',
+            expr: 'bright',
+            text: '「へっ、ようやく素直になりやがったな相棒。ごろつきは今日で廃業だ。まずは路地の角に、小さな時計修理の店でも開くとするか！」',
+          },
+          {
+            speaker: 'narrator',
+            name: '語り',
+            portraitChar: 'jin',
+            expr: 'bright',
+            text: '朝日の差す作業台で、三十路の元ごろつきが油差しを手に笑う。チョッキの胸ポケットから聞こえる軽快なチクタク音は、もう二度と彼を急かすことも、引き留めることもなかった。',
+          },
+        ],
+      },
+    },
+  };
+
+  // Dynamic Intermission Dialogue Variants reacting to timing (bita / early / late), deck cards, and character relationships
+  const INTERMISSION_VARIANTS = {
+    watchTimingLines: {
+      bita: [
+        {
+          speaker: 'watch',
+          expr: 'normal',
+          text: '『チッ…今の止め方、鳥肌が立つほどピッタリじゃねえか。俺の歯車が一瞬、震えちまったぜ』',
+        },
+        {
+          speaker: 'jin',
+          expr: 'smirk',
+          text: '「音も光も関係ねえ。指の芯にピタリとハマった感触が残ってるぜ」',
+        },
+      ],
+      early: [
+        {
+          speaker: 'watch',
+          expr: 'normal',
+          text: '『ククッ、指が前のめりになってるぞ。針を急いで断ち切る癖…命が惜しくねえのかい？』',
+        },
+        {
+          speaker: 'jin',
+          expr: 'normal',
+          text: '「…うるせえ。次はちゃんと一拍待ってやるよ」',
+        },
+      ],
+      late: [
+        {
+          speaker: 'watch',
+          expr: 'normal',
+          text: '『ふふっ、ずいぶん名残惜しそうに針を追いかけるじゃねえか。俺の刻む音にうっとりしてきたか？』',
+        },
+        {
+          speaker: 'jin',
+          expr: 'normal',
+          text: '「…気のせいだ。ただ少し余韻が長すぎただけだ」',
+        },
+      ],
+    },
+    watchDeckLines: {
+      cardless: [
+        {
+          speaker: 'watch',
+          expr: 'normal',
+          text: '『……相変わらずカード一枚も持たずに素手で挑むたぁ、狂ってるのか本物なのか分からねえな』',
+        },
+      ],
+      forged: [
+        {
+          speaker: 'watch',
+          expr: 'normal',
+          text: '『うぇっ、何だそのツギハギだらけの違法カードは！ 歯車が軋むような嫌な気配がしやがるぜ』',
+        },
+      ],
+      early: [
+        {
+          speaker: 'watch',
+          expr: 'normal',
+          text: '『初動で足場を固める堅実な札ばかりだな。らしくねえ石橋の叩き方だぜ』',
+        },
+      ],
+      mid: [
+        {
+          speaker: 'watch',
+          expr: 'normal',
+          text: '『中盤の仕掛けを見透かすような札か。随分と俺の癖を調べ上げたもんだな』',
+        },
+      ],
+      late: [
+        {
+          speaker: 'watch',
+          expr: 'normal',
+          text: '『後半へ賭け金を積み上げる大器晩成の組み方か…いい度胸だ、ヒリついてきやがる！』',
+        },
+      ],
+      precision: [
+        {
+          speaker: 'watch',
+          expr: 'normal',
+          text: '『ゾロ目だの引き寄せだの、細工師みてえな札が揃ってるな。嫌いじゃねえぜ』',
+        },
+      ],
+      risk: [
+        {
+          speaker: 'watch',
+          expr: 'normal',
+          text: '『視界を閉じてまで倍率を追うたぁ…いい狂いっぷりだ、ジン！』',
+        },
+      ],
+    },
+    hangouts: {
+      natsume: {
+        openers: {
+          first: [
+            {
+              speaker: 'natsume',
+              expr: 'smile',
+              text: '「あっ、ジンさんいらっしゃい！ 一息ついていきませんか？」',
+            },
+          ],
+          close: [
+            {
+              speaker: 'natsume',
+              expr: 'smile',
+              text: '「ジンさん、待ってましたよ！ 今日もいつもの席、空けてあります」',
+            },
+          ],
+          intimate: [
+            {
+              speaker: 'natsume',
+              expr: 'blush',
+              text: '「あ、ジンさん…！ さっきまでずっと店先、見ちゃってました。顔が見れてよかったです」',
+            },
+          ],
+          after_rokka: [
+            {
+              speaker: 'natsume',
+              expr: 'worry',
+              text: '「あれ、ジンさんなんだか火薬の匂いがしますね…ロッカの店に寄ってきたんですか？ あの子、昔から危ないものばっかり渡すから心配で」',
+            },
+          ],
+          after_shion: [
+            {
+              speaker: 'natsume',
+              expr: 'worry',
+              text: '「シオン社長のところ帰りですか？ あの人、うちの射的場の景品を卸してくれてるんですけど…どこか底が知れなくて」',
+            },
+          ],
+          triangle: [
+            {
+              speaker: 'natsume',
+              expr: 'blush',
+              text: '「むぅ…最近ジンさん、街中でいろんな人に声かけられてませんか？ 私のお茶だって負けないんですからねっ」',
+            },
+          ],
+        },
+        byTiming: {
+          bita: [
+            {
+              speaker: 'natsume',
+              expr: 'smile',
+              text: '「今の、すごかったですよ！ コルクの真ん中をぶち抜くみたいに、一寸の狂いもなく止まってました」',
+            },
+            {
+              speaker: 'jin',
+              expr: 'smirk',
+              text: '「お前の射的場で鍛えたおかげかもな」',
+            },
+          ],
+          early: [
+            {
+              speaker: 'natsume',
+              expr: 'worry',
+              text: '「なんだか少し急ぎすぎてませんか？ 呼吸が浅いと、的も早く撃っちゃいますから…ゆっくり吐いてみてください」',
+            },
+            {
+              speaker: 'jin',
+              expr: 'normal',
+              text: '「…ああ、すこし肩の力が入りすぎてたな」',
+            },
+          ],
+          late: [
+            {
+              speaker: 'natsume',
+              expr: 'worry',
+              text: '「少し遅れ気味かも…時計の音ばっかり追いかけて、眠れてないんじゃありませんか？」',
+            },
+            {
+              speaker: 'jin',
+              expr: 'normal',
+              text: '「わりい、番茶の匂いでようやく目が覚めた」',
+            },
+          ],
+        },
+        byDeck: {
+          cardless: [
+            {
+              speaker: 'natsume',
+              expr: 'normal',
+              text: '「えっ、カードを一枚も使わずに行ってるんですか？ もう、ジンさんらしいけど無茶は禁物ですよ」',
+            },
+          ],
+          forged: [
+            {
+              speaker: 'natsume',
+              expr: 'worry',
+              text: '「その縫い合わせたみたいなカード…文字までぐちゃぐちゃで、ちょっと不気味ですね。本当に大丈夫ですか？」',
+            },
+          ],
+          early: [
+            {
+              speaker: 'natsume',
+              expr: 'smile',
+              text: '「緑の堅実なカードで固めてるんですね。そういう安心できる戦い方、私好きです」',
+            },
+          ],
+          mid: [
+            {
+              speaker: 'natsume',
+              expr: 'normal',
+              text: '「仕掛けを見切る青いカードですね。ジンさん、いつの間にそんなに器用になったんですか」',
+            },
+          ],
+          late: [
+            {
+              speaker: 'natsume',
+              expr: 'smile',
+              text: '「後半でどーんと逆転する紫のカードですか。見てるこっちまでドキドキしちゃいます」',
+            },
+          ],
+          precision: [
+            {
+              speaker: 'natsume',
+              expr: 'smile',
+              text: '「金色の技巧カード！ まさに射的の名人って感じですね」',
+            },
+          ],
+          risk: [
+            {
+              speaker: 'natsume',
+              expr: 'worry',
+              text: '「真っ赤な心眼カードばかり…危なっかしくて、目が離せないじゃないですか」',
+            },
+          ],
+        },
+        closings: {
+          first: [
+            {
+              speaker: 'natsume',
+              expr: 'smile',
+              text: '「はい、これ差し入れです。次の勝負も、無理しないでくださいね」',
+            },
+          ],
+          close: [
+            {
+              speaker: 'natsume',
+              expr: 'smile',
+              text: '「終わったら、また顔を見せてくださいね。熱いお茶、淹れて待ってますから」',
+            },
+          ],
+          intimate: [
+            {
+              speaker: 'natsume',
+              expr: 'blush',
+              text: '「……絶対に、ちゃんと帰ってきてくださいね。約束ですよ、ジンさん」',
+            },
+          ],
+        },
+      },
+      rokka: {
+        openers: {
+          first: [
+            {
+              speaker: 'rokka',
+              expr: 'laugh',
+              text: '「おうジン！ 火薬の匂いに引き寄せられて来たか！」',
+            },
+          ],
+          close: [
+            {
+              speaker: 'rokka',
+              expr: 'laugh',
+              text: '「待ってたぜ相棒！ また一発デカいの打ち上げに行くか？」',
+            },
+          ],
+          intimate: [
+            {
+              speaker: 'rokka',
+              expr: 'blush',
+              text: '「お、おう…ちょうどアンタの顔が見たかったとこだったんだよ。…べ、別に暇だったわけじゃねえからな！」',
+            },
+          ],
+          after_natsume: [
+            {
+              speaker: 'rokka',
+              expr: 'annoyed',
+              text: '「けっ、ナツメのとこで油売ってきた帰りか？ あいつ、昔っからアタシのことを危なっかしいって言いすぎんだよな！」',
+            },
+          ],
+          after_shion: [
+            {
+              speaker: 'rokka',
+              expr: 'annoyed',
+              text: '「シオン社長のビルから出てきたろ。…ウチの火薬を大口で買ってくれる上客だが、あの女、笑ってても目が笑ってねえからな」',
+            },
+          ],
+          triangle: [
+            {
+              speaker: 'rokka',
+              expr: 'blush',
+              text: '「ちっ、モテる男はいいよな！ …まぁ、一番ド派手な火を貸してやれるのはアタシだけだけどな！」',
+            },
+          ],
+        },
+        byTiming: {
+          bita: [
+            {
+              speaker: 'rokka',
+              expr: 'laugh',
+              text: '「ギャハハ！ 今のビタ止め、完璧な起爆タイミングだぜ！ アンタになら特大の導火線も任せられるな！」',
+            },
+            {
+              speaker: 'jin',
+              expr: 'smirk',
+              text: '「お前の店ごと吹っ飛ばさねえように気をつけるさ」',
+            },
+          ],
+          early: [
+            {
+              speaker: 'rokka',
+              expr: 'laugh',
+              text: '「おいおい、せっかちだな！ 導火線が燃え切る前に飛び込むヤツがあるか、肝っ玉は嫌いじゃねえけどよ」',
+            },
+            {
+              speaker: 'jin',
+              expr: 'normal',
+              text: '「ハッ、一拍早いくらいが性に合ってるんでな」',
+            },
+          ],
+          late: [
+            {
+              speaker: 'rokka',
+              expr: 'annoyed',
+              text: '「少しモタついたか？ ボムの起爆で遅れたら黒焦げだぞ！ もっとバシッと気合入れやがれ！」',
+            },
+            {
+              speaker: 'jin',
+              expr: 'normal',
+              text: '「うるせえ、目が覚めたからもう大丈夫だ」',
+            },
+          ],
+        },
+        byDeck: {
+          cardless: [
+            {
+              speaker: 'rokka',
+              expr: 'laugh',
+              text: '「カード無しで素手特攻だぁ！？ ギャハハ、アタシの爆弾より狂ってやがるぜ最高だ！」',
+            },
+          ],
+          forged: [
+            {
+              speaker: 'rokka',
+              expr: 'laugh',
+              text: '「うぉっ、なんだそのつぎはぎの危ねえ偽造カード！ 爆発寸前の混合火薬みたいな面してんじゃねえか！」',
+            },
+          ],
+          early: [
+            {
+              speaker: 'rokka',
+              expr: 'annoyed',
+              text: '「序盤から手堅く守るカードかぁ。ま、ナツメは安心するだろうがな」',
+            },
+          ],
+          mid: [
+            {
+              speaker: 'rokka',
+              expr: 'normal',
+              text: '「青い仕掛け制御の札か。精密発破でも狙う気かよ」',
+            },
+          ],
+          late: [
+            {
+              speaker: 'rokka',
+              expr: 'laugh',
+              text: '「後半に大爆発させる紫の札！ そうこなくっちゃな！」',
+            },
+          ],
+          precision: [
+            {
+              speaker: 'rokka',
+              expr: 'normal',
+              text: '「狙い澄ました金色の札だな。一点突破の貫通弾ってヤツか」',
+            },
+          ],
+          risk: [
+            {
+              speaker: 'rokka',
+              expr: 'laugh',
+              text: '「赤いハイリスク札ばかり抱え込んで…いい根性してるぜ！」',
+            },
+          ],
+        },
+        closings: {
+          first: [
+            {
+              speaker: 'rokka',
+              expr: 'laugh',
+              text: '「ほら、特製オイル垂らしてやったぜ。景気よくブチかましてきな！」',
+            },
+          ],
+          close: [
+            {
+              speaker: 'rokka',
+              expr: 'laugh',
+              text: '「勝ったらまた寄れよ！ ナツメの分まで酒、冷やしとくからな！」',
+            },
+          ],
+          intimate: [
+            {
+              speaker: 'rokka',
+              expr: 'blush',
+              text: '「…ヘマすんなよバカ。ちゃんと戻ってきたら、二人きりで乾杯すっからな」',
+            },
+          ],
+        },
+      },
+      shion: {
+        openers: {
+          first: [
+            {
+              speaker: 'shion',
+              expr: 'smile',
+              text: '「ようこそ社長室へ、ジン。短い休憩だけなら付き合ってあげるわ」',
+            },
+          ],
+          close: [
+            {
+              speaker: 'shion',
+              expr: 'smile',
+              text: '「予定にはなかったけれど…あなたの顔を見るのは悪くないわね」',
+            },
+          ],
+          intimate: [
+            {
+              speaker: 'shion',
+              expr: 'blush',
+              text: '「…あら、また来てくれたのね。今日の商談は全部キャンセルしても構わないわよ？」',
+            },
+          ],
+          after_natsume: [
+            {
+              speaker: 'shion',
+              expr: 'smile',
+              text: '「射的屋の彼女に会ってきたのね。私が卸している景品が、あなたの役に立っているなら嬉しいわ」',
+            },
+          ],
+          after_rokka: [
+            {
+              speaker: 'shion',
+              expr: 'serious',
+              text: '「ロッカの地下工房帰りね…あの娘の火薬は工場の炉にも使えるけれど、使いすぎると時計まで焦げるから気をつけて」',
+            },
+          ],
+          triangle: [
+            {
+              speaker: 'shion',
+              expr: 'blush',
+              text: '「随分あちこちの店に顔を出しているのね。…私の独占契約は、まだ保留かしら？」',
+            },
+          ],
+        },
+        byTiming: {
+          bita: [
+            {
+              speaker: 'shion',
+              expr: 'smile',
+              text: '「見事なビタ止めだったわ。その誤差のない波長なら、封印の宝石もきっと応えてくれる」',
+            },
+            {
+              speaker: 'jin',
+              expr: 'smirk',
+              text: '「社長さんの目に狂いがねえところ、見せつけてやるさ」',
+            },
+          ],
+          early: [
+            {
+              speaker: 'shion',
+              expr: 'serious',
+              text: '「計測がわずかに前へ傾いているわね。焦りは命を削るわ。ひと呼吸だけ深く沈めてみて」',
+            },
+            {
+              speaker: 'jin',
+              expr: 'normal',
+              text: '「…了解だ。次は慌てずに止める」',
+            },
+          ],
+          late: [
+            {
+              speaker: 'shion',
+              expr: 'serious',
+              text: '「停止がわずかに遅れ気味よ。時計の甘い音に意識を預けすぎないよう、私との約束を思い出して」',
+            },
+            {
+              speaker: 'jin',
+              expr: 'normal',
+              text: '「…ああ、背筋が伸びたよ」',
+            },
+          ],
+        },
+        byDeck: {
+          cardless: [
+            {
+              speaker: 'shion',
+              expr: 'smile',
+              text: '「複製会社の社長室に、カード一枚も持たず来るなんて皮肉ね。…けれど、その純粋さが時計に勝つ鍵なのかもしれないわ」',
+            },
+          ],
+          forged: [
+            {
+              speaker: 'shion',
+              expr: 'serious',
+              text: '「……うちの地下の偽造ミキサーを使ったのね。あんな危険なキメラ、よく手懐けて戦えるわね…」',
+            },
+          ],
+          early: [
+            {
+              speaker: 'shion',
+              expr: 'normal',
+              text: '「序盤の損失を抑える堅実なポートフォリオね。経営者として評価するわ」',
+            },
+          ],
+          mid: [
+            {
+              speaker: 'shion',
+              expr: 'smile',
+              text: '「波を読む青い構成ね。状況に適応する知性、嫌いじゃないわ」',
+            },
+          ],
+          late: [
+            {
+              speaker: 'shion',
+              expr: 'smile',
+              text: '「終盤の複利を最大化する紫の構成。私と同じ、長距離型の投資家ね」',
+            },
+          ],
+          precision: [
+            {
+              speaker: 'shion',
+              expr: 'smile',
+              text: '「精度でリターンを跳ね上げる金色の構成。理想的な美しさだわ」',
+            },
+          ],
+          risk: [
+            {
+              speaker: 'shion',
+              expr: 'serious',
+              text: '「闇に踏み込む赤い構成…リターンは魅力的でも、あまり自分まで削らないで」',
+            },
+          ],
+        },
+        closings: {
+          first: [
+            {
+              speaker: 'shion',
+              expr: 'normal',
+              text: '「ささやかな調律を施しておいたわ。結果を楽しみにしているわね」',
+            },
+          ],
+          close: [
+            {
+              speaker: 'shion',
+              expr: 'smile',
+              text: '「無事に抜けてきたら、次は私の隣でゆっくり話しましょう」',
+            },
+          ],
+          intimate: [
+            {
+              speaker: 'shion',
+              expr: 'blush',
+              text: '「……あなたを失うのだけは、一番の赤字よ。必ず、私の元へ戻ってきて」',
+            },
+          ],
+        },
+      },
     },
   };
 
@@ -2845,5 +3454,6 @@
     STORY_STAGE_REWARDS,
     HANGOUT_BUFF_POOL,
     STORY_SCENES,
+    INTERMISSION_VARIANTS,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

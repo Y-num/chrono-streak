@@ -2458,6 +2458,12 @@
     run.stageAntiGravityActive = false;
     run.nakedNeutralized = false;
     run.nakedNeutralizedReason = null;
+    if (run.stats) {
+      run.stats.stageJustCount = 0;
+      run.stats.stageTimedStops = 0;
+      run.stats.stageSignedDeltaSum = 0;
+      run.stats.stageAbsErrorSum = 0;
+    }
 
     // Expire any previous stage's one-stage Hangout Buff while keeping a newly picked buff for clampedStage!
     if (run.hangoutBuff && run.hangoutBuff.activeForStage && run.hangoutBuff.activeForStage < clampedStage) {
@@ -2532,6 +2538,12 @@
       if (run.streak > (run.maxStreak || 0)) run.maxStreak = run.streak;
       if (isVictory) run.victory = true;
       if (isDemoVictory) run.demoCleared = true;
+      run.lastClearedStageStats = {
+        justCount: (run.stats && run.stats.stageJustCount) || 0,
+        timedStops: (run.stats && run.stats.stageTimedStops) || 0,
+        signedDeltaSum: (run.stats && run.stats.stageSignedDeltaSum) || 0,
+        absErrorSum: (run.stats && run.stats.stageAbsErrorSum) || 0,
+      };
 
       if (meta) {
         if (!meta.funStats) meta.funStats = createDefaultFunStats();
@@ -3014,6 +3026,9 @@
       rewindCharges,
       parts,
       forgedSpecs,
+      everUsedCard: Object.values(parts).some((lv) => lv > 0),
+      lastVisitedChar: null,
+      lastClearedStageStats: null,
       demerits: {},
       hangoutBuff: null,
       visitedChars: { natsume: 0, rokka: 0, shion: 0 },
@@ -3071,6 +3086,10 @@
         totalAbsError: 0,
         totalSignedDelta: 0,
         timedStops: 0,
+        stageJustCount: 0,
+        stageTimedStops: 0,
+        stageSignedDeltaSum: 0,
+        stageAbsErrorSum: 0,
         bestError: null,
         justCount: 0,
         rewindsTriggered: 0,
@@ -3167,32 +3186,45 @@
     const bonusOpen = !meta || isBonusShatekiUnlocked(meta);
 
     run.totalStopsInRun = (run.totalStopsInRun || 0) + 1;
+    if (Object.values(run.parts || {}).some((lv) => lv > 0)) {
+      run.everUsedCard = true;
+    }
     if (!run.stats) {
       run.stats = {
         attempts: 0,
         totalAbsError: 0,
         totalSignedDelta: 0,
         timedStops: 0,
+        stageJustCount: 0,
+        stageTimedStops: 0,
+        stageSignedDeltaSum: 0,
+        stageAbsErrorSum: 0,
         bestError: null,
         justCount: 0,
       };
     }
+    const absErrVal = typeof res.absDelta === 'number' ? res.absDelta : 0;
     if (!res._statsRecorded) {
       res._statsRecorded = true;
       run.stats.attempts = (run.stats.attempts || 0) + 1;
-      const absErr = typeof res.absDelta === 'number' ? res.absDelta : 0;
-      run.stats.totalAbsError = round3((run.stats.totalAbsError || 0) + absErr);
-      if (run.stats.bestError === null || run.stats.bestError === undefined || absErr < run.stats.bestError) {
-        run.stats.bestError = absErr;
+      run.stats.totalAbsError = round3((run.stats.totalAbsError || 0) + absErrVal);
+      if (run.stats.bestError === null || run.stats.bestError === undefined || absErrVal < run.stats.bestError) {
+        run.stats.bestError = absErrVal;
       }
       if (res.grade === 'JUST') {
         run.stats.justCount = (run.stats.justCount || 0) + 1;
       }
     }
+    if (res.grade === 'JUST') {
+      run.stats.stageJustCount = (run.stats.stageJustCount || 0) + 1;
+    }
     if (!res.timedOut && !res.isRoulette) {
       const signed = typeof res.rawDelta === 'number' ? res.rawDelta : typeof res.delta === 'number' ? res.delta : 0;
       run.stats.timedStops = (run.stats.timedStops || 0) + 1;
       run.stats.totalSignedDelta = round3((run.stats.totalSignedDelta || 0) + signed);
+      run.stats.stageTimedStops = (run.stats.stageTimedStops || 0) + 1;
+      run.stats.stageSignedDeltaSum = round3((run.stats.stageSignedDeltaSum || 0) + signed);
+      run.stats.stageAbsErrorSum = round3((run.stats.stageAbsErrorSum || 0) + absErrVal);
     }
     // Consume one-play Minute Repeater buffs that were active on this attempt
     if (res.consumedRepeaterDouble) run.repeaterNextDouble = false;
@@ -7366,6 +7398,126 @@
       }));
   }
 
+  function isCardlessClear(run) {
+    if (!run) return false;
+    if (run.everUsedCard) return false;
+    return Object.values(run.parts || {}).every((lv) => !lv || lv <= 0);
+  }
+
+  function discardRunCard(run, partId) {
+    if (!run || !partId || !run.parts || !(run.parts[partId] > 0)) {
+      return { ok: false, reason: 'not_equipped' };
+    }
+    if (isRunCardGuardProtected(run, partId)) {
+      return { ok: false, reason: 'guard_protected' };
+    }
+    removeRunPart(run, partId);
+    if (Array.isArray(run.instantPartIds)) {
+      run.instantPartIds = run.instantPartIds.filter((id) => id !== partId);
+    }
+    return { ok: true, partId };
+  }
+
+  function analyzeRunTimingProfile(run) {
+    const stats = (run && run.stats) || {};
+    const lastSt =
+      run && run.lastClearedStageStats && run.lastClearedStageStats.timedStops > 0
+        ? run.lastClearedStageStats
+        : stats.stageTimedStops > 0
+        ? {
+            justCount: stats.stageJustCount || 0,
+            timedStops: stats.stageTimedStops || 0,
+            signedDeltaSum: stats.stageSignedDeltaSum || 0,
+            absErrorSum: stats.stageAbsErrorSum || 0,
+          }
+        : null;
+
+    const totalTimed = Math.max(0, Number(stats.timedStops) || 0);
+    const totalAttempts = Math.max(1, Number(stats.attempts) || totalTimed || 1);
+    const totalJust = Math.max(0, Number(stats.justCount) || 0);
+    const totalAvgAbs = round3((Number(stats.totalAbsError) || 0) / totalAttempts);
+
+    const srcCount = lastSt ? lastSt.timedStops : totalTimed;
+    const avgSigned = srcCount > 0
+      ? round3((lastSt ? lastSt.signedDeltaSum : Number(stats.totalSignedDelta) || 0) / srcCount)
+      : 0;
+    const avgAbs = srcCount > 0
+      ? round3((lastSt ? lastSt.absErrorSum : Number(stats.totalAbsError) || 0) / srcCount)
+      : totalAvgAbs;
+    const stageJust = lastSt ? lastSt.justCount : totalJust;
+
+    let profile = 'late';
+    if ((stageJust >= 1 && avgAbs <= 0.085) || (totalJust >= 2 && totalAvgAbs <= 0.055)) {
+      profile = 'bita';
+    } else if (avgSigned < 0) {
+      profile = 'early';
+    } else {
+      profile = 'late';
+    }
+    return { profile, avgSigned, avgAbs, stageJust, totalJust };
+  }
+
+  function analyzeRunCardProfile(run) {
+    const parts = (run && run.parts) || {};
+    const activeEntries = Object.entries(parts).filter(([pid, lv]) => lv > 0 && Data.PART_MAP[pid]);
+    if (activeEntries.length === 0) {
+      return { kind: 'cardless', totalCards: 0, forgedCount: 0, dominantArchetype: null };
+    }
+    const forgedCount = activeEntries.filter(([pid]) => {
+      const p = (run.forgedSpecs && run.forgedSpecs[pid]) || Data.PART_MAP[pid];
+      return Boolean(p && p.isForged);
+    }).length;
+
+    const archWeights = {};
+    for (const [pid, lv] of activeEntries) {
+      const p = (run.forgedSpecs && run.forgedSpecs[pid]) || Data.PART_MAP[pid];
+      if (!p || !p.archetype) continue;
+      const w = getCardSlotCost(p) + lv * 0.5;
+      archWeights[p.archetype] = (archWeights[p.archetype] || 0) + w;
+    }
+    let dominantArchetype = null;
+    let bestW = -1;
+    for (const [arch, w] of Object.entries(archWeights)) {
+      if (w > bestW) {
+        bestW = w;
+        dominantArchetype = arch;
+      }
+    }
+    return {
+      kind: forgedCount > 0 ? 'forged' : dominantArchetype || 'early',
+      totalCards: activeEntries.length,
+      forgedCount,
+      dominantArchetype,
+    };
+  }
+
+  function buildStageIntermissionScene(run, _meta = null, stageNum = null) {
+    const st = clamp(Math.floor(Number(stageNum || (run && run.round) || 1)), 1, 9);
+    const isUra = Boolean(run && run.mode === 'ura');
+    const scenes = Data.STORY_SCENES || {};
+    const baseScene = isUra
+      ? scenes.uraStages && scenes.uraStages[st]
+      : scenes.normalStages && scenes.normalStages[st];
+
+    const timing = analyzeRunTimingProfile(run);
+    const deck = analyzeRunCardProfile(run);
+    const variants = Data.INTERMISSION_VARIANTS || {};
+    const timingLines = (variants.watchTimingLines && variants.watchTimingLines[timing.profile]) || [];
+    const deckLines = (variants.watchDeckLines && variants.watchDeckLines[deck.kind]) || [];
+
+    if (!baseScene) {
+      return null;
+    }
+    const lines = [...(baseScene.lines || []), ...timingLines, ...deckLines];
+    return {
+      kicker: baseScene.kicker,
+      title: baseScene.title,
+      lines,
+      timingProfile: timing.profile,
+      deckProfile: deck.kind,
+    };
+  }
+
   function applyHangoutVisit(run, meta, charId, rng = Math.random) {
     const chars = Data.STORY_CHARACTERS || {};
     const charDef = chars[charId];
@@ -7386,10 +7538,12 @@
       meta.story.affection[charId] = (meta.story.affection[charId] || 0) + 1;
     }
 
+    const prevChar = run ? run.lastVisitedChar : null;
     let nextStage = 2;
     if (run) {
       if (!run.visitedChars) run.visitedChars = { natsume: 0, rokka: 0, shion: 0 };
       run.visitedChars[charId] = (run.visitedChars[charId] || 0) + 1;
+      run.lastVisitedChar = charId;
       nextStage = (run.round || 1) + 1;
     }
 
@@ -7407,20 +7561,58 @@
       }
     }
 
-    const scripts =
-      (Data.STORY_SCENES && Data.STORY_SCENES.hangouts && Data.STORY_SCENES.hangouts[charId]) || [];
-    const curStage = (run && run.round) || 1;
-    let chosenScript = scripts[0] || { lines: [] };
-    for (const sc of scripts) {
-      if (curStage >= (sc.minStage || 1)) chosenScript = sc;
+    const affection = (meta && meta.story && meta.story.affection && meta.story.affection[charId]) || 1;
+    const bondTier = affection <= 1 ? 'first' : affection <= 3 ? 'close' : 'intimate';
+    const timing = analyzeRunTimingProfile(run);
+    const deck = analyzeRunCardProfile(run);
+
+    const unlockedIds = ['natsume', 'rokka', 'shion'].filter((id) => isStoryCharacterUnlocked(meta, id));
+    const closeVisitedCount = unlockedIds.filter((id) => {
+      const aff = (meta && meta.story && meta.story.affection && meta.story.affection[id]) || 0;
+      const vis = (run && run.visitedChars && run.visitedChars[id]) || 0;
+      return aff >= 2 && vis >= 1;
+    }).length;
+
+    let relationKey = bondTier;
+    if (prevChar && prevChar !== charId && isStoryCharacterUnlocked(meta, prevChar)) {
+      relationKey = `after_${prevChar}`;
+    } else if (closeVisitedCount >= 2) {
+      relationKey = 'triangle';
+    }
+
+    const hVar =
+      Data.INTERMISSION_VARIANTS &&
+      Data.INTERMISSION_VARIANTS.hangouts &&
+      Data.INTERMISSION_VARIANTS.hangouts[charId];
+    let lines = [];
+    if (hVar) {
+      const openerLines =
+        (hVar.openers && (hVar.openers[relationKey] || hVar.openers[bondTier] || hVar.openers.first)) || [];
+      const timingLines = (hVar.byTiming && hVar.byTiming[timing.profile]) || [];
+      const deckLines = (hVar.byDeck && hVar.byDeck[deck.kind]) || [];
+      const closingLines = (hVar.closings && (hVar.closings[bondTier] || hVar.closings.first)) || [];
+      lines = [...openerLines, ...timingLines, ...deckLines, ...closingLines];
+    } else {
+      const scripts =
+        (Data.STORY_SCENES && Data.STORY_SCENES.hangouts && Data.STORY_SCENES.hangouts[charId]) || [];
+      const curStage = (run && run.round) || 1;
+      let chosenScript = scripts[0] || { lines: [] };
+      for (const sc of scripts) {
+        if (curStage >= (sc.minStage || 1)) chosenScript = sc;
+      }
+      lines = [...(chosenScript.lines || [])];
     }
 
     return {
       ok: true,
       character: charDef,
-      affection: (meta && meta.story && meta.story.affection[charId]) || 1,
+      affection,
+      bondTier,
+      relationKey,
+      timingProfile: timing.profile,
+      deckProfile: deck.kind,
       buff: activeBuff,
-      lines: chosenScript.lines || [],
+      lines,
     };
   }
 
@@ -7469,6 +7661,27 @@
       avgSignedDelta = summarizeAnalytics(meta).avgSignedDelta || 0;
     }
 
+    const scenes = (Data.STORY_SCENES && Data.STORY_SCENES.endings) || {};
+
+    // Secret Ending: Cardless Clear reconciles with the Watch!
+    if (isCardlessClear(run) && scenes.reconcile) {
+      const recDef = scenes.reconcile;
+      return {
+        endingId: 'reconcile',
+        isCardless: true,
+        isGood: true,
+        justCount,
+        avgAbsError,
+        avgSignedDelta,
+        partnerId: null,
+        eligiblePartners: [],
+        kicker: recDef.kicker,
+        title: recDef.title,
+        summaryBadge: recDef.summaryBadge,
+        lines: [...(recDef.lines || [])],
+      };
+    }
+
     // Good End Condition: JUST >= 5 AND average absolute error <= 0.065s!
     const isGood = justCount >= 5 && avgAbsError <= 0.065;
     let endingId = 'bad_late';
@@ -7513,7 +7726,6 @@
       }
     }
 
-    const scenes = (Data.STORY_SCENES && Data.STORY_SCENES.endings) || {};
     const endDef = scenes[endingId] || scenes.bad_late;
     let lines = [];
     let epilogueTitle = endDef ? endDef.title : '';
@@ -7757,6 +7969,11 @@
     getActiveHangoutBuff,
     isStoryCharacterUnlocked,
     getAvailableHangoutCharacters,
+    isCardlessClear,
+    discardRunCard,
+    analyzeRunTimingProfile,
+    analyzeRunCardProfile,
+    buildStageIntermissionScene,
     applyHangoutVisit,
     claimStageStoryReward,
     determineUraEnding,
