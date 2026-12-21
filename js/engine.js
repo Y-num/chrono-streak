@@ -476,8 +476,170 @@
       stoppedAt898: 0,
       stoppedAt1000: 0,
       cardsCloned: 0,
+      cardsForged: 0,
       bombsThrown: 0,
     };
+  }
+
+  function createDefaultStoryState() {
+    return {
+      seenOpening: false,
+      seenNormalStages: {},
+      seenUraStages: {},
+      seenEndings: {},
+      affection: {
+        natsume: 0,
+        rokka: 0,
+        shion: 0,
+      },
+      autoSkipSeen: false,
+    };
+  }
+
+  function normalizeStoryState(raw) {
+    const base = createDefaultStoryState();
+    if (!raw || typeof raw !== 'object') return base;
+    base.seenOpening = Boolean(raw.seenOpening);
+    base.autoSkipSeen = Boolean(raw.autoSkipSeen);
+    if (raw.seenNormalStages && typeof raw.seenNormalStages === 'object') {
+      for (const [k, v] of Object.entries(raw.seenNormalStages)) {
+        if (v) base.seenNormalStages[String(k)] = true;
+      }
+    }
+    if (raw.seenUraStages && typeof raw.seenUraStages === 'object') {
+      for (const [k, v] of Object.entries(raw.seenUraStages)) {
+        if (v) base.seenUraStages[String(k)] = true;
+      }
+    }
+    if (raw.seenEndings && typeof raw.seenEndings === 'object') {
+      for (const [k, v] of Object.entries(raw.seenEndings)) {
+        if (v) base.seenEndings[String(k)] = true;
+      }
+    }
+    if (raw.affection && typeof raw.affection === 'object') {
+      for (const cid of ['natsume', 'rokka', 'shion']) {
+        base.affection[cid] = Math.max(0, Math.floor(Number(raw.affection[cid]) || 0));
+      }
+    }
+    return base;
+  }
+
+  // ==================== COUNTERFEIT CHIMERA CARDS (PART_MAP HYDRATION) ====================
+  function purgeDynamicForgedFromPartMap() {
+    if (!Data.PART_MAP) return;
+    for (const k of Object.keys(Data.PART_MAP)) {
+      if (k.startsWith('forged_') || (Data.PART_MAP[k] && Data.PART_MAP[k].isForged)) {
+        delete Data.PART_MAP[k];
+      }
+    }
+  }
+
+  function normalizeChimeraPayload(rawChimera, ingredients = []) {
+    const src = rawChimera && typeof rawChimera === 'object' ? rawChimera : {};
+    const traitParts = {};
+    if (src.traitParts && typeof src.traitParts === 'object') {
+      for (const [pid, pow] of Object.entries(src.traitParts)) {
+        if (Data.PART_MAP[pid] && !Data.PART_MAP[pid].isForged && Number(pow) > 0) {
+          traitParts[pid] = round2(clamp(Number(pow), 0.1, 4.0));
+        }
+      }
+    }
+    if (Object.keys(traitParts).length === 0) {
+      for (const pid of ingredients) {
+        if (Data.PART_MAP[pid] && !Data.PART_MAP[pid].isForged) {
+          traitParts[pid] = round2((traitParts[pid] || 0) + 0.75);
+        }
+      }
+    }
+    const rawMods = src.mods && typeof src.mods === 'object' ? src.mods : {};
+    const mods = {
+      okWindowDelta: round3(clamp(Number(rawMods.okWindowDelta) || 0, -0.15, 0.18)),
+      magnetDelta: round3(clamp(Number(rawMods.magnetDelta) || 0, 0, 0.12)),
+      speedMult: round2(clamp(Number(rawMods.speedMult) || 1.0, 0.72, 1.38)),
+      baseScoreDelta: Math.round(clamp(Number(rawMods.baseScoreDelta) || 0, -40, 160)),
+      scoreMult: round2(clamp(Number(rawMods.scoreMult) || 1.0, 0.65, 2.2)),
+    };
+    const validDemeritTypes = new Set([
+      'narrow_window',
+      'speed_surge',
+      'early_blackout',
+      'sloppy_penalty',
+      'parity_curse',
+      'side_bias',
+    ]);
+    const demerits = Array.isArray(src.demerits)
+      ? src.demerits
+          .filter((d) => d && typeof d === 'object' && validDemeritTypes.has(d.type))
+          .slice(0, 3)
+          .map((d) => ({
+            type: d.type,
+            value: Number(d.value) || 0.03,
+            tag: String(d.tag || '混線欠陥'),
+            parity: d.parity === 'odd' ? 'odd' : 'even',
+            side: d.side === 'late' ? 'late' : 'early',
+          }))
+      : [{ type: 'narrow_window', value: 0.025, tag: '枠侵食', parity: 'even', side: 'early' }];
+    return { traitParts, mods, demerits };
+  }
+
+  function serializeForgedCardSpec(spec) {
+    if (!spec || typeof spec !== 'object' || !String(spec.id || '').startsWith('forged_')) return null;
+    const validIngs = Array.isArray(spec.ingredients)
+      ? spec.ingredients.filter((pid) => Data.PART_MAP[pid] && !Data.PART_MAP[pid].isForged).slice(0, 4)
+      : [];
+    if (validIngs.length < 2) return null;
+    const rarity = Data.RARITY[spec.rarity] ? spec.rarity : 'R';
+    const archetype = Data.ARCHETYPES[spec.archetype] ? spec.archetype : 'risk';
+    const statBadgeText = String(
+      typeof spec.statBadge === 'function' ? spec.statBadge(1) : spec.statBadgeText || spec.statBadge || '±?.??s'
+    );
+    const mainEffectText = String(
+      typeof spec.mainEffect === 'function' ? spec.mainEffect(1) : spec.mainEffectText || spec.mainEffect || '※効果文字列混線※'
+    );
+    const subEffectText = String(
+      typeof spec.subEffect === 'function' ? spec.subEffect(1) : spec.subEffectText || spec.subEffect || '※制約不明※'
+    );
+    const descText = String(
+      typeof spec.desc === 'function' ? spec.desc(1) : spec.descText || spec.desc || `${mainEffectText} / ${subEffectText}`
+    );
+    return {
+      id: String(spec.id),
+      name: String(spec.name || '偽▒▒混線カード'),
+      icon: String(spec.icon || '🧪'),
+      rarity,
+      archetype,
+      machine: 'assist',
+      typeLine: String(spec.typeLine || '🧪 偽造キメラ・混線'),
+      tag: String(spec.tag || '偽造混線'),
+      statBadgeText,
+      mainEffectText,
+      subEffectText,
+      descText,
+      shortDesc: String(spec.shortDesc || mainEffectText.slice(0, 28)),
+      flavor: String(spec.flavor || '「複数の歯車と紙片を無理やり縫い合わせた違法カード。」'),
+      ingredients: validIngs,
+      chimera: normalizeChimeraPayload(spec.chimera, validIngs),
+      createdAt: Math.max(0, Math.floor(Number(spec.createdAt) || 0)),
+    };
+  }
+
+  function hydrateForgedCard(rawSpec) {
+    const spec = serializeForgedCardSpec(rawSpec);
+    if (!spec) return null;
+    const card = {
+      ...spec,
+      isForged: true,
+      cardNo: '#??/??',
+      maxLv: 1,
+      defaultUnlocked: true,
+      hasConstraint: true,
+      statBadge: () => spec.statBadgeText,
+      mainEffect: () => spec.mainEffectText,
+      subEffect: () => spec.subEffectText,
+      desc: () => spec.descText,
+    };
+    Data.PART_MAP[card.id] = card;
+    return card;
   }
 
   function normalizeFunStats(raw) {
@@ -495,6 +657,7 @@
       slots: 0,
       recycler: 0,
       synthesizer: 0,
+      forger: 0,
     };
   }
 
@@ -523,6 +686,8 @@
       autoRpEnabled: true,
       placedSleeveSlots: 0, // v67: placed Recycle Sleeve nodes on the Factory Board (0..getMaxRecycleSleeves)
       placedFurnaces: 0, // v67: placed Recycler Furnace nodes on the Factory Board (0..getRecyclerSlotCount)
+      totalRpEarned: 0,
+      forgerRevealed: false,
       lines,
       recycleJobs: [],
       recycleSleeves: [],
@@ -542,6 +707,7 @@
         slots: clamp(Math.floor(Number(raw.research.slots) || 0), 0, (rCfg.slots && rCfg.slots.maxLv) || 5),
         recycler: clamp(Math.floor(Number(raw.research.recycler) || 0), 0, (rCfg.recycler && rCfg.recycler.maxLv) || 5),
         synthesizer: clamp(Math.floor(Number(raw.research.synthesizer) || 0), 0, (rCfg.synthesizer && rCfg.synthesizer.maxLv) || 3),
+        forger: clamp(Math.floor(Number(raw.research.forger) || 0), 0, (rCfg.forger && rCfg.forger.maxLv) || 3),
       };
     } else {
       // Legacy v60-v63 migration: preserve previously purchased lines / active recycler state smoothly!
@@ -558,8 +724,13 @@
         slots: clamp(inferredSlots, 0, (rCfg.slots && rCfg.slots.maxLv) || 5),
         recycler: hasLegacyRecycler ? 1 : 0,
         synthesizer: 0,
+        forger: 0,
       };
     }
+    base.totalRpEarned = Math.max(0, Math.floor(Number(raw.totalRpEarned) || 0));
+    const revealRpReq = cfg.forgerRevealRp || 60;
+    base.forgerRevealed =
+      Boolean(raw.forgerRevealed) || base.totalRpEarned >= revealRpReq || base.research.forger >= 1;
 
     const linesByLv = (rCfg.slots && rCfg.slots.linesByLv) || [1, 2, 3, 4, 5, 5];
     const sleevesByLv = (rCfg.slots && rCfg.slots.sleevesByLv) || [0, 1, 1, 2, 2, 3];
@@ -733,12 +904,15 @@
           slots: (rCfg.slots && rCfg.slots.maxLv) || 5,
           recycler: (rCfg.recycler && rCfg.recycler.maxLv) || 5,
           synthesizer: (rCfg.synthesizer && rCfg.synthesizer.maxLv) || 3,
+          forger: (rCfg.forger && rCfg.forger.maxLv) || 3,
         },
         linesUnlocked: (Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.maxLines) || 5,
         autoPtPercent: 0,
         autoRpEnabled: true,
         placedSleeveSlots: 0,
         placedFurnaces: 0,
+        totalRpEarned: 5000,
+        forgerRevealed: true,
         lines: [],
         recycleJobs: [],
         recycleSleeves: [],
@@ -780,7 +954,16 @@
         stoppedAt898: 1,
         stoppedAt1000: 1,
         cardsCloned: 5,
+        cardsForged: 1,
         bombsThrown: 1,
+      },
+      story: {
+        seenOpening: true,
+        seenNormalStages: { 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true },
+        seenUraStages: { 2: true, 5: true, 8: true },
+        seenEndings: { good: true, bad_early: true, bad_late: true },
+        affection: { natsume: 3, rokka: 3, shion: 3 },
+        autoSkipSeen: false,
       },
     };
     return normalizeMeta(raw);
@@ -796,6 +979,7 @@
       totalShotsFired: 0,
       unlockedMilestones: [],
       unlockedParts: getDefaultUnlockedPartIds(),
+      forgedCards: [],
       stock: {},
       clonedStock: {},
       cardCooldowns: {},
@@ -830,6 +1014,7 @@
       nextRunConditionId: 'calm',
       analytics: createDefaultAnalytics(),
       funStats: createDefaultFunStats(),
+      story: createDefaultStoryState(),
     };
   }
 
@@ -1297,6 +1482,7 @@
     if (!consumedSource) return { ok: false, reason: 'no_stock' };
     const ptGained = CARD_DISMANTLE_PT[part.rarity] || 15;
     awardMetaPoints(meta, ptGained);
+    pruneOrphanedForgedCards(meta);
     return { ok: true, ptGained, consumedSource, remaining: getStockCount(meta, partId) };
   }
 
@@ -1460,8 +1646,22 @@
   }
 
   function normalizeMeta(raw) {
+    purgeDynamicForgedFromPartMap();
     const base = createDefaultMeta();
     if (!raw || typeof raw !== 'object') return base;
+
+    // 0) Hydrate saved Counterfeit Chimera Cards into Data.PART_MAP BEFORE validating stock/deck/recycler!
+    const forgedCards = [];
+    const seenForgedIds = new Set();
+    if (Array.isArray(raw.forgedCards)) {
+      for (const rawFc of raw.forgedCards) {
+        const serialized = serializeForgedCardSpec(rawFc);
+        if (!serialized || seenForgedIds.has(serialized.id)) continue;
+        seenForgedIds.add(serialized.id);
+        hydrateForgedCard(serialized);
+        forgedCards.push(serialized);
+      }
+    }
 
     const unlockedMilestones = Array.isArray(raw.unlockedMilestones)
       ? Array.from(new Set(raw.unlockedMilestones))
@@ -1557,6 +1757,7 @@
       totalShotsFired: Math.max(0, Math.floor(Number(raw.totalShotsFired) || 0)),
       unlockedMilestones,
       unlockedParts: Array.from(unlockedSet),
+      forgedCards,
       stock,
       clonedStock,
       cardCooldowns,
@@ -1586,15 +1787,59 @@
           : 'calm',
       analytics: normalizeAnalytics(raw.analytics),
       funStats: normalizeFunStats(raw.funStats),
+      story: normalizeStoryState(raw.story),
     };
 
     // Retroactively grant any milestones already earned by bestStreak / totalJust / bestErrorMs!
     evaluateUnlocks(null, meta);
+    if (
+      isCardCloneUnlocked(meta) &&
+      meta.cloneCompany &&
+      !meta.cloneCompany.forgerRevealed &&
+      (meta.recyclePoints || 0) >= ((Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.forgerRevealRp) || 60)
+    ) {
+      meta.cloneCompany.forgerRevealed = true;
+    }
     if (!isUraUnlocked(meta)) meta.selectedMode = 'normal';
     syncStarterDeckWithStock(meta);
     syncEquippedCharms(meta);
     syncEquippedGems(meta);
+    pruneOrphanedForgedCards(meta);
     return meta;
+  }
+
+  function pruneOrphanedForgedCards(meta) {
+    if (!meta || !Array.isArray(meta.forgedCards)) return;
+    const referenced = new Set();
+    for (const [id, cnt] of Object.entries(meta.stock || {})) {
+      if (cnt > 0 && id.startsWith('forged_')) referenced.add(id);
+    }
+    for (const [id, cnt] of Object.entries(meta.clonedStock || {})) {
+      if (cnt > 0 && id.startsWith('forged_')) referenced.add(id);
+    }
+    for (const [id, cd] of Object.entries(meta.cardCooldowns || {})) {
+      if (cd > 0 && id.startsWith('forged_')) referenced.add(id);
+    }
+    for (const s of meta.deckSlots || []) {
+      if (s && s.partId && s.partId.startsWith('forged_')) referenced.add(s.partId);
+    }
+    if (meta.cloneCompany) {
+      for (const rj of meta.cloneCompany.recycleJobs || []) {
+        if (rj && rj.partId && rj.partId.startsWith('forged_')) referenced.add(rj.partId);
+      }
+      for (const rs of meta.cloneCompany.recycleSleeves || []) {
+        if (rs && rs.partId && rs.partId.startsWith('forged_')) referenced.add(rs.partId);
+      }
+    }
+    const kept = [];
+    for (const fc of meta.forgedCards) {
+      if (fc && referenced.has(fc.id)) {
+        kept.push(fc);
+      } else if (fc && fc.id && Data.PART_MAP[fc.id]) {
+        delete Data.PART_MAP[fc.id];
+      }
+    }
+    meta.forgedCards = kept;
   }
 
   function equipStockCardToDeck(meta, partId, preferredSlotIdx = null) {
@@ -2214,6 +2459,16 @@
     run.nakedNeutralized = false;
     run.nakedNeutralizedReason = null;
 
+    // Expire any previous stage's one-stage Hangout Buff while keeping a newly picked buff for clampedStage!
+    if (run.hangoutBuff && run.hangoutBuff.activeForStage && run.hangoutBuff.activeForStage < clampedStage) {
+      run.hangoutBuff = null;
+    }
+    const activeHb =
+      run.hangoutBuff && (!run.hangoutBuff.activeForStage || run.hangoutBuff.activeForStage === clampedStage)
+        ? run.hangoutBuff
+        : null;
+    const hbQuotaMult = activeHb && activeHb.quotaMult ? Number(activeHb.quotaMult) : 1.0;
+
     if (run.mode === 'ura') {
       const prevId = run.uraGimmick ? run.uraGimmick.id : null;
       run.uraGimmick = rollUraGimmick(prevId, rng);
@@ -2228,7 +2483,7 @@
         run.nakedNeutralizedReason = 'repeater_044_shield';
         run.repeaterNakedShield = false;
       }
-      let q = getStageQuota(clampedStage) * ((Data.URA_CONFIG && Data.URA_CONFIG.quotaBaseMult) || 1.25);
+      let q = getStageQuota(clampedStage) * ((Data.URA_CONFIG && Data.URA_CONFIG.quotaBaseMult) || 1.25) * hbQuotaMult;
       if (run.uraGimmick && run.uraGimmick.id === 'big_point') {
         q *= run.uraGimmick.quotaMult || 1.4;
       }
@@ -2246,8 +2501,9 @@
         const tr = Data.TRIALS[tierIdx % Data.TRIALS.length];
         if (tr && tr.quotaMult) trialQuotaMult = tr.quotaMult;
       }
-      const rawQ = getStageQuota(clampedStage) * trialQuotaMult;
-      run.stageQuota = Math.abs(trialQuotaMult - 1.0) < 0.001 ? getStageQuota(clampedStage) : Math.round(rawQ / 10) * 10;
+      const combinedMult = trialQuotaMult * hbQuotaMult;
+      const rawQ = getStageQuota(clampedStage) * combinedMult;
+      run.stageQuota = Math.abs(combinedMult - 1.0) < 0.001 ? getStageQuota(clampedStage) : Math.round(rawQ / 10) * 10;
     }
     return run;
   }
@@ -2315,6 +2571,22 @@
         if (isVictory) {
           completeRunCooldowns(run, meta);
         }
+        // Settle active Hangout clear bonuses (balls / RP / PT) when clearing this stage!
+        const hbNow = getActiveHangoutBuff(run, run.round);
+        if (hbNow) {
+          if (hbNow.clearBonusBalls > 0) {
+            meta.balls = (meta.balls || 0) + hbNow.clearBonusBalls;
+          }
+          if (hbNow.clearBonusRp > 0 && isCardCloneUnlocked(meta)) {
+            meta.recyclePoints = (meta.recyclePoints || 0) + hbNow.clearBonusRp;
+          } else if (hbNow.clearBonusPt > 0) {
+            awardMetaPoints(meta, hbNow.clearBonusPt);
+          }
+        }
+      }
+      // Hangout buff applies only to one stage; expire it upon stage clear!
+      if (run.hangoutBuff && (!run.hangoutBuff.activeForStage || run.hangoutBuff.activeForStage <= run.round)) {
+        run.hangoutBuff = null;
       }
 
       // Ura Mode: instead of 4-choice card draft, force 3..10 balls mandatory Shateki after clearing stages 1..9!
@@ -2617,6 +2889,7 @@
   function createNewRun(meta = null, { consumeDeck = true, mode = null, demoMaxStages = null, rng = Math.random } = {}) {
     const parts = {};
     const goldParts = {};
+    const forgedSpecs = {};
     let rewindCharges = 0;
     const carriedIn = [];
     const initialPartIds = [];
@@ -2681,9 +2954,18 @@
         }
         if (pid === 'ast_rewind') rewindCharges += isGold ? 2 : 1;
         if (pid === 'eco_golden_all') rewindCharges += isGold ? 2 : 1;
+        if (part.isForged) {
+          forgedSpecs[pid] = part;
+          const tp = (part.chimera && part.chimera.traitParts) || {};
+          if ((tp.ast_rewind || 0) >= 0.5) rewindCharges += isGold ? 2 : 1;
+          if ((tp.eco_golden_all || 0) >= 0.5) rewindCharges += isGold ? 2 : 1;
+        }
         carriedIn.push({ partId: pid, sleeve: slot.sleeve || null });
       }
-      if (consumeDeck) syncStarterDeckWithStock(meta);
+      if (consumeDeck) {
+        syncStarterDeckWithStock(meta);
+        pruneOrphanedForgedCards(meta);
+      }
     }
 
     rewindCharges += charmBonus.startRewind;
@@ -2731,7 +3013,11 @@
       totalScoreEarned: 0,
       rewindCharges,
       parts,
+      forgedSpecs,
       demerits: {},
+      hangoutBuff: null,
+      visitedChars: { natsume: 0, rokka: 0, shion: 0 },
+      claimedStoryStages: {},
       goldParts,
       goldToggleInstruments,
       charmBonus,
@@ -2783,6 +3069,8 @@
       stats: {
         attempts: 0,
         totalAbsError: 0,
+        totalSignedDelta: 0,
+        timedStops: 0,
         bestError: null,
         justCount: 0,
         rewindsTriggered: 0,
@@ -2879,6 +3167,33 @@
     const bonusOpen = !meta || isBonusShatekiUnlocked(meta);
 
     run.totalStopsInRun = (run.totalStopsInRun || 0) + 1;
+    if (!run.stats) {
+      run.stats = {
+        attempts: 0,
+        totalAbsError: 0,
+        totalSignedDelta: 0,
+        timedStops: 0,
+        bestError: null,
+        justCount: 0,
+      };
+    }
+    if (!res._statsRecorded) {
+      res._statsRecorded = true;
+      run.stats.attempts = (run.stats.attempts || 0) + 1;
+      const absErr = typeof res.absDelta === 'number' ? res.absDelta : 0;
+      run.stats.totalAbsError = round3((run.stats.totalAbsError || 0) + absErr);
+      if (run.stats.bestError === null || run.stats.bestError === undefined || absErr < run.stats.bestError) {
+        run.stats.bestError = absErr;
+      }
+      if (res.grade === 'JUST') {
+        run.stats.justCount = (run.stats.justCount || 0) + 1;
+      }
+    }
+    if (!res.timedOut && !res.isRoulette) {
+      const signed = typeof res.rawDelta === 'number' ? res.rawDelta : typeof res.delta === 'number' ? res.delta : 0;
+      run.stats.timedStops = (run.stats.timedStops || 0) + 1;
+      run.stats.totalSignedDelta = round3((run.stats.totalSignedDelta || 0) + signed);
+    }
     // Consume one-play Minute Repeater buffs that were active on this attempt
     if (res.consumedRepeaterDouble) run.repeaterNextDouble = false;
     if (res.consumedRepeaterHand) run.repeaterNextHand = false;
@@ -3129,20 +3444,61 @@
     return run.charmBonus;
   }
 
+  function getActiveHangoutBuff(run, stageNum = null) {
+    if (!run || !run.hangoutBuff || isNakedActive(run)) return null;
+    const st = stageNum !== null && stageNum !== undefined ? Number(stageNum) : Number(run.round) || 1;
+    if (run.hangoutBuff.activeForStage && run.hangoutBuff.activeForStage !== st) return null;
+    return run.hangoutBuff;
+  }
+
+  function getEquippedForgedEntries(run) {
+    if (!run || !run.parts || isNakedActive(run)) return [];
+    const out = [];
+    for (const [pid, lv] of Object.entries(run.parts)) {
+      if (!lv || lv <= 0) continue;
+      const def = (run.forgedSpecs && run.forgedSpecs[pid]) || Data.PART_MAP[pid];
+      if (!def || !def.isForged || !def.chimera) continue;
+      const goldCopies = (run.goldParts && run.goldParts[pid]) || 0;
+      const goldMult = goldCopies > 0 ? Math.pow(2, goldCopies) : 1;
+      out.push({ id: pid, card: def, chimera: def.chimera, goldMult });
+    }
+    return out;
+  }
+
   function getPartEffectivePower(run, partId) {
+    if (!run || !run.parts || isNakedActive(run)) return 0;
     const lv = getPartLevel(run, partId);
-    if (lv <= 0) return 0;
-    const goldCopies = (run && run.goldParts && run.goldParts[partId]) || 0;
-    return goldCopies > 0 ? lv * Math.pow(2, goldCopies) : lv;
+    let total = 0;
+    if (lv > 0) {
+      const goldCopies = (run.goldParts && run.goldParts[partId]) || 0;
+      total += goldCopies > 0 ? lv * Math.pow(2, goldCopies) : lv;
+    }
+    if (partId && !String(partId).startsWith('forged_')) {
+      for (const entry of getEquippedForgedEntries(run)) {
+        const tp = entry.chimera && entry.chimera.traitParts && entry.chimera.traitParts[partId];
+        if (tp > 0) {
+          total += tp * entry.goldMult;
+        }
+      }
+    }
+    return round2(total);
   }
 
   function hasPart(run, partId) {
-    return getPartLevel(run, partId) > 0;
+    return getPartEffectivePower(run, partId) > 0;
   }
 
   function isGoldPart(run, partId) {
     if (isNakedActive(run)) return false;
-    return Boolean(run && run.goldParts && run.goldParts[partId] > 0);
+    if (run && run.goldParts && run.goldParts[partId] > 0) return true;
+    if (partId && !String(partId).startsWith('forged_')) {
+      for (const entry of getEquippedForgedEntries(run)) {
+        if (entry.goldMult > 1 && entry.chimera && entry.chimera.traitParts && entry.chimera.traitParts[partId] > 0) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   function getMagnetAssist(run, rawAbsDelta = null, wasApproachingAlert = false) {
@@ -3165,7 +3521,14 @@
     const synMag = syn.has('precision') ? 0.015 : 0;
     const charmMag = getEffectiveCharmBonus(run).magnetSec || 0;
     const shakyPenalty = getDemeritLevel(run, 'cur_shaky_dial') * 0.025;
-    return Math.max(0, round3(partMag + synMag + charmMag - shakyPenalty));
+    let forgedMag = 0;
+    for (const entry of getEquippedForgedEntries(run)) {
+      const m = (entry.chimera.mods && entry.chimera.mods.magnetDelta) || 0;
+      forgedMag += m * entry.goldMult;
+    }
+    const hb = getActiveHangoutBuff(run);
+    const hbMag = (hb && hb.magnetDelta) || 0;
+    return Math.max(0, round3(partMag + synMag + charmMag + forgedMag + hbMag - shakyPenalty));
   }
 
   function getPeekConfig(run) {
@@ -3243,8 +3606,36 @@
       const goldInstSafe = isNakedActive(run) ? 0 : ((run && run.goldToggleInstruments) || 0) * 0.02;
       const heavyCurse = getDemeritLevel(run, 'cur_heavy_hand') * 0.035;
 
-      let early = Math.max(0.02, round2(b + flat + earlyExtra + charmSafe + goldInstSafe - heavyCurse));
-      let late = Math.max(0.02, round2(b + flat + lateExtra + charmSafe + goldInstSafe - heavyCurse));
+      let forgedEarlyDelta = 0;
+      let forgedLateDelta = 0;
+      for (const entry of getEquippedForgedEntries(run)) {
+        const modWin = ((entry.chimera.mods && entry.chimera.mods.okWindowDelta) || 0) * entry.goldMult;
+        forgedEarlyDelta += modWin;
+        forgedLateDelta += modWin;
+        for (const dm of entry.chimera.demerits || []) {
+          if (dm.type === 'narrow_window') {
+            forgedEarlyDelta -= dm.value;
+            forgedLateDelta -= dm.value;
+          } else if (dm.type === 'side_bias') {
+            if (dm.side === 'early') forgedEarlyDelta -= dm.value;
+            else forgedLateDelta -= dm.value;
+          }
+        }
+      }
+
+      const hb = getActiveHangoutBuff(run, r);
+      const hbOk = (hb && hb.okWindowDelta) || 0;
+      const hbEarly = (hb && hb.earlyWindowDelta) || 0;
+      const hbLate = (hb && hb.lateWindowDelta) || 0;
+
+      let early = Math.max(
+        0.02,
+        round2(b + flat + earlyExtra + charmSafe + goldInstSafe + forgedEarlyDelta + hbOk + hbEarly - heavyCurse)
+      );
+      let late = Math.max(
+        0.02,
+        round2(b + flat + lateExtra + charmSafe + goldInstSafe + forgedLateDelta + hbOk + hbLate - heavyCurse)
+      );
 
       // 🪽 Ura Gimmick: One Wing (片翼の刻) bans either late (overshoot) or early (undershoot) stops while keeping 1.00x fair clock!
       if (run && run.mode === 'ura' && run.uraGimmick && run.uraGimmick.id === 'one_wing') {
@@ -3411,6 +3802,21 @@
       speed *= 0.5;
     }
 
+    // 🧪 Counterfeit Chimera speed mutations & speed_surge demerits
+    for (const entry of getEquippedForgedEntries(run)) {
+      const sMult = (entry.chimera.mods && entry.chimera.mods.speedMult) || 1.0;
+      speed *= sMult;
+      for (const dm of entry.chimera.demerits || []) {
+        if (dm.type === 'speed_surge' && dm.value > 0) speed *= dm.value;
+      }
+    }
+
+    // 💬 Intermission Hangout Buff speed multiplier
+    const hb = getActiveHangoutBuff(run, roundConfig.round);
+    if (hb && hb.speedMult) {
+      speed *= hb.speedMult;
+    }
+
     return clamp(speed, 0.22, 2.5);
   }
 
@@ -3459,7 +3865,21 @@
 
     const timeStoneHand = Boolean(run && run.stageTimeStoneActive && !isNakedActive(run));
     const repeaterHand = Boolean(run && run.repeaterNextHand && !isNakedActive(run));
-    const blindVeilActive = !peeking && !timeStoneHand && getDemeritLevel(run, 'cur_blind_veil') > 0 && roundConfig.target - elapsed <= 0.85;
+    let extraBlackoutSec = 0;
+    for (const entry of getEquippedForgedEntries(run)) {
+      for (const dm of entry.chimera.demerits || []) {
+        if (dm.type === 'early_blackout' && dm.value > extraBlackoutSec) extraBlackoutSec = dm.value;
+      }
+    }
+    const hbDisp = getActiveHangoutBuff(run, roundConfig.round);
+    if (hbDisp && hbDisp.forcedBlackoutSec && hbDisp.forcedBlackoutSec > extraBlackoutSec) {
+      extraBlackoutSec = hbDisp.forcedBlackoutSec;
+    }
+    const blindVeilActive =
+      !peeking &&
+      !timeStoneHand &&
+      ((getDemeritLevel(run, 'cur_blind_veil') > 0 && roundConfig.target - elapsed <= 0.85) ||
+        (extraBlackoutSec > 0 && roundConfig.target - elapsed <= extraBlackoutSec));
 
     const hasAnalogHand = hasPart(run, 'mod_analog_hand');
     const handBlackedOut = !peeking && !timeStoneHand && !repeaterHand && !slowIntroHand && ((hasAnalogHand && elapsed >= roundConfig.target * 0.7) || (hasAnalogHand && blindVeilActive));
@@ -4058,6 +4478,47 @@
         }
       }
 
+      // 🧪 Counterfeit Chimera flat base score & parity curse demerits
+      const forgedEntries = getEquippedForgedEntries(run);
+      for (const entry of forgedEntries) {
+        const bDelta = Math.round(((entry.chimera.mods && entry.chimera.mods.baseScoreDelta) || 0) * entry.goldMult);
+        if (bDelta !== 0) {
+          subtotal += bDelta;
+          breakdown.push({ label: '🧪偽造', value: `${bDelta > 0 ? '+' : ''}${bDelta}`, type: 'relic' });
+        }
+        for (const dm of entry.chimera.demerits || []) {
+          if (dm.type === 'parity_curse' && grade !== 'JUST') {
+            const hitCurse = (dm.parity === 'even' && digits.isEvenLast) || (dm.parity === 'odd' && digits.isOddLast);
+            if (hitCurse) {
+              subtotal -= Math.round(dm.value || 14);
+              breakdown.push({ label: '🧪混線減', value: `-${Math.round(dm.value || 14)}`, type: 'skill' });
+            }
+          }
+        }
+        triggeredParts.push(entry.id);
+      }
+
+      // 💬 Intermission Hangout Buff flat base score bonuses
+      const hbScore = getActiveHangoutBuff(run, roundConfig.round);
+      if (hbScore) {
+        if (hbScore.baseScoreDelta) {
+          subtotal += hbScore.baseScoreDelta;
+          breakdown.push({ label: '💬雑談', value: `${hbScore.baseScoreDelta > 0 ? '+' : ''}${hbScore.baseScoreDelta}`, type: 'relic' });
+        }
+        if (hbScore.nearBaseBonus && (absDelta <= 0.07 || grade === 'JUST')) {
+          subtotal += hbScore.nearBaseBonus;
+          breakdown.push({ label: '💬照準', value: `+${hbScore.nearBaseBonus}`, type: 'relic' });
+        }
+        if (hbScore.earlyStopBonus && rawDelta <= 0) {
+          subtotal += hbScore.earlyStopBonus;
+          breakdown.push({ label: '💬早撃', value: `+${hbScore.earlyStopBonus}`, type: 'relic' });
+        }
+        if (hbScore.justExtraBase && grade === 'JUST') {
+          subtotal += hbScore.justExtraBase;
+          breakdown.push({ label: '💬極致', value: `+${hbScore.justExtraBase}`, type: 'relic' });
+        }
+      }
+
       subtotal = Math.max(5, subtotal);
 
       let mult = 1.0;
@@ -4185,6 +4646,36 @@
         breakdown.push({ label: '🔔0.22倍増', value: '×2.0', type: 'relic' });
       }
 
+      // 🧪 Counterfeit Chimera score multipliers & sloppy_penalty demerit
+      for (const entry of forgedEntries) {
+        const rawSm = (entry.chimera.mods && entry.chimera.mods.scoreMult) || 1.0;
+        const effSm = entry.goldMult > 1 && rawSm > 1 ? 1 + (rawSm - 1) * entry.goldMult : rawSm;
+        if (Math.abs(effSm - 1.0) > 0.005) {
+          mult *= effSm;
+        }
+        for (const dm of entry.chimera.demerits || []) {
+          if (dm.type === 'sloppy_penalty' && absDelta > 0.1 && grade !== 'JUST') {
+            mult *= dm.value || 0.7;
+            breakdown.push({ label: '🧪粗雑減', value: `×${dm.value || 0.7}`, type: 'skill' });
+          }
+        }
+      }
+
+      // 💬 Intermission Hangout Buff score multipliers & demerit penalties
+      if (hbScore) {
+        if (hbScore.scoreMult && Math.abs(hbScore.scoreMult - 1.0) > 0.005) {
+          mult *= hbScore.scoreMult;
+        }
+        if (hbScore.safeScoreMult && grade === 'SAFE') {
+          mult *= hbScore.safeScoreMult;
+          breakdown.push({ label: '💬セーフ減', value: `×${hbScore.safeScoreMult}`, type: 'skill' });
+        }
+        if (hbScore.sloppyScoreMult && absDelta > 0.11 && grade !== 'JUST') {
+          mult *= hbScore.sloppyScoreMult;
+          breakdown.push({ label: '💬雑止減', value: `×${hbScore.sloppyScoreMult}`, type: 'skill' });
+        }
+      }
+
       // Trial gimmick stages award bonus Meta PT & Free Ticket (do NOT inflate stage clear score!)
       if (roundConfig.isTrial && roundConfig.trial) {
         freeTicketsEarned += 1;
@@ -4208,6 +4699,7 @@
       consumedRepeaterHand,
       wasBlinded,
       rawElapsed: round2(rawElapsed),
+      rawDelta: round3(rawDelta),
       effectiveTime,
       delta,
       absDelta,
@@ -4478,6 +4970,13 @@
     run.parts[partId] = newLv;
     run.stagePicks = (run.stagePicks || 0) + 1;
     if (partId === 'ast_rewind' || partId === 'eco_golden_all') run.rewindCharges = (run.rewindCharges || 0) + 1;
+    if (part.isForged) {
+      if (!run.forgedSpecs) run.forgedSpecs = {};
+      run.forgedSpecs[partId] = part;
+      const tp = (part.chimera && part.chimera.traitParts) || {};
+      if ((tp.ast_rewind || 0) >= 0.5) run.rewindCharges = (run.rewindCharges || 0) + 1;
+      if ((tp.eco_golden_all || 0) >= 0.5) run.rewindCharges = (run.rewindCharges || 0) + 1;
+    }
     return { ok: true, part, prevLv, newLv, isNew: prevLv === 0 };
   }
 
@@ -4948,6 +5447,30 @@
         totalText: `${activeSynNames.length}色発動`,
         detail: activeSynNames.join(' / '),
         tone: naked ? 'disabled' : 'buff',
+        active: true,
+      });
+    }
+    const hbSummary = getActiveHangoutBuff(run, round);
+    if (hbSummary) {
+      categories.push({
+        key: 'hangout',
+        icon: '💬',
+        label: '幕間バフ',
+        totalText: hbSummary.name,
+        detail: `◎${hbSummary.meritText} ／ ▲${hbSummary.demeritText}`,
+        tone: naked ? 'disabled' : 'buff',
+        active: true,
+      });
+    }
+    const forgedSummary = getEquippedForgedEntries(run);
+    if (forgedSummary.length > 0) {
+      categories.push({
+        key: 'forged',
+        icon: '🧪',
+        label: '偽造混線',
+        totalText: `${forgedSummary.length}枚稼働`,
+        detail: forgedSummary.map((e) => e.card.name).join(' / '),
+        tone: naked ? 'disabled' : 'warn',
         active: true,
       });
     }
@@ -5590,15 +6113,36 @@
     return clamp(Math.floor(Number(cc.research && cc.research[key]) || 0), 0, maxLv);
   }
 
+  function isForgerRevealed(meta) {
+    if (!meta || !isCardCloneUnlocked(meta)) return false;
+    const cc = ensureCloneCompany(meta);
+    const req = (Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.forgerRevealRp) || 60;
+    return Boolean(
+      cc.forgerRevealed ||
+        (cc.totalRpEarned || 0) >= req ||
+        (meta.recyclePoints || 0) >= req ||
+        getCloneResearchLevel(meta, 'forger') >= 1
+    );
+  }
+
+  function isForgerUnlocked(meta) {
+    return isCardCloneUnlocked(meta) && getCloneResearchLevel(meta, 'forger') >= 1;
+  }
+
   function getCloneResearchInfo(meta, key) {
     const cfg = Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.research && Data.CLONE_COMPANY_CONFIG.research[key];
     if (!cfg) return null;
+    const currency = cfg.currency === 'rp' ? 'rp' : 'pt';
+    const hidden = Boolean(cfg.hiddenUntilRp && !isForgerRevealed(meta));
     const level = getCloneResearchLevel(meta, key);
     const isMax = level >= cfg.maxLv;
     const nextCost = isMax ? null : (cfg.costs && cfg.costs[level]) || 1000;
-    const canAfford = !isMax && isCardCloneUnlocked(meta) && Math.floor((meta && meta.points) || 0) >= nextCost;
+    const wallet = currency === 'rp' ? Math.floor((meta && meta.recyclePoints) || 0) : Math.floor((meta && meta.points) || 0);
+    const canAfford = !hidden && !isMax && isCardCloneUnlocked(meta) && wallet >= nextCost;
     return {
       ...cfg,
+      currency,
+      hidden,
       level,
       isMax,
       nextCost,
@@ -5646,32 +6190,56 @@
     }
     const info = getCloneResearchInfo(meta, key);
     if (!info) return { ok: false, reason: 'invalid', message: '無効な研究項目です' };
+    if (info.hidden) {
+      return {
+        ok: false,
+        reason: 'hidden_until_rp',
+        message: 'カードをリサイクルに回してRPを貯めると、この秘密研究が出現します',
+      };
+    }
     if (info.isMax) {
       return { ok: false, reason: 'max_level', message: `${info.name}はすでに最大レベル（Lv.${info.maxLv}）です！` };
     }
-    const curPt = Math.max(0, Math.floor(meta.points || 0));
-    if (curPt < info.nextCost) {
-      return {
-        ok: false,
-        reason: 'insufficient_points',
-        cost: info.nextCost,
-        points: curPt,
-        message: `PT不足（${info.name} Lv.${info.level + 1} には ${info.nextCost.toLocaleString()}PT 必要）`,
-      };
-    }
     const cc = ensureCloneCompany(meta);
-    meta.points = curPt - info.nextCost;
+    if (info.currency === 'rp') {
+      const curRp = Math.max(0, Math.floor(meta.recyclePoints || 0));
+      if (curRp < info.nextCost) {
+        return {
+          ok: false,
+          reason: 'insufficient_rp',
+          cost: info.nextCost,
+          recyclePoints: curRp,
+          message: `RP不足（${info.name} Lv.${info.level + 1} には ♻${info.nextCost.toLocaleString()}RP 必要）`,
+        };
+      }
+      meta.recyclePoints = curRp - info.nextCost;
+      cc.forgerRevealed = true;
+    } else {
+      const curPt = Math.max(0, Math.floor(meta.points || 0));
+      if (curPt < info.nextCost) {
+        return {
+          ok: false,
+          reason: 'insufficient_points',
+          cost: info.nextCost,
+          points: curPt,
+          message: `PT不足（${info.name} Lv.${info.level + 1} には ${info.nextCost.toLocaleString()}PT 必要）`,
+        };
+      }
+      meta.points = curPt - info.nextCost;
+    }
     cc.research[key] = info.level + 1;
     cc.linesUnlocked = getUnlockedCloneLines(meta);
     const tickRes = tickCloneCompany(meta, nowMs);
     return {
       ok: true,
       key,
+      currency: info.currency,
       def: info,
       newLevel: cc.research[key],
       maxLv: info.maxLv,
       costPaid: info.nextCost,
       pointsLeft: meta.points,
+      rpLeft: meta.recyclePoints,
       linesUnlocked: cc.linesUnlocked,
       tickRes,
     };
@@ -6091,17 +6659,26 @@
 
     // 1) Settle completed Recycling jobs -> grant RP (auto-routing into RP-driven automated lines!)
     const stillRecycling = [];
+    const revealReq = (Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.forgerRevealRp) || 60;
     for (const rj of cc.recycleJobs || []) {
       if (nowMs >= rj.finishAt) {
         const routedRp = routeRpToAutomatedLines(meta, rj.rpYield);
         const walletRp = rj.rpYield - routedRp;
         meta.recyclePoints = Math.max(0, Math.floor(meta.recyclePoints || 0)) + walletRp;
+        cc.totalRpEarned = Math.max(0, Math.floor(cc.totalRpEarned || 0)) + (rj.rpYield || 0);
+        if (!cc.forgerRevealed && (cc.totalRpEarned >= revealReq || meta.recyclePoints >= revealReq)) {
+          cc.forgerRevealed = true;
+          result.forgerNewlyRevealed = true;
+        }
         result.completedRecycles.push({ ...rj, routedRp, walletRp });
       } else {
         stillRecycling.push(rj);
       }
     }
     cc.recycleJobs = stillRecycling;
+    if (result.completedRecycles.length > 0) {
+      pruneOrphanedForgedCards(meta);
+    }
 
     // 2) Continuous factory production on every PLACED line with a fitted Original Mold (supports multi-cycle offline catch-up!)
     for (let i = 0; i < cc.linesUnlocked; i++) {
@@ -6227,6 +6804,13 @@
     const part = partId ? Data.PART_MAP[partId] : null;
     if (!part) {
       return { ok: false, reason: 'invalid', message: '原版にするカードを選択してください' };
+    }
+    if (part.isForged) {
+      return {
+        ok: false,
+        reason: 'forged_cannot_clone',
+        message: '偽造キメラカードは不安定なため複製ラインの原版にはできません',
+      };
     }
     if (line.moldPartId === part.id) {
       return { ok: true, alreadyInstalled: true, part, line };
@@ -6497,6 +7081,466 @@
     return { ok: true, part, job };
   }
 
+  // ==================== COUNTERFEIT CHIMERA MIXER (偽造カード作成) ====================
+  function getForgeRpCost(meta, ingredientCount = 2) {
+    const cfg = Data.CLONE_COMPANY_CONFIG || {};
+    const base = cfg.forgeBaseRpCost || 45;
+    const extraCount = Math.max(0, clamp(Math.floor(Number(ingredientCount) || 2), 2, 4) - 2);
+    const extra = extraCount * (cfg.forgeExtraCardRpCost || 15);
+    const lv = getCloneResearchLevel(meta, 'forger');
+    const mults = (cfg.research && cfg.research.forger && cfg.research.forger.rpCostMults) || [1, 1, 0.8, 0.65];
+    return Math.max(10, Math.round((base + extra) * (mults[lv] || 1)));
+  }
+
+  function getAvailableCardsForForge(meta, partId) {
+    if (!meta || !partId || !Data.PART_MAP[partId]) return 0;
+    const total = getStockCount(meta, partId);
+    const equipped = getEquippedCountInDeck(meta, partId);
+    return Math.max(0, total - equipped);
+  }
+
+  function garbleTextFragments(fragments, rng = Math.random, maxLen = 46) {
+    const glitches = ['▒▒', '▓', '█', '※', '¿', '╱', '??', '§'];
+    const chunks = [];
+    for (let i = 0; i < fragments.length; i++) {
+      const clean = String(fragments[i] || '')
+        .replace(/[「」『』（）()]/g, '')
+        .trim();
+      if (!clean) continue;
+      const start = clean.length > 5 ? Math.floor(rng() * Math.min(4, clean.length - 3)) : 0;
+      const take = clamp(3 + Math.floor(rng() * 5), 2, Math.max(2, clean.length - start));
+      let piece = clean.slice(start, start + take);
+      // Corrupt numbers inside the text so exact values cannot be read!
+      piece = piece.replace(/\d/g, (d) => (rng() < 0.65 ? '?' : d));
+      chunks.push(piece);
+      if (i < fragments.length - 1 || rng() < 0.5) {
+        chunks.push(glitches[Math.floor(rng() * glitches.length)]);
+      }
+    }
+    const joined = chunks.join('');
+    return (joined || '▒▒混線不明▒▒').slice(0, maxLen);
+  }
+
+  function rollForgedRarity(rng = Math.random, forgerLv = 1) {
+    const cfg = (Data.CLONE_COMPANY_CONFIG && Data.CLONE_COMPANY_CONFIG.forgedRarityWeights) || {
+      R: 30,
+      SR: 30,
+      SSR: 25,
+      UR: 15,
+    };
+    const bonusHigh = Math.max(0, (forgerLv - 1) * 4);
+    const table = [
+      ['R', Math.max(15, (cfg.R || 30) - bonusHigh)],
+      ['SR', cfg.SR || 30],
+      ['SSR', (cfg.SSR || 25) + Math.ceil(bonusHigh * 0.6)],
+      ['UR', (cfg.UR || 15) + Math.floor(bonusHigh * 0.6)],
+    ];
+    const total = table.reduce((s, [, w]) => s + w, 0);
+    let r = rng() * total;
+    for (const [rar, w] of table) {
+      r -= w;
+      if (r <= 0) return rar;
+    }
+    return 'SR';
+  }
+
+  function forgeChimeraCard(meta, ingredientPartIds = [], { rng = Math.random, nowMs = Date.now() } = {}) {
+    if (!meta || !isCardCloneUnlocked(meta)) {
+      return { ok: false, reason: 'locked', message: '実績「カード複製会社設立」を解除してください' };
+    }
+    if (!isForgerUnlocked(meta)) {
+      return {
+        ok: false,
+        reason: 'forger_locked',
+        message: '研究ツリーで「🧪 偽造カードの研究 Lv.1」をRPで解放してください！',
+      };
+    }
+    if (!Array.isArray(ingredientPartIds) || ingredientPartIds.length < 2 || ingredientPartIds.length > 4) {
+      return { ok: false, reason: 'invalid_count', message: 'ミキサーに入れるカードを2〜4枚選んでください' };
+    }
+
+    const neededByPart = {};
+    const sourceCards = [];
+    for (const pid of ingredientPartIds) {
+      const p = Data.PART_MAP[pid];
+      if (!p) return { ok: false, reason: 'invalid_part', message: '無効なカードが含まれています' };
+      neededByPart[pid] = (neededByPart[pid] || 0) + 1;
+      sourceCards.push(p);
+    }
+    for (const [pid, reqCnt] of Object.entries(neededByPart)) {
+      const avail = getAvailableCardsForForge(meta, pid);
+      if (avail < reqCnt) {
+        const nm = Data.PART_MAP[pid] ? Data.PART_MAP[pid].name : pid;
+        return {
+          ok: false,
+          reason: 'no_stock',
+          message: `「${nm}」の未装着在庫が足りません（必要${reqCnt}枚 / 利用可能${avail}枚）`,
+        };
+      }
+    }
+
+    const rpCost = getForgeRpCost(meta, sourceCards.length);
+    const curRp = Math.max(0, Math.floor(meta.recyclePoints || 0));
+    if (curRp < rpCost) {
+      return {
+        ok: false,
+        reason: 'insufficient_rp',
+        rpCost,
+        recyclePoints: curRp,
+        message: `リサイクルPT不足（必要 ♻${rpCost}RP / 所持 ♻${curRp}RP）`,
+      };
+    }
+
+    // Deduct RP & consume 1 copy of each mixed card (cloned copies preferred over originals!)
+    meta.recyclePoints = curRp - rpCost;
+    for (const pid of ingredientPartIds) {
+      consumeOneCardFromStock(meta, pid, { preferCloned: true });
+    }
+
+    // Flatten canonical base ingredient IDs (if re-mixing an existing forged card, pull its base ingredients!)
+    const canonicalIngs = [];
+    for (const card of sourceCards) {
+      if (card.isForged && Array.isArray(card.ingredients)) {
+        for (const subId of card.ingredients) {
+          if (Data.PART_MAP[subId] && !Data.PART_MAP[subId].isForged && canonicalIngs.length < 4) {
+            canonicalIngs.push(subId);
+          }
+        }
+      } else if (!card.isForged && canonicalIngs.length < 4) {
+        canonicalIngs.push(card.id);
+      }
+    }
+    while (canonicalIngs.length < 2) {
+      const fallback = Data.PARTS[Math.floor(rng() * Data.PARTS.length)];
+      canonicalIngs.push(fallback.id);
+    }
+
+    const forgerLv = getCloneResearchLevel(meta, 'forger');
+    const bonusArr =
+      (Data.CLONE_COMPANY_CONFIG &&
+        Data.CLONE_COMPANY_CONFIG.research &&
+        Data.CLONE_COMPANY_CONFIG.research.forger &&
+        Data.CLONE_COMPANY_CONFIG.research.forger.traitPowerBonus) || [0, 0, 0.15, 0.3];
+    const powerBonus = bonusArr[forgerLv] || 0;
+
+    const rarity = rollForgedRarity(rng, forgerLv);
+    const baseParts = canonicalIngs.map((id) => Data.PART_MAP[id]).filter(Boolean);
+    const pickedArchPart = baseParts[Math.floor(rng() * baseParts.length)] || Data.PARTS[0];
+    const archetype = pickedArchPart.archetype || 'risk';
+    const archDef = Data.ARCHETYPES[archetype] || Data.ARCHETYPES.risk;
+
+    // 1) Blend real gameplay abilities from all mixed cards
+    const traitParts = {};
+    for (const bp of baseParts) {
+      const rollPow = 0.55 + rng() * 0.75 + powerBonus;
+      traitParts[bp.id] = round2(clamp((traitParts[bp.id] || 0) + rollPow, 0.4, 2.6));
+    }
+
+    // 2) Blend mutated numeric stats
+    const rarTier = rarity === 'UR' ? 3 : rarity === 'SSR' ? 2 : rarity === 'SR' ? 1 : 0;
+    const mods = {
+      okWindowDelta: round3((rng() - 0.35) * 0.08 + rarTier * 0.006),
+      magnetDelta: rng() < 0.6 ? round3(0.008 + rng() * 0.026 + rarTier * 0.004) : 0,
+      speedMult: round2(0.88 + rng() * 0.24),
+      baseScoreDelta: Math.round(-6 + rng() * (24 + rarTier * 16)),
+      scoreMult: round2(0.95 + rng() * (0.22 + rarTier * 0.12)),
+    };
+
+    // 3) Mix in 1..2 active counterfeit demerits/constraints
+    const demeritPool = [
+      { type: 'narrow_window', value: round3(0.018 + rng() * 0.03), tag: '枠侵食' },
+      { type: 'speed_surge', value: round2(1.07 + rng() * 0.13), tag: '暴走歯車' },
+      { type: 'early_blackout', value: round2(0.55 + rng() * 0.4), tag: '混線暗転' },
+      { type: 'sloppy_penalty', value: round2(0.64 + rng() * 0.14), tag: '粗雑減衰' },
+      {
+        type: 'parity_curse',
+        parity: rng() < 0.5 ? 'even' : 'odd',
+        value: Math.round(12 + rng() * 14),
+        tag: '奇偶逆流',
+      },
+      {
+        type: 'side_bias',
+        side: rng() < 0.5 ? 'early' : 'late',
+        value: round3(0.024 + rng() * 0.03),
+        tag: '片側欠損',
+      },
+    ];
+    const demCount = sourceCards.length >= 3 || rng() < 0.45 ? 2 : 1;
+    const pickedDemerits = [];
+    const poolCopy = [...demeritPool];
+    for (let i = 0; i < demCount && poolCopy.length > 0; i++) {
+      const idx = Math.floor(rng() * poolCopy.length);
+      pickedDemerits.push(poolCopy.splice(idx, 1)[0]);
+    }
+
+    // 4) Splice & corrupt strings from the mixed cards so text is unreadable gibberish!
+    const nameSplices = sourceCards.map((c, idx) => {
+      const nm = String(c.name || '').replace(/[▒▒▓█※]/g, '');
+      if (nm.length <= 2) return nm;
+      const pos = idx % 2 === 0 ? 0 : Math.max(0, nm.length - 3);
+      return nm.slice(pos, pos + 2 + Math.floor(rng() * 2));
+    });
+    const nameSeps = ['▒', '▓', '×', '※'];
+    let garbledName = '';
+    for (let i = 0; i < nameSplices.length; i++) {
+      garbledName += nameSplices[i];
+      if (i < nameSplices.length - 1) {
+        garbledName += nameSeps[Math.floor(rng() * nameSeps.length)];
+      }
+    }
+    garbledName = (garbledName || '偽▒混線カード').slice(0, 14);
+
+    const mainFrags = baseParts.map((bp) => (typeof bp.mainEffect === 'function' ? bp.mainEffect(1) : ''));
+    const subFrags = [
+      ...baseParts.map((bp) => (typeof bp.subEffect === 'function' ? bp.subEffect(1) : '')),
+      ...pickedDemerits.map((d) => `制約:${d.tag}`),
+    ];
+    const mainEffectText = garbleTextFragments(mainFrags, rng, 44);
+    const subEffectText = `【混線制約】${garbleTextFragments(subFrags, rng, 40)}`;
+    const statBadgeText = rng() < 0.5 ? '±?.??s/×?.?' : '+??▒/??%';
+    const descText = `※偽造混線体※ ${mainEffectText} ／／ ${subEffectText}（※実戦投入まで正確な数値判読不能）`;
+    const flavorFrags = baseParts.map((bp) => bp.flavor || bp.name);
+    const flavor = `「${garbleTextFragments(flavorFrags, rng, 34)}…」`;
+
+    const uid = `forged_${nowMs.toString(36)}_${Math.floor(rng() * 1679616).toString(36)}`;
+    const spec = serializeForgedCardSpec({
+      id: uid,
+      name: garbledName,
+      icon: '🧪',
+      rarity,
+      archetype,
+      typeLine: `${archDef.mana} 偽造キメラ・${sourceCards.length}枚縫合`,
+      tag: '偽造混線',
+      statBadgeText,
+      mainEffectText,
+      subEffectText,
+      descText,
+      shortDesc: mainEffectText.slice(0, 24),
+      flavor,
+      ingredients: canonicalIngs,
+      chimera: {
+        traitParts,
+        mods,
+        demerits: pickedDemerits,
+      },
+      createdAt: nowMs,
+    });
+
+    const card = hydrateForgedCard(spec);
+    if (!Array.isArray(meta.forgedCards)) meta.forgedCards = [];
+    meta.forgedCards.push(spec);
+    meta.stock[card.id] = 1;
+    if (!meta.unlockedParts.includes(card.id)) meta.unlockedParts.push(card.id);
+    if (!meta.funStats) meta.funStats = createDefaultFunStats();
+    meta.funStats.cardsForged = (meta.funStats.cardsForged || 0) + 1;
+    syncStarterDeckWithStock(meta);
+    pruneOrphanedForgedCards(meta);
+
+    return {
+      ok: true,
+      card,
+      spec,
+      rpPaid: rpCost,
+      rpLeft: meta.recyclePoints,
+      ingredients: canonicalIngs,
+    };
+  }
+
+  // ==================== STORY PROGRESSION, INTERMISSION HANGOUTS & 3-WAY ENDINGS ====================
+  function isStoryCharacterUnlocked(meta, charId) {
+    if (charId === 'jin' || charId === 'watch' || charId === 'natsume') return true;
+    if (charId === 'rokka') return isBombShatekiUnlocked(meta);
+    if (charId === 'shion') return isCardCloneUnlocked(meta);
+    return false;
+  }
+
+  function getAvailableHangoutCharacters(meta) {
+    const chars = Data.STORY_CHARACTERS || {};
+    const order = ['natsume', 'rokka', 'shion'];
+    return order
+      .filter((cid) => chars[cid] && isStoryCharacterUnlocked(meta, cid))
+      .map((cid) => ({
+        ...chars[cid],
+        affection:
+          (meta && meta.story && meta.story.affection && Number(meta.story.affection[cid])) || 0,
+      }));
+  }
+
+  function applyHangoutVisit(run, meta, charId, rng = Math.random) {
+    const chars = Data.STORY_CHARACTERS || {};
+    const charDef = chars[charId];
+    if (!charDef || !['natsume', 'rokka', 'shion'].includes(charId)) {
+      return { ok: false, reason: 'invalid_char', message: '無効なキャラクターです' };
+    }
+    if (!isStoryCharacterUnlocked(meta, charId)) {
+      return {
+        ok: false,
+        reason: 'char_locked',
+        message: 'このキャラクターの店は未解放のため、まだ会いに行けません',
+      };
+    }
+
+    if (meta) {
+      if (!meta.story) meta.story = createDefaultStoryState();
+      if (!meta.story.affection) meta.story.affection = { natsume: 0, rokka: 0, shion: 0 };
+      meta.story.affection[charId] = (meta.story.affection[charId] || 0) + 1;
+    }
+
+    let nextStage = 2;
+    if (run) {
+      if (!run.visitedChars) run.visitedChars = { natsume: 0, rokka: 0, shion: 0 };
+      run.visitedChars[charId] = (run.visitedChars[charId] || 0) + 1;
+      nextStage = (run.round || 1) + 1;
+    }
+
+    const pool = (Data.HANGOUT_BUFF_POOL && Data.HANGOUT_BUFF_POOL[charId]) || [];
+    const pickedBuff = pool.length > 0 ? pool[Math.floor(rng() * pool.length)] : null;
+    let activeBuff = null;
+    if (pickedBuff && run) {
+      activeBuff = {
+        ...pickedBuff,
+        activeForStage: nextStage,
+      };
+      run.hangoutBuff = activeBuff;
+      if (pickedBuff.tempRewind > 0) {
+        run.rewindCharges = (run.rewindCharges || 0) + pickedBuff.tempRewind;
+      }
+    }
+
+    const scripts =
+      (Data.STORY_SCENES && Data.STORY_SCENES.hangouts && Data.STORY_SCENES.hangouts[charId]) || [];
+    const curStage = (run && run.round) || 1;
+    let chosenScript = scripts[0] || { lines: [] };
+    for (const sc of scripts) {
+      if (curStage >= (sc.minStage || 1)) chosenScript = sc;
+    }
+
+    return {
+      ok: true,
+      character: charDef,
+      affection: (meta && meta.story && meta.story.affection[charId]) || 1,
+      buff: activeBuff,
+      lines: chosenScript.lines || [],
+    };
+  }
+
+  function claimStageStoryReward(run, meta, stageNum = null) {
+    const st = clamp(Math.floor(Number(stageNum || (run && run.round) || 1)), 1, 9);
+    const table = Data.STORY_STAGE_REWARDS || {};
+    const reward = table[st];
+    if (!reward || !meta) return { ok: false, alreadyClaimed: false, reward: null };
+    if (run) {
+      if (!run.claimedStoryStages) run.claimedStoryStages = {};
+      if (run.claimedStoryStages[st]) {
+        return { ok: true, alreadyClaimed: true, reward };
+      }
+      run.claimedStoryStages[st] = true;
+    }
+    if (reward.pt > 0) {
+      awardMetaPoints(meta, reward.pt);
+      if (run) run.runPointsEarned = (run.runPointsEarned || 0) + reward.pt;
+    }
+    if (reward.balls > 0) {
+      meta.balls = (meta.balls || 0) + reward.balls;
+    }
+    if (reward.tickets > 0) {
+      meta.freeTickets = (meta.freeTickets || 0) + reward.tickets;
+    }
+    if (!meta.story) meta.story = createDefaultStoryState();
+    meta.story.seenNormalStages[String(st)] = true;
+    return {
+      ok: true,
+      alreadyClaimed: false,
+      stage: st,
+      reward,
+    };
+  }
+
+  function determineUraEnding(run, meta = null, preferredPartnerId = null) {
+    const stats = (run && run.stats) || {};
+    const attempts = Math.max(1, Number(stats.attempts) || Number(stats.timedStops) || 1);
+    const justCount = Math.max(0, Math.floor(Number(stats.justCount) || 0));
+    const avgAbsError = round3((Number(stats.totalAbsError) || 0) / attempts);
+
+    let avgSignedDelta = 0;
+    if ((Number(stats.timedStops) || 0) > 0) {
+      avgSignedDelta = round3((Number(stats.totalSignedDelta) || 0) / Number(stats.timedStops));
+    } else if (meta) {
+      avgSignedDelta = summarizeAnalytics(meta).avgSignedDelta || 0;
+    }
+
+    // Good End Condition: JUST >= 5 AND average absolute error <= 0.065s!
+    const isGood = justCount >= 5 && avgAbsError <= 0.065;
+    let endingId = 'bad_late';
+    if (isGood) {
+      endingId = 'good';
+    } else if (avgSignedDelta < 0) {
+      endingId = 'bad_early';
+    } else {
+      endingId = 'bad_late';
+    }
+
+    // Determine unlocked romanceable heroines who have been talked to!
+    const unlockedChars = getAvailableHangoutCharacters(meta);
+    const visitedInRun = (run && run.visitedChars) || {};
+    const candidates = unlockedChars
+      .map((c) => {
+        const runVisits = Number(visitedInRun[c.id]) || 0;
+        const totalAff = Number(c.affection) || 0;
+        return {
+          id: c.id,
+          name: c.name,
+          role: c.role,
+          color: c.color,
+          runVisits,
+          affection: totalAff,
+          score: runVisits * 3 + totalAff,
+        };
+      })
+      .filter((c) => c.runVisits > 0 || c.affection > 0)
+      .sort((a, b) => b.score - a.score);
+
+    let partnerId = null;
+    if (endingId === 'good') {
+      if (
+        preferredPartnerId &&
+        candidates.some((c) => c.id === preferredPartnerId) &&
+        isStoryCharacterUnlocked(meta, preferredPartnerId)
+      ) {
+        partnerId = preferredPartnerId;
+      } else if (candidates.length > 0) {
+        partnerId = candidates[0].id;
+      }
+    }
+
+    const scenes = (Data.STORY_SCENES && Data.STORY_SCENES.endings) || {};
+    const endDef = scenes[endingId] || scenes.bad_late;
+    let lines = [];
+    let epilogueTitle = endDef ? endDef.title : '';
+    if (endingId === 'good' && endDef) {
+      const epKey = partnerId && endDef.epilogues && endDef.epilogues[partnerId] ? partnerId : 'solo';
+      const ep = (endDef.epilogues && endDef.epilogues[epKey]) || { lines: [] };
+      lines = [...(endDef.baseLines || []), ...(ep.lines || [])];
+      if (ep.title) epilogueTitle = `${endDef.title} 〜${ep.title}〜`;
+    } else if (endDef) {
+      lines = [...(endDef.lines || [])];
+    }
+
+    return {
+      endingId,
+      isGood,
+      justCount,
+      avgAbsError,
+      avgSignedDelta,
+      partnerId,
+      eligiblePartners: endingId === 'good' ? candidates : [],
+      kicker: endDef ? endDef.kicker : 'ENDING',
+      title: epilogueTitle,
+      summaryBadge: endDef ? endDef.summaryBadge : '',
+      lines,
+    };
+  }
+
   root.ChronoEngine = {
     clamp,
     round2,
@@ -6701,6 +7745,21 @@
     setCardRecycleSleeve,
     setRecycleSleevePercent,
     cycleRecycleSleeveMode,
+    hydrateForgedCard,
+    serializeForgedCardSpec,
+    pruneOrphanedForgedCards,
+    isForgerRevealed,
+    isForgerUnlocked,
+    getForgeRpCost,
+    getAvailableCardsForForge,
+    forgeChimeraCard,
+    getEquippedForgedEntries,
+    getActiveHangoutBuff,
+    isStoryCharacterUnlocked,
+    getAvailableHangoutCharacters,
+    applyHangoutVisit,
+    claimStageStoryReward,
+    determineUraEnding,
     getBuildConfig,
     isDemoEdition,
     isDebugAllowed,

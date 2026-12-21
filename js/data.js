@@ -152,6 +152,10 @@
     maxRecycleSleeves: 3,
     recycleSleevePercents: [10, 25, 50, 75, 100],
     lineUnlockCosts: [0, 800, 2500, 6000, 14000],
+    forgerRevealRp: 60,
+    forgeBaseRpCost: 45,
+    forgeExtraCardRpCost: 15,
+    forgedRarityWeights: { R: 30, SR: 30, SSR: 25, UR: 15 },
     research: {
       efficiency: {
         id: 'efficiency',
@@ -194,6 +198,18 @@
         costs: [600, 2000, 6500],
         costMults: [1.0, 1.0, 0.85, 0.7],
         bonusRankUpAddPct: [0, 0, 10, 20],
+      },
+      forger: {
+        id: 'forger',
+        icon: '🧪',
+        name: '偽造カードの研究',
+        currency: 'rp',
+        hiddenUntilRp: true,
+        shortDesc: 'RP蓄積で出現！Lv1で偽造ミキサー解放（複数カードを混ぜてランダムレアのキメラ偽造カードを生成）',
+        maxLv: 3,
+        costs: [60, 180, 420],
+        rpCostMults: [1.0, 1.0, 0.8, 0.65],
+        traitPowerBonus: [0, 0, 0.15, 0.3],
       },
     },
     // Base recipes at Efficiency Lv.0 (intentionally steep & slow at start -> Research makes them fast & self-sustaining!)
@@ -1861,6 +1877,936 @@
   ];
   const RUN_CONDITION_MAP = Object.fromEntries(RUN_CONDITIONS.map((c) => [c.id, c]));
 
+  // ==================== STORY MODE: CHARACTERS, STAGE PROGRESSION, HANGOUT BUFFS & 3 ENDINGS ====================
+  const STORY_CHARACTERS = {
+    jin: {
+      id: 'jin',
+      name: 'ジン',
+      role: '裏路地のごろつき（30歳）',
+      color: '#e8b959',
+      unlockRule: 'always',
+      portraits: {
+        normal: 'assets/pixel/portraits/jin_normal.png',
+        smirk: 'assets/pixel/portraits/jin_smirk.png',
+        possessed: 'assets/pixel/portraits/jin_possessed.png',
+        bright: 'assets/pixel/portraits/jin_bright.png',
+      },
+      bio: '日銭を稼いで裏路地を彷徨う30歳のごろつき。拾った懐中時計を骨董屋に売り払おうとしたことで、刻の呪いと縁に巻き込まれる。',
+    },
+    watch: {
+      id: 'watch',
+      name: '懐中時計の声',
+      role: '刻を喰らう魔時計',
+      color: '#fb7185',
+      unlockRule: 'always',
+      portraits: {
+        normal: 'assets/pixel/portraits/watch_spirit.png',
+      },
+      bio: '持ち主に「指定した時間に針を止めろ」と囁き、報酬と引き換えに少しずつ神経と執着を蝕んでいく古時計。',
+    },
+    natsume: {
+      id: 'natsume',
+      name: 'ナツメ',
+      role: '射的屋の女店員',
+      shopLabel: '🎯 射的屋へ寄る',
+      color: '#4ade80',
+      unlockRule: 'always',
+      relationshipNote: '爆弾屋のロッカとは路地裏育ちの幼馴染。最近、複製会社のシオン社長が射的場に妙なカード景品を卸しているのを怪しんでいる。',
+      portraits: {
+        normal: 'assets/pixel/portraits/natsume_normal.png',
+        smile: 'assets/pixel/portraits/natsume_smile.png',
+        worry: 'assets/pixel/portraits/natsume_worry.png',
+        blush: 'assets/pixel/portraits/natsume_blush.png',
+      },
+      bio: '歓楽街の射的屋を切り盛りする看板娘。面倒見がよく、急羽振りが良くなったジンの目の隈を誰より早く気にかけている。',
+    },
+    rokka: {
+      id: 'rokka',
+      name: 'ロッカ',
+      role: '爆弾屋の女店長',
+      shopLabel: '💣 爆弾屋へ寄る',
+      color: '#f97316',
+      unlockRule: 'bomb_shateki',
+      relationshipNote: 'ナツメとは腐れ縁の幼馴染。シオンの地下複製工場に特殊火薬を卸す取引相手でもあるが、シオンの底知れなさは警戒中。',
+      portraits: {
+        normal: 'assets/pixel/portraits/rokka_normal.png',
+        laugh: 'assets/pixel/portraits/rokka_laugh.png',
+        annoyed: 'assets/pixel/portraits/rokka_annoyed.png',
+        blush: 'assets/pixel/portraits/rokka_blush.png',
+      },
+      bio: '地下の「360°爆弾射的場」を仕切る豪快な女店長。8.98秒の爆破波長を叩き出した者だけを店に招き入れる。',
+    },
+    shion: {
+      id: 'shion',
+      name: 'シオン',
+      role: 'カード複製会社の女社長',
+      shopLabel: '🏢 複製会社へ寄る',
+      color: '#38bdf8',
+      unlockRule: 'card_clone_co',
+      relationshipNote: 'ナツメの射的場の影のスポンサーであり、ロッカの大口顧客。実は一族が封じ損ねた「魔時計」と封印石の行方を追っている。',
+      portraits: {
+        normal: 'assets/pixel/portraits/shion_normal.png',
+        smile: 'assets/pixel/portraits/shion_smile.png',
+        serious: 'assets/pixel/portraits/shion_serious.png',
+        blush: 'assets/pixel/portraits/shion_blush.png',
+      },
+      bio: '10.00秒の完全調律を果たした者の前にだけ扉を開く「カード複製会社」の若き女社長。冷静沈着だが、ジンには特別な関心を寄せる。',
+    },
+  };
+
+  // Escalating Watch rewards awarded as the story progresses after each Normal Stage 1..9!
+  const STORY_STAGE_REWARDS = {
+    1: { pt: 20, balls: 0, tickets: 0, label: '+20PT' },
+    2: { pt: 30, balls: 0, tickets: 0, label: '+30PT' },
+    3: { pt: 45, balls: 1, tickets: 0, label: '+45PT / ⚪射的玉+1' },
+    4: { pt: 60, balls: 0, tickets: 0, label: '+60PT' },
+    5: { pt: 80, balls: 0, tickets: 1, label: '+80PT / 🎟無料玉券+1' },
+    6: { pt: 105, balls: 1, tickets: 0, label: '+105PT / ⚪射的玉+1' },
+    7: { pt: 135, balls: 0, tickets: 0, label: '+135PT' },
+    8: { pt: 170, balls: 2, tickets: 0, label: '+170PT / ⚪射的玉+2' },
+    9: { pt: 220, balls: 0, tickets: 1, label: '+220PT / 🎟無料玉券+1' },
+  };
+
+  // Merit + Demerit Next-Stage Buffs granted when hanging out with an unlocked heroine between stages!
+  const HANGOUT_BUFF_POOL = {
+    natsume: [
+      {
+        id: 'hb_natsume_tea',
+        charId: 'natsume',
+        name: '🍵 ナツメの差し入れ番茶',
+        meritText: '次ステージOK範囲 +0.045s ＆ クリア時⚪玉+1',
+        demeritText: 'ほっと一息ついて時計速度 -8%（遅押し注意）＆ ノルマ +10%',
+        okWindowDelta: 0.045,
+        magnetDelta: 0,
+        speedMult: 0.92,
+        scoreMult: 1.0,
+        baseScoreDelta: 0,
+        quotaMult: 1.1,
+        clearBonusBalls: 1,
+        clearBonusRp: 0,
+      },
+      {
+        id: 'hb_natsume_cork',
+        charId: 'natsume',
+        name: '🎯 射的屋のコルク照準',
+        meritText: '自動ズレ補正 +0.025s ＆ ピタリ/ニアピン基礎点 +26',
+        demeritText: 'セーフ判定の獲得スコア ×0.72',
+        okWindowDelta: 0,
+        magnetDelta: 0.025,
+        speedMult: 1.0,
+        scoreMult: 1.0,
+        nearBaseBonus: 26,
+        safeScoreMult: 0.72,
+        quotaMult: 1.0,
+        clearBonusBalls: 0,
+        clearBonusRp: 0,
+      },
+      {
+        id: 'hb_natsume_charm',
+        charId: 'natsume',
+        name: '🧧 店番のお守りリボン',
+        meritText: '次ステージ限定 巻き戻し護符 +1回 ＆ スコア ×1.12',
+        demeritText: '緊張でOK範囲 -0.025s',
+        okWindowDelta: -0.025,
+        magnetDelta: 0,
+        speedMult: 1.0,
+        scoreMult: 1.12,
+        baseScoreDelta: 0,
+        quotaMult: 1.0,
+        tempRewind: 1,
+        clearBonusBalls: 0,
+        clearBonusRp: 0,
+      },
+    ],
+    rokka: [
+      {
+        id: 'hb_rokka_nitro',
+        charId: 'rokka',
+        name: '💣 ロッカの特調ニトロ油',
+        meritText: '次ステージ獲得スコア ×1.38 ＆ 基礎点 +20',
+        demeritText: '時計スピード +16% 加速！',
+        okWindowDelta: 0,
+        magnetDelta: 0,
+        speedMult: 1.16,
+        scoreMult: 1.38,
+        baseScoreDelta: 20,
+        quotaMult: 1.0,
+        clearBonusBalls: 0,
+        clearBonusRp: 0,
+      },
+      {
+        id: 'hb_rokka_fuse',
+        charId: 'rokka',
+        name: '🧨 短導火線の度胸試し',
+        meritText: '早止め成功で基礎点 +52 ＆ クリア時⚪玉+2',
+        demeritText: '遅止め側OK範囲 -0.05s',
+        okWindowDelta: 0,
+        lateWindowDelta: -0.05,
+        earlyStopBonus: 52,
+        magnetDelta: 0,
+        speedMult: 1.0,
+        scoreMult: 1.0,
+        quotaMult: 1.0,
+        clearBonusBalls: 2,
+        clearBonusRp: 0,
+      },
+      {
+        id: 'hb_rokka_smoke',
+        charId: 'rokka',
+        name: '💨 黒煙幕のブラインド弾',
+        meritText: '獲得スコア ×1.45 ＆ 自動ズレ補正 +0.02s',
+        demeritText: '残り0.75秒から文字盤が強制暗転！',
+        okWindowDelta: 0,
+        magnetDelta: 0.02,
+        speedMult: 1.0,
+        scoreMult: 1.45,
+        forcedBlackoutSec: 0.75,
+        quotaMult: 1.0,
+        clearBonusBalls: 0,
+        clearBonusRp: 0,
+      },
+    ],
+    shion: [
+      {
+        id: 'hb_shion_contract',
+        charId: 'shion',
+        name: '📑 シオン社長の特別投資契約',
+        meritText: '獲得スコア ×1.32 ＆ クリア時 ♻+35RP（または+60PT）',
+        demeritText: '次ステージのノルマ +18%',
+        okWindowDelta: 0,
+        magnetDelta: 0,
+        speedMult: 1.0,
+        scoreMult: 1.32,
+        quotaMult: 1.18,
+        clearBonusBalls: 0,
+        clearBonusRp: 35,
+        clearBonusPt: 60,
+      },
+      {
+        id: 'hb_shion_tuning',
+        charId: 'shion',
+        name: '⚙️ 社長室の精密脱進調律',
+        meritText: '時計スピード ×0.88（減速）＆ 自動ズレ補正 +0.03s',
+        demeritText: 'OK範囲 -0.035s（精密止め要求）',
+        okWindowDelta: -0.035,
+        magnetDelta: 0.03,
+        speedMult: 0.88,
+        scoreMult: 1.08,
+        quotaMult: 1.0,
+        clearBonusBalls: 0,
+        clearBonusRp: 0,
+      },
+      {
+        id: 'hb_shion_chimera',
+        charId: 'shion',
+        name: '🧪 試作キメラ触媒の注入',
+        meritText: '全停止の基礎点 +42 ＆ ピタリ賞でさらに +50',
+        demeritText: 'ズレ±0.11s超の雑止め時 スコア×0.65',
+        okWindowDelta: 0,
+        magnetDelta: 0,
+        speedMult: 1.04,
+        scoreMult: 1.0,
+        baseScoreDelta: 42,
+        justExtraBase: 50,
+        sloppyScoreMult: 0.65,
+        quotaMult: 1.0,
+        clearBonusBalls: 0,
+        clearBonusRp: 20,
+      },
+    ],
+  };
+
+  const STORY_SCENES = {
+    opening: {
+      id: 'opening',
+      kicker: 'PROLOGUE — 裏路地の拾い物',
+      title: 'ネコババ時計と悪魔の賭け',
+      lines: [
+        {
+          speaker: 'narrator',
+          name: '語り',
+          portraitChar: 'jin',
+          expr: 'normal',
+          text: '雨上がりの歓楽街・裏路地。三十路のごろつき・ジンは、泥水の中に鈍く光る古びた金無垢の懐中時計が落ちているのを見つけた。',
+        },
+        {
+          speaker: 'jin',
+          expr: 'smirk',
+          text: '「…おっ、こいつは上物じゃねえか。誰が落としたか知らねえが、このままネコババして骨董品屋に叩き売れば当分遊んで暮らせるぜ」',
+        },
+        {
+          speaker: 'watch',
+          expr: 'normal',
+          text: '『……売るだと？ ククッ、二束三文のはした金で俺を手放すたぁ、ずいぶんしみったれた悪党だな』',
+        },
+        {
+          speaker: 'jin',
+          expr: 'normal',
+          text: '「うわっ！？ な、なんだ！？ 今、手の中の時計が喋ったのか…！？」',
+        },
+        {
+          speaker: 'watch',
+          expr: 'normal',
+          text: '『いいことを教えてやるよ、兄ちゃん。骨董屋なんざに行く前に――俺が指定する秒数ピッタリに、その竜頭（ボタン）で針を止めてみな』',
+        },
+        {
+          speaker: 'watch',
+          expr: 'normal',
+          text: '『うまく止められたら、骨董屋の買い取り額なんざ目じゃねえ“いいこと”を起こしてやる。…どうだ、一発試してみるか？』',
+        },
+        {
+          speaker: 'jin',
+          expr: 'smirk',
+          text: '「ハッ、減るもんじゃなし。秒針を止めるくらい朝飯前だ。いいことが起きるってんなら、試しにやってやろうじゃねえか！」',
+        },
+      ],
+    },
+    normalStages: {
+      1: {
+        id: 'normal_s1',
+        kicker: 'STAGE 1 CLEAR — 最初の報酬',
+        title: 'やるじゃねーかよ',
+        lines: [
+          {
+            speaker: 'watch',
+            expr: 'normal',
+            text: '『……やるじゃねーかよ。まさか初手からここまでスジがいいとはな』',
+          },
+          {
+            speaker: 'jin',
+            expr: 'smirk',
+            text: '「おうよ、ざっとこんなもんだ…って、おい！？ ポケットの中に勝手に金貨（PT）が湧いて出たぞ！？」',
+          },
+          {
+            speaker: 'watch',
+            expr: 'normal',
+            text: '『言ったろ、いいことが起きるって。先のステージに進めば進むほど、報酬はもっと跳ね上がるぜ。…さあ、もう一勝負いくか？』',
+          },
+        ],
+      },
+      2: {
+        id: 'normal_s2',
+        kicker: 'STAGE 2 CLEAR — 蜜の味',
+        title: '骨董屋よりずっと美味い',
+        lines: [
+          {
+            speaker: 'jin',
+            expr: 'smirk',
+            text: '「また出た…！ 骨董屋に売り飛ばさなくて大正解だったぜ。射的屋の景品カードを使えばもっと楽に稼げるな」',
+          },
+          {
+            speaker: 'watch',
+            expr: 'normal',
+            text: '『ククッ、いい顔になってきたじゃねえか。お前の指先、どんどん俺の歯車に馴染んできてるぜ』',
+          },
+        ],
+      },
+      3: {
+        id: 'normal_s3',
+        kicker: 'STAGE 3 CLEAR — 弾む報酬',
+        title: '止まらない秒音',
+        lines: [
+          {
+            speaker: 'watch',
+            expr: 'normal',
+            text: '『ほらよ、約束通り色をつけてやったぜ。PTだけじゃねえ、射的の玉もくれてやろう』',
+          },
+          {
+            speaker: 'jin',
+            expr: 'normal',
+            text: '「ありがてえ…けど、なんだろうな。目を閉じてもチクタクって音が耳の奥に張り付いて離れねえ…」',
+          },
+        ],
+      },
+      4: {
+        id: 'normal_s4',
+        kicker: 'STAGE 4 CLEAR — 疼く親指',
+        title: '時計なしの時間は退屈だ',
+        lines: [
+          {
+            speaker: 'jin',
+            expr: 'normal',
+            text: '「飯を食ってる時も、路地を歩いてる時も、頭の中で勝手に『3.00…』って秒数を数えちまう…」',
+          },
+          {
+            speaker: 'watch',
+            expr: 'normal',
+            text: '『それが一流の刻み屋ってもんさ。次は5ステージ目の試練だ、乗り越えりゃ極上の報酬をやるぜ』',
+          },
+        ],
+      },
+      5: {
+        id: 'normal_s5',
+        kicker: 'STAGE 5 CLEAR — 折り返しの狂熱',
+        title: '引き返せない歯車',
+        lines: [
+          {
+            speaker: 'watch',
+            expr: 'normal',
+            text: '『ヒャハッ、試練突破だ！ お前の脈拍と俺のテンプが完全に重なってきたぜ！』',
+          },
+          {
+            speaker: 'jin',
+            expr: 'smirk',
+            text: '「ハハッ…気持ちいいくらいピタリと止まる！ もっとだ、もっと高い報酬を出せよ相棒！」',
+          },
+        ],
+      },
+      6: {
+        id: 'normal_s6',
+        kicker: 'STAGE 6 CLEAR — 侵食の兆し',
+        title: '冷たい金属のぬくもり',
+        lines: [
+          {
+            speaker: 'narrator',
+            name: '語り',
+            portraitChar: 'jin',
+            expr: 'normal',
+            text: 'ジンの掌には、懐中時計の鎖が赤く食い込んでいた。それでも彼は時計をポケットにしまうことすら惜しむようになっていた。',
+          },
+          {
+            speaker: 'jin',
+            expr: 'normal',
+            text: '「…手放してたまるかよ。こいつは俺だけの宝だ。誰にも渡さねえ…」',
+          },
+        ],
+      },
+      7: {
+        id: 'normal_s7',
+        kicker: 'STAGE 7 CLEAR — 虚ろな瞳',
+        title: '時計に囚われゆく男',
+        lines: [
+          {
+            speaker: 'jin',
+            expr: 'possessed',
+            text: '「チク、タク…チク、タク……あぁ、報酬がまた増えた。でも金なんてどうでもいい…もっと針を止めさせてくれ…」',
+          },
+          {
+            speaker: 'watch',
+            expr: 'normal',
+            text: '『いいぞジン、その目だ。余計な雑念を全部捨てて、俺の針だけを見つめてりゃいいんだ…』',
+          },
+        ],
+      },
+      8: {
+        id: 'normal_s8',
+        kicker: 'STAGE 8 CLEAR — 深い泥沼',
+        title: '路地裏の噂と渇き',
+        lines: [
+          {
+            speaker: 'jin',
+            expr: 'possessed',
+            text: '「寝る暇なんていらねえ…あと2つ…あと2ステージ止めれば、俺とこいつはひとつになれるんだ…」',
+          },
+          {
+            speaker: 'watch',
+            expr: 'normal',
+            text: '『ほらよ、大盤振る舞いだ。だが本当の快楽は10ステージ目の果てにあるぜ…！』',
+          },
+        ],
+      },
+      9: {
+        id: 'normal_s9',
+        kicker: 'STAGE 9 CLEAR — 支配の寸前',
+        title: '最後の刻みへ',
+        lines: [
+          {
+            speaker: 'jin',
+            expr: 'possessed',
+            text: '「……聞こえる。俺の心臓が、ゼンマイと同じ音で鳴ってる……次で、最後だ……」',
+          },
+          {
+            speaker: 'watch',
+            expr: 'normal',
+            text: '『さあ最終STAGE 10だ！ 止め切った瞬間、お前の魂ごと俺の最高傑作にしてやるよ！』',
+          },
+        ],
+      },
+      10: {
+        id: 'normal_s10',
+        kicker: 'STAGE 10 CLEAR — 飛来する封印石',
+        title: '砕けた風防と、裏の刻の幕開け',
+        lines: [
+          {
+            speaker: 'jin',
+            expr: 'possessed',
+            text: '「止めた……10ステージ全部、止め切ったぞ……あぁ、頭の中が金色の歯車で埋め尽くされていく……」',
+          },
+          {
+            speaker: 'watch',
+            expr: 'normal',
+            text: '『クカカカッ！ 見事だジン！ これでお前の身体も時間も、丸ごと俺のモンだ――』',
+          },
+          {
+            speaker: 'narrator',
+            name: '語り',
+            portraitChar: 'watch',
+            expr: 'normal',
+            sfx: 'stone_crash',
+            text: '――ガシャアアアンッ！！ その刹那、夜空の彼方から鋭い閃光を放つ『宝石（ジェム）』が飛来し、懐中時計の風防ガラスを激しく撃ち砕いた！',
+          },
+          {
+            speaker: 'watch',
+            expr: 'normal',
+            text: '『グァァァッ！？ な、なんだこの忌々しい光は……ッ！ まさか、かつて俺を封じようとした《封印の宝石》だと！？』',
+          },
+          {
+            speaker: 'jin',
+            expr: 'normal',
+            text: '「……ハッ！？ お、俺は今、何を……？ 時計のガラスにヒビが入って、すぐ足元に輝く石が落ちてやがる…！」',
+          },
+          {
+            speaker: 'watch',
+            expr: 'normal',
+            text: '『……痛え、痛えじゃねえか……だが、クククッ……面白い！ 俺を封印するために用意されたってんなら、その宝石には途轍もない力が宿ってるってことだ！』',
+          },
+          {
+            speaker: 'watch',
+            expr: 'normal',
+            text: '『おいジン！ さらなる深淵《裏ステージ》へ潜り込み、飛んでくる封印の宝石を全部かき集めろ！ 封印なんざ捻じ伏せて、俺の最高の“装飾品（ジェム）”に仕立て上げてやるぜ！！』',
+          },
+        ],
+      },
+    },
+    uraStages: {
+      2: {
+        id: 'ura_s2',
+        kicker: '裏STAGE 2 — 封印石の脈動',
+        title: '装飾品か、楔（くさび）か',
+        lines: [
+          {
+            speaker: 'watch',
+            expr: 'normal',
+            text: '『ククッ、手に入ったな封印の宝石が！ 俺の枠にはめ込めば強力な力になるぜ……せいぜい磨いて飾れよ！』',
+          },
+          {
+            speaker: 'jin',
+            expr: 'normal',
+            text: '「（…妙だ。宝石を握っていると、時計に呑まれかけた意識が少しだけ澄んでいく気がする…）」',
+          },
+        ],
+      },
+      5: {
+        id: 'ura_s5',
+        kicker: '裏STAGE 5 — 綱引きの刻',
+        title: '急ぎすぎても、溺れすぎても',
+        lines: [
+          {
+            speaker: 'narrator',
+            name: '語り',
+            portraitChar: 'jin',
+            expr: 'possessed',
+            text: '裏の刻は苛烈さを増す。針を早く切りすぎれば命の芯が削れ、遅く余韻に浸れば時計の魔力に絡め取られる。ただ極限の『ビタ止め』だけが、封印石を白く共鳴させていた。',
+          },
+        ],
+      },
+      8: {
+        id: 'ura_s8',
+        kicker: '裏STAGE 8 — 終局へのカウントダウン',
+        title: '揃いゆく封印の輝き',
+        lines: [
+          {
+            speaker: 'watch',
+            expr: 'normal',
+            text: '『おいジン、何で宝石どもが勝手に熱を帯びてやがる！？ まさかお前、俺を飾るんじゃなく封じる気じゃあるまいな！？』',
+          },
+          {
+            speaker: 'jin',
+            expr: 'normal',
+            text: '「……さあな。だが俺の親指が最後にどこで針を止めるか、決めるのはお前じゃねえ――俺自身だ！」',
+          },
+        ],
+      },
+    },
+    hangouts: {
+      natsume: [
+        {
+          minStage: 1,
+          lines: [
+            {
+              speaker: 'natsume',
+              expr: 'smile',
+              text: '「あっ、ジンさんいらっしゃい！ 最近羽振りがいいって噂になってたけど…その金時計、拾い物だったんですか？」',
+            },
+            {
+              speaker: 'jin',
+              expr: 'smirk',
+              text: '「人聞きの悪いこと言うなよ、一時預かりだ。射的の腕前ならお前が一番よく知ってるだろ、ナツメ」',
+            },
+            {
+              speaker: 'natsume',
+              expr: 'worry',
+              text: '「もう…あんまり無茶しないでくださいね？ 幼馴染のロッカも『路地裏で変な時計の音がする』って気にしてましたし…ほら、これ次の勝負の差し入れです！」',
+            },
+          ],
+        },
+        {
+          minStage: 4,
+          lines: [
+            {
+              speaker: 'natsume',
+              expr: 'worry',
+              text: '「ジンさん…なんだか目の下にクマができて、ずっと時計ばっかり撫でてません？ 複製会社のシオン社長がこの前店に来た時も、その時計を見てすごく険しい顔をしてたんです」',
+            },
+            {
+              speaker: 'jin',
+              expr: 'normal',
+              text: '「…なんでもねえさ。お前の顔を見てたら少し頭が冷えたよ。礼に次のステージもきっちり勝ってくる」',
+            },
+            {
+              speaker: 'natsume',
+              expr: 'blush',
+              text: '「っ…！ そ、そういうことサラッと言わないでくださいっ！ 絶対無事に帰ってきてくださいね！」',
+            },
+          ],
+        },
+        {
+          minStage: 7,
+          lines: [
+            {
+              speaker: 'jin',
+              expr: 'possessed',
+              text: '「ナツメ……あと少しで全部止まるんだ……チク、タク……」',
+            },
+            {
+              speaker: 'natsume',
+              expr: 'worry',
+              text: '「ジンさんっ！（両手でジンの頬を包む）…ダメです、そんな虚ろな目しちゃ！ ごろつきでもなんでも、私、いつもの憎まれ口を叩くジンさんが好きなんですから…！」',
+            },
+            {
+              speaker: 'jin',
+              expr: 'normal',
+              text: '「……っ、わりい、ナツメ。今の声で目が覚めた。もらったお守り、無駄にはしねえよ」',
+            },
+          ],
+        },
+      ],
+      rokka: [
+        {
+          minStage: 1,
+          lines: [
+            {
+              speaker: 'rokka',
+              expr: 'laugh',
+              text: '「ギャハハ！ 8.98秒の爆破波長を嗅ぎつけてウチに顔を出すたぁ、アンタやっぱりタダのごろつきじゃねえな！」',
+            },
+            {
+              speaker: 'jin',
+              expr: 'smirk',
+              text: '「相変わらず火薬臭え店だなロッカ。表の射的屋のナツメが『あんまり無茶な火薬を混ぜるな』ってボヤいてたぜ」',
+            },
+            {
+              speaker: 'rokka',
+              expr: 'annoyed',
+              text: '「チッ、ナツメのやつは昔から世話焼きすぎんだよ！ ほら、ウチの特製オイルを時計に垂らしてやる。クセは強いが一発デカいぞ！」',
+            },
+          ],
+        },
+        {
+          minStage: 4,
+          lines: [
+            {
+              speaker: 'rokka',
+              expr: 'annoyed',
+              text: '「おいジン、その時計…複製会社のシオン社長に火薬を納品しに行った時、社長室の古文書でそっくりの絵を見たぞ。『持ち主を喰う魔時計』ってな」',
+            },
+            {
+              speaker: 'jin',
+              expr: 'smirk',
+              text: '「へえ、おっかねえ話だな。だが喰われる前に俺がねじ伏せりゃ文句ねえだろ？」',
+            },
+            {
+              speaker: 'rokka',
+              expr: 'blush',
+              text: '「…ッ、バーカ！ 強がりやがって…アンタに廃人になられたら寝覚めが悪いんだよ！ ほら、これ持ってとっとと勝ってきな！」',
+            },
+          ],
+        },
+        {
+          minStage: 7,
+          lines: [
+            {
+              speaker: 'jin',
+              expr: 'possessed',
+              text: '「ロッカ……火薬の匂いより、ゼンマイの油の匂いが頭から離れねえんだ……」',
+            },
+            {
+              speaker: 'rokka',
+              expr: 'annoyed',
+              text: '「シャキッとしろジン！（背中をバシンと叩く）時計なんかに魂売ったら、アタシが特大ボムでその時計ごと吹っ飛ばしてやるからな！」',
+            },
+            {
+              speaker: 'rokka',
+              expr: 'blush',
+              text: '「…終わったらウチで一番高い酒を開けてやる。だから…ちゃんと正気のまま戻ってこいよな」',
+            },
+          ],
+        },
+      ],
+      shion: [
+        {
+          minStage: 1,
+          lines: [
+            {
+              speaker: 'shion',
+              expr: 'smile',
+              text: '「ようこそ複製会社へ、ジン。10.00秒の完全調律を成し遂げたあなたが、まさか雑談しに社長室へ来るとは意外ね」',
+            },
+            {
+              speaker: 'jin',
+              expr: 'smirk',
+              text: '「堅苦しい商談はごめんだぜ、女社長さんよ。ナツメの射的屋もロッカの爆弾屋も、裏で糸を引いてるのはアンタなんだろ？」',
+            },
+            {
+              speaker: 'shion',
+              expr: 'normal',
+              text: '「ふふ、人聞きが悪いわね。“才能ある刻み屋への投資”と呼んでちょうだい。次のステージ用に特別な調整を施しておいたわ」',
+            },
+          ],
+        },
+        {
+          minStage: 4,
+          lines: [
+            {
+              speaker: 'shion',
+              expr: 'serious',
+              text: '「…単刀直入に言うわ、ジン。あなたの持つその時計は、かつて私の一族が封印に失敗した厄災の遺物よ。使い続ければいずれ心ごと奪われる」',
+            },
+            {
+              speaker: 'jin',
+              expr: 'normal',
+              text: '「だったら俺から取り上げるか？」',
+            },
+            {
+              speaker: 'shion',
+              expr: 'smile',
+              text: '「いいえ。針を極限の精度でビタ止めできる者が現れれば、封印の宝石と共鳴して呪いを断ち切れる…私はあなたに賭けてみたくなったのよ」',
+            },
+          ],
+        },
+        {
+          minStage: 7,
+          lines: [
+            {
+              speaker: 'jin',
+              expr: 'possessed',
+              text: '「シオン……時計の声がうるせえんだ……宝石を全部飾れって……」',
+            },
+            {
+              speaker: 'shion',
+              expr: 'serious',
+              text: '「私の目を見て、ジン。時計の声ではなく、あなた自身の鼓動を数えるの。早く焦りすぎても、遅く呑まれすぎてもダメ」',
+            },
+            {
+              speaker: 'shion',
+              expr: 'blush',
+              text: '「…すべてを封じ終えた時、ごろつきではないあなたの新しい時間を…私の隣で使ってもらう契約でも悪くないわね」',
+            },
+          ],
+        },
+      ],
+    },
+    endings: {
+      bad_early: {
+        id: 'bad_early',
+        kicker: 'BAD ENDING [EARLY] — 削り切られた命刻',
+        title: '急ぎすぎた秒針と、次の持ち主',
+        summaryBadge: '⏪ 早押し統計エンド（時計止めの平均が早い）',
+        lines: [
+          {
+            speaker: 'narrator',
+            name: '語り',
+            portraitChar: 'jin',
+            expr: 'possessed',
+            text: '裏の10ステージを駆け抜けた瞬間――ジンの胸の奥で、張り詰めすぎていた何かがプツリと音を立てて切れた。',
+          },
+          {
+            speaker: 'jin',
+            expr: 'possessed',
+            text: '「……あれ……？ 指が、冷てえ……俺はいつも、目標よりコンマ数秒だけ先へ、先へと急いで止めて……」',
+          },
+          {
+            speaker: 'watch',
+            expr: 'normal',
+            text: '『クククッ……哀れなもんだなァ。時計より常に先回りで針を断ち切るってことは、テメェ自身の残りの寿命を前借りして削ってたってことさ』',
+          },
+          {
+            speaker: 'jin',
+            expr: 'possessed',
+            text: '「な……んだと……っ……」',
+          },
+          {
+            speaker: 'narrator',
+            name: '語り',
+            portraitChar: 'watch',
+            expr: 'normal',
+            text: '誰にも看取られぬ夜明け前の裏路地に、ジンは糸の切れた人形のように崩れ落ち、二度と動かなかった。',
+          },
+          {
+            speaker: 'watch',
+            expr: 'normal',
+            text: '『さて、こいつはもう空っぽだ。……チク、タク。次の欲深え持ち主が拾いに来るまで、泥の中で気長に待つとするかァ……』',
+          },
+        ],
+      },
+      bad_late: {
+        id: 'bad_late',
+        kicker: 'BAD ENDING [LATE] — 永遠の研磨部屋',
+        title: '美しき時計廃人',
+        summaryBadge: '⏩ 遅押し統計エンド（時計止めの平均が遅い）',
+        lines: [
+          {
+            speaker: 'narrator',
+            name: '語り',
+            portraitChar: 'jin',
+            expr: 'possessed',
+            text: '裏の10ステージを終えたあの日から、裏路地でごろつき・ジンの姿を見た者はひとりもいない。',
+          },
+          {
+            speaker: 'narrator',
+            name: '語り',
+            portraitChar: 'jin',
+            expr: 'possessed',
+            text: '常にほんの僅かに遅れて針を止め、刻の余韻に身を委ね続けた彼の神経は、気づけば完全に懐中時計の魔力へと溶け落ちていたのだ。',
+          },
+          {
+            speaker: 'jin',
+            expr: 'possessed',
+            text: '「……ふふ、あはは……見てくれよ、今日も鹿革で三時間磨いたから、ベゼルも宝石も鏡みたいにピカピカだぜ……」',
+          },
+          {
+            speaker: 'watch',
+            expr: 'normal',
+            text: '『ああ、最高だぜジン。封印石まで俺の極上の飾りにしてくれたお前は、歴代で一番従順な磨き職人だよ』',
+          },
+          {
+            speaker: 'jin',
+            expr: 'possessed',
+            text: '「飯もいらねえ、外にも出たくねえ……俺は毎日、一生、お前を美しく磨き上げてやるからな……チク、タク……ふふふ……」',
+          },
+          {
+            speaker: 'narrator',
+            name: '語り',
+            portraitChar: 'watch',
+            expr: 'normal',
+            text: '雨戸を閉め切った薄暗い小部屋で、男は今日も虚ろな笑みを浮かべながら、狂おしいほど美しい魔時計をただ磨き続けている――。',
+          },
+        ],
+      },
+      good: {
+        id: 'good',
+        kicker: 'TRUE GOOD ENDING — 零秒の封印と夜明け',
+        title: '呪いを断ち切った男、晴れて陽の下へ',
+        summaryBadge: '🌟 グッドエンド（ビタ止め5回以上 ＆ 極小平均ズレ達成！）',
+        baseLines: [
+          {
+            speaker: 'watch',
+            expr: 'normal',
+            text: '『バ、バカな……！？ 装飾品にしたはずの宝石どもが、お前の正確無比なビタ止めの波長と共鳴して鎖になりやがった……！？』',
+          },
+          {
+            speaker: 'jin',
+            expr: 'normal',
+            text: '「早すぎもせず、遅すぎもしねえ。お前に踊らされるんじゃなく、俺自身の意志で刻んだ『零の瞬間』だ！」',
+          },
+          {
+            speaker: 'watch',
+            expr: 'normal',
+            text: '『やめろォォッ！ 俺の声が、歯車が、石の中に封じられ――……ッ！！』',
+          },
+          {
+            speaker: 'narrator',
+            name: '語り',
+            portraitChar: 'jin',
+            expr: 'bright',
+            text: '眩い五色の光が溢れ出し、懐中時計の邪悪な鼓動は完全に沈黙した。ただの静かなアンティーク時計に戻ったそれを納め、ジンはついに路地裏のごろつき稼業から足を洗ったのだった。',
+          },
+          {
+            speaker: 'jin',
+            expr: 'bright',
+            text: '「……あー、空ってこんなに明るかったんだな！ ネコババから始まった悪縁だったが、ようやく真っ当な人生を始められそうだぜ！」',
+          },
+        ],
+        epilogues: {
+          natsume: {
+            partnerId: 'natsume',
+            title: '射的屋の看板娘と歩む陽だまり',
+            lines: [
+              {
+                speaker: 'natsume',
+                expr: 'smile',
+                text: '「ジンさーん！ お待たせしました、今日のお昼は特製のお弁当ですよ！」',
+              },
+              {
+                speaker: 'jin',
+                expr: 'bright',
+                text: '「おう、サンキュなナツメ。射的屋の共同経営兼・設備修理係ってのも、やってみると悪くねえもんだな」',
+              },
+              {
+                speaker: 'natsume',
+                expr: 'blush',
+                text: '「ふふっ、ロッカには『結局アンタが一番の大当たりを撃ち落としたわね』ってからかわれちゃいましたけど…これから毎日、私と一緒に同じ時間を刻んでいきましょうね、ジンさん！」',
+              },
+            ],
+          },
+          rokka: {
+            partnerId: 'rokka',
+            title: '爆弾屋の女店長と火花散る新生活',
+            lines: [
+              {
+                speaker: 'rokka',
+                expr: 'laugh',
+                text: '「ギャハハ！ 見ろよジン、アンタが正確な秒数管理を手伝うようになってから、ウチの特注花火と発破装置の注文が殺到してんだ！」',
+              },
+              {
+                speaker: 'jin',
+                expr: 'bright',
+                text: '「ごろつきから真っ当な発破技師に転職とはな。ま、お前の隣にいると退屈しなくて性に合ってるよ」',
+              },
+              {
+                speaker: 'rokka',
+                expr: 'blush',
+                text: '「なっ…！ 昼間っから照れること言うんじゃねえよバカ！ …ほら、今夜はナツメの店を冷やかしたあと、二人で祝杯あげに行くぞ！」',
+              },
+            ],
+          },
+          shion: {
+            partnerId: 'shion',
+            title: '女社長の右腕、そして恋人として',
+            lines: [
+              {
+                speaker: 'shion',
+                expr: 'smile',
+                text: '「封印された時計は一族の金庫で厳重に保管完了よ。…それにしても、スーツ姿もなかなか様になってきたじゃない、ジン専務？」',
+              },
+              {
+                speaker: 'jin',
+                expr: 'bright',
+                text: '「専務ってガラかよ、元ごろつきだぞ俺は。…だがまあ、アンタに拾われてからの毎日が一番充実してるのは確かだな」',
+              },
+              {
+                speaker: 'shion',
+                expr: 'blush',
+                text: '「ふふ、投資は大成功だったわね。…仕事はここまで。今夜からのプライベートの時間は、社長ではなく“あなたの恋人”として独占させてもらうわよ」',
+              },
+            ],
+          },
+          solo: {
+            partnerId: null,
+            title: '晴れ渡る大通りへ',
+            lines: [
+              {
+                speaker: 'jin',
+                expr: 'bright',
+                text: '「射的屋に顔を出せば仲間もいるし、腕に染み付いた精密作業の勘で時計修理の見習い口も決まった。…さあて、新しい一日を始めるとするか！」',
+              },
+            ],
+          },
+        },
+      },
+    },
+  };
+
   root.ChronoData = {
     RARITY,
     ARCHETYPES,
@@ -1895,5 +2841,9 @@
     GRAND_COMPLICATION_MAP,
     CALENDAR_SEASONS,
     UNLOCK_MILESTONES,
+    STORY_CHARACTERS,
+    STORY_STAGE_REWARDS,
+    HANGOUT_BUFF_POOL,
+    STORY_SCENES,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

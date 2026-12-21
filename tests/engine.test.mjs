@@ -3609,5 +3609,199 @@ test('v87: Commercial release readiness — 100% offline WOFF2 fonts + OFL licen
     assert.equal(demoCfg.includes('"edition": "demo"') && demoCfg.includes('"allowDebug": false'), true);
     assert.equal(fs.existsSync(path.join(ROOT, 'dist/full/tests')), false, 'No test files leaked into commercial dist/full');
   }
-  assert.equal(html.includes('js/build_config.js?v=87') && html.includes('css/style.css?v=87') && html.includes('js/app.js?v=87'), true);
+  assert.equal(
+    /js\/build_config\.js\?v=\d+/.test(html) &&
+      /css\/style\.css\?v=\d+/.test(html) &&
+      /js\/app\.js\?v=\d+/.test(html),
+    true
+  );
+});
+
+test('v88: Counterfeit Chimera Card Mixer (RP-revealed & unlocked, random rarity, stitched art, garbled text, blended abilities/demerits) + Novel Story, Hangout Buffs & 3 Statistical Endings', () => {
+  // 1) Verify all 17 character expression portraits + counterfeit pixel assets exist on disk
+  const portraitFiles = [
+    'jin_normal.png',
+    'jin_smirk.png',
+    'jin_possessed.png',
+    'jin_bright.png',
+    'natsume_normal.png',
+    'natsume_smile.png',
+    'natsume_worry.png',
+    'natsume_blush.png',
+    'rokka_normal.png',
+    'rokka_laugh.png',
+    'rokka_annoyed.png',
+    'rokka_blush.png',
+    'shion_normal.png',
+    'shion_smile.png',
+    'shion_serious.png',
+    'shion_blush.png',
+    'watch_spirit.png',
+  ];
+  for (const pf of portraitFiles) {
+    assert.equal(fs.existsSync(path.join(ROOT, 'assets/pixel/portraits', pf)), true, `Missing portrait ${pf}`);
+  }
+  assert.equal(fs.existsSync(path.join(ROOT, 'assets/pixel/cards/forged_stitch_overlay.png')), true);
+  assert.equal(fs.existsSync(path.join(ROOT, 'assets/pixel/icons/ui_forger.png')), true);
+
+  // 2) Forger Research starts completely hidden until RP is accumulated via recycling!
+  const meta = Engine.createDefaultMeta();
+  meta.unlockedMilestones.push('u_secret_card_clone');
+  meta.points = 20000;
+  assert.equal(Engine.isCardCloneUnlocked(meta), true);
+  assert.equal(Engine.isForgerRevealed(meta), false, 'Forger must be hidden before accumulating RP');
+  assert.equal(Engine.isForgerUnlocked(meta), false);
+  const hiddenInfo = Engine.getCloneResearchInfo(meta, 'forger');
+  assert.equal(hiddenInfo.hidden, true);
+  assert.equal(Engine.upgradeCloneResearch(meta, 'forger').reason, 'hidden_until_rp');
+
+  // Unlock Recycler Lv.1, place furnace, and recycle an R then SSR cloned card -> reveals Forger once >= 60 RP!
+  assert.equal(Engine.upgradeCloneResearch(meta, 'recycler').ok, true);
+  assert.equal(Engine.placeFurnaceFromInventory(meta).ok, true);
+  meta.clonedStock.mod_half_flash = 1;
+  meta.clonedStock.eco_high_target_hunter = 1;
+  const t0 = 1_800_000_000_000;
+  const recStart = Engine.startCardRecycle(meta, 'mod_half_flash', 'original', t0);
+  assert.equal(recStart.ok, false, 'No original stock yet');
+  const recClone = Engine.startCardRecycle(meta, 'mod_half_flash', 'cloned', t0);
+  assert.equal(recClone.ok, true);
+  // 1st cloned R yields 13 RP (<60 -> still hidden); recycle a cloned SSR (+80 RP -> 93 RP >= 60 -> reveals!)
+  Engine.tickCloneCompany(meta, t0 + 999_999);
+  assert.equal(Engine.isForgerRevealed(meta), false);
+  Engine.startCardRecycle(meta, 'eco_high_target_hunter', 'cloned', t0 + 1_000_000);
+  const tickReveal = Engine.tickCloneCompany(meta, t0 + 2_000_000);
+  assert.equal(tickReveal.forgerNewlyRevealed, true, 'Accumulating RP reveals the secret Forger research');
+  assert.equal(Engine.isForgerRevealed(meta), true);
+
+  // Unlock Forger Lv.1 using RP (not PT!)
+  const ptBefore = meta.points;
+  const rpBefore = meta.recyclePoints;
+  const unlockForger = Engine.upgradeCloneResearch(meta, 'forger');
+  assert.equal(unlockForger.ok, true);
+  assert.equal(unlockForger.currency, 'rp');
+  assert.equal(meta.points, ptBefore, 'Forger research must NOT deduct PT');
+  assert.ok(meta.recyclePoints < rpBefore, 'Forger research deducts RP');
+  assert.equal(Engine.isForgerUnlocked(meta), true);
+
+  // 3) Forge Chimera Cards: random rarities, garbled text, stitched ingredients, blended real traits & demerits
+  meta.recyclePoints = 2000;
+  meta.clonedStock.ast_magnet = 20;
+  meta.clonedStock.mod_half_flash = 20;
+  meta.clonedStock.eco_discount = 20;
+
+  let seed = 98765;
+  const rng = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const seenRarities = new Set();
+  let sampleForged = null;
+  for (let i = 0; i < 16; i++) {
+    const fr = Engine.forgeChimeraCard(meta, ['ast_magnet', 'mod_half_flash', 'eco_discount'], {
+      rng,
+      nowMs: t0 + i * 1000,
+    });
+    assert.equal(fr.ok, true);
+    seenRarities.add(fr.card.rarity);
+    if (!sampleForged) sampleForged = fr.card;
+  }
+  assert.ok(seenRarities.size >= 3, `Forged cards roll random rarities, got: ${[...seenRarities].join(',')}`);
+  assert.equal(sampleForged.isForged, true);
+  assert.deepEqual(sampleForged.ingredients, ['ast_magnet', 'mod_half_flash', 'eco_discount']);
+  assert.ok(/[▒▒▓█※?]/.test(sampleForged.mainEffect(1)), 'Forged card rules text is garbled');
+  assert.equal(Engine.placeCloneLineFromInventory(meta).ok, true);
+  assert.equal(
+    Engine.installCloneMold(meta, 0, sampleForged.id).reason,
+    'forged_cannot_clone',
+    'Forged chimera cards cannot be cloned as press molds'
+  );
+
+  // Save/load round-trip hydrates forged cards cleanly into Data.PART_MAP
+  const saveCode = Engine.exportSaveCode(meta);
+  const imported = Engine.importSaveCode(saveCode);
+  assert.equal(imported.ok, true);
+  assert.ok(Data.PART_MAP[sampleForged.id] && Data.PART_MAP[sampleForged.id].isForged);
+
+  // Equipping a forged card into a run blends its ingredients' abilities & demerits!
+  const testRun = Engine.createNewRun(null, { consumeDeck: false });
+  const appChoice = Engine.applyStageChoice(testRun, sampleForged.id, { forceIgnoreSlots: true });
+  assert.equal(appChoice.ok, true);
+  assert.equal(Engine.hasPart(testRun, 'ast_magnet'), true, 'Forged card delegates ast_magnet ability');
+  assert.equal(Engine.hasPart(testRun, 'mod_half_flash'), true, 'Forged card delegates mod_half_flash ability');
+  assert.equal(Engine.hasPart(testRun, 'eco_discount'), true, 'Forged card delegates eco_discount ability & constraint');
+  assert.ok(Engine.getMagnetAssist(testRun, 0.05, false) > 0, 'Forged magnet pull is active');
+  const rc1 = Engine.generateRoundConfig(1, testRun, () => 0.5);
+  const evForged = Engine.evaluateAttempt({ rawElapsed: rc1.target + 0.14, roundConfig: rc1, run: testRun, rng });
+  assert.ok(evForged.triggeredParts.includes(sampleForged.id), 'Forged card triggers during scoring');
+
+  // Exiting debug / fresh meta hides Forger & clears temporary forged entries cleanly
+  const freshAfter = Engine.normalizeMeta(Engine.createDefaultMeta());
+  assert.equal(Engine.isForgerRevealed(freshAfter), false);
+  assert.equal(Engine.isForgerUnlocked(freshAfter), false);
+  assert.equal(Data.PARTS.length, 40, 'Canonical Data.PARTS stays strictly 40 cards');
+
+  // 4) Escalating Stage Story Rewards + Hangout Character Unlock Gating + Next-Stage Merit/Demerit Buffs
+  let prevPt = 0;
+  for (let s = 1; s <= 9; s++) {
+    const rw = Data.STORY_STAGE_REWARDS[s];
+    assert.ok(rw && rw.pt > prevPt, `Stage ${s} story reward must escalate (${prevPt} -> ${rw && rw.pt})`);
+    prevPt = rw.pt;
+  }
+  const storyMeta = Engine.createDefaultMeta();
+  const storyRun = Engine.createNewRun(storyMeta, { consumeDeck: false });
+  const c1 = Engine.claimStageStoryReward(storyRun, storyMeta, 1);
+  assert.equal(c1.ok, true);
+  assert.equal(c1.alreadyClaimed, false);
+  assert.equal(storyMeta.points, Data.STORY_STAGE_REWARDS[1].pt);
+  const c1Dup = Engine.claimStageStoryReward(storyRun, storyMeta, 1);
+  assert.equal(c1Dup.alreadyClaimed, true);
+  assert.equal(storyMeta.points, Data.STORY_STAGE_REWARDS[1].pt, 'No double-claiming same stage in one run');
+
+  // Only Natsume is visitable initially; Rokka (8.98s) & Shion (10.00s) are locked!
+  assert.deepEqual(
+    Engine.getAvailableHangoutCharacters(storyMeta).map((c) => c.id),
+    ['natsume']
+  );
+  assert.equal(Engine.applyHangoutVisit(storyRun, storyMeta, 'rokka').reason, 'char_locked');
+  assert.equal(Engine.applyHangoutVisit(storyRun, storyMeta, 'shion').reason, 'char_locked');
+
+  storyMeta.unlockedMilestones.push('u_secret_bomb_tech', 'u_secret_card_clone');
+  assert.deepEqual(
+    Engine.getAvailableHangoutCharacters(storyMeta).map((c) => c.id),
+    ['natsume', 'rokka', 'shion']
+  );
+
+  // Visiting Rokka after Stage 1 grants a Stage 2-only Merit+Demerit buff and raises affection
+  const visitRokka = Engine.applyHangoutVisit(storyRun, storyMeta, 'rokka', () => 0.01); // picks hb_rokka_nitro (+16% speed, x1.38 score)
+  assert.equal(visitRokka.ok, true);
+  assert.equal(storyMeta.story.affection.rokka, 1);
+  assert.equal(storyRun.hangoutBuff.activeForStage, 2);
+  assert.equal(Engine.getActiveHangoutBuff(storyRun, 1), null, 'Inactive on already-cleared Stage 1');
+  Engine.initStageState(storyRun, 2, () => 0.5);
+  assert.ok(Engine.getActiveHangoutBuff(storyRun, 2), 'Active on Stage 2');
+  const rc2 = Engine.generateRoundConfig(2, storyRun, () => 0.5);
+  assert.ok(Engine.computeClockSpeed(rc2, 0.5, storyRun, null) > 1.1, 'Rokka nitro demerit speeds up Stage 2 clock');
+  storyRun.stageHitScores = [500];
+  assert.equal(Engine.completeCurrentStage(storyRun, storyMeta).ok, true);
+  assert.equal(storyRun.hangoutBuff, null, 'Hangout buff expires cleanly once Stage 2 is cleared');
+
+  // 5) Ura Stage 10 3-Way Statistical Endings (Good + Romance Partner vs Bad Early vs Bad Late)
+  const uraEarlyRun = Engine.createNewRun(storyMeta, { consumeDeck: false, mode: 'ura' });
+  uraEarlyRun.stats = { attempts: 12, timedStops: 12, totalAbsError: 1.44, totalSignedDelta: -1.32, justCount: 2 };
+  const endEarly = Engine.determineUraEnding(uraEarlyRun, storyMeta);
+  assert.equal(endEarly.endingId, 'bad_early', 'Early stop tendency -> protagonist dies, watch seeks new host');
+
+  const uraLateRun = Engine.createNewRun(storyMeta, { consumeDeck: false, mode: 'ura' });
+  uraLateRun.stats = { attempts: 12, timedStops: 12, totalAbsError: 1.44, totalSignedDelta: 1.56, justCount: 3 };
+  const endLate = Engine.determineUraEnding(uraLateRun, storyMeta);
+  assert.equal(endLate.endingId, 'bad_late', 'Late stop tendency -> hollow watch polisher ending');
+
+  const uraGoodRun = Engine.createNewRun(storyMeta, { consumeDeck: false, mode: 'ura' });
+  uraGoodRun.visitedChars = { natsume: 1, rokka: 2, shion: 3 };
+  uraGoodRun.stats = { attempts: 14, timedStops: 14, totalAbsError: 0.42, totalSignedDelta: -0.02, justCount: 6 };
+  const endGoodTop = Engine.determineUraEnding(uraGoodRun, storyMeta);
+  assert.equal(endGoodTop.endingId, 'good', 'JUST >= 5 & avgAbsError <= 0.065 -> Good Ending');
+  assert.equal(endGoodTop.partnerId, 'shion', 'Defaults to highest-bonded unlocked heroine');
+  const endGoodChoice = Engine.determineUraEnding(uraGoodRun, storyMeta, 'natsume');
+  assert.equal(endGoodChoice.partnerId, 'natsume', 'Honors player romance partner choice on Good Ending');
 });

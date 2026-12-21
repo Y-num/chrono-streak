@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="assets/icons/favicon.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=87" />
+  <link rel="stylesheet" href="css/style.css?v=88" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -487,7 +487,10 @@
         <div class="box-view" id="box-view-milestones">
           <div class="panel deck-cards-panel">
             <div class="deck-controls-top">
-              <span class="deck-sec-label"><img src="assets/pixel/icons/ui_trophy.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />実績・機能解放 <strong id="ms-progress-badge" style="color:var(--amber);">0/28</strong></span>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span class="deck-sec-label"><img src="assets/pixel/icons/ui_trophy.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />実績・機能解放 <strong id="ms-progress-badge" style="color:var(--amber);">0/28</strong></span>
+                <button class="rates-btn" id="btn-open-story-log" type="button">📖 物語回想</button>
+              </div>
               <div class="deck-pager-inline">
                 <button class="icon-btn icon-btn--xs" id="btn-ms-prev" type="button">◀</button>
                 <span class="deck-page-info" id="ms-page-info">1/1</span>
@@ -514,6 +517,10 @@
             <button class="box-mode-btn" id="btn-cc-tab-research" data-cc-tab="research" type="button">
               <span>🔬 研究ツリー</span>
               <span class="cc-ready-dot" id="cc-research-ready-dot" style="display:none;"></span>
+            </button>
+            <button class="box-mode-btn" id="btn-cc-tab-forger" data-cc-tab="forger" type="button" style="display:none;">
+              <img src="assets/pixel/icons/ui_forger.png" alt="" class="px-sprite px-ui-icon px-ui-icon--xs" />
+              <span>偽造ミキサー</span>
             </button>
           </div>
           <div class="cc-top-wallets">
@@ -619,6 +626,43 @@
               <div class="cc-insp-desc" id="cc-insp-desc">研究項目をタップして詳細を表示</div>
             </div>
             <button class="primary-cta cc-insp-upgrade-btn" id="btn-cc-tree-upgrade" type="button" disabled>研究する</button>
+          </div>
+        </div>
+
+        <!-- VIEW C: COUNTERFEIT CHIMERA CARD MIXER (UNLOCKED VIA RP!) -->
+        <div class="cc-screen-view" id="cc-view-forger">
+          <div class="panel cc-forger-chamber">
+            <div class="cc-forger-head">
+              <div class="cc-forger-title-row">
+                <img src="assets/pixel/icons/ui_forger.png" alt="" class="px-sprite px-ui-icon" />
+                <strong>違法キメラ偽造ミキサー</strong>
+                <span class="cc-forger-lv-badge" id="cc-forger-lv-badge">Lv.1</span>
+              </div>
+              <div class="cc-forger-sub">未装着カード2〜4枚＋♻RPをミキサーに投入！レア度ランダム・絵柄も文字列も性能＆デメリットも混ざり合った偽造カードを1枚生成します。</div>
+            </div>
+            <div class="cc-forger-slots" id="cc-forger-slots"></div>
+            <div class="cc-forger-action-bar">
+              <span class="cc-forger-cost-info" id="cc-forger-cost-info">素材カードを2〜4枚選んでください</span>
+              <div class="cc-forger-btns">
+                <button class="secondary-btn" id="btn-cc-forger-clear" type="button">クリア</button>
+                <button class="primary-cta cc-forger-exec-btn" id="btn-cc-forger-run" type="button" disabled>🧪 ミキサー起動</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="cc-forger-columns">
+            <div class="panel cc-forger-stock-panel">
+              <div class="deck-controls-top">
+                <span class="deck-sec-label">📦 素材カードを選択（複製カード優先消費）</span>
+              </div>
+              <div class="cc-forger-picker" id="cc-forger-picker"></div>
+            </div>
+            <div class="panel cc-forger-vault-panel">
+              <div class="deck-controls-top">
+                <span class="deck-sec-label">🧪 所持中の偽造カード <strong id="cc-forged-count" style="color:#f472b6;">0</strong></span>
+              </div>
+              <div class="cc-forged-vault-list" id="cc-forged-vault-list"></div>
+            </div>
           </div>
         </div>
       </section>
@@ -844,6 +888,8 @@
             <p class="screen-sub" id="summary-sub"></p>
           </div>
 
+          <div class="summary-ending-banner" id="summary-ending-banner" style="display:none;"></div>
+
           <div class="unlock-banner" id="summary-unlocks" style="display:none;">
             <div class="unlock-banner-title">🎉 アンロック！</div>
             <div class="unlock-banner-list" id="summary-unlock-list"></div>
@@ -1059,16 +1105,80 @@
     </div>
   </div>
 
+  <!-- ==================== 16-BIT NOVEL STORY DIALOGUE MODAL ==================== -->
+  <div class="modal-backdrop story-backdrop" id="story-modal" role="dialog" aria-modal="true" aria-labelledby="story-title">
+    <div class="modal-card story-novel-card" id="story-novel-card">
+      <div class="story-top-bar">
+        <div class="story-title-group">
+          <span class="story-kicker" id="story-kicker">STORY</span>
+          <h2 class="story-title" id="story-title">物語</h2>
+        </div>
+        <div class="story-top-actions">
+          <button class="rates-btn story-autoskip-btn" id="btn-story-autoskip" type="button">既読スキップ: OFF</button>
+          <button class="secondary-btn story-skip-btn" id="btn-story-skip" type="button">スキップ ≫</button>
+        </div>
+      </div>
+
+      <div class="story-stage-frame" id="story-stage-frame">
+        <div class="story-portrait-box" id="story-portrait-box">
+          <img class="px-sprite story-portrait-img" id="story-portrait-img" src="assets/pixel/portraits/jin_normal.png" alt="" />
+        </div>
+        <div class="story-dialog-box" id="story-dialog-box">
+          <div class="story-speaker-row">
+            <span class="story-speaker-badge" id="story-speaker-badge">ジン</span>
+            <span class="story-page-indicator" id="story-page-indicator">1/1</span>
+          </div>
+          <div class="story-dialog-text" id="story-dialog-text"></div>
+          <div class="story-reward-pill" id="story-reward-pill" style="display:none;"></div>
+        </div>
+      </div>
+
+      <div class="story-partner-choices" id="story-partner-choices" style="display:none;"></div>
+
+      <div class="story-footer">
+        <button class="primary-cta story-next-btn" id="btn-story-next" type="button">次へ ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== STAGE INTERMISSION "ふらっと話しに行く" HANGOUT MODAL ==================== -->
+  <div class="modal-backdrop hangout-backdrop" id="hangout-modal" role="dialog" aria-modal="true" aria-labelledby="hangout-title">
+    <div class="modal-card hangout-modal-card">
+      <div class="modal-head">
+        <div>
+          <div class="story-kicker" id="hangout-kicker">INTERMISSION — 幕間の寄り道</div>
+          <h2 class="modal-title" id="hangout-title">💬 ふらっと話しに行く？</h2>
+        </div>
+      </div>
+      <div class="hangout-sub">雑談すると親密度が上がり、<strong>次ステージ限定「メリット＋デメリット」バフ</strong>をもらえます（※解放済みの相手のみ訪問可能）。</div>
+      <div class="hangout-char-list" id="hangout-char-list"></div>
+      <div class="closeup-actions">
+        <button class="secondary-btn" id="btn-hangout-skip" type="button">▶ どこにも寄らず次のステージへ直行</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== STORY ARCHIVE / REPLAY MODAL ==================== -->
+  <div class="modal-backdrop" id="story-archive-modal" role="dialog" aria-modal="true" aria-labelledby="story-archive-title">
+    <div class="modal-card story-archive-card">
+      <div class="modal-head">
+        <h2 class="modal-title" id="story-archive-title">📖 物語・エンディング回想録</h2>
+        <button class="icon-btn" id="btn-close-story-archive" type="button">✕</button>
+      </div>
+      <div class="story-archive-list" id="story-archive-list"></div>
+    </div>
+  </div>
+
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
 
-  <script defer src="js/build_config.js?v=87"></script>
-  <script defer src="js/data.js?v=87"></script>
-  <script defer src="js/engine.js?v=87"></script>
-  <script defer src="js/audio.js?v=87"></script>
-  <script defer src="js/effects.js?v=87"></script>
-  <script defer src="js/shateki.js?v=87"></script>
-  <script defer src="js/bomb_arena.js?v=87"></script>
-  <script defer src="js/app.js?v=87"></script>
+  <script defer src="js/build_config.js?v=88"></script>
+  <script defer src="js/data.js?v=88"></script>
+  <script defer src="js/engine.js?v=88"></script>
+  <script defer src="js/audio.js?v=88"></script>
+  <script defer src="js/effects.js?v=88"></script>
+  <script defer src="js/shateki.js?v=88"></script>
+  <script defer src="js/bomb_arena.js?v=88"></script>
+  <script defer src="js/app.js?v=88"></script>
 </body>
 </html>

@@ -93,6 +93,10 @@
     stageChoiceAnimTimers: [],
     animateDeckDeal: false,
     justPlacedSlotIdx: -1,
+    forgerSelectedIds: [],
+    activeStory: null,
+    pendingHangoutDone: null,
+    lastRunEnding: null,
   };
 
   function clearStageChoiceAnimTimers() {
@@ -105,7 +109,30 @@
   const $ = (id) => document.getElementById(id);
 
   function cardSpriteHtml(part, cls = 'px-icon-sm') {
+    if (part && part.isForged) {
+      const rawIngs =
+        Array.isArray(part.ingredients) && part.ingredients.length >= 2
+          ? part.ingredients.slice(0, 4)
+          : ['ast_magnet', 'eco_discount'];
+      const n = Math.min(4, Math.max(2, rawIngs.length));
+      const shards = rawIngs
+        .slice(0, n)
+        .map(
+          (pid, idx) =>
+            `<img class="px-sprite forged-shard forged-shard--${idx}" src="assets/pixel/cards/${pid}.png" alt="" loading="lazy" />`
+        )
+        .join('');
+      return `<span class="forged-chimera-sprite forged-chimera-sprite--n${n} ${cls}" title="${part.name}">${shards}<img class="px-sprite forged-stitch-img" src="assets/pixel/cards/forged_stitch_overlay.png" alt="" /></span>`;
+    }
     return `<img class="px-sprite ${cls}" src="assets/pixel/cards/${part.id}.png" alt="${part.name}" loading="lazy" />`;
+  }
+
+  function getAllCatalogAndForgedParts(meta) {
+    const forged =
+      meta && Array.isArray(meta.forgedCards)
+        ? meta.forgedCards.map((fc) => Data.PART_MAP[fc.id]).filter(Boolean)
+        : [];
+    return [...forged, ...Data.PARTS];
   }
 
   const SLEEVE_TAG_LABELS = {
@@ -313,6 +340,7 @@
     state.invTab = 'cards';
     state.cloneCoTab = 'factory';
     state.selectedResearchNode = null;
+    state.forgerSelectedIds = [];
 
     if (!state.debugMode) {
       // Save real player meta safely to META_KEY first, then switch to isolated Debug Sandbox!
@@ -476,14 +504,20 @@
 
     // Title shortcuts for unlocked endgame dedicated forms (Card Cloning Company & 360° 3D Bomb Arena!)
     const titleCloneBtn = $('btn-title-clone-co');
+    const forgerTabEl = $('btn-cc-tab-forger');
+    if (forgerTabEl) {
+      forgerTabEl.style.display = Engine.isForgerUnlocked(m) ? '' : 'none';
+    }
     if (titleCloneBtn) {
       const cloneOpen = Engine.isCardCloneUnlocked(m);
       titleCloneBtn.style.display = cloneOpen ? '' : 'none';
       if (cloneOpen) {
         const inv = Engine.getFactoryInventorySummary(m);
-        const readyRes = ['efficiency', 'slots', 'recycler', 'synthesizer'].some((k) => {
+        const rKeys = ['efficiency', 'slots', 'recycler', 'synthesizer'];
+        if (Engine.isForgerRevealed(m)) rKeys.push('forger');
+        const readyRes = rKeys.some((k) => {
           const inf = Engine.getCloneResearchInfo(m, k);
-          return inf && inf.canAfford;
+          return inf && !inf.hidden && inf.canAfford;
         });
         $('title-clone-meta').textContent = readyRes ? '研究可能' : `設置 ${inv.lines.placed}/${inv.lines.owned}`;
         titleCloneBtn.classList.toggle('is-ready', readyRes);
@@ -1279,7 +1313,7 @@
     $('shateki-reward-modal').classList.remove('is-open');
     closeSwapModal();
     switchScreen('play');
-    prepareRound(state.run.round + 1, false, { resetStage: true });
+    transitionToNextStageWithStory();
   }
 
   function handleShatekiHitDud(_rowIdx, clue = null) {
@@ -1635,7 +1669,11 @@
         showToast(`🏢 複製完了！${names}（複製在庫に追加！）`);
       } else if (tickRes.completedRecycles.length > 0) {
         const totalRp = tickRes.completedRecycles.reduce((sum, r) => sum + r.rpYield, 0);
-        showToast(`♻ リサイクル完了！+${totalRp}RP 獲得`);
+        showToast(
+          tickRes.forgerNewlyRevealed
+            ? `🧪 秘密研究出現！+${totalRp}RP獲得により研究ツリーに「偽造カードの研究」が解放可能になりました！`
+            : `♻ リサイクル完了！+${totalRp}RP 獲得`
+        );
       } else if (tickRes.autoStartedClones.length > 0) {
         const names = tickRes.autoStartedClones.map((a) => a.part.name).join(' / ');
         showToast(`🤖 自動複製稼働：${names}`);
@@ -1711,7 +1749,12 @@
     disarmClearMold();
     if (returnScreen) state.cloneCoReturnScreen = returnScreen;
     else if (state.screen !== 'clone-co') state.cloneCoReturnScreen = state.screen || 'deck';
-    state.cloneCoTab = tab === 'research' ? 'research' : 'factory';
+    state.cloneCoTab =
+      tab === 'forger' && Engine.isForgerUnlocked(state.meta)
+        ? 'forger'
+        : tab === 'research'
+        ? 'research'
+        : 'factory';
     if (partId) {
       state.pendingMoldPartId = partId;
       const cc = state.meta.cloneCompany;
@@ -1818,6 +1861,12 @@
       const add = (cfg.bonusRankUpAddPct && cfg.bonusRankUpAddPct[lv]) || 0;
       return `費用-${disc}%・昇格+${add}%`;
     }
+    if (key === 'forger') {
+      if (lv === 1) return '偽造ミキサー解放';
+      const disc = Math.round((1 - ((cfg.rpCostMults && cfg.rpCostMults[lv]) || 1)) * 100);
+      const pwr = Math.round(((cfg.traitPowerBonus && cfg.traitPowerBonus[lv]) || 0) * 100);
+      return `RP-${disc}%・出力+${pwr}%`;
+    }
     return '';
   }
 
@@ -1859,6 +1908,14 @@
       const disc = Math.round((1 - ((cfg.costMults && cfg.costMults[lv]) || 1)) * 100);
       const add = (cfg.bonusRankUpAddPct && cfg.bonusRankUpAddPct[lv]) || 0;
       return `リューズキャップ合成の必要PTが -${disc}% 割引され、異レア同士の合成時ランクUP率が +${add}%（合計${35 + add}%）に大幅強化されます！`;
+    }
+    if (key === 'forger') {
+      if (lv === 1) {
+        return `リサイクルポイント(RP)で「🧪 偽造ミキサー」を解放！未装着カード2〜4枚をミキサーにかけ、絵柄も文字列も能力・デメリットも混ざり合ったランダムレアの偽造カードを生成できます。`;
+      }
+      const disc = Math.round((1 - ((cfg.rpCostMults && cfg.rpCostMults[lv]) || 1)) * 100);
+      const pwr = Math.round(((cfg.traitPowerBonus && cfg.traitPowerBonus[lv]) || 0) * 100);
+      return `偽造ミキサーの消費RPを -${disc}% 割引し、混ぜたカードから引き継ぐ内部能力の出力が +${pwr}% 強化＆SSR/UR偽造確率が上昇します！`;
     }
     return '';
   }
@@ -2023,19 +2080,23 @@
       `;
     }
 
-    // Ensure selected research node is valid
+    // Ensure selected research node is valid (Forger track stays completely hidden until RP accumulated!)
     const keys = ['efficiency', 'slots', 'recycler', 'synthesizer'];
+    if (Engine.isForgerRevealed(meta)) {
+      keys.push('forger');
+    }
     if (!state.selectedResearchNode || !keys.includes(state.selectedResearchNode.key)) {
       state.selectedResearchNode = { key: 'efficiency', level: Math.min(5, effLv + 1) };
     }
 
-    // 2) Interactive 4-Track Visual Tech Tree Board
+    // 2) Interactive Visual Tech Tree Board
     const board = $('cc-tree-board');
     if (board) {
       board.innerHTML = '';
       for (const key of keys) {
         const info = Engine.getCloneResearchInfo(meta, key);
-        if (!info) continue;
+        if (!info || info.hidden) continue;
+        const isRp = info.currency === 'rp';
         const track = document.createElement('div');
         track.className = 'cc-tree-track';
 
@@ -2045,7 +2106,7 @@
           <span class="cc-tree-branch-icon">${info.icon}</span>
           <div class="cc-tree-branch-txt">
             <strong>${info.name}</strong>
-            <span>Lv.${info.level}/${info.maxLv}</span>
+            <span>Lv.${info.level}/${info.maxLv}${isRp ? ' · ♻RP研究' : ''}</span>
           </div>
         `;
         track.appendChild(labelCol);
@@ -2062,8 +2123,10 @@
           const cost = (info.costs && info.costs[lv - 1]) || 1000;
           const isDone = info.level >= lv;
           const isNext = info.level === lv - 1;
-          const canBuy = isNext && (meta.points || 0) >= cost;
+          const wallet = isRp ? meta.recyclePoints || 0 : meta.points || 0;
+          const canBuy = isNext && wallet >= cost;
           const isSelected = state.selectedResearchNode.key === key && state.selectedResearchNode.level === lv;
+          const costLabel = isRp ? `♻${cost.toLocaleString()}RP` : `${ptIconHtml()}${cost.toLocaleString()}PT`;
 
           const nodeBtn = document.createElement('button');
           nodeBtn.type = 'button';
@@ -2071,7 +2134,7 @@
           nodeBtn.innerHTML = `
             <span class="cc-tn-lv">Lv.${lv} ${isDone ? '✓' : canBuy ? '⚡' : isNext ? '▶' : '🔒'}</span>
             <span class="cc-tn-short">${describeResearchNodeShort(key, lv, info)}</span>
-            <span class="cc-tn-cost">${isDone ? '研究済' : `${ptIconHtml()}${cost.toLocaleString()}PT`}</span>
+            <span class="cc-tn-cost">${isDone ? '研究済' : costLabel}</span>
           `;
           nodeBtn.addEventListener('click', () => {
             Audio.playUiClick();
@@ -2095,15 +2158,18 @@
     const descEl = $('cc-insp-desc');
     const upBtn = $('btn-cc-tree-upgrade');
     if (selInfo && titleEl && statusEl && descEl && upBtn) {
+      const isRp = selInfo.currency === 'rp';
       const cost = (selInfo.costs && selInfo.costs[selLv - 1]) || 0;
       const isDone = selInfo.level >= selLv;
       const isNext = selInfo.level === selLv - 1;
-      const canBuy = isNext && (meta.points || 0) >= cost;
+      const wallet = isRp ? meta.recyclePoints || 0 : meta.points || 0;
+      const canBuy = isNext && wallet >= cost;
+      const costStr = isRp ? `♻${cost.toLocaleString()}RP` : `${cost.toLocaleString()}PT`;
       titleEl.textContent = `${selInfo.icon} ${selInfo.name} Lv.${selLv}`;
       statusEl.textContent = isDone
         ? '✓ 研究完了'
         : isNext
-        ? `必要 ${cost.toLocaleString()}PT`
+        ? `必要 ${costStr}`
         : `先に Lv.${selLv - 1} の研究が必要`;
       statusEl.className = `cc-insp-status ${isDone ? 'is-done' : canBuy ? 'is-ready' : 'is-locked'}`;
       descEl.textContent = describeResearchNodeDetail(selKey, selLv, selInfo, meta);
@@ -2116,10 +2182,15 @@
         upBtn.textContent = `🔒 Lv.${selLv - 1} が先決`;
       } else if (!canBuy) {
         upBtn.disabled = true;
-        upBtn.innerHTML = `${ptIconHtml()}PT不足 (${cost.toLocaleString()}PT)`;
+        upBtn.innerHTML = isRp
+          ? `♻RP不足 (${cost.toLocaleString()}RP)`
+          : `${ptIconHtml()}PT不足 (${cost.toLocaleString()}PT)`;
       } else {
         upBtn.disabled = false;
-        upBtn.innerHTML = `🔬 Lv.${selLv} ${selLv === 1 && (selKey === 'recycler' || selKey === 'synthesizer') ? '開発' : '研究'} (${ptIconHtml()}${cost.toLocaleString()}PT)`;
+        const verb = selLv === 1 && (selKey === 'recycler' || selKey === 'synthesizer' || selKey === 'forger') ? '解放' : '研究';
+        upBtn.innerHTML = isRp
+          ? `🧪 Lv.${selLv} ${verb} (♻${cost.toLocaleString()}RP)`
+          : `🔬 Lv.${selLv} ${verb} (${ptIconHtml()}${cost.toLocaleString()}PT)`;
       }
     }
   }
@@ -2142,9 +2213,20 @@
     $('cc-lines-badge').textContent = `${inv.lines.placed}/${inv.lines.owned}`;
     $('cc-furnaces-badge').textContent = `${inv.furnaces.placed}/${inv.furnaces.owned}`;
 
-    const anyResearchReady = ['efficiency', 'slots', 'recycler', 'synthesizer'].some((k) => {
+    const forgerOpen = Engine.isForgerUnlocked(meta);
+    const forgerTabBtn = $('btn-cc-tab-forger');
+    if (forgerTabBtn) {
+      forgerTabBtn.style.display = forgerOpen ? '' : 'none';
+    }
+    if (state.cloneCoTab === 'forger' && !forgerOpen) {
+      state.cloneCoTab = 'factory';
+    }
+
+    const rKeys = ['efficiency', 'slots', 'recycler', 'synthesizer'];
+    if (Engine.isForgerRevealed(meta)) rKeys.push('forger');
+    const anyResearchReady = rKeys.some((k) => {
       const inf = Engine.getCloneResearchInfo(meta, k);
-      return inf && inf.canAfford;
+      return inf && !inf.hidden && inf.canAfford;
     });
     const dotEl = $('cc-research-ready-dot');
     if (dotEl) dotEl.style.display = anyResearchReady ? 'inline-block' : 'none';
@@ -2154,11 +2236,17 @@
     });
     const facView = $('cc-view-factory');
     const resView = $('cc-view-research');
+    const frgView = $('cc-view-forger');
     if (facView) facView.classList.toggle('is-active', state.cloneCoTab === 'factory');
     if (resView) resView.classList.toggle('is-active', state.cloneCoTab === 'research');
+    if (frgView) frgView.classList.toggle('is-active', state.cloneCoTab === 'forger');
 
     if (state.cloneCoTab === 'research') {
       renderCloneResearchTree();
+      return;
+    }
+    if (state.cloneCoTab === 'forger') {
+      renderCloneForgerView();
       return;
     }
 
@@ -2957,7 +3045,8 @@
 
     const pickerHost = $('cc-recycle-picker');
     pickerHost.innerHTML = '';
-    const ownedRecyclable = selectableParts.filter(
+    const allRecyclableCatalog = getAllCatalogAndForgedParts(meta);
+    const ownedRecyclable = allRecyclableCatalog.filter(
       (p) =>
         Engine.getAvailableCardsForRecycle(meta, p.id, 'original') > 0 ||
         Engine.getAvailableCardsForRecycle(meta, p.id, 'cloned') > 0
@@ -3014,6 +3103,158 @@
     }
 
     requestAnimationFrame(drawCloneNodeWires);
+  }
+
+  function renderCloneForgerView() {
+    const meta = state.meta;
+    if (!meta || !Engine.isForgerUnlocked(meta)) return;
+    const forgerLv = Engine.getCloneResearchLevel(meta, 'forger');
+    const lvBadge = $('cc-forger-lv-badge');
+    if (lvBadge) lvBadge.textContent = `Lv.${forgerLv}`;
+
+    // Sanitize selected ingredient IDs against current unequipped stock
+    const usedCounts = {};
+    const validSelected = [];
+    for (const pid of state.forgerSelectedIds || []) {
+      if (validSelected.length >= 4) break;
+      const p = Data.PART_MAP[pid];
+      if (!p) continue;
+      const avail = Engine.getAvailableCardsForForge(meta, pid);
+      const cur = usedCounts[pid] || 0;
+      if (cur < avail) {
+        usedCounts[pid] = cur + 1;
+        validSelected.push(pid);
+      }
+    }
+    state.forgerSelectedIds = validSelected;
+
+    // 1) Render 4 Mixer Slots
+    const slotsEl = $('cc-forger-slots');
+    if (slotsEl) {
+      slotsEl.innerHTML = '';
+      for (let i = 0; i < 4; i++) {
+        const pid = validSelected[i] || null;
+        const p = pid ? Data.PART_MAP[pid] : null;
+        const slot = document.createElement('button');
+        slot.type = 'button';
+        slot.className = `cc-forger-slot${p ? ' is-filled' : ''}`;
+        if (p) {
+          const rar = Data.RARITY[p.rarity];
+          slot.innerHTML = `
+            ${cardSpriteHtml(p, 'px-icon-sm')}
+            <span class="cc-forger-slot-name" style="color:${rar.color};">[${rar.label}] ${p.name}</span>
+            <span style="font-size:9px;color:#fda4af;">タップで外す</span>
+          `;
+          slot.addEventListener('click', () => {
+            Audio.playUiClick();
+            state.forgerSelectedIds.splice(i, 1);
+            renderCloneForgerView();
+          });
+        } else {
+          slot.innerHTML = `
+            <span style="font-size:14px;opacity:0.65;">${i < 2 ? '🧪' : '＋'}</span>
+            <span>素材枠 ${i + 1}${i < 2 ? ' (必須)' : ' (任意)'}</span>
+          `;
+        }
+        slotsEl.appendChild(slot);
+      }
+    }
+
+    // 2) Cost & Execute Button
+    const selCount = validSelected.length;
+    const rpCost = Engine.getForgeRpCost(meta, Math.max(2, selCount));
+    const curRp = Math.floor(meta.recyclePoints || 0);
+    const canRun = selCount >= 2 && selCount <= 4 && curRp >= rpCost;
+    const costInfoEl = $('cc-forger-cost-info');
+    if (costInfoEl) {
+      costInfoEl.innerHTML =
+        selCount < 2
+          ? `素材をあと <strong>${2 - selCount}枚</strong> 選んでください（2枚で ♻${rpCost}RP）`
+          : curRp < rpCost
+          ? `<span style="color:#fda4af;">♻RP不足：必要 ${rpCost}RP ／ 所持 ${curRp}RP（リサイクルで貯めよう）</span>`
+          : `選択 ${selCount}枚 ｜ 消費 <strong>♻${rpCost}RP</strong>（所持 ${curRp}RP）`;
+    }
+    const runBtn = $('btn-cc-forger-run');
+    if (runBtn) {
+      runBtn.disabled = !canRun;
+      runBtn.textContent = selCount >= 2 ? `🧪 ミキサー起動 (♻${rpCost}RP)` : '🧪 ミキサー起動';
+    }
+    const clearBtn = $('btn-cc-forger-clear');
+    if (clearBtn) {
+      clearBtn.disabled = selCount === 0;
+    }
+
+    // 3) Available Stock Picker
+    const pickerEl = $('cc-forger-picker');
+    if (pickerEl) {
+      pickerEl.innerHTML = '';
+      const allParts = getAllCatalogAndForgedParts(meta);
+      const availParts = allParts.filter((p) => Engine.getAvailableCardsForForge(meta, p.id) > 0);
+      if (availParts.length === 0) {
+        pickerEl.innerHTML = '<div class="cc-empty-hint">投入できる未装着カードがありません（射的や複製で増やそう）</div>';
+      } else {
+        for (const p of availParts) {
+          const totalAvail = Engine.getAvailableCardsForForge(meta, p.id);
+          const alreadyPicked = usedCounts[p.id] || 0;
+          const remain = Math.max(0, totalAvail - alreadyPicked);
+          const rar = Data.RARITY[p.rarity];
+          const row = document.createElement('div');
+          row.className = 'cc-forger-pick-row';
+          row.innerHTML = `
+            <div class="cc-forger-pick-info">
+              ${cardSpriteHtml(p, 'px-icon-xs')}
+              <span style="color:${rar.color};font-family:var(--mono);font-size:9.5px;font-weight:700;">${rar.label}</span>
+              <span class="cc-forger-pick-title">${p.name}</span>
+              <span style="font-size:9.5px;color:#94a3b8;flex-shrink:0;">残${remain}</span>
+            </div>
+            <button class="cc-tiny-btn cc-tiny-btn--clone" type="button" ${remain <= 0 || selCount >= 4 ? 'disabled' : ''}>＋投入</button>
+          `;
+          row.querySelector('button').addEventListener('click', () => {
+            if (remain <= 0 || state.forgerSelectedIds.length >= 4) return;
+            Audio.playCardPlace();
+            state.forgerSelectedIds.push(p.id);
+            renderCloneForgerView();
+          });
+          pickerEl.appendChild(row);
+        }
+      }
+    }
+
+    // 4) Owned Forged Cards Vault
+    const vaultEl = $('cc-forged-vault-list');
+    const countEl = $('cc-forged-count');
+    const ownedForged = (meta.forgedCards || [])
+      .map((fc) => Data.PART_MAP[fc.id])
+      .filter((p) => p && Engine.getStockCount(meta, p.id) > 0);
+    if (countEl) countEl.textContent = String(ownedForged.length);
+    if (vaultEl) {
+      vaultEl.innerHTML = '';
+      if (ownedForged.length === 0) {
+        vaultEl.innerHTML = '<div class="cc-empty-hint">まだ偽造カードはありません（ミキサーで作成するとここに並び、装備画面から持ち込めます）</div>';
+      } else {
+        for (const fp of [...ownedForged].reverse()) {
+          const rar = Data.RARITY[fp.rarity];
+          const cost = Engine.getCardSlotCost(fp);
+          const eq = Engine.getEquippedCountInDeck(meta, fp.id) > 0;
+          const row = document.createElement('div');
+          row.className = 'cc-forger-pick-row';
+          row.innerHTML = `
+            <div class="cc-forger-pick-info">
+              ${cardSpriteHtml(fp, 'px-icon-sm')}
+              <div style="min-width:0;flex:1;">
+                <div class="cc-forger-pick-title" style="color:${rar.color};">[${rar.label}·${cost}枠] ${fp.name} ${eq ? '<span class="equip-e-inline">E</span>' : ''}</div>
+                <div style="font-size:9.5px;color:#e9d5ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${fp.mainEffect(1)}</div>
+              </div>
+            </div>
+            <button class="rates-btn" type="button">詳細</button>
+          `;
+          row.querySelector('button').addEventListener('click', () => {
+            openCardCloseup(fp, { lv: 1, displayLv: 1, showDeckAction: true });
+          });
+          vaultEl.appendChild(row);
+        }
+      }
+    }
   }
 
   function renderUraBoxView() {
@@ -3306,13 +3547,14 @@
     const cardsGrid = $('deck-cards-grid');
     cardsGrid.innerHTML = '';
 
+    const allCatalog = getAllCatalogAndForgedParts(meta);
     let filtered;
     if (state.deckTab === 'stock') {
-      filtered = Data.PARTS.filter((p) => Engine.getStockCount(meta, p.id) > 0);
+      filtered = allCatalog.filter((p) => Engine.getStockCount(meta, p.id) > 0);
     } else if (state.deckTab === 'all') {
-      filtered = [...Data.PARTS];
+      filtered = [...allCatalog];
     } else {
-      filtered = Data.PARTS.filter((p) => p.archetype === state.deckTab);
+      filtered = allCatalog.filter((p) => p.archetype === state.deckTab);
     }
 
     filtered.sort((a, b) => {
@@ -3375,7 +3617,7 @@
         const cond = Engine.getUnlockConditionForPart(p.id);
         card.innerHTML = `
           <div class="card-3d-inner">
-            <div class="card-face card-face--front mtg-card mtg-card--${arch.colorKey} mtg-rar--${p.rarity}">
+            <div class="card-face card-face--front mtg-card mtg-card--${arch.colorKey} mtg-rar--${p.rarity}${p.isForged ? ' is-forged-card' : ''}">
               <div class="mtg-head">
                 <span class="mtg-name">🔒 ${p.name}</span>
                 <span class="mtg-mana">${arch.mana}<span style="color:${rar.color};">${rar.label}</span><span class="slot-cost-pip">${cost}枠</span></span>
@@ -3439,7 +3681,7 @@
         const deckSleeveKey = getDeckCardSleeveKey(meta, p.id);
         card.innerHTML = `
           <div class="card-3d-inner">
-            <div class="card-face card-face--front mtg-card mtg-card--${arch.colorKey} mtg-rar--${p.rarity}">
+            <div class="card-face card-face--front mtg-card mtg-card--${arch.colorKey} mtg-rar--${p.rarity}${p.isForged ? ' is-forged-card' : ''}">
               <div class="mtg-head">
                 <span class="mtg-name">${p.name}</span>
                 <span class="mtg-mana">${arch.mana}<span style="color:${rar.color};">${rar.label}</span><span class="slot-cost-pip">${cost}枠</span></span>
@@ -5326,8 +5568,18 @@
     cancelStopwatchLoop();
     $('stage-choice-modal').classList.remove('is-open');
     $('swap-modal').classList.remove('is-open');
+    $('hangout-modal').classList.remove('is-open');
+    $('story-modal').classList.remove('is-open');
+    state.lastRunEnding = null;
 
     state.run = Engine.createNewRun(state.meta, { consumeDeck: true });
+    const shouldPlayOpening =
+      state.run.mode === 'normal' &&
+      !(state.meta.story && state.meta.story.seenOpening);
+    if (shouldPlayOpening) {
+      if (!state.meta.story) state.meta.story = { seenOpening: true, seenNormalStages: {}, seenUraStages: {}, seenEndings: {}, affection: { natsume: 0, rokka: 0, shion: 0 }, autoSkipSeen: false };
+      state.meta.story.seenOpening = true;
+    }
     saveMeta();
 
     clearPlayReadoutUi();
@@ -5335,6 +5587,15 @@
     Audio.playUiClick();
     switchScreen('play');
     prepareRound(1, false, { resetStage: true, dropWatch: 'full' });
+
+    if (shouldPlayOpening && Data.STORY_SCENES && Data.STORY_SCENES.opening) {
+      openStoryScene({
+        kicker: Data.STORY_SCENES.opening.kicker,
+        title: Data.STORY_SCENES.opening.title,
+        lines: Data.STORY_SCENES.opening.lines,
+        canAutoSkip: false,
+      });
+    }
   }
 
   function prepareRound(roundNum, preserveLastReadout = false, { resetStage = true, dropWatch = null } = {}) {
@@ -5964,7 +6225,7 @@
     host.innerHTML = `
       <div class="card-3d closeup-card-3d is-closeup-entering mtg-card--${arch.colorKey} mtg-rar--${part.rarity}" id="closeup-card-3d">
         <div class="card-3d-inner">
-          <div class="card-face card-face--front mtg-card closeup-card closeup-card-front mtg-card--${arch.colorKey} mtg-rar--${part.rarity}">
+          <div class="card-face card-face--front mtg-card closeup-card closeup-card-front mtg-card--${arch.colorKey} mtg-rar--${part.rarity}${part.isForged ? ' is-forged-card' : ''}">
             <div class="mtg-head">
               <span class="mtg-name">${
                 isEquippedInContext ? '<span class="equip-e-inline" title="装備中">E</span>' : ''
@@ -6182,13 +6443,24 @@
         const cloneBtn = document.createElement('button');
         cloneBtn.type = 'button';
         cloneBtn.className = 'secondary-btn closeup-clone-btn';
-        cloneBtn.innerHTML = `${uiIconHtml('ui_clone_co', 'px-ui-icon px-ui-icon--xs')}${
-          origCnt >= 1 ? '複製会社で原版セット / リサイクル' : '複製会社でリサイクル（複製は原版不可）'
-        }`;
-        cloneBtn.addEventListener('click', () => {
-          closeCloseupModal();
-          jumpToCloneCompanyWithCard(origCnt >= 1 ? part.id : null);
-        });
+        if (part.isForged) {
+          cloneBtn.innerHTML = `${uiIconHtml('ui_forger', 'px-ui-icon px-ui-icon--xs')}複製会社で再ミキサー / リサイクル`;
+          cloneBtn.addEventListener('click', () => {
+            closeCloseupModal();
+            openCloneCompanyScreen({
+              tab: Engine.isForgerUnlocked(meta) ? 'forger' : 'factory',
+              returnScreen: 'deck',
+            });
+          });
+        } else {
+          cloneBtn.innerHTML = `${uiIconHtml('ui_clone_co', 'px-ui-icon px-ui-icon--xs')}${
+            origCnt >= 1 ? '複製会社で原版セット / リサイクル' : '複製会社でリサイクル（複製は原版不可）'
+          }`;
+          cloneBtn.addEventListener('click', () => {
+            closeCloseupModal();
+            jumpToCloneCompanyWithCard(origCnt >= 1 ? part.id : null);
+          });
+        }
         actions.appendChild(cloneBtn);
       }
 
@@ -6651,7 +6923,7 @@
       grantPermanentPt(cfg.stageSkipPt);
       saveMeta();
       showToast(`全最大Lv！+${cfg.stageSkipPt}PT`);
-      prepareRound(state.run.round + 1, false, { resetStage: true });
+      transitionToNextStageWithStory();
       return;
     }
 
@@ -6699,7 +6971,7 @@
     Audio.playCardPlace();
     const rar = Data.RARITY[applied.part.rarity];
     FX.burst(window.innerWidth / 2, window.innerHeight / 2, rar.color, 26, 260);
-    prepareRound(state.run.round + 1, false, { resetStage: true });
+    transitionToNextStageWithStory();
   }
 
   function openSwapModal(partId, context = 'stage_choice') {
@@ -6918,7 +7190,7 @@
     }
 
     $('stage-choice-modal').classList.remove('is-open');
-    prepareRound(state.run.round + 1, false, { resetStage: true });
+    transitionToNextStageWithStory();
   }
 
   function skipStageChoice() {
@@ -6931,7 +7203,7 @@
     state.run.runPointsEarned += bonus;
     saveMeta();
     Audio.playCoin();
-    prepareRound(state.run.round + 1, false, { resetStage: true });
+    transitionToNextStageWithStory();
   }
 
   // ==================== 3-CROWN MECHANICAL ANIMATIONS & INTERACTIVE PUSHERS ====================
@@ -7348,6 +7620,7 @@
     const meta = state.meta;
 
     Engine.recordAttemptAnalytics(meta, { res, roundConfig: state.roundConfig });
+    res._statsRecorded = true;
     run.stats.attempts += 1;
     run.stats.totalAbsError += res.absDelta;
     if (run.stats.bestError === null || res.absDelta < run.stats.bestError) {
@@ -7796,7 +8069,497 @@
     $('btn-new-run').textContent =
       carried > 0 ? (consumed === 0 ? `▶ もう1回` : `▶ もう1回(-${consumed})`) : '▶ もう1回';
 
+    const endingBannerEl = $('summary-ending-banner');
+    if (endingBannerEl) {
+      endingBannerEl.style.display = 'none';
+      endingBannerEl.innerHTML = '';
+    }
+
+    if ((victory || run.victory) && !isDemoClear) {
+      if (!meta.story) {
+        meta.story = { seenOpening: true, seenNormalStages: {}, seenUraStages: {}, seenEndings: {}, affection: { natsume: 0, rokka: 0, shion: 0 }, autoSkipSeen: false };
+      }
+      if (run.mode === 'normal') {
+        meta.story.seenNormalStages['10'] = true;
+        saveMeta();
+        const s10 = Data.STORY_SCENES && Data.STORY_SCENES.normalStages && Data.STORY_SCENES.normalStages[10];
+        if (s10 && endingBannerEl) {
+          endingBannerEl.style.display = 'flex';
+          endingBannerEl.innerHTML = `
+            <span class="summary-ending-kicker">${s10.kicker}</span>
+            <div class="summary-ending-title">💎 ${s10.title}</div>
+            <div class="summary-ending-sub">飛来した封印の宝石が時計を砕き『裏ステージ』が出現！（タップでイベント再生）</div>
+          `;
+          endingBannerEl.onclick = () => {
+            openStoryScene({ kicker: s10.kicker, title: s10.title, lines: s10.lines, canAutoSkip: false });
+          };
+        }
+        if (s10) {
+          openStoryScene({ kicker: s10.kicker, title: s10.title, lines: s10.lines, canAutoSkip: false });
+        }
+      } else if (run.mode === 'ura') {
+        const endRes = Engine.determineUraEnding(run, meta);
+        state.lastRunEnding = endRes;
+        meta.story.seenEndings[endRes.endingId] = true;
+        if (endRes.partnerId) meta.story.seenEndings[`good_${endRes.partnerId}`] = true;
+        saveMeta();
+
+        const renderEndingBanner = (er) => {
+          if (!endingBannerEl || !er) return;
+          const biasStr = `${er.avgSignedDelta >= 0 ? '+' : ''}${er.avgSignedDelta.toFixed(3)}s`;
+          endingBannerEl.style.display = 'flex';
+          endingBannerEl.innerHTML = `
+            <span class="summary-ending-kicker">${er.kicker}</span>
+            <div class="summary-ending-title">${er.title}</div>
+            <div class="summary-ending-sub">${er.summaryBadge}（ビタ止め ${er.justCount}回 ／ 平均ズレ ${Math.round(er.avgAbsError * 1000)}ms ／ 傾向 ${biasStr}）— タップで再生</div>
+          `;
+          endingBannerEl.onclick = () => playUraEndingStory(run, meta, er.partnerId);
+        };
+        renderEndingBanner(endRes);
+        playUraEndingStory(run, meta, null, renderEndingBanner);
+      }
+    }
+
     switchScreen('summary');
+  }
+
+  // ==================== 16-BIT STORY NOVEL, INTERMISSION HANGOUT & ARCHIVE UI ====================
+  function resolveStoryPortrait(line) {
+    const chars = Data.STORY_CHARACTERS || {};
+    const charKey = line.portraitChar || (line.speaker === 'narrator' ? 'jin' : line.speaker) || 'jin';
+    const cDef = chars[charKey] || chars.jin;
+    const expr = line.expr || 'normal';
+    const src =
+      (cDef && cDef.portraits && (cDef.portraits[expr] || cDef.portraits.normal)) ||
+      'assets/pixel/portraits/jin_normal.png';
+    const speakerDef = line.speaker && line.speaker !== 'narrator' ? chars[line.speaker] : null;
+    const speakerName = line.name || (speakerDef ? `${speakerDef.name}` : '語り');
+    const accent = (speakerDef && speakerDef.color) || (cDef && cDef.color) || '#e8b959';
+    return { src, speakerName, accent };
+  }
+
+  function renderActiveStoryLine() {
+    const st = state.activeStory;
+    if (!st || !Array.isArray(st.lines) || st.lines.length === 0) return;
+    const idx = Engine.clamp(st.index, 0, st.lines.length - 1);
+    const line = st.lines[idx];
+    const pInfo = resolveStoryPortrait(line);
+
+    $('story-kicker').textContent = st.kicker || 'STORY';
+    $('story-title').textContent = st.title || '物語';
+    const imgEl = $('story-portrait-img');
+    if (imgEl) {
+      imgEl.src = pInfo.src;
+      imgEl.alt = pInfo.speakerName;
+    }
+    const pBox = $('story-portrait-box');
+    if (pBox) pBox.style.borderColor = pInfo.accent;
+
+    const spkEl = $('story-speaker-badge');
+    if (spkEl) {
+      spkEl.textContent = pInfo.speakerName;
+      spkEl.style.borderColor = pInfo.accent;
+      spkEl.style.color = pInfo.accent;
+    }
+    $('story-page-indicator').textContent = `${idx + 1}/${st.lines.length}`;
+    $('story-dialog-text').textContent = line.text || '';
+
+    const rewEl = $('story-reward-pill');
+    if (rewEl) {
+      if (st.rewardText) {
+        rewEl.style.display = 'block';
+        rewEl.textContent = st.rewardText;
+      } else {
+        rewEl.style.display = 'none';
+      }
+    }
+
+    const autoBtn = $('btn-story-autoskip');
+    if (autoBtn) {
+      const on = Boolean(state.meta && state.meta.story && state.meta.story.autoSkipSeen);
+      autoBtn.classList.toggle('is-on', on);
+      autoBtn.textContent = `既読スキップ: ${on ? 'ON' : 'OFF'}`;
+    }
+
+    if (line.sfx === 'stone_crash' && !st.playedLineSfx[idx]) {
+      st.playedLineSfx[idx] = true;
+      if (Audio.playUraStoneCrash) Audio.playUraStoneCrash();
+      else if (Audio.playGlassShatter) Audio.playGlassShatter();
+      FX.shake($('story-novel-card'), 'heavy');
+    }
+
+    const partnerBox = $('story-partner-choices');
+    const nextBtn = $('btn-story-next');
+    const awaitingPartner =
+      st.partnerChoiceAtIndex !== null &&
+      idx === st.partnerChoiceAtIndex &&
+      Array.isArray(st.partnerChoices) &&
+      st.partnerChoices.length > 1 &&
+      !st.partnerChosen;
+
+    if (partnerBox && nextBtn) {
+      if (awaitingPartner) {
+        partnerBox.style.display = 'flex';
+        partnerBox.innerHTML = `<div style="font-size:11px;color:#fbcfe8;font-weight:700;">💞 新しい人生を誰と共に歩みますか？</div>`;
+        for (const cand of st.partnerChoices) {
+          const cDef = Data.STORY_CHARACTERS && Data.STORY_CHARACTERS[cand.id];
+          const thumb = (cDef && cDef.portraits && cDef.portraits.smile) || (cDef && cDef.portraits && cDef.portraits.normal) || 'assets/pixel/portraits/natsume_smile.png';
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'story-partner-btn';
+          btn.innerHTML = `
+            <img src="${thumb}" alt="" class="px-sprite" style="width:36px;height:36px;border-radius:3px;border:1px solid ${cand.color};object-fit:cover;" />
+            <div>
+              <div style="color:${cand.color};">${cand.name}（${cand.role}）</div>
+              <div style="font-size:10px;color:#cbd5e1;">親密度 ♥×${cand.affection} — ${cand.name}と付き合うエピローグへ</div>
+            </div>
+          `;
+          btn.addEventListener('click', () => {
+            Audio.playUiClick();
+            st.partnerChosen = true;
+            if (typeof st.onPickPartner === 'function') {
+              st.onPickPartner(cand.id);
+            }
+          });
+          partnerBox.appendChild(btn);
+        }
+        nextBtn.style.display = 'none';
+      } else {
+        partnerBox.style.display = 'none';
+        nextBtn.style.display = '';
+        nextBtn.textContent = idx >= st.lines.length - 1 ? '閉じる ✓' : '次へ ▶';
+      }
+    }
+  }
+
+  function openStoryScene({
+    kicker = 'STORY',
+    title = '物語',
+    lines = [],
+    rewardText = null,
+    canAutoSkip = false,
+    partnerChoices = null,
+    partnerChoiceAtIndex = null,
+    onPickPartner = null,
+    onComplete = null,
+  } = {}) {
+    if (!Array.isArray(lines) || lines.length === 0) {
+      if (typeof onComplete === 'function') onComplete();
+      return;
+    }
+    if (canAutoSkip && state.meta && state.meta.story && state.meta.story.autoSkipSeen) {
+      if (rewardText) showToast(rewardText);
+      if (typeof onComplete === 'function') onComplete();
+      return;
+    }
+    state.activeStory = {
+      kicker,
+      title,
+      lines: [...lines],
+      index: 0,
+      rewardText,
+      partnerChoices,
+      partnerChoiceAtIndex,
+      partnerChosen: false,
+      onPickPartner,
+      onComplete,
+      playedLineSfx: {},
+    };
+    renderActiveStoryLine();
+    $('story-modal').classList.add('is-open');
+  }
+
+  function closeStoryScene() {
+    const st = state.activeStory;
+    state.activeStory = null;
+    $('story-modal').classList.remove('is-open');
+    if (st && typeof st.onComplete === 'function') {
+      st.onComplete();
+    }
+  }
+
+  function advanceStoryScene() {
+    const st = state.activeStory;
+    if (!st) {
+      $('story-modal').classList.remove('is-open');
+      return;
+    }
+    if (st.index < st.lines.length - 1) {
+      st.index += 1;
+      renderActiveStoryLine();
+      return;
+    }
+    closeStoryScene();
+  }
+
+  function playUraEndingStory(run, meta, forcedPartnerId = null, onUpdatedEnding = null) {
+    const initialRes = Engine.determineUraEnding(run, meta, forcedPartnerId);
+    const goodDef = Data.STORY_SCENES && Data.STORY_SCENES.endings && Data.STORY_SCENES.endings.good;
+    if (
+      initialRes.isGood &&
+      !forcedPartnerId &&
+      initialRes.eligiblePartners.length > 1 &&
+      goodDef &&
+      Array.isArray(goodDef.baseLines)
+    ) {
+      const baseLen = goodDef.baseLines.length;
+      openStoryScene({
+        kicker: initialRes.kicker,
+        title: goodDef.title,
+        lines: [...goodDef.baseLines],
+        partnerChoices: initialRes.eligiblePartners,
+        partnerChoiceAtIndex: baseLen - 1,
+        onPickPartner: (pickedId) => {
+          const updated = Engine.determineUraEnding(run, meta, pickedId);
+          state.lastRunEnding = updated;
+          if (meta && meta.story) {
+            meta.story.seenEndings[`good_${pickedId}`] = true;
+            saveMeta();
+          }
+          if (typeof onUpdatedEnding === 'function') onUpdatedEnding(updated);
+          if (state.activeStory) {
+            const ep = (goodDef.epilogues && goodDef.epilogues[pickedId]) || { lines: [] };
+            state.activeStory.title = updated.title;
+            state.activeStory.lines = [...goodDef.baseLines, ...(ep.lines || [])];
+            state.activeStory.index = baseLen;
+            renderActiveStoryLine();
+          }
+        },
+      });
+      return;
+    }
+    openStoryScene({
+      kicker: initialRes.kicker,
+      title: initialRes.title,
+      lines: initialRes.lines,
+      canAutoSkip: false,
+    });
+  }
+
+  function openHangoutIntermission(onDone) {
+    const meta = state.meta;
+    const run = state.run;
+    const unlockedChars = Engine.getAvailableHangoutCharacters(meta);
+    if (!run || unlockedChars.length === 0) {
+      if (typeof onDone === 'function') onDone();
+      return;
+    }
+    state.pendingHangoutDone = onDone;
+    const nextSt = (run.round || 1) + 1;
+    $('hangout-kicker').textContent = `INTERMISSION — STAGE ${nextSt} へ進む前に`;
+    const listEl = $('hangout-char-list');
+    listEl.innerHTML = '';
+
+    for (const ch of unlockedChars) {
+      const portrait = (ch.portraits && (ch.portraits.smile || ch.portraits.normal)) || 'assets/pixel/portraits/natsume_normal.png';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'hangout-char-btn';
+      btn.style.borderColor = ch.color;
+      btn.innerHTML = `
+        <img class="px-sprite hangout-char-thumb" src="${portrait}" alt="${ch.name}" style="border-color:${ch.color};" />
+        <div class="hangout-char-info">
+          <div class="hangout-char-top">
+            <span class="hangout-char-name" style="color:${ch.color};">${ch.shopLabel || ch.name}（${ch.name}）</span>
+            <span class="hangout-aff-pill">親密度 ♥×${ch.affection}</span>
+          </div>
+          <div class="hangout-char-role">${ch.role} — 雑談して次ステージ限定メリット＆デメリットバフを獲得</div>
+          <div class="hangout-char-rel">${ch.relationshipNote || ''}</div>
+        </div>
+      `;
+      btn.addEventListener('click', () => {
+        Audio.playUiClick();
+        $('hangout-modal').classList.remove('is-open');
+        const doneCb = state.pendingHangoutDone;
+        state.pendingHangoutDone = null;
+        const visit = Engine.applyHangoutVisit(run, meta, ch.id);
+        if (!visit.ok) {
+          showToast(visit.message || '訪問できません');
+          if (typeof doneCb === 'function') doneCb();
+          return;
+        }
+        saveMeta();
+        renderTopHud();
+        const buffText = visit.buff
+          ? `🎁 次ステージ限定【${visit.buff.name}】\n◎ メリット：${visit.buff.meritText}\n▲ デメリット：${visit.buff.demeritText}`
+          : null;
+        openStoryScene({
+          kicker: `INTERMISSION — ${ch.name}との雑談 (親密度 ♥${visit.affection})`,
+          title: `${ch.role}・${ch.name}`,
+          lines: visit.lines,
+          rewardText: buffText,
+          canAutoSkip: false,
+          onComplete: doneCb,
+        });
+      });
+      listEl.appendChild(btn);
+    }
+
+    $('hangout-modal').classList.add('is-open');
+  }
+
+  function skipHangoutIntermission() {
+    $('hangout-modal').classList.remove('is-open');
+    const cb = state.pendingHangoutDone;
+    state.pendingHangoutDone = null;
+    if (typeof cb === 'function') cb();
+  }
+
+  function transitionToNextStageWithStory() {
+    const run = state.run;
+    const meta = state.meta;
+    if (!run) return;
+    const clearedStage = run.round || 1;
+    const goNextRound = () => {
+      if (!state.run) return;
+      switchScreen('play');
+      prepareRound(clearedStage + 1, false, { resetStage: true });
+    };
+    const openIntermissionThenNext = () => {
+      openHangoutIntermission(goNextRound);
+    };
+
+    if (run.mode === 'normal' && clearedStage >= 1 && clearedStage <= 9) {
+      const wasSeen = Boolean(
+        meta && meta.story && meta.story.seenNormalStages && meta.story.seenNormalStages[String(clearedStage)]
+      );
+      const claim = Engine.claimStageStoryReward(run, meta, clearedStage);
+      saveMeta();
+      renderTopHud();
+      const scene = Data.STORY_SCENES && Data.STORY_SCENES.normalStages && Data.STORY_SCENES.normalStages[clearedStage];
+      const rewardLabel = claim && claim.reward ? `🎁 時計からの段階報酬：${claim.reward.label}` : null;
+      if (scene && Array.isArray(scene.lines) && scene.lines.length > 0) {
+        openStoryScene({
+          kicker: scene.kicker,
+          title: scene.title,
+          lines: scene.lines,
+          rewardText: rewardLabel,
+          canAutoSkip: wasSeen,
+          onComplete: openIntermissionThenNext,
+        });
+        return;
+      }
+      openIntermissionThenNext();
+      return;
+    }
+
+    if (run.mode === 'ura' && clearedStage >= 1 && clearedStage <= 9) {
+      const scene = Data.STORY_SCENES && Data.STORY_SCENES.uraStages && Data.STORY_SCENES.uraStages[clearedStage];
+      if (scene && Array.isArray(scene.lines) && scene.lines.length > 0) {
+        const wasSeen = Boolean(
+          meta && meta.story && meta.story.seenUraStages && meta.story.seenUraStages[String(clearedStage)]
+        );
+        if (meta && meta.story) {
+          meta.story.seenUraStages[String(clearedStage)] = true;
+          saveMeta();
+        }
+        openStoryScene({
+          kicker: scene.kicker,
+          title: scene.title,
+          lines: scene.lines,
+          canAutoSkip: wasSeen,
+          onComplete: openIntermissionThenNext,
+        });
+        return;
+      }
+      openIntermissionThenNext();
+      return;
+    }
+
+    goNextRound();
+  }
+
+  function openStoryArchiveModal() {
+    const meta = state.meta;
+    const st = (meta && meta.story) || {};
+    const scenes = Data.STORY_SCENES || {};
+    const entries = [];
+
+    if (scenes.opening) {
+      entries.push({
+        unlocked: Boolean(st.seenOpening),
+        label: 'プロローグ：ネコババ時計と悪魔の賭け',
+        play: () => openStoryScene({ kicker: scenes.opening.kicker, title: scenes.opening.title, lines: scenes.opening.lines }),
+      });
+    }
+    for (let s = 1; s <= 10; s++) {
+      const sc = scenes.normalStages && scenes.normalStages[s];
+      if (!sc) continue;
+      entries.push({
+        unlocked: Boolean((st.seenNormalStages && st.seenNormalStages[String(s)]) || (meta.bestStreak || 0) >= s),
+        label: `表STAGE ${s}：${sc.title}`,
+        play: () => openStoryScene({ kicker: sc.kicker, title: sc.title, lines: sc.lines }),
+      });
+    }
+    for (const us of [2, 5, 8]) {
+      const sc = scenes.uraStages && scenes.uraStages[us];
+      if (!sc) continue;
+      entries.push({
+        unlocked: Boolean((st.seenUraStages && st.seenUraStages[String(us)]) || (meta.uraBestStage || 0) >= us),
+        label: `裏STAGE ${us}：${sc.title}`,
+        play: () => openStoryScene({ kicker: sc.kicker, title: sc.title, lines: sc.lines }),
+      });
+    }
+    const ends = scenes.endings || {};
+    if (ends.good) {
+      entries.push({
+        unlocked: Boolean(st.seenEndings && st.seenEndings.good),
+        label: '🌟 グッドエンド：零秒の封印と夜明け',
+        play: () => {
+          const ep = (ends.good.epilogues && ends.good.epilogues.solo) || { lines: [] };
+          openStoryScene({ kicker: ends.good.kicker, title: ends.good.title, lines: [...ends.good.baseLines, ...ep.lines] });
+        },
+      });
+      for (const cid of ['natsume', 'rokka', 'shion']) {
+        if (!Engine.isStoryCharacterUnlocked(meta, cid)) continue;
+        const cDef = Data.STORY_CHARACTERS && Data.STORY_CHARACTERS[cid];
+        const ep = ends.good.epilogues && ends.good.epilogues[cid];
+        if (!cDef || !ep) continue;
+        entries.push({
+          unlocked: Boolean(st.seenEndings && st.seenEndings[`good_${cid}`]),
+          label: `💞 グッド交際エピローグ（${cDef.name}）：${ep.title}`,
+          play: () =>
+            openStoryScene({
+              kicker: ends.good.kicker,
+              title: `${ends.good.title} 〜${ep.title}〜`,
+              lines: [...ends.good.baseLines, ...ep.lines],
+            }),
+        });
+      }
+    }
+    if (ends.bad_early) {
+      entries.push({
+        unlocked: Boolean(st.seenEndings && st.seenEndings.bad_early),
+        label: '⏪ 早押しバッドエンド：急ぎすぎた秒針と、次の持ち主',
+        play: () => openStoryScene({ kicker: ends.bad_early.kicker, title: ends.bad_early.title, lines: ends.bad_early.lines }),
+      });
+    }
+    if (ends.bad_late) {
+      entries.push({
+        unlocked: Boolean(st.seenEndings && st.seenEndings.bad_late),
+        label: '⏩ 遅押しバッドエンド：美しき時計廃人',
+        play: () => openStoryScene({ kicker: ends.bad_late.kicker, title: ends.bad_late.title, lines: ends.bad_late.lines }),
+      });
+    }
+
+    const listEl = $('story-archive-list');
+    listEl.innerHTML = '';
+    for (const item of entries) {
+      const row = document.createElement('div');
+      row.className = `story-archive-item${item.unlocked ? '' : ' is-locked'}`;
+      row.innerHTML = `
+        <span>${item.unlocked ? item.label : '🔒 未到達チャプター'}</span>
+        <button class="rates-btn" type="button" ${item.unlocked ? '' : 'disabled'}>${item.unlocked ? '▶ 再生' : '未解放'}</button>
+      `;
+      if (item.unlocked) {
+        row.querySelector('button').addEventListener('click', () => {
+          $('story-archive-modal').classList.remove('is-open');
+          item.play();
+        });
+      }
+      listEl.appendChild(row);
+    }
+    $('story-archive-modal').classList.add('is-open');
   }
 
   // ==================== SAVE DATA BACKUP & DEMO->FULL CARRY-OVER MODAL ====================
@@ -7920,6 +8683,7 @@
     state.lastShatekiPrize = null;
     state.charmSynthMode = false;
     state.charmSynthSelection = [];
+    state.forgerSelectedIds = [];
     state.shatekiShotCount = 1;
     setBuffDrawerOpen(false);
     saveMeta();
@@ -8235,10 +8999,38 @@
     document.querySelectorAll('#cc-mode-switch [data-cc-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
         Audio.playUiClick();
-        state.cloneCoTab = btn.dataset.ccTab === 'research' ? 'research' : 'factory';
+        const t = btn.dataset.ccTab;
+        if (t === 'forger' && !Engine.isForgerUnlocked(state.meta)) return;
+        state.cloneCoTab = t === 'forger' ? 'forger' : t === 'research' ? 'research' : 'factory';
         renderCloneCompanyView();
       });
     });
+    const btnForgerClear = $('btn-cc-forger-clear');
+    if (btnForgerClear) {
+      btnForgerClear.addEventListener('click', () => {
+        state.forgerSelectedIds = [];
+        renderCloneForgerView();
+      });
+    }
+    const btnForgerRun = $('btn-cc-forger-run');
+    if (btnForgerRun) {
+      btnForgerRun.addEventListener('click', () => {
+        const res = Engine.forgeChimeraCard(state.meta, state.forgerSelectedIds, { nowMs: Date.now() });
+        if (!res.ok) {
+          showToast(res.message || '偽造カードを作成できません');
+          return;
+        }
+        state.forgerSelectedIds = [];
+        saveMeta();
+        Audio.playCardFlip(res.card.rarity);
+        const rar = Data.RARITY[res.card.rarity];
+        FX.burst(window.innerWidth * 0.5, window.innerHeight * 0.45, rar.color, 34, 300);
+        renderTopHud();
+        renderCloneCompanyView();
+        showToast(`🧪 偽造カード完成！[${res.card.rarity}] ${res.card.name}（-♻${res.rpPaid}RP）`);
+        openCardCloseup(res.card, { lv: 1, displayLv: 1, showDeckAction: true });
+      });
+    }
     const btnTreeUp = $('btn-cc-tree-upgrade');
     if (btnTreeUp) {
       btnTreeUp.addEventListener('click', () => {
@@ -8253,7 +9045,12 @@
         Audio.playModuleUnlock();
         announceCloneCompanyEvents(res.tickRes, { quiet: true });
         saveMeta();
-        showToast(`🔬 ${res.def.icon} ${res.def.name} Lv.${res.newLevel} 達成！（-${res.costPaid.toLocaleString()}PT）`);
+        const unit = res.currency === 'rp' ? 'RP' : 'PT';
+        showToast(
+          sel.key === 'forger' && res.newLevel === 1
+            ? `🧪 偽造ミキサー解放！上の「偽造ミキサー」タブからカードを混ぜて偽造カードを作れます！（-♻${res.costPaid.toLocaleString()}RP）`
+            : `🔬 ${res.def.icon} ${res.def.name} Lv.${res.newLevel} 達成！（-${res.costPaid.toLocaleString()}${unit}）`
+        );
         if (res.newLevel < res.maxLv) {
           state.selectedResearchNode = { key: sel.key, level: res.newLevel + 1 };
         }
@@ -8261,6 +9058,35 @@
         renderCloneCompanyView();
       });
     }
+    $('btn-story-next').addEventListener('click', () => {
+      advanceStoryScene();
+    });
+    $('btn-story-skip').addEventListener('click', () => {
+      closeStoryScene();
+    });
+    $('btn-story-autoskip').addEventListener('click', () => {
+      if (!state.meta.story) {
+        state.meta.story = { seenOpening: false, seenNormalStages: {}, seenUraStages: {}, seenEndings: {}, affection: { natsume: 0, rokka: 0, shion: 0 }, autoSkipSeen: false };
+      }
+      state.meta.story.autoSkipSeen = !state.meta.story.autoSkipSeen;
+      saveMeta();
+      renderActiveStoryLine();
+      showToast(`📖 既読ストーリーの自動スキップを ${state.meta.story.autoSkipSeen ? 'ON' : 'OFF'} にしました`);
+    });
+    $('btn-hangout-skip').addEventListener('click', () => {
+      skipHangoutIntermission();
+    });
+    $('btn-open-story-log').addEventListener('click', () => {
+      openStoryArchiveModal();
+    });
+    $('btn-close-story-archive').addEventListener('click', () => {
+      $('story-archive-modal').classList.remove('is-open');
+    });
+    $('story-archive-modal').addEventListener('click', (e) => {
+      if (e.target === $('story-archive-modal')) {
+        $('story-archive-modal').classList.remove('is-open');
+      }
+    });
     const btnBombBack = $('btn-bomb-back');
     if (btnBombBack) {
       btnBombBack.addEventListener('click', () => {
