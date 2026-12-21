@@ -101,6 +101,7 @@
     lastTappedCardRect: null,
     activePickedSourceEl: null,
     closeupEnterTimer: null,
+    closeupFlipTimer: null,
   };
 
   function clearStageChoiceAnimTimers() {
@@ -457,6 +458,13 @@
     $('rec-streak').textContent = `${m.bestStreak || 0}連続`;
     $('rec-init-lives').textContent = `♥${initLives}`;
     $('rec-deck-status').textContent = `${usedSlots}/${slotLimit}枠`;
+    const evBtn = $('btn-title-events-toggle');
+    if (evBtn) {
+      const evOn = Engine.areStoryEventsEnabled(m);
+      evBtn.textContent = evOn ? 'イベント ON' : 'イベント OFF';
+      evBtn.classList.toggle('is-off', !evOn);
+      evBtn.setAttribute('aria-pressed', evOn ? 'true' : 'false');
+    }
 
     const uraUnlocked = Engine.isUraUnlocked(m);
     if (!uraUnlocked && m.selectedMode === 'ura') {
@@ -3654,9 +3662,11 @@
                 </div>
                 <span class="mtg-scroll-hint" aria-hidden="true">↕ スライド</span>
               </div>
+              <span class="card-paper-bend" aria-hidden="true"></span>
             </div>
             <div class="card-face card-face--back">
               <img src="assets/pixel/cards/card_back.png" alt="" class="card-back-art px-sprite" draggable="false" />
+              <span class="card-paper-bend" aria-hidden="true"></span>
             </div>
           </div>
         `;
@@ -3732,10 +3742,12 @@
                 }" data-act="equip" data-card-sfx="1" type="button" ${btnDisabled ? 'disabled' : ''}>${btnText}</button>
                 <span class="mtg-pt-box">${p.statBadge(1)}</span>
               </div>
+              <span class="card-paper-bend" aria-hidden="true"></span>
             </div>
             ${sleeveOverlayHtml(deckSleeveKey)}
             <div class="card-face card-face--back">
               <img src="assets/pixel/cards/card_back.png" alt="" class="card-back-art px-sprite" draggable="false" />
+              <span class="card-paper-bend" aria-hidden="true"></span>
             </div>
           </div>
         `;
@@ -5597,11 +5609,24 @@
     state.lastRunEnding = null;
 
     state.run = Engine.createNewRun(state.meta, { consumeDeck: true });
+    const eventsActive =
+      state.run.eventsEnabled !== false && Engine.areStoryEventsEnabled(state.meta);
     const shouldPlayOpening =
+      eventsActive &&
       state.run.mode === 'normal' &&
       !(state.meta.story && state.meta.story.seenOpening);
     if (shouldPlayOpening) {
-      if (!state.meta.story) state.meta.story = { seenOpening: true, seenNormalStages: {}, seenUraStages: {}, seenEndings: {}, affection: { natsume: 0, rokka: 0, shion: 0 }, autoSkipSeen: false };
+      if (!state.meta.story) {
+        state.meta.story = {
+          eventsEnabled: Engine.areStoryEventsEnabled(state.meta),
+          seenOpening: true,
+          seenNormalStages: {},
+          seenUraStages: {},
+          seenEndings: {},
+          affection: { natsume: 0, rokka: 0, shion: 0 },
+          autoSkipSeen: false,
+        };
+      }
       state.meta.story.seenOpening = true;
     }
     saveMeta();
@@ -6162,6 +6187,10 @@
       clearTimeout(state.closeupEnterTimer);
       state.closeupEnterTimer = null;
     }
+    if (state.closeupFlipTimer) {
+      clearTimeout(state.closeupFlipTimer);
+      state.closeupFlipTimer = null;
+    }
     if (state.activePickedSourceEl && state.activePickedSourceEl.classList) {
       state.activePickedSourceEl.classList.remove('is-card-picked-up');
     }
@@ -6177,6 +6206,10 @@
     if (state.closeupEnterTimer) {
       clearTimeout(state.closeupEnterTimer);
       state.closeupEnterTimer = null;
+    }
+    if (state.closeupFlipTimer) {
+      clearTimeout(state.closeupFlipTimer);
+      state.closeupFlipTimer = null;
     }
     if (state.activePickedSourceEl && state.activePickedSourceEl.classList) {
       state.activePickedSourceEl.classList.remove('is-card-picked-up');
@@ -6284,9 +6317,10 @@
       (opts.onPick || state.screen === 'play'
         ? Boolean(state.run && (state.run.parts[part.id] || 0) > 0)
         : equippedCnt > 0);
+    const peelDir = pickupX < -12 ? -1 : 1;
     const host = $('closeup-card-host');
     host.innerHTML = `
-      <div class="card-3d closeup-card-3d is-closeup-entering mtg-card--${arch.colorKey} mtg-rar--${part.rarity}" id="closeup-card-3d" style="--pickup-x:${pickupX}px;--pickup-y:${pickupY}px;--pickup-scale:${pickupScale};--pickup-tilt:${pickupTilt};">
+      <div class="card-3d closeup-card-3d is-closeup-entering mtg-card--${arch.colorKey} mtg-rar--${part.rarity}" id="closeup-card-3d" style="--pickup-x:${pickupX}px;--pickup-y:${pickupY}px;--pickup-scale:${pickupScale};--pickup-tilt:${pickupTilt};--peel-dir:${peelDir};">
         <div class="card-3d-inner">
           <div class="card-face card-face--front mtg-card closeup-card closeup-card-front mtg-card--${arch.colorKey} mtg-rar--${part.rarity}${part.isForged ? ' is-forged-card' : ''}">
             <div class="mtg-head">
@@ -6324,42 +6358,104 @@
               <span class="mtg-no">MAX Lv.${part.maxLv}</span>
               <span class="mtg-pt-box">${part.statBadge(effLv)}</span>
             </div>
+            <span class="card-paper-bend" aria-hidden="true"></span>
           </div>
           ${sleeveOverlayHtml(resolvedSleeveKey)}
           <div class="card-face card-face--back">
             <img src="assets/pixel/cards/card_back.png" alt="CHRONO STREAK カード裏面" class="card-back-art px-sprite" draggable="false" />
             <span class="closeup-back-tap-badge">🔄 タップして表面へ</span>
+            <span class="card-paper-bend" aria-hidden="true"></span>
           </div>
         </div>
       </div>
     `;
 
     const closeup3d = host.querySelector('.closeup-card-3d');
+    const closeupInner = closeup3d ? closeup3d.querySelector('.card-3d-inner') : null;
     if (closeup3d) {
-      state.closeupEnterTimer = setTimeout(() => {
-        state.closeupEnterTimer = null;
+      const finishCloseupEnter = () => {
+        if (state.closeupEnterTimer) {
+          clearTimeout(state.closeupEnterTimer);
+          state.closeupEnterTimer = null;
+        }
         if (!closeup3d.isConnected) return;
         closeup3d.classList.remove('is-closeup-entering');
-        if (!closeup3d.classList.contains('is-closeup-flipped')) {
+        if (
+          !closeup3d.classList.contains('is-closeup-flipped') &&
+          !closeup3d.classList.contains('is-peeling-to-back')
+        ) {
           closeup3d.classList.add('is-closeup-settled');
         }
         initScrollableRulesBoxes(host);
-      }, 500);
+      };
+      if (closeupInner) {
+        const onEnterEnd = (e) => {
+          if (e.target !== closeupInner) return;
+          closeupInner.removeEventListener('animationend', onEnterEnd);
+          finishCloseupEnter();
+        };
+        closeupInner.addEventListener('animationend', onEnterEnd);
+      }
+      state.closeupEnterTimer = setTimeout(finishCloseupEnter, 600);
+
       const toggleCloseupFlip = () => {
+        if (state.closeupEnterTimer) {
+          clearTimeout(state.closeupEnterTimer);
+          state.closeupEnterTimer = null;
+        }
+        if (state.closeupFlipTimer) {
+          clearTimeout(state.closeupFlipTimer);
+          state.closeupFlipTimer = null;
+        }
         closeup3d.classList.remove('is-closeup-entering');
         const willFlip = !closeup3d.classList.contains('is-closeup-flipped');
         if (willFlip) {
-          closeup3d.classList.remove('is-closeup-settled');
+          closeup3d.classList.remove('is-closeup-settled', 'is-peeling-to-front');
           void closeup3d.offsetWidth;
-          closeup3d.classList.add('is-closeup-flipped');
+          closeup3d.classList.add('is-closeup-flipped', 'is-peeling-to-back');
+          const doneBack = () => {
+            if (state.closeupFlipTimer) {
+              clearTimeout(state.closeupFlipTimer);
+              state.closeupFlipTimer = null;
+            }
+            if (closeup3d.isConnected) {
+              closeup3d.classList.remove('is-peeling-to-back');
+            }
+          };
+          if (closeupInner) {
+            const onBackEnd = (e) => {
+              if (e.target !== closeupInner) return;
+              closeupInner.removeEventListener('animationend', onBackEnd);
+              doneBack();
+            };
+            closeupInner.addEventListener('animationend', onBackEnd);
+          }
+          state.closeupFlipTimer = setTimeout(doneBack, 520);
         } else {
-          closeup3d.classList.remove('is-closeup-flipped');
-          setTimeout(() => {
-            if (closeup3d.isConnected && !closeup3d.classList.contains('is-closeup-flipped')) {
+          closeup3d.classList.remove('is-closeup-flipped', 'is-peeling-to-back');
+          void closeup3d.offsetWidth;
+          closeup3d.classList.add('is-peeling-to-front');
+          const doneFront = () => {
+            if (state.closeupFlipTimer) {
+              clearTimeout(state.closeupFlipTimer);
+              state.closeupFlipTimer = null;
+            }
+            if (!closeup3d.isConnected) return;
+            closeup3d.classList.remove('is-peeling-to-front');
+            if (!closeup3d.classList.contains('is-closeup-flipped')) {
               closeup3d.classList.add('is-closeup-settled');
               initScrollableRulesBoxes(host);
             }
-          }, 430);
+          };
+          if (closeupInner) {
+            const onFrontEnd = (e) => {
+              if (e.target !== closeupInner) return;
+              closeupInner.removeEventListener('animationend', onFrontEnd);
+              doneFront();
+            };
+            closeupInner.addEventListener('animationend', onFrontEnd);
+          }
+          state.closeupFlipTimer = setTimeout(doneFront, 520);
         }
         Audio.playCardFlip(part.rarity);
       };
@@ -6838,7 +6934,7 @@
       }
       card.innerHTML = `
         <div class="card-3d-inner">
-          <div class="card-face card-face--front mtg-card mtg-card--${arch.colorKey} mtg-rar--${p.rarity}">
+          <div class="card-face card-face--front mtg-card mtg-card--${arch.colorKey} mtg-rar--${p.rarity}${p.isForged ? ' is-forged-card' : ''}">
             <div class="mtg-head">
               <span class="mtg-name">${isEquipped ? '<span class="equip-e-inline" title="装備中">E</span>' : ''}${p.name}</span>
               <span class="mtg-mana">${arch.mana}<span style="color:${rar.color};">${rar.label}</span><span class="slot-cost-pip">${cost}枠</span></span>
@@ -6871,9 +6967,11 @@
               <span class="mtg-no">${needsSwap ? '🔄 枠入替' : p.cardNo}</span>
               <span class="mtg-pt-box">${p.statBadge(c.nextLv)}</span>
             </div>
+            <span class="card-paper-bend" aria-hidden="true"></span>
           </div>
           <div class="card-face card-face--back">
             <img src="assets/pixel/cards/card_back.png" alt="CHRONO STREAK カード裏面" class="card-back-art px-sprite" draggable="false" />
+            <span class="card-paper-bend" aria-hidden="true"></span>
           </div>
         </div>
       `;
@@ -6915,7 +7013,7 @@
             if (state.phase === 'choosing') Audio.playCardFlip(p.rarity);
             const cleanupTid = setTimeout(() => {
               card.classList.remove('is-dealing', 'is-just-flipped');
-            }, 420);
+            }, 470);
             state.stageChoiceAnimTimers.push(cleanupTid);
           }, flipDelay)
         );
@@ -8001,6 +8099,41 @@
     const meta = state.meta;
     meta.totalRuns = (meta.totalRuns || 0) + 1;
 
+    const isDemoClear = Boolean(demoVictory || run.demoCleared);
+    const eventsActive = run.eventsEnabled !== false && Engine.areStoryEventsEnabled(meta);
+    let precomputedUraEndRes = null;
+    if ((victory || run.victory) && !isDemoClear && eventsActive) {
+      if (!meta.story) {
+        meta.story = {
+          eventsEnabled: Engine.areStoryEventsEnabled(meta),
+          seenOpening: true,
+          seenNormalStages: {},
+          seenUraStages: {},
+          seenEndings: {},
+          affection: { natsume: 0, rokka: 0, shion: 0 },
+          autoSkipSeen: false,
+        };
+      }
+      if (run.mode === 'normal') {
+        meta.story.seenNormalStages['10'] = true;
+        if (
+          Engine.isCardlessClear(run) &&
+          Data.STORY_SCENES &&
+          Data.STORY_SCENES.endings &&
+          Data.STORY_SCENES.endings.reconcile
+        ) {
+          meta.story.seenEndings.reconcile = true;
+        }
+      } else if (run.mode === 'ura') {
+        precomputedUraEndRes = Engine.determineUraEnding(run, meta);
+        state.lastRunEnding = precomputedUraEndRes;
+        meta.story.seenEndings[precomputedUraEndRes.endingId] = true;
+        if (precomputedUraEndRes.partnerId) {
+          meta.story.seenEndings[`good_${precomputedUraEndRes.partnerId}`] = true;
+        }
+      }
+    }
+
     Engine.completeRunCooldowns(run, meta);
     const endUnlocked = Engine.evaluateUnlocks(run, meta);
     const newlyUnlocked = [...(run.runUnlockedMilestones || []), ...endUnlocked];
@@ -8011,7 +8144,6 @@
     const isNewRecord = bestInRun > 0 && bestInRun >= meta.bestStreak;
     const avgErrMs =
       run.stats.attempts > 0 ? Math.round((run.stats.totalAbsError / run.stats.attempts) * 1000) : 0;
-    const isDemoClear = Boolean(demoVictory || run.demoCleared);
     const runStageCap = run.demoMaxStages || run.maxStages || 10;
 
     if (victory || run.victory) {
@@ -8134,20 +8266,14 @@
       endingBannerEl.innerHTML = '';
     }
 
-    if ((victory || run.victory) && !isDemoClear) {
-      if (!meta.story) {
-        meta.story = { seenOpening: true, seenNormalStages: {}, seenUraStages: {}, seenEndings: {}, affection: { natsume: 0, rokka: 0, shion: 0 }, autoSkipSeen: false };
-      }
+    if ((victory || run.victory) && !isDemoClear && eventsActive) {
       if (run.mode === 'normal') {
-        meta.story.seenNormalStages['10'] = true;
         const recDef =
           Engine.isCardlessClear(run) &&
           Data.STORY_SCENES &&
           Data.STORY_SCENES.endings &&
           Data.STORY_SCENES.endings.reconcile;
         if (recDef) {
-          meta.story.seenEndings.reconcile = true;
-          saveMeta();
           if (endingBannerEl) {
             endingBannerEl.style.display = 'flex';
             endingBannerEl.innerHTML = `
@@ -8160,7 +8286,6 @@
           }
           openStoryScene({ kicker: recDef.kicker, title: recDef.title, lines: recDef.lines, canAutoSkip: false });
         } else {
-          saveMeta();
           const s10 = Data.STORY_SCENES && Data.STORY_SCENES.normalStages && Data.STORY_SCENES.normalStages[10];
           if (s10 && endingBannerEl) {
             endingBannerEl.style.display = 'flex';
@@ -8177,11 +8302,8 @@
           }
         }
       } else if (run.mode === 'ura') {
-        const endRes = Engine.determineUraEnding(run, meta);
+        const endRes = precomputedUraEndRes || Engine.determineUraEnding(run, meta);
         state.lastRunEnding = endRes;
-        meta.story.seenEndings[endRes.endingId] = true;
-        if (endRes.partnerId) meta.story.seenEndings[`good_${endRes.partnerId}`] = true;
-        saveMeta();
 
         const renderEndingBanner = (er) => {
           if (!endingBannerEl || !er) return;
@@ -8387,6 +8509,8 @@
           state.lastRunEnding = updated;
           if (meta && meta.story) {
             meta.story.seenEndings[`good_${pickedId}`] = true;
+            const partnerUnlocks = Engine.evaluateUnlocks(run, meta);
+            if (partnerUnlocks.length > 0) Audio.playModuleUnlock();
             saveMeta();
           }
           if (typeof onUpdatedEnding === 'function') onUpdatedEnding(updated);
@@ -8412,6 +8536,11 @@
   function openHangoutIntermission(onDone) {
     const meta = state.meta;
     const run = state.run;
+    if (!run || run.eventsEnabled === false || !Engine.areStoryEventsEnabled(meta)) {
+      if (run) run.hangoutBuff = null;
+      if (typeof onDone === 'function') onDone();
+      return;
+    }
     const unlockedChars = Engine.getAvailableHangoutCharacters(meta);
     if (!run || unlockedChars.length === 0) {
       if (typeof onDone === 'function') onDone();
@@ -8450,6 +8579,9 @@
           if (typeof doneCb === 'function') doneCb();
           return;
         }
+        if (visit.newlyUnlocked && visit.newlyUnlocked.length > 0) {
+          Audio.playModuleUnlock();
+        }
         saveMeta();
         renderTopHud();
         openStoryScene({
@@ -8484,6 +8616,10 @@
       switchScreen('play');
       prepareRound(clearedStage + 1, false, { resetStage: true });
     };
+    if (run.eventsEnabled === false || !Engine.areStoryEventsEnabled(meta)) {
+      goNextRound();
+      return;
+    }
     const openIntermissionThenNext = () => {
       openHangoutIntermission(goNextRound);
     };
@@ -8927,6 +9063,18 @@
 
     $('btn-start-run').addEventListener('click', startNewRun);
 
+    const eventsToggleBtn = $('btn-title-events-toggle');
+    if (eventsToggleBtn) {
+      eventsToggleBtn.addEventListener('click', () => {
+        Audio.playUiClick();
+        const nextOn = !Engine.areStoryEventsEnabled(state.meta);
+        Engine.setStoryEventsEnabled(state.meta, nextOn);
+        saveMeta();
+        renderTitleScreen();
+        showToast(nextOn ? 'イベント ON' : 'イベント OFF（バフ無効）');
+      });
+    }
+
     $('btn-mode-normal').addEventListener('click', () => {
       Audio.playUiClick();
       cancelTitleUraShatter();
@@ -9162,7 +9310,15 @@
     });
     $('btn-story-autoskip').addEventListener('click', () => {
       if (!state.meta.story) {
-        state.meta.story = { seenOpening: false, seenNormalStages: {}, seenUraStages: {}, seenEndings: {}, affection: { natsume: 0, rokka: 0, shion: 0 }, autoSkipSeen: false };
+        state.meta.story = {
+          eventsEnabled: Engine.areStoryEventsEnabled(state.meta),
+          seenOpening: false,
+          seenNormalStages: {},
+          seenUraStages: {},
+          seenEndings: {},
+          affection: { natsume: 0, rokka: 0, shion: 0 },
+          autoSkipSeen: false,
+        };
       }
       state.meta.story.autoSkipSeen = !state.meta.story.autoSkipSeen;
       saveMeta();

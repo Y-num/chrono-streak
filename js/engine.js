@@ -483,6 +483,7 @@
 
   function createDefaultStoryState() {
     return {
+      eventsEnabled: true,
       seenOpening: false,
       seenNormalStages: {},
       seenUraStages: {},
@@ -499,6 +500,7 @@
   function normalizeStoryState(raw) {
     const base = createDefaultStoryState();
     if (!raw || typeof raw !== 'object') return base;
+    base.eventsEnabled = raw.eventsEnabled === undefined ? true : Boolean(raw.eventsEnabled);
     base.seenOpening = Boolean(raw.seenOpening);
     base.autoSkipSeen = Boolean(raw.autoSkipSeen);
     if (raw.seenNormalStages && typeof raw.seenNormalStages === 'object') {
@@ -958,10 +960,19 @@
         bombsThrown: 1,
       },
       story: {
+        eventsEnabled: true,
         seenOpening: true,
         seenNormalStages: { 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true },
         seenUraStages: { 2: true, 5: true, 8: true },
-        seenEndings: { good: true, bad_early: true, bad_late: true },
+        seenEndings: {
+          good: true,
+          bad_early: true,
+          bad_late: true,
+          reconcile: true,
+          good_natsume: true,
+          good_rokka: true,
+          good_shion: true,
+        },
         affection: { natsume: 3, rokka: 3, shion: 3 },
         autoSkipSeen: false,
       },
@@ -3027,6 +3038,7 @@
       parts,
       forgedSpecs,
       everUsedCard: Object.values(parts).some((lv) => lv > 0),
+      eventsEnabled: areStoryEventsEnabled(meta),
       lastVisitedChar: null,
       lastClearedStageStats: null,
       demerits: {},
@@ -3477,7 +3489,7 @@
   }
 
   function getActiveHangoutBuff(run, stageNum = null) {
-    if (!run || !run.hangoutBuff || isNakedActive(run)) return null;
+    if (!run || run.eventsEnabled === false || !run.hangoutBuff || isNakedActive(run)) return null;
     const st = stageNum !== null && stageNum !== undefined ? Number(stageNum) : Number(run.round) || 1;
     if (run.hangoutBuff.activeForStage && run.hangoutBuff.activeForStage !== st) return null;
     return run.hangoutBuff;
@@ -7518,7 +7530,26 @@
     };
   }
 
+  function areStoryEventsEnabled(meta) {
+    return !meta || !meta.story || meta.story.eventsEnabled !== false;
+  }
+
+  function setStoryEventsEnabled(meta, enabled) {
+    if (!meta) return Boolean(enabled);
+    meta.story = normalizeStoryState(meta.story);
+    meta.story.eventsEnabled = Boolean(enabled);
+    return meta.story.eventsEnabled;
+  }
+
   function applyHangoutVisit(run, meta, charId, rng = Math.random) {
+    if ((meta && !areStoryEventsEnabled(meta)) || (run && run.eventsEnabled === false)) {
+      if (run) run.hangoutBuff = null;
+      return {
+        ok: false,
+        reason: 'events_disabled',
+        message: 'イベントOFF中は利用できません',
+      };
+    }
     const chars = Data.STORY_CHARACTERS || {};
     const charDef = chars[charId];
     if (!charDef || !['natsume', 'rokka', 'shion'].includes(charId)) {
@@ -7603,6 +7634,16 @@
       lines = [...(chosenScript.lines || [])];
     }
 
+    const newlyUnlocked = meta ? evaluateUnlocks(run, meta) : [];
+    if (run && newlyUnlocked.length > 0) {
+      if (!Array.isArray(run.runUnlockedMilestones)) run.runUnlockedMilestones = [];
+      for (const ms of newlyUnlocked) {
+        if (!run.runUnlockedMilestones.some((x) => x.id === ms.id)) {
+          run.runUnlockedMilestones.push(ms);
+        }
+      }
+    }
+
     return {
       ok: true,
       character: charDef,
@@ -7613,6 +7654,7 @@
       deckProfile: deck.kind,
       buff: activeBuff,
       lines,
+      newlyUnlocked,
     };
   }
 
@@ -7967,6 +8009,8 @@
     forgeChimeraCard,
     getEquippedForgedEntries,
     getActiveHangoutBuff,
+    areStoryEventsEnabled,
+    setStoryEventsEnabled,
     isStoryCharacterUnlocked,
     getAvailableHangoutCharacters,
     isCardlessClear,

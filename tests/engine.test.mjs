@@ -3935,5 +3935,107 @@ test('v89: Dynamic intermissions (timing/cards/relationships), Cardless Watch Re
   assert.equal(css.includes('@keyframes cardPickupTurn3D'), true);
   assert.equal(css.includes('.is-card-picked-up'), true);
   assert.equal(appJs.includes('--pickup-x:') && appJs.includes('is-card-picked-up'), true);
-  assert.equal(html.includes('css/style.css?v=89') && html.includes('js/app.js?v=89'), true);
+  assert.equal(/css\/style\.css\?v=\d+/.test(html) && /js\/app\.js\?v=\d+/.test(html), true);
+});
+
+test('v90: supple GPU paper-peel card motion, title event ON/OFF toggle blocking buffs, and 8 event/story trophies', () => {
+  // 1) Title Event ON/OFF toggle persistence & run snapshot
+  const meta = Engine.createDefaultMeta();
+  assert.equal(Engine.areStoryEventsEnabled(meta), true, 'Story events default to ON');
+  const runOn = Engine.createNewRun(meta, { consumeDeck: false });
+  assert.equal(runOn.eventsEnabled, true);
+
+  assert.equal(Engine.setStoryEventsEnabled(meta, false), false);
+  assert.equal(Engine.areStoryEventsEnabled(meta), false);
+  const saveCode = Engine.exportSaveCode(meta);
+  const loaded = Engine.importSaveCode(saveCode);
+  assert.equal(loaded.ok, true);
+  assert.equal(Engine.areStoryEventsEnabled(loaded.meta), false, 'eventsEnabled=false persists across save/load');
+
+  const runOff = Engine.createNewRun(meta, { consumeDeck: false });
+  assert.equal(runOff.eventsEnabled, false);
+
+  // 2) Strict No-Buff Enforcement when events are OFF
+  const blockedVisit = Engine.applyHangoutVisit(runOff, meta, 'natsume', () => 0.1);
+  assert.equal(blockedVisit.ok, false);
+  assert.equal(blockedVisit.reason, 'events_disabled');
+  assert.equal(meta.story.affection.natsume, 0, 'Affection does not increment while events are OFF');
+  assert.equal(runOff.hangoutBuff, null);
+
+  // Even if a hangoutBuff somehow existed on runOff, getActiveHangoutBuff MUST return null!
+  runOff.hangoutBuff = { id: 'fake', activeForStage: 1, scoreMult: 1.5 };
+  assert.equal(Engine.getActiveHangoutBuff(runOff, 1), null, 'getActiveHangoutBuff ignores buffs when eventsEnabled is false');
+
+  // Re-enable events and verify hangout works & unlocks first-hangout trophy immediately
+  Engine.setStoryEventsEnabled(meta, true);
+  const runOn2 = Engine.createNewRun(meta, { consumeDeck: false });
+  const visit1 = Engine.applyHangoutVisit(runOn2, meta, 'natsume', () => 0.1);
+  assert.equal(visit1.ok, true);
+  assert.ok(Engine.getActiveHangoutBuff(runOn2, 2), 'Buff activates normally when events are ON');
+  assert.ok(meta.unlockedMilestones.includes('u_event_first_hangout'), 'First hangout trophy unlocks immediately');
+  assert.ok(meta.freeTickets >= 1 && (meta.stock.mod_heartbeat_1s || 0) >= 1, 'First hangout trophy grants ticket + card');
+
+  // 3) Remaining Event / Story Trophies unlock cleanly & respect secret gating
+  const tMeta = Engine.createDefaultMeta();
+  const visibleLocked = Engine.getVisibleMilestones(tMeta).map((m) => m.id);
+  assert.equal(visibleLocked.includes('u_event_first_hangout'), true, 'Public event trophy is visible');
+  assert.equal(visibleLocked.includes('u_event_bond_partner'), true, 'Public bond trophy is visible');
+  assert.equal(visibleLocked.includes('u_event_normal_finale'), true, 'Public finale trophy is visible');
+  assert.equal(visibleLocked.includes('u_event_three_shops'), false, 'Secret three-shops trophy hidden');
+  assert.equal(visibleLocked.includes('u_event_reconcile_end'), false, 'Secret reconcile trophy hidden');
+  assert.equal(visibleLocked.includes('u_event_good_end'), false, 'Secret good-end trophy hidden');
+  assert.equal(visibleLocked.includes('u_event_romance_epilogue'), false, 'Secret romance trophy hidden');
+  assert.equal(visibleLocked.includes('u_event_all_endings'), false, 'Secret all-endings trophy hidden');
+
+  tMeta.uraUnlocked = true;
+  tMeta.story.affection = { natsume: 3, rokka: 2, shion: 2 };
+  tMeta.story.seenNormalStages['10'] = true;
+  tMeta.story.seenEndings = {
+    reconcile: true,
+    good: true,
+    bad_early: true,
+    good_natsume: true,
+  };
+  Engine.evaluateUnlocks(null, tMeta);
+  const expectedTrophies = [
+    'u_event_first_hangout',
+    'u_event_bond_partner',
+    'u_event_normal_finale',
+    'u_event_three_shops',
+    'u_event_reconcile_end',
+    'u_event_good_end',
+    'u_event_romance_epilogue',
+    'u_event_all_endings',
+  ];
+  for (const tid of expectedTrophies) {
+    assert.ok(tMeta.unlockedMilestones.includes(tid), `Expected event trophy ${tid} to unlock`);
+  }
+  assert.ok(tMeta.unlockedParts.includes('ast_zero_miracle'));
+  assert.ok(tMeta.unlockedParts.includes('eco_discount'));
+  assert.ok(tMeta.unlockedParts.includes('eco_chronos_ledger'));
+  assert.ok((tMeta.charmBox || []).length >= 4, 'Event trophies grant crown cap charms');
+
+  // 4) HTML/CSS/JS checks: Event toggle + GPU-only supple paper-peel animations (zero filter/drop-shadow in keyframes)
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+
+  assert.equal(html.includes('id="btn-title-events-toggle"'), true);
+  assert.equal(html.includes('css/style.css?v=90') && html.includes('js/app.js?v=90'), true);
+  assert.equal(css.includes('.card-paper-bend'), true);
+  assert.equal(css.includes('@keyframes cardPaperCreaseSweep'), true);
+  assert.equal(css.includes('@keyframes cardPaperFlipToBack'), true);
+  assert.equal(css.includes('@keyframes cardPaperFlipToFront'), true);
+  assert.equal(css.includes('@keyframes cardDealPaperTurn'), true);
+  assert.equal(appJs.includes('card-paper-bend') && appJs.includes('is-peeling-to-back') && appJs.includes('is-peeling-to-front'), true);
+
+  for (const kfName of ['cardPickupTurn3D', 'cardFlipPop', 'cardPaperFlipToBack', 'cardPaperFlipToFront', 'cardDealPaperTurn', 'cardPickupLiftToFocus']) {
+    const startIdx = css.indexOf(`@keyframes ${kfName}`);
+    assert.ok(startIdx >= 0, `Missing @keyframes ${kfName}`);
+    const nextIdx = css.indexOf('\n@keyframes ', startIdx + 10);
+    const blockEnd = nextIdx > 0 ? nextIdx : startIdx + 1600;
+    const kfSlice = css.slice(startIdx, Math.min(blockEnd, css.indexOf('\n}\n', startIdx) + 2));
+    assert.equal(kfSlice.includes('drop-shadow('), false, `${kfName} must not animate drop-shadow()`);
+    assert.equal(kfSlice.includes('filter:'), false, `${kfName} must not animate filter:`);
+  }
 });

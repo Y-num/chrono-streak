@@ -1774,6 +1774,108 @@
       unlockFeature: 'card_clone_co',
       check: (_run, meta) => ((meta && meta.funStats && meta.funStats.stoppedAt1000) || 0) >= 1,
     },
+    // ==================== ストーリー・イベント実績 ====================
+    {
+      id: 'u_event_first_hangout',
+      title: '☕ 路地裏の寄り道',
+      conditionText: '幕間にいずれかの店へ立ち寄る',
+      rewardText: '🎟無料玉券×1 ＆ 🟢R「旅立ちの鐘」×1',
+      grantTickets: 1,
+      grantCards: ['mod_heartbeat_1s'],
+      check: (_run, meta) => {
+        const a = (meta && meta.story && meta.story.affection) || {};
+        return (a.natsume || 0) + (a.rokka || 0) + (a.shion || 0) >= 1;
+      },
+    },
+    {
+      id: 'u_event_bond_partner',
+      title: '💞 馴染みの常連',
+      conditionText: 'いずれかの店主と親密度3以上になる',
+      rewardText: '🎟無料玉券×2 ＆ 💍SR紅玉ルビーキャップ',
+      grantTickets: 2,
+      grantCharm: { rarity: 'SR', templateId: 'charm_heart' },
+      check: (_run, meta) => {
+        const a = (meta && meta.story && meta.story.affection) || {};
+        return Math.max(a.natsume || 0, a.rokka || 0, a.shion || 0) >= 3;
+      },
+    },
+    {
+      id: 'u_event_normal_finale',
+      title: '💎 飛来せし封印石',
+      conditionText: '表STAGE 10のイベントを見る',
+      rewardText: '🎟無料玉券×2 ＆ 🟢SSR「守護の護符」×1',
+      grantTickets: 2,
+      grantCards: ['ast_rewind'],
+      check: (_run, meta) =>
+        Boolean(meta && meta.story && meta.story.seenNormalStages && meta.story.seenNormalStages['10']),
+    },
+    {
+      id: 'u_event_three_shops',
+      secret: true,
+      title: '🥂 裏通りの顔役',
+      conditionText: '3人の店主全員と親密度2以上になる',
+      rewardText: '🎟無料玉券×2 ＆ 💍SSR白銀翼リューズキャップ',
+      grantTickets: 2,
+      grantCharm: { rarity: 'SSR', templateId: 'charm_wing' },
+      check: (_run, meta) => {
+        const a = (meta && meta.story && meta.story.affection) || {};
+        return (a.natsume || 0) >= 2 && (a.rokka || 0) >= 2 && (a.shion || 0) >= 2;
+      },
+    },
+    {
+      id: 'u_event_reconcile_end',
+      secret: true,
+      title: '🤝 時計との和解',
+      conditionText: 'カードを使わずクリアし和解エンドを見る',
+      rewardText: '🎟無料玉券×3 ＆ 🟡UR「零秒の奇跡」解放＆×1',
+      unlockParts: ['ast_zero_miracle'],
+      grantCards: ['ast_zero_miracle'],
+      grantTickets: 3,
+      check: (_run, meta) =>
+        Boolean(meta && meta.story && meta.story.seenEndings && meta.story.seenEndings.reconcile),
+    },
+    {
+      id: 'u_event_good_end',
+      secret: true,
+      requiresUra: true,
+      title: '🌅 呪縛の夜明け',
+      conditionText: '裏STAGE 10で時計を封印しグッドエンドを見る',
+      rewardText: '🎟無料玉券×3 ＆ 💍UR蒼玉サファイアキャップ',
+      grantTickets: 3,
+      grantCharm: { rarity: 'UR', templateId: 'charm_crystal' },
+      check: (_run, meta) =>
+        Boolean(meta && meta.story && meta.story.seenEndings && meta.story.seenEndings.good),
+    },
+    {
+      id: 'u_event_romance_epilogue',
+      secret: true,
+      requiresUra: true,
+      title: '💍 約束のエピローグ',
+      conditionText: 'グッドエンドで誰かと結ばれる',
+      rewardText: '🎟無料玉券×2 ＆ 🔴SSR「強欲の契約書」×1',
+      unlockParts: ['eco_discount'],
+      grantCards: ['eco_discount'],
+      grantTickets: 2,
+      check: (_run, meta) => {
+        const se = (meta && meta.story && meta.story.seenEndings) || {};
+        return Boolean(se.good_natsume || se.good_rokka || se.good_shion);
+      },
+    },
+    {
+      id: 'u_event_all_endings',
+      secret: true,
+      requiresUra: true,
+      title: '📖 刻の語り部',
+      conditionText: '異なるエンディングを3種類以上見る',
+      rewardText: '👑UR王冠パールキャップ ＆ 🟡UR「クロノスの出納帳」解放＆×1',
+      unlockParts: ['eco_chronos_ledger'],
+      grantCards: ['eco_chronos_ledger'],
+      grantCharm: { rarity: 'UR', templateId: 'charm_crown' },
+      check: (_run, meta) => {
+        const se = (meta && meta.story && meta.story.seenEndings) || {};
+        return ['good', 'bad_early', 'bad_late', 'reconcile'].filter((k) => Boolean(se[k])).length >= 3;
+      },
+    },
   ];
 
   // ==================== PER-RUN ENVIRONMENTS ("時の気流" — Fresh Build Decisions Every Run!) ====================
