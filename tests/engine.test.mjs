@@ -4021,7 +4021,7 @@ test('v90: supple GPU paper-peel card motion, title event ON/OFF toggle blocking
   const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
 
   assert.equal(html.includes('id="btn-title-events-toggle"'), true);
-  assert.equal(html.includes('css/style.css?v=90') && html.includes('js/app.js?v=90'), true);
+  assert.equal(/css\/style\.css\?v=\d+/.test(html) && /js\/app\.js\?v=\d+/.test(html), true);
   assert.equal(css.includes('.card-paper-bend'), true);
   assert.equal(css.includes('@keyframes cardPaperCreaseSweep'), true);
   assert.equal(css.includes('@keyframes cardPaperFlipToBack'), true);
@@ -4038,4 +4038,54 @@ test('v90: supple GPU paper-peel card motion, title event ON/OFF toggle blocking
     assert.equal(kfSlice.includes('drop-shadow('), false, `${kfName} must not animate drop-shadow()`);
     assert.equal(kfSlice.includes('filter:'), false, `${kfName} must not animate filter:`);
   }
+});
+
+test('v91: Shateki unlock episode explains card mechanics, tsundere Natsume opens gallery, and shop gates cleanly until unlocked', () => {
+  // 1) Shop unlock gating & save/load persistence
+  const fresh = Engine.createDefaultMeta();
+  assert.equal(Engine.isShatekiShopUnlocked(fresh), false, 'Fresh save locks Shateki shop until Stage 1 clear');
+  assert.equal(fresh.story.seenShatekiUnlock, false);
+
+  fresh.bestStreak = 1;
+  Engine.evaluateUnlocks(null, fresh);
+  assert.ok(fresh.unlockedMilestones.includes('u_streak_1'));
+  assert.equal(Engine.isShatekiShopUnlocked(fresh), true, 'Stage 1 clear unlocks Shateki shop');
+
+  // Existing saves with PT / balls / hits remain unlocked
+  const richSave = Engine.createDefaultMeta();
+  richSave.points = 60;
+  assert.equal(Engine.isShatekiShopUnlocked(richSave), true);
+
+  fresh.story.seenShatekiUnlock = true;
+  const loaded = Engine.importSaveCode(Engine.exportSaveCode(fresh));
+  assert.equal(loaded.ok, true);
+  assert.equal(loaded.meta.story.seenShatekiUnlock, true, 'seenShatekiUnlock persists across save/load');
+
+  // 2) Unlock story episode explains WHY cards strengthen the watch & tsundere Natsume opens gallery
+  const su = Data.STORY_SCENES.shatekiUnlock;
+  assert.ok(su && Array.isArray(su.lines) && su.lines.length >= 10);
+  const suText = su.lines.map((l) => l.text).join('\n');
+  assert.ok(suText.includes('刻銘札'), 'Episode explains etched punch-cards (刻銘札)');
+  assert.ok(suText.includes('オルゴール') && suText.includes('歯車'), 'Episode explains music-box gear rewriting');
+  assert.ok(suText.includes('射的') && suText.includes('アンタのためじゃない'), 'Tsundere Natsume opens shooting gallery with classic excuse');
+
+  // 3) Natsume rewritten consistently as tsundere across bio, hangouts, variants, and epilogue
+  assert.ok(Data.STORY_CHARACTERS.natsume.bio.includes('ツンデレ'));
+  const natsumeText = JSON.stringify({
+    hangouts: Data.STORY_SCENES.hangouts.natsume,
+    variants: Data.INTERMISSION_VARIANTS.hangouts.natsume,
+    epilogue: Data.STORY_SCENES.endings.good.epilogues.natsume,
+  });
+  assert.equal(natsumeText.includes('いらっしゃい！ 一息ついていきませんか'), false, 'Legacy polite line removed');
+  assert.equal(natsumeText.includes('待ってましたよ！'), false, 'Legacy polite line removed');
+  assert.ok(natsumeText.includes('べ、別に'), 'Tsundere tone present across Natsume scripts');
+
+  // 4) UI gating & cache-buster v91
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+  assert.equal(html.includes('css/style.css?v=91') && html.includes('js/app.js?v=91'), true);
+  assert.equal(css.includes('.title-sub-cta-row.is-single'), true);
+  assert.equal(appJs.includes('isShatekiShopUnlocked') && appJs.includes('shatekiUnlock'), true);
+  assert.equal(Data.UNLOCK_MILESTONES.find((m) => m.id === 'u_streak_1').rewardText.includes('射的場解放'), true);
 });

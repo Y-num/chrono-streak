@@ -485,6 +485,7 @@
     return {
       eventsEnabled: true,
       seenOpening: false,
+      seenShatekiUnlock: false,
       seenNormalStages: {},
       seenUraStages: {},
       seenEndings: {},
@@ -502,6 +503,7 @@
     if (!raw || typeof raw !== 'object') return base;
     base.eventsEnabled = raw.eventsEnabled === undefined ? true : Boolean(raw.eventsEnabled);
     base.seenOpening = Boolean(raw.seenOpening);
+    base.seenShatekiUnlock = Boolean(raw.seenShatekiUnlock);
     base.autoSkipSeen = Boolean(raw.autoSkipSeen);
     if (raw.seenNormalStages && typeof raw.seenNormalStages === 'object') {
       for (const [k, v] of Object.entries(raw.seenNormalStages)) {
@@ -962,6 +964,7 @@
       story: {
         eventsEnabled: true,
         seenOpening: true,
+        seenShatekiUnlock: true,
         seenNormalStages: { 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true },
         seenUraStages: { 2: true, 5: true, 8: true },
         seenEndings: {
@@ -7391,6 +7394,17 @@
   }
 
   // ==================== STORY PROGRESSION, INTERMISSION HANGOUTS & 3-WAY ENDINGS ====================
+  function isShatekiShopUnlocked(meta) {
+    if (!meta) return false;
+    if (Array.isArray(meta.unlockedMilestones) && meta.unlockedMilestones.includes('u_streak_1')) return true;
+    if ((meta.bestStreak || 0) >= 1) return true;
+    if ((meta.totalShatekiHits || 0) > 0 || (meta.totalShotsFired || 0) > 0) return true;
+    if ((meta.balls || 0) > 0 || (meta.freeTickets || 0) > 0) return true;
+    if ((meta.points || 0) >= ((Data.SHATEKI_CONFIG && Data.SHATEKI_CONFIG.ballSingleCost) || 50)) return true;
+    if (meta.story && meta.story.seenShatekiUnlock) return true;
+    return false;
+  }
+
   function isStoryCharacterUnlocked(meta, charId) {
     if (charId === 'jin' || charId === 'watch' || charId === 'natsume') return true;
     if (charId === 'rokka') return isBombShatekiUnlocked(meta);
@@ -8011,6 +8025,7 @@
     getActiveHangoutBuff,
     areStoryEventsEnabled,
     setStoryEventsEnabled,
+    isShatekiShopUnlocked,
     isStoryCharacterUnlocked,
     getAvailableHangoutCharacters,
     isCardlessClear,

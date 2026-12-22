@@ -496,12 +496,14 @@
     }
 
     const shatekiBtn = $('btn-open-shateki');
+    const shatekiUnlocked = Engine.isShatekiShopUnlocked(m);
+    if (shatekiBtn) shatekiBtn.style.display = shatekiUnlocked ? '' : 'none';
     const canShootOrBuy =
       Boolean(m.freeTitleRefresh) ||
       (m.balls || 0) > 0 ||
       (m.freeTickets || 0) > 0 ||
       (m.points || 0) >= Data.SHATEKI_CONFIG.ballSingleCost;
-    shatekiBtn.classList.toggle('is-ready', canShootOrBuy);
+    shatekiBtn.classList.toggle('is-ready', shatekiUnlocked && canShootOrBuy);
     $('title-shateki-meta').innerHTML = m.freeTitleRefresh
       ? (m.balls || 0) > 0
         ? `無料入替 · ${m.balls}玉`
@@ -520,8 +522,8 @@
     if (forgerTabEl) {
       forgerTabEl.style.display = Engine.isForgerUnlocked(m) ? '' : 'none';
     }
+    const cloneOpen = Engine.isCardCloneUnlocked(m);
     if (titleCloneBtn) {
-      const cloneOpen = Engine.isCardCloneUnlocked(m);
       titleCloneBtn.style.display = cloneOpen ? '' : 'none';
       if (cloneOpen) {
         const inv = Engine.getFactoryInventorySummary(m);
@@ -536,13 +538,17 @@
       }
     }
     const titleBombBtn = $('btn-title-bomb');
+    const bStat = Engine.getBombShatekiStatus(m);
     if (titleBombBtn) {
-      const bStat = Engine.getBombShatekiStatus(m);
       titleBombBtn.style.display = bStat.unlocked ? '' : 'none';
       if (bStat.unlocked) {
         $('title-bomb-meta').textContent = bStat.ready ? '準備OK' : Engine.formatCooldownMMSS(bStat.remainingSec);
         titleBombBtn.classList.toggle('is-ready', bStat.ready);
       }
+    }
+    const subCtaRow = document.querySelector('#screen-title .title-sub-cta-row');
+    if (subCtaRow) {
+      subCtaRow.classList.toggle('is-single', !shatekiUnlocked && !cloneOpen && !bStat.unlocked);
     }
 
     // Reflect equipped Crown Caps on the Title pocket watch too!
@@ -652,6 +658,11 @@
       showToast('🔒 ボーナス射的は実績で解放されます！');
       return;
     }
+    if (!isForced && !isRun && !Engine.isShatekiShopUnlocked(state.meta)) {
+      Audio.playUiClick();
+      showToast('🔒 STAGE 1をクリアすると射的場が解放されます');
+      return;
+    }
     state.shatekiMode = isForced ? 'ura_forced' : isRun ? 'run' : 'meta';
     state.shatekiBombMode = false;
     Shateki.setBombMode(false);
@@ -680,6 +691,37 @@
     }
     Shateki.setMode(state.shatekiMode);
     switchScreen('shateki');
+    if (
+      !isForced &&
+      !isRun &&
+      Engine.areStoryEventsEnabled(state.meta) &&
+      !(state.meta.story && state.meta.story.seenShatekiUnlock) &&
+      Data.STORY_SCENES &&
+      Data.STORY_SCENES.shatekiUnlock
+    ) {
+      if (!state.meta.story) {
+        state.meta.story = {
+          eventsEnabled: true,
+          seenOpening: false,
+          seenShatekiUnlock: true,
+          seenNormalStages: {},
+          seenUraStages: {},
+          seenEndings: {},
+          affection: { natsume: 0, rokka: 0, shion: 0 },
+          autoSkipSeen: false,
+        };
+      } else {
+        state.meta.story.seenShatekiUnlock = true;
+      }
+      saveMeta();
+      const su = Data.STORY_SCENES.shatekiUnlock;
+      openStoryScene({
+        kicker: su.kicker,
+        title: su.title,
+        lines: su.lines,
+        canAutoSkip: false,
+      });
+    }
     if (isForced && state.run) {
       const balls = state.run.forcedShatekiBallsLeft || 0;
       showToast(`🌑 裏・強制射的（${balls}玉）`);
@@ -1834,6 +1876,10 @@
       state.boxMode = 'loadout';
     }
 
+    const deckShatekiBtn = $('btn-deck-to-shateki');
+    if (deckShatekiBtn) {
+      deckShatekiBtn.style.display = Engine.isShatekiShopUnlocked(meta) ? '' : 'none';
+    }
     $('btn-inv-ura').style.display = showUraTab ? '' : 'none';
     const uraLabelEl = $('btn-inv-ura-label');
     if (uraLabelEl) {
@@ -5620,6 +5666,7 @@
         state.meta.story = {
           eventsEnabled: Engine.areStoryEventsEnabled(state.meta),
           seenOpening: true,
+          seenShatekiUnlock: false,
           seenNormalStages: {},
           seenUraStages: {},
           seenEndings: {},
@@ -8107,6 +8154,7 @@
         meta.story = {
           eventsEnabled: Engine.areStoryEventsEnabled(meta),
           seenOpening: true,
+          seenShatekiUnlock: false,
           seenNormalStages: {},
           seenUraStages: {},
           seenEndings: {},
@@ -8246,11 +8294,13 @@
     }
 
     const shatekiBtn = $('btn-summary-shateki');
+    const shatekiUnlocked = Engine.isShatekiShopUnlocked(meta);
+    if (shatekiBtn) shatekiBtn.style.display = shatekiUnlocked ? '' : 'none';
     const canPlayShateki =
       (meta.balls || 0) > 0 ||
       (meta.freeTickets || 0) > 0 ||
       (meta.points || 0) >= Data.SHATEKI_CONFIG.ballSingleCost;
-    shatekiBtn.classList.toggle('is-ready', canPlayShateki);
+    shatekiBtn.classList.toggle('is-ready', shatekiUnlocked && canPlayShateki);
     shatekiBtn.innerHTML = (meta.balls || 0) > 0
       ? `${shatekiEmblemHtml()}射的 (${meta.balls}玉)`
       : `${shatekiEmblemHtml()}射的 (${ptIconHtml()}${meta.points}PT)`;
@@ -8632,6 +8682,29 @@
       saveMeta();
       renderTopHud();
       const scene = Engine.buildStageIntermissionScene(run, meta, clearedStage);
+      const shouldPlayShatekiUnlock =
+        clearedStage === 1 &&
+        !(meta && meta.story && meta.story.seenShatekiUnlock) &&
+        Boolean(Data.STORY_SCENES && Data.STORY_SCENES.shatekiUnlock);
+      const afterStageScene = () => {
+        if (shouldPlayShatekiUnlock) {
+          if (meta && meta.story) {
+            meta.story.seenShatekiUnlock = true;
+            saveMeta();
+          }
+          const su = Data.STORY_SCENES.shatekiUnlock;
+          openStoryScene({
+            kicker: su.kicker,
+            title: su.title,
+            lines: su.lines,
+            rewardText: null,
+            canAutoSkip: false,
+            onComplete: openIntermissionThenNext,
+          });
+          return;
+        }
+        openIntermissionThenNext();
+      };
       if (scene && Array.isArray(scene.lines) && scene.lines.length > 0) {
         openStoryScene({
           kicker: scene.kicker,
@@ -8639,11 +8712,11 @@
           lines: scene.lines,
           rewardText: null,
           canAutoSkip: wasSeen,
-          onComplete: openIntermissionThenNext,
+          onComplete: afterStageScene,
         });
         return;
       }
-      openIntermissionThenNext();
+      afterStageScene();
       return;
     }
 
@@ -8685,6 +8758,13 @@
         unlocked: Boolean(st.seenOpening),
         label: 'プロローグ：ネコババ時計と悪魔の賭け',
         play: () => openStoryScene({ kicker: scenes.opening.kicker, title: scenes.opening.title, lines: scenes.opening.lines }),
+      });
+    }
+    if (scenes.shatekiUnlock) {
+      entries.push({
+        unlocked: Boolean(st.seenShatekiUnlock || Engine.isShatekiShopUnlocked(meta)),
+        label: '射的場解放：べ、別にアンタのためじゃないし！',
+        play: () => openStoryScene({ kicker: scenes.shatekiUnlock.kicker, title: scenes.shatekiUnlock.title, lines: scenes.shatekiUnlock.lines }),
       });
     }
     for (let s = 1; s <= 10; s++) {
@@ -9313,6 +9393,7 @@
         state.meta.story = {
           eventsEnabled: Engine.areStoryEventsEnabled(state.meta),
           seenOpening: false,
+          seenShatekiUnlock: false,
           seenNormalStages: {},
           seenUraStages: {},
           seenEndings: {},

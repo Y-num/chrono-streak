@@ -14530,3 +14530,8 @@ button .shateki-emblem-icon {
 [style*="display: none"] {
   display: none !important;
 }
+
+/* Balanced single-column Title sub-CTA row before Shateki unlocks */
+.title-sub-cta-row.is-single {
+  grid-template-columns: 1fr !important;
+}
