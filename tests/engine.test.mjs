@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 import '../js/data.js';
+import '../js/story_events.js';
 import '../js/engine.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -4084,8 +4085,192 @@ test('v91: Shateki unlock episode explains card mechanics, tsundere Natsume open
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
   const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
-  assert.equal(html.includes('css/style.css?v=91') && html.includes('js/app.js?v=91'), true);
+  assert.equal(/css\/style\.css\?v=\d+/.test(html) && /js\/app\.js\?v=\d+/.test(html), true);
   assert.equal(css.includes('.title-sub-cta-row.is-single'), true);
   assert.equal(appJs.includes('isShatekiShopUnlocked') && appJs.includes('shatekiUnlock'), true);
   assert.equal(Data.UNLOCK_MILESTONES.find((m) => m.id === 'u_streak_1').rewardText.includes('射的場解放'), true);
+});
+
+test('v92: 850+ multi-factor non-repeating story & commentary catalog (0 repeats across 10 full 9-stage runs!) + comprehensive Japanese copy fixes', () => {
+  const cat = Data.STORY_EVENT_CATALOG;
+  assert.ok(cat, 'STORY_EVENT_CATALOG loaded');
+
+  // 1) Validate every single block ID is unique and every speaker/portrait expression is valid!
+  const allIds = new Set();
+  const validChars = Data.STORY_CHARACTERS;
+  const checkPool = (pool, label) => {
+    assert.ok(Array.isArray(pool) && pool.length > 0, `${label} pool exists`);
+    for (const blk of pool) {
+      assert.ok(blk.id && typeof blk.id === 'string', `${label} block has id`);
+      assert.equal(allIds.has(blk.id), false, `Duplicate story event block id: ${blk.id}`);
+      allIds.add(blk.id);
+      assert.ok(Array.isArray(blk.lines) && blk.lines.length > 0, `Block ${blk.id} has lines`);
+      for (const ln of blk.lines) {
+        assert.ok(typeof ln.text === 'string' && ln.text.length > 3, `Block ${blk.id} line has text`);
+        const charKey = ln.portraitChar || (ln.speaker === 'narrator' ? 'jin' : ln.speaker);
+        const cDef = validChars[charKey];
+        assert.ok(cDef, `Block ${blk.id} references unknown character ${charKey}`);
+        assert.ok(
+          cDef.portraits && (cDef.portraits[ln.expr || 'normal'] || cDef.portraits.normal),
+          `Block ${blk.id} has valid portrait expr ${ln.expr} for ${charKey}`
+        );
+      }
+    }
+  };
+
+  checkPool(cat.watchStageEpisodes, 'watchStageEpisodes');
+  checkPool(cat.watchPlayingBlocks, 'watchPlayingBlocks');
+  checkPool(cat.watchDeckBlocks, 'watchDeckBlocks');
+  for (const cid of ['natsume', 'rokka', 'shion']) {
+    const hp = cat.heroines[cid];
+    assert.ok(hp, `Heroine pool ${cid} exists`);
+    checkPool(hp.openers, `${cid}.openers`);
+    checkPool(hp.episodes, `${cid}.episodes`);
+    checkPool(hp.playing, `${cid}.playing`);
+    checkPool(hp.decks, `${cid}.decks`);
+    checkPool(hp.closings, `${cid}.closings`);
+  }
+  assert.ok(allIds.size >= 850, `Expected >=850 unique event blocks, got ${allIds.size}`);
+
+  // 2) Every single one of the 40 canonical cards has a dedicated Watch card commentary block!
+  const coveredCardIds = new Set();
+  for (const blk of cat.watchDeckBlocks) {
+    for (const pid of blk.partIds || []) coveredCardIds.add(pid);
+  }
+  for (const part of Data.PARTS) {
+    assert.equal(coveredCardIds.has(part.id), true, `Watch has dedicated reaction for card ${part.id} (${part.name})`);
+  }
+
+  // 3) Context analyzer resolves time-of-day, season, playing tags, deck tags, and progression tags
+  const ctxMeta = Engine.createDefaultMeta();
+  ctxMeta.totalRuns = 12;
+  ctxMeta.points = 1500;
+  const ctxRun = Engine.createNewRun(ctxMeta, { consumeDeck: false });
+  ctxRun.lives = 1;
+  ctxRun.parts = { mod_analog_hand: 1 };
+  const ctxCheck = Engine.analyzeStoryContext(ctxRun, ctxMeta, {
+    now: new Date(2026, 0, 15, 2, 30, 0), // Jan 15, 02:30 AM -> winter + late_night
+    stageNum: 8,
+  });
+  assert.equal(ctxCheck.season, 'winter');
+  assert.equal(ctxCheck.timeOfDay, 'late_night');
+  assert.equal(ctxCheck.stageBand, 'late');
+  assert.equal(ctxCheck.playTags.has('clutch_life'), true);
+  assert.equal(ctxCheck.deckTags.has('hasUr'), true);
+  assert.equal(ctxCheck.progressTags.has('veteran'), true);
+  assert.equal(ctxCheck.progressTags.has('wealthy'), true);
+
+  // 4) 10 Consecutive Full 9-Stage Playthroughs in a SINGLE sitting (same winter night hour!) -> ZERO duplicate stage episodes AND ZERO duplicate heroine episodes!
+  let seed = 20261223;
+  const rng = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const simMeta = Engine.createDefaultMeta();
+  simMeta.unlockedMilestones.push('u_secret_bomb_tech', 'u_secret_card_clone');
+  const fixedNow = new Date(2026, 11, 23, 22, 15, 0); // Fixed Dec 23 22:15 (winter + night)
+  const seenStageEpisodesAcross10Runs = new Set();
+  const seenHeroineEpisodesAcross10Runs = new Set();
+  const heroineOrder = ['natsume', 'rokka', 'shion'];
+
+  for (let runIdx = 0; runIdx < 10; runIdx++) {
+    simMeta.totalRuns = runIdx;
+    const simRun = Engine.createNewRun(simMeta, { consumeDeck: false });
+    // Equip a rotating card each run to exercise card-specific callouts too
+    const cardPick = Data.PARTS[(runIdx * 4) % Data.PARTS.length];
+    Engine.applyStageChoice(simRun, cardPick.id, { forceIgnoreSlots: true });
+
+    const intraRunStageEpisodes = new Set();
+    const intraRunHeroineEpisodes = new Set();
+
+    for (let st = 1; st <= 9; st++) {
+      simRun.round = st;
+      simRun.stats.stageTimedStops = 3;
+      simRun.stats.stageJustCount = st % 3 === 0 ? 2 : 0;
+      simRun.stats.stageSignedDeltaSum = st % 3 === 1 ? -0.24 : 0.24;
+      simRun.stats.stageAbsErrorSum = st % 3 === 0 ? 0.02 : 0.24;
+
+      const wasSeen = Boolean(simMeta.story.seenNormalStages[String(st)]);
+      Engine.claimStageStoryReward(simRun, simMeta, st);
+      const scene = Engine.buildStageIntermissionScene(simRun, simMeta, st, {
+        firstTimeStage: !wasSeen,
+        now: fixedNow,
+        rng,
+      });
+      assert.ok(scene && scene.episodeId, `Run ${runIdx + 1} Stage ${st} produced episodeId`);
+      assert.equal(
+        intraRunStageEpisodes.has(scene.episodeId),
+        false,
+        `Intra-run duplicate stage episode ${scene.episodeId} on run ${runIdx + 1}`
+      );
+      assert.equal(
+        seenStageEpisodesAcross10Runs.has(scene.episodeId),
+        false,
+        `Cross-run duplicate stage episode ${scene.episodeId} within 10 full runs (run ${runIdx + 1}, stage ${st})`
+      );
+      intraRunStageEpisodes.add(scene.episodeId);
+      seenStageEpisodesAcross10Runs.add(scene.episodeId);
+
+      // Visit a heroine every single intermission (90 visits across 10 runs!)
+      const charId = heroineOrder[(runIdx + st) % heroineOrder.length];
+      const visit = Engine.applyHangoutVisit(simRun, simMeta, charId, rng, { now: fixedNow });
+      assert.equal(visit.ok, true);
+      assert.ok(visit.episodeId, `Visit to ${charId} produced episodeId`);
+      assert.equal(
+        intraRunHeroineEpisodes.has(visit.episodeId),
+        false,
+        `Intra-run duplicate heroine episode ${visit.episodeId}`
+      );
+      assert.equal(
+        seenHeroineEpisodesAcross10Runs.has(visit.episodeId),
+        false,
+        `Cross-run duplicate heroine episode ${visit.episodeId} within 10 full runs (90 visits)`
+      );
+      intraRunHeroineEpisodes.add(visit.episodeId);
+      seenHeroineEpisodesAcross10Runs.add(visit.episodeId);
+    }
+  }
+  assert.equal(seenStageEpisodesAcross10Runs.size, 90, 'All 90 stage intermissions across 10 full runs were 100% unique');
+  assert.equal(seenHeroineEpisodesAcross10Runs.size, 90, 'All 90 heroine visits across 10 full runs were 100% unique');
+
+  // Even visiting ONLY Natsume 90 consecutive times across 10 full runs produces 90 unique Natsume episodes!
+  const natsumeOnlyMeta = Engine.createDefaultMeta();
+  const natsumeEpisodesSeen = new Set();
+  for (let r = 0; r < 10; r++) {
+    const nr = Engine.createNewRun(natsumeOnlyMeta, { consumeDeck: false });
+    for (let st = 1; st <= 9; st++) {
+      nr.round = st;
+      const v = Engine.applyHangoutVisit(nr, natsumeOnlyMeta, 'natsume', rng, { now: fixedNow });
+      assert.equal(v.ok, true);
+      assert.equal(natsumeEpisodesSeen.has(v.episodeId), false, `Natsume-only 90 visits repeated ${v.episodeId} at visit ${natsumeEpisodesSeen.size + 1}`);
+      natsumeEpisodesSeen.add(v.episodeId);
+    }
+  }
+  assert.equal(natsumeEpisodesSeen.size, 90, 'Even 90 solo Natsume visits across 10 runs never repeat an episode');
+
+  // Save/load preserves recentEventIds history
+  const savedHistory = Engine.importSaveCode(Engine.exportSaveCode(simMeta));
+  assert.equal(savedHistory.ok, true);
+  assert.ok(savedHistory.meta.story.recentEventIds.length >= 200, 'recentEventIds persists across save/load');
+
+  // 5) Japanese copy & typo regression guards across all runtime files
+  const dataJs = fs.readFileSync(path.join(ROOT, 'js/data.js'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+  const engineJs = fs.readFileSync(path.join(ROOT, 'js/engine.js'), 'utf8');
+  const shatekiJs = fs.readFileSync(path.join(ROOT, 'js/shateki.js'), 'utf8');
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+
+  assert.equal(dataJs.includes('図面が掘られた'), false, 'Fixed 掘られた -> 彫られた');
+  assert.equal(dataJs.includes('影のスポンサー'), false, 'Fixed 影のスポンサー -> 陰のスポンサー');
+  assert.equal(dataJs.includes('銘工の'), false, 'Fixed 銘工 -> 名工');
+  assert.equal(dataJs.includes('文字盤に可動'), false, 'Fixed unnatural 可動 usage');
+  assert.equal(dataJs.includes('細目盛が可動'), false, 'Fixed unnatural 細目盛が可動');
+  assert.equal(appJs.includes('時間廃棄'), false, 'Fixed unnatural 時間廃棄');
+  assert.equal(appJs.includes('が先決'), false, 'Fixed unnatural が先決');
+  assert.equal(engineJs.includes('今ランで使用済み'), false, 'Fixed slang 今ラン');
+  assert.equal(engineJs.includes('リサイクルPT不足'), false, 'Unified RP不足 wording');
+  assert.equal(engineJs.includes('覗き×'), false, 'Unified チラ見 wording');
+  assert.equal(shatekiJs.includes('ランダム性能ロール'), false, 'Fixed English slang ロール -> 付与');
+  assert.equal(html.includes('復元・引き継ぐ'), false, 'Fixed grammar mismatch 復元・引き継ぐ -> 復元・引き継ぎ');
+  assert.equal(html.includes('js/story_events.js?v=92') && html.includes('js/app.js?v=92'), true);
 });

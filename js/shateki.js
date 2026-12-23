@@ -170,11 +170,11 @@
       const L = this._getLayout();
       const specs = [
         // Row 0 (3rd shelf - Top): brisk high-skill target rail!
-        { dir: -1, scaleH: 0.9, speedRatio: 0.28, minSpd: 96, maxSpd: 186, gapMult: 1.82, label: '3列目 SSR+' },
+        { dir: -1, scaleH: 0.9, speedRatio: 0.28, minSpd: 96, maxSpd: 186, gapMult: 1.82, label: '3段目 SSR+' },
         // Row 1 (2nd shelf - Mid): lively moving targets
-        { dir: 1, scaleH: 0.92, speedRatio: 0.21, minSpd: 74, maxSpd: 142, gapMult: 2.3, label: '2列目 SR+' },
+        { dir: 1, scaleH: 0.92, speedRatio: 0.21, minSpd: 74, maxSpd: 142, gapMult: 2.3, label: '2段目 SR+' },
         // Row 2 (1st shelf - Bottom): steady brisk pace
-        { dir: -1, scaleH: 0.95, speedRatio: 0.16, minSpd: 56, maxSpd: 108, gapMult: 2.35, label: '1列目 R+' },
+        { dir: -1, scaleH: 0.95, speedRatio: 0.16, minSpd: 56, maxSpd: 108, gapMult: 2.35, label: '1段目 R+' },
       ];
       const forcedBoost = this.mode === 'ura_forced' ? 1.22 : 1.0;
 
@@ -797,7 +797,7 @@
           x: clamp(ball.x, 82, this.width - 82),
           y: Math.max(66, ball.y - 12),
           text: `👑 ${item.charmTemplate.name} GET!`,
-          sub: this.mode === 'run' ? `[${rar.label}] ⚡ラン限定・即装着!` : `[${rar.label}] ランダム性能ロール!`,
+          sub: this.mode === 'run' ? `[${rar.label}] ⚡ラン限定・即装着!` : `[${rar.label}] ランダム性能付与！`,
           color: rar.color,
           life: 1.3,
           maxLife: 1.3,
@@ -1746,9 +1746,9 @@
             : '✅ 一括発射完了！下の「▶ 次ステージへ」を押そう';
         } else if (isRunMode) {
           if (!costInfo.canAfford) {
-            cueText = `削れる点数不足（×${this.shotCount}には ${costInfo.scoreCost}点 必要）`;
+            cueText = `削れるスコア不足（×${this.shotCount}には ${costInfo.scoreCost}点 必要）`;
           } else if (warnBelow) {
-            cueText = `⚠️ 発射でノルマ未満（-${costInfo.scoreCost}点・残回数で回収）`;
+            cueText = `⚠️ 撃つとノルマ未満に（-${costInfo.scoreCost}点・残回数で回収）`;
           } else {
             cueText = `↓ 引っ張って発射（×${this.shotCount}・スコア -${costInfo.scoreCost}点）`;
           }

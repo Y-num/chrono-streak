@@ -708,6 +708,7 @@
           seenUraStages: {},
           seenEndings: {},
           affection: { natsume: 0, rokka: 0, shion: 0 },
+          recentEventIds: [],
           autoSkipSeen: false,
         };
       } else {
@@ -781,7 +782,7 @@
       $('shateki-forced-status').textContent = readyNext
         ? '✅ 一括発射完了！次の裏ステージへ進もう'
         : left === 0
-        ? `💥 全${total}玉 一括発射中…着弾を待っています！`
+        ? `💥 全${total}玉 一括発射中…着弾判定中！`
         : `強制射的：全${total}玉を一括発射！（呪いはスリーブ無視！）`;
       $('btn-shateki-forced-next').style.display = readyNext ? 'inline-flex' : 'none';
     } else if (isRun) {
@@ -1002,7 +1003,7 @@
         : eqCnt > 0
         ? '✓ セット済'
         : p.rarity === 'UR' && (m.equippedCharms || []).length >= maxCharms
-        ? 'キャップ1枠空け'
+        ? '要キャップ空枠'
         : '枠不足';
     }
   }
@@ -1135,7 +1136,7 @@
         Audio.playModuleUnlock();
         openShatekiRewardModal(null);
       } else {
-        showToast('💥 着弾爆破！今回は景品に届かなかった… 360°フロアで狙い直そう！');
+        showToast('💥 着弾爆破！今回は景品に届かなかった… 次回は的の密集地帯を狙おう！');
       }
     }, 520);
   }
@@ -1181,7 +1182,7 @@
         showToast(`💥 ${mode.label}（スコア -${info.scoreCost}点）`);
       } else {
         const info = Engine.getShotAutoPayCost(state.meta, mode.count);
-        showToast(`💥 ${mode.label}（自動 ${info.ptCost === 0 ? '無料玉使用' : `${info.ptCost}PT`}）`);
+        showToast(`💥 ${mode.label}（${info.ptCost === 0 ? '無料玉を優先使用' : `自動 ${info.ptCost}PT`}）`);
       }
     }
   }
@@ -1193,7 +1194,7 @@
     Audio.playModuleUnlock();
     saveMeta();
     renderShatekiUi();
-    showToast(`🎁 無料玉 +${res.added}発（射的時に自動優先）`);
+    showToast(`🎁 無料玉 +${res.added}発（射的時に優先消費）`);
   }
 
   function handleRefreshShelves() {
@@ -1243,7 +1244,7 @@
         if (res.reason === 'bonus_locked') {
           showToast('🔒 ボーナス射的は実績で解放！');
         } else if (res.reason === 'locked') {
-          showToast(`🔒 ${res.mode.label}は実績「${res.mode.unlockText}」で解放！`);
+          showToast(`🔒 ${res.mode.label}は「${res.mode.unlockText}」で解放！`);
         } else {
           showToast(`⚡ 削れるスコア不足（必要 ${res.scoreCost}点 / 現在 ${res.spendable}点）`);
         }
@@ -1957,7 +1958,7 @@
       const basePt = Data.CLONE_COMPANY_CONFIG.cloneRecipes.R.ptCost;
       const baseRp = Data.CLONE_COMPANY_CONFIG.cloneRecipes.R.rpCost;
       const baseSec = Data.CLONE_COMPANY_CONFIG.cloneRecipes.R.durationSec;
-      return `全レア度の複製コスト(PT/RP)＆所要時間を初期比 -${cutPct}% に短縮！（例 Rカード：${Math.round(basePt * prevMult)}PT/${Math.round(baseRp * prevMult)}RP/${formatDurationLabel(Math.round(baseSec * prevMult))} → ${Math.round(basePt * nextMult)}PT/${Math.round(baseRp * nextMult)}RP/${formatDurationLabel(Math.round(baseSec * nextMult))}）`;
+      return `全レア度の複製コスト(PT/RP)と所要時間を初期比 ${cutPct}% 削減！（例 Rカード：${Math.round(basePt * prevMult)}PT/${Math.round(baseRp * prevMult)}RP/${formatDurationLabel(Math.round(baseSec * prevMult))} → ${Math.round(basePt * nextMult)}PT/${Math.round(baseRp * nextMult)}RP/${formatDurationLabel(Math.round(baseSec * nextMult))}）`;
     }
     if (key === 'slots') {
       const prevL = (cfg.linesByLv && cfg.linesByLv[lv - 1]) || 1;
@@ -1972,20 +1973,20 @@
       const cm = Math.round(((cfg.clonedYieldMults && cfg.clonedYieldMults[lv]) || 0.5) * 100);
       const spd = (cfg.speedMults && cfg.speedMults[lv]) || 1;
       if (lv === 1) {
-        return `リサイクル炉(1炉)と「PT不要のRP駆動複製」を解放！カードを時間廃棄してRP化できます（※Lv.1時点の複製廃棄効率は${cm}%で赤字。さらに研究するとRP黒字・完全自給へ進化！）。`;
+        return `リサイクル炉(1炉)と「PT不要のRP駆動複製」を解放！カードを炉で解体してRP化できます（※Lv.1時点の複製解体効率は${cm}%で赤字。さらに研究するとRP黒字・完全自給へ進化！）。`;
       }
       const baseRp = Data.CLONE_COMPANY_CONFIG.recycleRecipes.R.rpYield;
       const curCloneRp = sampleR ? Engine.getCloneRecipe(sampleR, meta).rpCost : 50;
       const nextYield = Math.round(baseRp * ((cfg.clonedYieldMults && cfg.clonedYieldMults[lv]) || 0.5));
-      return `リサイクル炉が ${f}炉 に増設＆速度 ${spd.toFixed(2)}倍！原本RP ${om}% ／ 複製カード廃棄RP ${cm}%（R複製廃棄 +${nextYield}RP vs 現在R複製必要 ${curCloneRp}RP）。`;
+      return `リサイクル炉が ${f}炉 に増設＆速度 ${spd.toFixed(2)}倍！原本RP ${om}% ／ 複製カード解体RP ${cm}%（R複製カードの解体 +${nextYield}RP ／ 現在のR複製コスト ${curCloneRp}RP）。`;
     }
     if (key === 'synthesizer') {
       if (lv === 1) {
-        return `装備画面「キャップ」タブの「⚗️ リューズキャップ合成」を解放！未装備キャップ2個をPT合成して上位ランクの強力キャップを生み出せます。`;
+        return `装備画面「キャップ」タブの「⚗️ リューズキャップ合成」を解放！未装着キャップ2個をPT合成して上位ランクの強力キャップを生み出せます。`;
       }
       const disc = Math.round((1 - ((cfg.costMults && cfg.costMults[lv]) || 1)) * 100);
       const add = (cfg.bonusRankUpAddPct && cfg.bonusRankUpAddPct[lv]) || 0;
-      return `リューズキャップ合成の必要PTが -${disc}% 割引され、異レア同士の合成時ランクUP率が +${add}%（合計${35 + add}%）に大幅強化されます！`;
+      return `リューズキャップ合成の必要PTが ${disc}% 割引され、異レア同士の合成時ランクUP率が +${add}% 上昇（合計${35 + add}%）します！`;
     }
     if (key === 'forger') {
       if (lv === 1) {
@@ -1993,7 +1994,7 @@
       }
       const disc = Math.round((1 - ((cfg.rpCostMults && cfg.rpCostMults[lv]) || 1)) * 100);
       const pwr = Math.round(((cfg.traitPowerBonus && cfg.traitPowerBonus[lv]) || 0) * 100);
-      return `偽造ミキサーの消費RPを -${disc}% 割引し、混ぜたカードから引き継ぐ内部能力の出力が +${pwr}% 強化＆SSR/UR偽造確率が上昇します！`;
+      return `偽造ミキサーの消費RPを ${disc}% 割引し、混ぜたカードから引き継ぐ内部能力の出力が +${pwr}% 強化され、SSR/URの生成確率も上昇します！`;
     }
     return '';
   }
@@ -2257,7 +2258,7 @@
         upBtn.textContent = '✓ 研究完了済';
       } else if (!isNext) {
         upBtn.disabled = true;
-        upBtn.textContent = `🔒 Lv.${selLv - 1} が先決`;
+        upBtn.textContent = `🔒 要 Lv.${selLv - 1}`;
       } else if (!canBuy) {
         upBtn.disabled = true;
         upBtn.innerHTML = isRp
@@ -2750,7 +2751,7 @@
           Audio.playModuleUnlock();
           announceCloneCompanyEvents(res.tickRes, { quiet: true });
           saveMeta();
-          showToast(`🏭 LINE ${i + 1} に ${res.part.name} を原版セット！（外すまで連続複製！）`);
+          showToast(`🏭 LINE ${i + 1} に ${res.part.name} を原版にセット！（外すまで連続複製！）`);
           renderTopHud();
           renderCloneCompanyView();
           syncCloneCompanyTicker();
@@ -3355,7 +3356,7 @@
       $('gem-slot-badge').textContent = `${unlockedSlots}/${maxSlots}枠`;
       const drillBtn = $('btn-unlock-gem-slot');
       if (nextCost === null) {
-        drillBtn.textContent = '✓ 最大(3枠)開放済';
+        drillBtn.textContent = '✓ 最大(3枠)開孔済';
         drillBtn.disabled = true;
       } else {
         drillBtn.innerHTML = `${ptIconHtml()}スロット開孔 (${nextCost}PT)`;
@@ -3553,7 +3554,7 @@
       const slotCdTag = part
         ? sleeveDef && sleeveDef.ignoresCooldown
           ? '連投OK'
-          : `クリア後休${slotEffCd}戦`
+          : `クリア後 ${slotEffCd}戦休み`
         : '';
       const emptyLabel = usingUrCharm
         ? 'URで満枠(👑-1)'
@@ -3581,7 +3582,7 @@
       box.querySelector('.slot-sleeve-btn').addEventListener('click', () => {
         const res = Engine.cycleSlotSleeve(meta, i);
         if (!res.ok) {
-          showToast(res.message || '3連〜10連クリアでスリーブ解放！');
+          showToast(res.message || '連続クリア実績でスリーブ解放！');
           return;
         }
         Audio.playUiClick();
@@ -3745,7 +3746,7 @@
               ? '👑 金ガードへ'
               : `＋ セット(${cost}枠)`
             : p.rarity === 'UR' && (meta.equippedCharms || []).length >= maxCharms
-            ? 'キャップ1枠空け'
+            ? '要キャップ空枠'
             : `枠不足(${cost}枠)`;
 
         const origCnt = Engine.getOriginalStockCount(meta, p.id);
@@ -3939,7 +3940,7 @@
     if (cb.safeWindowSec > 0) parts.push(`範囲+${cb.safeWindowSec.toFixed(3).replace(/0$/, '')}s`);
     if (cb.magnetSec > 0) parts.push(`補正+${cb.magnetSec.toFixed(3).replace(/0$/, '')}s`);
     if (cb.ptPct > 0) parts.push(`スコア+${cb.ptPct}%`);
-    if (cb.slowPct > 0) parts.push(`減速-${cb.slowPct}%`);
+    if (cb.slowPct > 0) parts.push(`速度-${cb.slowPct}%`);
     if (cb.justBonusPt > 0) parts.push(`ピタリ+${Math.round(cb.justBonusPt * 0.5)}点`);
     if (cb.shatekiBallChance > 0) parts.push(`玉+${cb.shatekiBallChance}%`);
     if (cb.startRewind > 0) parts.push(`水色♥+${cb.startRewind}`);
@@ -3992,7 +3993,7 @@
           ? `⚗️ 合成 (${ptIconHtml()}-${prev.cost}PT)`
           : `${ptIconHtml()}PT不足 (${prev.cost}PT)`;
       } else {
-        $('synth-preview-text').textContent = '未装備2個を選択（同レア同士で確定ランクUP！）';
+        $('synth-preview-text').textContent = '未装着2個を選択（同レア同士で確定ランクUP！）';
         execBtn.disabled = true;
         execBtn.textContent = '⚗️ 合成';
       }
@@ -5120,7 +5121,7 @@
         tagColor: '#00e68a',
         desc:
           `現在 ${st}ステージ連続クリア中（全10ステージ）！ステージ内では連続成功ごとにポイントが倍々（×1→×2→×4→×8→×16）に増加！\n` +
-          `3・4・5・6・8・9・10ステージ達成でスリーブ・初期♥+1・射的ばら撒きが解放されます！`,
+          `連続クリア数を伸ばすほど、スリーブ・初期♥+1・射的ばら撒き・URカードなどが解放されます！`,
       };
     });
 
@@ -5210,7 +5211,7 @@
         name: '⏱ 現在の時計スピード',
         tag: `${spd.toFixed(2)}倍速`,
         tagColor: '#00e5ff',
-        desc: '1.00倍が通常速度。スロー系カードで遅くなり、トライアルや禁断の全知眼で速くなります。',
+        desc: '1.00倍が通常速度。スロー系カードで遅くなり、ギミック戦や「禁断の全知眼」などで速くなります。',
       };
     });
 
@@ -5671,6 +5672,7 @@
           seenUraStages: {},
           seenEndings: {},
           affection: { natsume: 0, rokka: 0, shion: 0 },
+          recentEventIds: [],
           autoSkipSeen: false,
         };
       }
@@ -5766,7 +5768,7 @@
     $('quota-strip').classList.toggle('is-cleared', score >= quota || Boolean(run.stageQuotaBanked));
 
     const comboEl = $('quota-combo-badge');
-    comboEl.textContent = `次×${nextMult}倍`;
+    comboEl.textContent = `次 ×${nextMult}`;
     comboEl.classList.toggle('is-hot', nextMult >= 4);
 
     $('quota-tries-text').textContent = `上位 ${scoredCnt}/${maxScored}反映`;
@@ -5853,16 +5855,16 @@
           desc = isLateBan
             ? hasTour
               ? '目標オーバーNG（トゥールビヨンで35%救済中・速度1.00×）'
-              : '目標オーバー即ミス！手前で止めろ（速度1.00×公平）'
+              : '目標オーバー即ミス！手前で止めろ（速度は等速1.00倍）'
             : hasTour
             ? '早止めNG（トゥールビヨンで35%救済中・速度1.00×）'
-            : '早止め即ミス！目標以降を狙え（速度1.00×公平）';
+            : '早止め即ミス！目標以降を狙え（速度は等速1.00倍）';
         }
         gDesc.textContent = desc;
       }
     } else if (rc.isTrial && rc.trial) {
       const trialDescMap = {
-        precision_trial: '時計1.00×公平！セーフ得点半減・GREAT以上+15点＆ノルマ-18%（クリアでPT+20＆無料券）',
+        precision_trial: '時計は等速1.00倍！セーフ得点半減・GREAT以上+15点＆ノルマ-18%（クリアでPT+20＆無料券）',
         fast_beat: '1.28倍速進行！クリアでPT+20＆無料券',
         reverse_count: '文字盤の針が逆回転！（クリアでPT+20＆無料券）',
         ramp_accel: '経過で徐々に加速！',
@@ -6595,7 +6597,7 @@
           res.bypassedCooldownWithGoldGuard
             ? `👑 ${part.name} を金ガード枠にセット！（クールタイム無視）`
             : res.usedUrCharmSlot
-            ? `🎒 ${part.name} セット！（👑キャップ1枠使用）`
+            ? `🎒 ${part.name} をセット！（👑キャップ1枠使用）`
             : `🎒 ${part.name} をセット！`
         );
       });
@@ -6633,7 +6635,7 @@
           if (!notified) {
             showToast(
               !inRecSleeve
-                ? `♻ ${part.name} をリサイクルスリーブ登録！（割合は複製会社画面で10〜100%変更可）`
+                ? `♻ ${part.name} をリサイクルスリーブに登録！（割合は複製会社画面で10〜100%変更可）`
                 : `♻ ${part.name} のリサイクルスリーブを解除しました`
             );
           }
@@ -7950,7 +7952,7 @@
 
       const chips = [
         `<span class="b-chip" style="border-color:#ffb800;color:#ffb800;">+${res.stagePointsEarned}点${
-          res.comboDoublingMult > 1 ? ` (×${res.comboDoublingMult}倍)` : ''
+          res.comboDoublingMult > 1 ? ` (×${res.comboDoublingMult})` : ''
         }</span>`,
       ];
       if (stageRes.outcome === 'victory') {
@@ -8159,6 +8161,7 @@
           seenUraStages: {},
           seenEndings: {},
           affection: { natsume: 0, rokka: 0, shion: 0 },
+          recentEventIds: [],
           autoSkipSeen: false,
         };
       }
@@ -8681,7 +8684,7 @@
       Engine.claimStageStoryReward(run, meta, clearedStage);
       saveMeta();
       renderTopHud();
-      const scene = Engine.buildStageIntermissionScene(run, meta, clearedStage);
+      const scene = Engine.buildStageIntermissionScene(run, meta, clearedStage, { firstTimeStage: !wasSeen });
       const shouldPlayShatekiUnlock =
         clearedStage === 1 &&
         !(meta && meta.story && meta.story.seenShatekiUnlock) &&
@@ -8721,11 +8724,11 @@
     }
 
     if (run.mode === 'ura' && clearedStage >= 1 && clearedStage <= 9) {
-      const scene = Engine.buildStageIntermissionScene(run, meta, clearedStage);
+      const wasSeen = Boolean(
+        meta && meta.story && meta.story.seenUraStages && meta.story.seenUraStages[String(clearedStage)]
+      );
+      const scene = Engine.buildStageIntermissionScene(run, meta, clearedStage, { firstTimeStage: !wasSeen });
       if (scene && Array.isArray(scene.lines) && scene.lines.length > 0) {
-        const wasSeen = Boolean(
-          meta && meta.story && meta.story.seenUraStages && meta.story.seenUraStages[String(clearedStage)]
-        );
         if (meta && meta.story) {
           meta.story.seenUraStages[String(clearedStage)] = true;
           saveMeta();
@@ -8802,7 +8805,7 @@
         if (!cDef || !ep) continue;
         entries.push({
           unlocked: Boolean(st.seenEndings && st.seenEndings[`good_${cid}`]),
-          label: `💞 グッド交際エピローグ（${cDef.name}）：${ep.title}`,
+          label: `💞 グッドエンド後日談（${cDef.name}）：${ep.title}`,
           play: () =>
             openStoryScene({
               kicker: ends.good.kicker,
@@ -9398,6 +9401,7 @@
           seenUraStages: {},
           seenEndings: {},
           affection: { natsume: 0, rokka: 0, shion: 0 },
+          recentEventIds: [],
           autoSkipSeen: false,
         };
       }

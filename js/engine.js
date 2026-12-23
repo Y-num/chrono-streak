@@ -429,7 +429,7 @@
       } else if (an.lateMisses >= an.earlyMisses + 2 || lateMissPct >= 62) {
         advice = `⏩ 遅押しミスが多め（${lateMissPct}%）！半拍早めに押すか「⏩粘り腰の呪印」がおすすめ！`;
       } else if (trialRow && trialRow.misses >= 2 && trialRow.missRatePct >= 40) {
-        advice = '⚡ 5回毎ギミック戦でのミスが多め！「🎵調律のメトロノーム」で速度変化を無効化しよう！';
+        advice = '⚡ 5ステージ毎のギミック戦でのミスが多め！「🎵調律のメトロノーム」で速度変化を無効化しよう！';
       } else if (an.byDuration.long.misses >= 2 && an.byDuration.long.misses >= an.byDuration.short.misses + 1) {
         advice = '⏱ 長い目標（3.8秒〜）でズレやすい傾向！「✨折り返しの閃光」や「🔔旅立ちの鐘」で刻もう！';
       } else {
@@ -494,6 +494,7 @@
         rokka: 0,
         shion: 0,
       },
+      recentEventIds: [],
       autoSkipSeen: false,
     };
   }
@@ -505,6 +506,17 @@
     base.seenOpening = Boolean(raw.seenOpening);
     base.seenShatekiUnlock = Boolean(raw.seenShatekiUnlock);
     base.autoSkipSeen = Boolean(raw.autoSkipSeen);
+    if (Array.isArray(raw.recentEventIds)) {
+      const seen = new Set();
+      const cleaned = [];
+      for (const id of raw.recentEventIds) {
+        if (typeof id === 'string' && id.length > 0 && !seen.has(id)) {
+          seen.add(id);
+          cleaned.push(id);
+        }
+      }
+      base.recentEventIds = cleaned.slice(-650);
+    }
     if (raw.seenNormalStages && typeof raw.seenNormalStages === 'object') {
       for (const [k, v] of Object.entries(raw.seenNormalStages)) {
         if (v) base.seenNormalStages[String(k)] = true;
@@ -1201,7 +1213,7 @@
 
   function unlockGemSlot(meta) {
     if (!meta || !isUraUnlocked(meta)) {
-      return { ok: false, reason: 'ura_locked', message: '裏ステージ解放後にジェムスロットを開放できます' };
+      return { ok: false, reason: 'ura_locked', message: '裏ステージ解放後にジェムスロットを開孔できます' };
     }
     const cost = getNextGemSlotCost(meta);
     if (cost === null) {
@@ -1882,7 +1894,7 @@
         return {
           ok: false,
           reason: 'need_charm_slot',
-          message: 'UR(4枠)を初期持ち込みするにはリューズキャップ枠を1枠空けてください！',
+          message: 'UR(4枠)を初期枠に持ち込むにはリューズキャップ枠を1枠空けてください！',
         };
       }
       if (usedCost > 0) {
@@ -2174,8 +2186,8 @@
         ok: false,
         reason: 'full',
         message: isStarterUsingUrCharmSlot(meta)
-          ? 'UR初期持込でリューズキャップ1枠使用中のため最大1個まで装着できます'
-          : `リューズキャップは最大${maxCharms}個まで装着できます`,
+          ? 'UR初期持込でリューズキャップ1枠使用中のため1個までしか装着できません'
+          : `リューズキャップは最大${maxCharms}個までしか装着できません`,
       };
     }
 
@@ -3048,6 +3060,7 @@
       hangoutBuff: null,
       visitedChars: { natsume: 0, rokka: 0, shion: 0 },
       claimedStoryStages: {},
+      seenEventIds: [],
       goldParts,
       goldToggleInstruments,
       charmBonus,
@@ -3149,7 +3162,7 @@
     }
     const slot = run.gems[gemSlotIdx];
     if (!slot) return { ok: false, reason: 'not_found' };
-    if (slot.used) return { ok: false, reason: 'already_used', message: 'このジェムは今ランで使用済みです' };
+    if (slot.used) return { ok: false, reason: 'already_used', message: 'このジェムは今回の挑戦ですでに使用済みです' };
     const gem = Data.GEM_MAP && Data.GEM_MAP[slot.id];
     if (!gem) return { ok: false, reason: 'invalid' };
 
@@ -5293,7 +5306,7 @@
       ? `${earlyDelta >= 0 ? '+' : ''}${earlyDelta.toFixed(2)}s`
       : `早${earlyDelta >= 0 ? '+' : ''}${earlyDelta.toFixed(2)} / 遅${lateDelta >= 0 ? '+' : ''}${lateDelta.toFixed(2)}`;
     const okDetails = [`基礎±${windows.base.toFixed(2)}s (${okDeltaStr})`];
-    if (brakePct > 0) okDetails.push(`縮小軽減 -${brakePct}%`);
+    if (brakePct > 0) okDetails.push(`縮小 ${brakePct}%軽減`);
     categories.push({
       key: 'okWindow',
       icon: '📏',
@@ -5390,7 +5403,7 @@
     if (hasPart(run, 'mod_tenth_digit')) condNotes.push('暗転コンマ×1.35');
     if (hasPart(run, 'mod_countdown_ring')) condNotes.push('蒼輪×1.24');
     if (hasPart(run, 'ast_zero_miracle')) condNotes.push('JUST×1.60');
-    if (syn.has('risk')) condNotes.push('逆境×1.20');
+    if (syn.has('risk')) condNotes.push('心眼共鳴×1.20');
 
     const nextComboMult = getNextComboMult(run);
     const drainLv = getDemeritLevel(run, 'cur_combo_drain');
@@ -5465,7 +5478,7 @@
     if (hasPart(run, 'mod_half_flash')) assists.push('折返し閃光');
     if (hasPart(run, 'mod_countdown_ring')) assists.push('警告蒼輪');
     const peekCfg = getPeekConfig(run);
-    if (peekCfg.unlocked) assists.push(`覗き×${peekCfg.charges}`);
+    if (peekCfg.unlocked) assists.push(`チラ見×${peekCfg.charges}`);
     const slowCfg = getSlowmoConfig(run);
     if (slowCfg.unlocked) assists.push(`スロー×${slowCfg.charges}`);
     if ((run.rewindCharges || 0) > 0 && !naked) assists.push(`水色♥×${run.rewindCharges}`);
@@ -6626,7 +6639,7 @@
               message:
                 maxSleeves < 3
                   ? `リサイクルスリーブ満枠（現在最大${maxSleeves}枠・スロット研究で最大3枠まで拡張可能）`
-                  : `リサイクルスリーブは最大${maxSleeves}つまでです（他のカードを解除してください）`,
+                  : `リサイクルスリーブは最大${maxSleeves}枠までです（他のカードを解除してください）`,
             };
           }
         }
@@ -6874,7 +6887,7 @@
           ? '複製カードは原版にできません（射的でオリジナルカードを入手してください）'
           : getOriginalStockCount(meta, part.id) > 0
           ? 'オリジナルカードが初期枠に装着中です（外してからセットしてください）'
-          : 'オリジナルカードの在庫がありません（セット時に原本1枚消費します）',
+          : 'オリジナルカードの在庫がありません（セット時に原本を1枚消費します）',
       };
     }
 
@@ -7024,7 +7037,7 @@
           ok: false,
           reason: 'insufficient_rp',
           rpCost: rec.rpCost,
-          message: `リサイクルPT不足（あと ${needWalletRp - walletRp}RP 必要）`,
+          message: `RP不足（あと ${needWalletRp - walletRp}RP 必要）`,
         };
       }
       meta.recyclePoints = walletRp - needWalletRp;
@@ -7234,7 +7247,7 @@
         reason: 'insufficient_rp',
         rpCost,
         recyclePoints: curRp,
-        message: `リサイクルPT不足（必要 ♻${rpCost}RP / 所持 ♻${curRp}RP）`,
+        message: `RP不足（必要 ♻${rpCost}RP / 所持 ♻${curRp}RP）`,
       };
     }
 
@@ -7517,30 +7530,345 @@
     };
   }
 
-  function buildStageIntermissionScene(run, _meta = null, stageNum = null) {
-    const st = clamp(Math.floor(Number(stageNum || (run && run.round) || 1)), 1, 9);
+  const MAX_RECENT_STORY_EVENTS = 650;
+
+  function resolveTimeOfDaySlot(hour) {
+    const h = ((Math.floor(Number(hour) || 0) % 24) + 24) % 24;
+    if (h >= 5 && h <= 8) return 'early_morning';
+    if (h >= 9 && h <= 15) return 'daytime';
+    if (h >= 16 && h <= 18) return 'evening';
+    if (h >= 19 && h <= 22) return 'night';
+    return 'late_night';
+  }
+
+  function resolveSeasonSlot(month1Based) {
+    const m = clamp(Math.floor(Number(month1Based) || 1), 1, 12);
+    if (m >= 3 && m <= 5) return 'spring';
+    if (m >= 6 && m <= 8) return 'summer';
+    if (m >= 9 && m <= 11) return 'autumn';
+    return 'winter';
+  }
+
+  function analyzeStoryContext(run, meta = null, opts = {}) {
+    const rawNow = opts && opts.now !== undefined && opts.now !== null ? new Date(opts.now) : new Date();
+    const validNow = Number.isNaN(rawNow.getTime()) ? new Date() : rawNow;
+    const hour = opts && typeof opts.hour === 'number' ? opts.hour : validNow.getHours();
+    const month = opts && typeof opts.month === 'number' ? opts.month : validNow.getMonth() + 1;
+    const timeOfDay = (opts && opts.timeOfDay) || resolveTimeOfDaySlot(hour);
+    const season = (opts && opts.season) || resolveSeasonSlot(month);
+
+    const stage = clamp(Math.floor(Number((opts && opts.stageNum) || (run && run.round) || 1)), 1, 10);
+    const stageBand = stage <= 3 ? 'early' : stage <= 6 ? 'mid' : 'late';
     const isUra = Boolean(run && run.mode === 'ura');
+    const mode = isUra ? 'ura' : 'normal';
+
+    const timing = analyzeRunTimingProfile(run);
+    const deck = analyzeRunCardProfile(run);
+
+    const parts = (run && run.parts) || {};
+    const equippedIds = Object.keys(parts).filter((pid) => parts[pid] > 0 && ((run && run.forgedSpecs && run.forgedSpecs[pid]) || Data.PART_MAP[pid]));
+
+    const playTags = new Set();
+    if (timing.stageJust >= 2 || timing.totalJust >= 4) playTags.add('multi_just');
+    if (run) {
+      const initL = Math.max(1, Number(run.initialLives) || 3);
+      const curL = Number(run.lives);
+      if (Number.isFinite(curL) && curL <= 1) playTags.add('clutch_life');
+      if (Number.isFinite(curL) && curL >= initL) playTags.add('flawless_stage');
+      const q = Math.max(1, Number(run.stageQuota) || getStageQuota(stage));
+      const sc = Number(run.stageScore) || 0;
+      if (sc >= q * 1.8) playTags.add('overkill_score');
+      else if (sc >= q && sc <= q * 1.14) playTags.add('razor_quota');
+      if ((Number(run.maxStreak) || Number(run.streak) || 0) >= 5) playTags.add('high_streak');
+      if (stage === 5 || isUra) playTags.add('gimmick_stage');
+      if (isUra && run.uraGimmick) {
+        if (run.uraGimmick.id === 'crazy_time') playTags.add('ura_crazy');
+        if (run.uraGimmick.id === 'one_wing') playTags.add('ura_onewing');
+        if (run.uraGimmick.id === 'naked') playTags.add('ura_naked');
+        if (run.uraGimmick.id === 'big_point') playTags.add('ura_bigpoint');
+        if (run.uraGimmick.id === 'downer_param') playTags.add('ura_downer');
+      }
+      if (Object.values(run.demerits || {}).some((lv) => lv > 0)) playTags.add('cursed');
+      if (Array.isArray(run.gems) && run.gems.some((g) => g && g.used)) playTags.add('used_gem');
+      if (
+        run.complications &&
+        (run.complications.minute_repeater || run.complications.perpetual_calendar || run.complications.tourbillon)
+      ) {
+        playTags.add('complications_active');
+      }
+    }
+
+    const deckTags = new Set();
+    const archSet = new Set();
+    let hasUr = false;
+    for (const pid of equippedIds) {
+      const p = (run && run.forgedSpecs && run.forgedSpecs[pid]) || Data.PART_MAP[pid];
+      if (!p) continue;
+      if (p.archetype) archSet.add(p.archetype);
+      if (p.rarity === 'UR') hasUr = true;
+    }
+    if (hasUr) deckTags.add('hasUr');
+    if (run && (run.goldCount || 0) > 0) deckTags.add('hasGold');
+    if (run && (run.guardedCount || 0) > 0) deckTags.add('hasGuard');
+    if (run && run.charmBonus && Array.isArray(run.charmBonus.charms) && run.charmBonus.charms.length > 0) {
+      deckTags.add('hasCharm');
+    }
+    if (archSet.size >= 3) deckTags.add('multiColor');
+    if (run) {
+      const syn = getActiveArchetypes(run);
+      if (syn && Array.isArray(syn.active) && syn.active.length > 0) deckTags.add('hasResonance');
+      if (equippedIds.length > 0 && getRunUsedSlots(run) >= getRunSlotCapacity(run)) deckTags.add('fullSlots');
+    }
+
+    const progressTags = new Set();
+    const totalRuns = (meta && Number(meta.totalRuns)) || 0;
+    if (totalRuns <= 2) progressTags.add('rookie');
+    else if (totalRuns <= 7) progressTags.add('experienced');
+    else progressTags.add('veteran');
+    if (meta) {
+      if (isUraUnlocked(meta)) progressTags.add('ura_unlocked');
+      if (isBombShatekiUnlocked(meta)) progressTags.add('bomb_unlocked');
+      if (isCardCloneUnlocked(meta)) progressTags.add('clone_unlocked');
+      if (isForgerUnlocked(meta)) progressTags.add('forger_unlocked');
+      if ((meta.points || 0) >= 800) progressTags.add('wealthy');
+      else if ((meta.points || 0) < 50) progressTags.add('broke');
+      if (meta.story && meta.story.seenEndings && Object.keys(meta.story.seenEndings).some((k) => meta.story.seenEndings[k])) {
+        progressTags.add('seen_ending');
+      }
+    }
+
+    return {
+      now: validNow,
+      hour,
+      month,
+      timeOfDay,
+      season,
+      stage,
+      stageBand,
+      mode,
+      isUra,
+      timing,
+      deck,
+      equippedIds,
+      playTags,
+      deckTags,
+      progressTags,
+    };
+  }
+
+  function matchesStoryEventBlock(block, ctx, extra = {}) {
+    if (!block || !Array.isArray(block.lines) || block.lines.length === 0) return false;
+    if (block.modes && !block.modes.includes(ctx.mode)) return false;
+    if (block.stages && !block.stages.includes(ctx.stage)) return false;
+    if (block.stageBands && !block.stageBands.includes(ctx.stageBand)) return false;
+    if (block.times && !block.times.includes(ctx.timeOfDay)) return false;
+    if (block.seasons && !block.seasons.includes(ctx.season)) return false;
+    if (block.timings && !block.timings.includes(ctx.timing.profile)) return false;
+    if (block.decks && !block.decks.includes(ctx.deck.kind)) return false;
+    if (block.relations && !block.relations.includes(extra.relationKey)) return false;
+    if (block.bondTiers && !block.bondTiers.includes(extra.bondTier)) return false;
+    if (typeof block.minAffection === 'number' && (extra.affection || 0) < block.minAffection) return false;
+    if (block.partIds && !block.partIds.some((pid) => ctx.equippedIds.includes(pid))) return false;
+    if (block.playTags && !block.playTags.some((t) => ctx.playTags.has(t))) return false;
+    if (block.deckTags && !block.deckTags.some((t) => ctx.deckTags.has(t))) return false;
+    if (block.progressTags && !block.progressTags.some((t) => ctx.progressTags.has(t))) return false;
+    return true;
+  }
+
+  function scoreStoryBlockSpecificity(block) {
+    let s = Number(block.priority) || 0;
+    if (block.partIds) s += 4;
+    if (block.playTags) s += 2.5;
+    if (block.times) s += 2;
+    if (block.seasons) s += 2;
+    if (block.progressTags) s += 1.5;
+    if (block.deckTags) s += 1.5;
+    if (block.stages) s += 1.5;
+    if (block.relations) s += 2;
+    if (block.modes) s += 1;
+    if (block.stageBands) s += 0.8;
+    if (block.timings) s += 1;
+    if (block.decks) s += 1;
+    if (block.bondTiers) s += 0.8;
+    return s;
+  }
+
+  function recordStoryEventSeen(id, run, meta) {
+    if (!id) return;
+    if (run) {
+      if (!Array.isArray(run.seenEventIds)) run.seenEventIds = [];
+      const existingRunIdx = run.seenEventIds.indexOf(id);
+      if (existingRunIdx >= 0) run.seenEventIds.splice(existingRunIdx, 1);
+      run.seenEventIds.push(id);
+    }
+    if (meta) {
+      if (!meta.story) meta.story = createDefaultStoryState();
+      if (!Array.isArray(meta.story.recentEventIds)) meta.story.recentEventIds = [];
+      const existingMetaIdx = meta.story.recentEventIds.indexOf(id);
+      if (existingMetaIdx >= 0) meta.story.recentEventIds.splice(existingMetaIdx, 1);
+      meta.story.recentEventIds.push(id);
+      if (meta.story.recentEventIds.length > MAX_RECENT_STORY_EVENTS) {
+        meta.story.recentEventIds.splice(0, meta.story.recentEventIds.length - MAX_RECENT_STORY_EVENTS);
+      }
+    }
+  }
+
+  function pickStoryEventBlock(pool, ctx, run, meta, extra = {}, rng = Math.random) {
+    if (!Array.isArray(pool) || pool.length === 0) return null;
+    const eligible = pool.filter((b) => matchesStoryEventBlock(b, ctx, extra));
+    if (eligible.length === 0) return null;
+
+    const runList = (run && Array.isArray(run.seenEventIds)) ? run.seenEventIds : [];
+    const runSeen = new Set(runList);
+    const recentList =
+      meta && meta.story && Array.isArray(meta.story.recentEventIds) ? meta.story.recentEventIds : [];
+    const recentIdx = new Map();
+    for (let i = 0; i < recentList.length; i++) {
+      recentIdx.set(recentList[i], i);
+    }
+
+    const unseenEverywhere = eligible.filter((b) => !runSeen.has(b.id) && !recentIdx.has(b.id));
+    let chosen = null;
+
+    if (unseenEverywhere.length > 0) {
+      const canonical = !extra.skipCanonicalFirst
+        ? unseenEverywhere.find((b) => b.canonicalFirst)
+        : null;
+      if (canonical) {
+        chosen = canonical;
+      } else {
+        let bestScore = -Infinity;
+        for (const b of unseenEverywhere) {
+          const sc = scoreStoryBlockSpecificity(b);
+          if (sc > bestScore) bestScore = sc;
+        }
+        const topBand = unseenEverywhere.filter((b) => scoreStoryBlockSpecificity(b) >= bestScore - 1.2);
+        chosen = topBand[Math.floor(rng() * topBand.length)] || unseenEverywhere[0];
+      }
+    } else {
+      const unseenInRun = eligible.filter((b) => !runSeen.has(b.id));
+      if (unseenInRun.length > 0) {
+        unseenInRun.sort((a, b) => {
+          const ia = recentIdx.has(a.id) ? recentIdx.get(a.id) : -1;
+          const ib = recentIdx.has(b.id) ? recentIdx.get(b.id) : -1;
+          return ia - ib;
+        });
+        chosen = unseenInRun[0];
+      } else {
+        const runIdx = new Map(runList.map((id, i) => [id, i]));
+        const copy = [...eligible].sort((a, b) => (runIdx.get(a.id) ?? -1) - (runIdx.get(b.id) ?? -1));
+        chosen = copy[0];
+      }
+    }
+
+    if (chosen && chosen.id) {
+      recordStoryEventSeen(chosen.id, run, meta);
+    }
+    return chosen;
+  }
+
+  function buildStageIntermissionScene(run, meta = null, stageNum = null, opts = {}) {
+    const st = clamp(Math.floor(Number(stageNum || (run && run.round) || 1)), 1, 9);
+    const rng = (opts && typeof opts.rng === 'function') ? opts.rng : Math.random;
+    const ctx = analyzeStoryContext(run, meta, { ...opts, stageNum: st });
+    const isUra = ctx.isUra;
     const scenes = Data.STORY_SCENES || {};
     const baseScene = isUra
       ? scenes.uraStages && scenes.uraStages[st]
       : scenes.normalStages && scenes.normalStages[st];
 
-    const timing = analyzeRunTimingProfile(run);
-    const deck = analyzeRunCardProfile(run);
+    const catalog = Data.STORY_EVENT_CATALOG || null;
     const variants = Data.INTERMISSION_VARIANTS || {};
-    const timingLines = (variants.watchTimingLines && variants.watchTimingLines[timing.profile]) || [];
-    const deckLines = (variants.watchDeckLines && variants.watchDeckLines[deck.kind]) || [];
+    const runSeen = new Set((run && Array.isArray(run.seenEventIds)) ? run.seenEventIds : []);
+    const recentSeen = new Set(
+      (meta && meta.story && Array.isArray(meta.story.recentEventIds)) ? meta.story.recentEventIds : []
+    );
 
-    if (!baseScene) {
-      return null;
+    const seenMap = isUra
+      ? meta && meta.story && meta.story.seenUraStages
+      : meta && meta.story && meta.story.seenNormalStages;
+    const firstTimeStage =
+      opts && opts.firstTimeStage !== undefined
+        ? Boolean(opts.firstTimeStage)
+        : !(seenMap && seenMap[String(st)]);
+
+    let kicker = '';
+    let title = '';
+    let epLines = [];
+    let episodeId = null;
+
+    const baseId = baseScene && (baseScene.id || `${isUra ? 'ura' : 'normal'}_s${st}`);
+    const canUseCanonicalBase =
+      Boolean(baseScene) &&
+      firstTimeStage &&
+      !runSeen.has(baseId) &&
+      !recentSeen.has(baseId);
+
+    if (canUseCanonicalBase) {
+      episodeId = baseId;
+      recordStoryEventSeen(baseId, run, meta);
+      kicker = baseScene.kicker;
+      title = baseScene.title;
+      epLines = [...(baseScene.lines || [])];
+    } else if (catalog && Array.isArray(catalog.watchStageEpisodes) && catalog.watchStageEpisodes.length > 0) {
+      const pickedEp = pickStoryEventBlock(catalog.watchStageEpisodes, ctx, run, meta, {}, rng);
+      if (pickedEp) {
+        episodeId = pickedEp.id;
+        kicker =
+          pickedEp.kicker ||
+          (isUra ? `裏STAGE ${st} CLEAR — 影刻の幕間` : `STAGE ${st} CLEAR — 幕間の囁き`);
+        title = pickedEp.title || (baseScene ? baseScene.title : '懐中時計の囁き');
+        epLines = [...pickedEp.lines];
+      }
     }
-    const lines = [...(baseScene.lines || []), ...timingLines, ...deckLines];
+
+    if (epLines.length === 0) {
+      if (!baseScene) return null;
+      episodeId = baseId;
+      recordStoryEventSeen(baseId, run, meta);
+      kicker = baseScene.kicker;
+      title = baseScene.title;
+      epLines = [...(baseScene.lines || [])];
+    }
+
+    let timingLines = [];
+    let playingBlockId = null;
+    if (catalog && Array.isArray(catalog.watchPlayingBlocks) && catalog.watchPlayingBlocks.length > 0) {
+      const pBlk = pickStoryEventBlock(catalog.watchPlayingBlocks, ctx, run, meta, {}, rng);
+      if (pBlk) {
+        playingBlockId = pBlk.id;
+        timingLines = pBlk.lines;
+      }
+    }
+    if (timingLines.length === 0) {
+      timingLines = (variants.watchTimingLines && variants.watchTimingLines[ctx.timing.profile]) || [];
+    }
+
+    let deckLines = [];
+    let deckBlockId = null;
+    if (catalog && Array.isArray(catalog.watchDeckBlocks) && catalog.watchDeckBlocks.length > 0) {
+      const dBlk = pickStoryEventBlock(catalog.watchDeckBlocks, ctx, run, meta, {}, rng);
+      if (dBlk) {
+        deckBlockId = dBlk.id;
+        deckLines = dBlk.lines;
+      }
+    }
+    if (deckLines.length === 0) {
+      deckLines = (variants.watchDeckLines && variants.watchDeckLines[ctx.deck.kind]) || [];
+    }
+
+    const lines = [...epLines, ...timingLines, ...deckLines];
     return {
-      kicker: baseScene.kicker,
-      title: baseScene.title,
+      episodeId,
+      playingBlockId,
+      deckBlockId,
+      kicker,
+      title,
       lines,
-      timingProfile: timing.profile,
-      deckProfile: deck.kind,
+      timingProfile: ctx.timing.profile,
+      deckProfile: ctx.deck.kind,
+      timeOfDay: ctx.timeOfDay,
+      season: ctx.season,
     };
   }
 
@@ -7555,7 +7883,7 @@
     return meta.story.eventsEnabled;
   }
 
-  function applyHangoutVisit(run, meta, charId, rng = Math.random) {
+  function applyHangoutVisit(run, meta, charId, rng = Math.random, opts = {}) {
     if ((meta && !areStoryEventsEnabled(meta)) || (run && run.eventsEnabled === false)) {
       if (run) run.hangoutBuff = null;
       return {
@@ -7625,12 +7953,54 @@
       relationKey = 'triangle';
     }
 
+    const ctx = analyzeStoryContext(run, meta, opts);
+    const catalog = Data.STORY_EVENT_CATALOG || null;
+    const hCat = catalog && catalog.heroines && catalog.heroines[charId];
     const hVar =
       Data.INTERMISSION_VARIANTS &&
       Data.INTERMISSION_VARIANTS.hangouts &&
       Data.INTERMISSION_VARIANTS.hangouts[charId];
+    const pickExtra = { relationKey, bondTier, affection };
+
     let lines = [];
-    if (hVar) {
+    let episodeId = null;
+    let openerId = null;
+    let playingId = null;
+    let deckId = null;
+    let closingId = null;
+
+    if (hCat) {
+      const openerBlk = pickStoryEventBlock(hCat.openers, ctx, run, meta, pickExtra, rng);
+      const epBlk = pickStoryEventBlock(hCat.episodes, ctx, run, meta, pickExtra, rng);
+      const playBlk = pickStoryEventBlock(hCat.playing, ctx, run, meta, pickExtra, rng);
+      const deckBlk = pickStoryEventBlock(hCat.decks, ctx, run, meta, pickExtra, rng);
+      const closeBlk = pickStoryEventBlock(hCat.closings, ctx, run, meta, pickExtra, rng);
+
+      openerId = openerBlk && openerBlk.id;
+      episodeId = epBlk && epBlk.id;
+      playingId = playBlk && playBlk.id;
+      deckId = deckBlk && deckBlk.id;
+      closingId = closeBlk && closeBlk.id;
+
+      const openerLines =
+        (openerBlk && openerBlk.lines) ||
+        (hVar && hVar.openers && (hVar.openers[relationKey] || hVar.openers[bondTier] || hVar.openers.first)) ||
+        [];
+      const epLines = (epBlk && epBlk.lines) || [];
+      const timingLines =
+        (playBlk && playBlk.lines) ||
+        (hVar && hVar.byTiming && hVar.byTiming[timing.profile]) ||
+        [];
+      const deckLines =
+        (deckBlk && deckBlk.lines) ||
+        (hVar && hVar.byDeck && hVar.byDeck[deck.kind]) ||
+        [];
+      const closingLines =
+        (closeBlk && closeBlk.lines) ||
+        (hVar && hVar.closings && (hVar.closings[bondTier] || hVar.closings.first)) ||
+        [];
+      lines = [...openerLines, ...epLines, ...timingLines, ...deckLines, ...closingLines];
+    } else if (hVar) {
       const openerLines =
         (hVar.openers && (hVar.openers[relationKey] || hVar.openers[bondTier] || hVar.openers.first)) || [];
       const timingLines = (hVar.byTiming && hVar.byTiming[timing.profile]) || [];
@@ -7666,6 +8036,13 @@
       relationKey,
       timingProfile: timing.profile,
       deckProfile: deck.kind,
+      timeOfDay: ctx.timeOfDay,
+      season: ctx.season,
+      episodeId,
+      openerId,
+      playingId,
+      deckId,
+      closingId,
       buff: activeBuff,
       lines,
       newlyUnlocked,
@@ -8032,6 +8409,7 @@
     discardRunCard,
     analyzeRunTimingProfile,
     analyzeRunCardProfile,
+    analyzeStoryContext,
     buildStageIntermissionScene,
     applyHangoutVisit,
     claimStageStoryReward,
