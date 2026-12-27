@@ -723,6 +723,7 @@
         kicker: su.kicker,
         title: su.title,
         lines: su.lines,
+        sceneContext: { sceneType: 'shop_unlock' },
         canAutoSkip: false,
       });
     }
@@ -5694,6 +5695,7 @@
         kicker: Data.STORY_SCENES.opening.kicker,
         title: Data.STORY_SCENES.opening.title,
         lines: Data.STORY_SCENES.opening.lines,
+        sceneContext: { sceneType: 'opening' },
         canAutoSkip: false,
       });
     }
@@ -8459,7 +8461,10 @@
   }
 
   // ==================== 16-BIT STORY NOVEL, INTERMISSION HANGOUT & ARCHIVE UI ====================
-  function resolveStoryPortrait(line) {
+  function resolveStoryPortrait(line, sceneContext = null) {
+    if (Engine.resolveStoryPortrait) {
+      return Engine.resolveStoryPortrait(line, sceneContext || {}, state.meta);
+    }
     const chars = Data.STORY_CHARACTERS || {};
     const charKey = line.portraitChar || (line.speaker === 'narrator' ? 'jin' : line.speaker) || 'jin';
     const cDef = chars[charKey] || chars.jin;
@@ -8478,7 +8483,7 @@
     if (!st || !Array.isArray(st.lines) || st.lines.length === 0) return;
     const idx = Engine.clamp(st.index, 0, st.lines.length - 1);
     const line = st.lines[idx];
-    const pInfo = resolveStoryPortrait(line);
+    const pInfo = resolveStoryPortrait(line, st.sceneContext);
 
     $('story-kicker').textContent = st.kicker || 'STORY';
     $('story-title').textContent = st.title || '物語';
@@ -8533,8 +8538,8 @@
         partnerBox.style.display = 'flex';
         partnerBox.innerHTML = `<div style="font-size:11px;color:#fbcfe8;font-weight:700;">💞 新しい人生を誰と共に歩みますか？</div>`;
         for (const cand of st.partnerChoices) {
-          const cDef = Data.STORY_CHARACTERS && Data.STORY_CHARACTERS[cand.id];
-          const thumb = (cDef && cDef.portraits && cDef.portraits.smile) || (cDef && cDef.portraits && cDef.portraits.normal) || 'assets/pixel/portraits/natsume_smile.png';
+          const thumbInfo = resolveStoryPortrait({ speaker: cand.id, expr: 'smile', outfit: 'casual' }, st.sceneContext);
+          const thumb = (thumbInfo && thumbInfo.src) || 'assets/pixel/portraits/natsume_smile.png';
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'story-partner-btn';
@@ -8569,6 +8574,7 @@
     lines = [],
     rewardText = null,
     canAutoSkip = false,
+    sceneContext = null,
     partnerChoices = null,
     partnerChoiceAtIndex = null,
     onPickPartner = null,
@@ -8582,12 +8588,16 @@
       if (typeof onComplete === 'function') onComplete();
       return;
     }
+    const defaultCtx = sceneContext || {
+      isUra: Boolean(state.run && state.run.mode === 'ura'),
+    };
     state.activeStory = {
       kicker,
       title,
       lines: [...lines],
       index: 0,
       rewardText,
+      sceneContext: defaultCtx,
       partnerChoices,
       partnerChoiceAtIndex,
       partnerChosen: false,
@@ -8687,14 +8697,28 @@
     const listEl = $('hangout-char-list');
     listEl.innerHTML = '';
 
+    const previewCtx = Engine.analyzeStoryContext ? Engine.analyzeStoryContext(run, meta) : {};
+
     for (const ch of unlockedChars) {
-      const portrait = (ch.portraits && (ch.portraits.smile || ch.portraits.normal)) || 'assets/pixel/portraits/natsume_normal.png';
+      const bondTier = ch.affection <= 0 ? 'first' : ch.affection <= 2 ? 'close' : 'intimate';
+      const charCtx = {
+        sceneType: 'hangout',
+        isUra: run.mode === 'ura',
+        season: previewCtx.season,
+        timeOfDay: previewCtx.timeOfDay,
+        bondTier,
+      };
+      const resolvedP = resolveStoryPortrait({ speaker: ch.id, expr: 'smile' }, charCtx);
+      const prefId = Engine.getCharacterOutfitPref ? Engine.getCharacterOutfitPref(meta, ch.id) : 'auto';
+      const prefBadge = prefId === 'auto' ? `自動(${resolvedP.outfitLabel || '通常'})` : (resolvedP.outfitLabel || '通常');
+      const rowWrap = document.createElement('div');
+      rowWrap.className = 'hangout-char-row';
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'hangout-char-btn';
       btn.style.borderColor = ch.color;
       btn.innerHTML = `
-        <img class="px-sprite hangout-char-thumb" src="${portrait}" alt="${ch.name}" style="border-color:${ch.color};" />
+        <img class="px-sprite hangout-char-thumb" src="${resolvedP.src}" alt="${ch.name}" style="border-color:${ch.color};" />
         <div class="hangout-char-info">
           <div class="hangout-char-top">
             <span class="hangout-char-name" style="color:${ch.color};">${ch.shopLabel || ch.name}（${ch.name}）</span>
@@ -8724,11 +8748,36 @@
           title: ch.name,
           lines: visit.lines,
           rewardText: null,
+          sceneContext: {
+            sceneType: 'hangout',
+            isUra: run.mode === 'ura',
+            season: visit.season,
+            timeOfDay: visit.timeOfDay,
+            bondTier: visit.bondTier,
+          },
           canAutoSkip: false,
           onComplete: doneCb,
         });
       });
-      listEl.appendChild(btn);
+
+      const outfitBtn = document.createElement('button');
+      outfitBtn.type = 'button';
+      outfitBtn.className = 'rates-btn hangout-outfit-btn';
+      outfitBtn.textContent = `👗 ${prefBadge}`;
+      outfitBtn.title = '衣装を切り替え';
+      outfitBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        Audio.playUiClick();
+        if (Engine.cycleCharacterOutfitPref) {
+          Engine.cycleCharacterOutfitPref(meta, ch.id);
+          saveMeta();
+          openHangoutIntermission(state.pendingHangoutDone);
+        }
+      });
+
+      rowWrap.appendChild(btn);
+      rowWrap.appendChild(outfitBtn);
+      listEl.appendChild(rowWrap);
     }
 
     $('hangout-modal').classList.add('is-open');
@@ -8783,6 +8832,7 @@
             title: su.title,
             lines: su.lines,
             rewardText: null,
+            sceneContext: { sceneType: 'shop_unlock' },
             canAutoSkip: false,
             onComplete: openIntermissionThenNext,
           });
@@ -8796,6 +8846,12 @@
           title: scene.title,
           lines: scene.lines,
           rewardText: null,
+          sceneContext: {
+            sceneType: 'intermission',
+            isUra: false,
+            season: scene.season,
+            timeOfDay: scene.timeOfDay,
+          },
           canAutoSkip: wasSeen,
           onComplete: afterStageScene,
         });
@@ -8820,6 +8876,12 @@
           title: scene.title,
           lines: scene.lines,
           rewardText: null,
+          sceneContext: {
+            sceneType: 'intermission',
+            isUra: true,
+            season: scene.season,
+            timeOfDay: scene.timeOfDay,
+          },
           canAutoSkip: wasSeen,
           onComplete: openIntermissionThenNext,
         });
@@ -8921,6 +8983,119 @@
 
     const listEl = $('story-archive-list');
     listEl.innerHTML = '';
+
+    // Character Portrait & Outfit Wardrobe Viewer (strictly respecting hidden-until-unlocked characters!)
+    const unlockedGalleryChars = ['jin', 'natsume', 'rokka', 'shion', 'watch'].filter((cid) =>
+      Engine.isStoryCharacterUnlocked(meta, cid)
+    );
+    if (unlockedGalleryChars.length > 0) {
+      if (!state.wardrobePreview || !unlockedGalleryChars.includes(state.wardrobePreview.charId)) {
+        state.wardrobePreview = { charId: 'natsume', expr: 'normal', outfit: null };
+      }
+      const wp = state.wardrobePreview;
+      const cDef = Data.STORY_CHARACTERS[wp.charId] || Data.STORY_CHARACTERS.jin;
+      const outfitChoices = Engine.getAvailableCharacterOutfits
+        ? Engine.getAvailableCharacterOutfits(meta, wp.charId, { includeAuto: wp.charId !== 'watch' })
+        : [{ id: 'default', label: '通常' }];
+      const curPref =
+        wp.charId === 'watch'
+          ? wp.outfit || 'default'
+          : Engine.getCharacterOutfitPref
+            ? Engine.getCharacterOutfitPref(meta, wp.charId)
+            : 'auto';
+      const activeViewOutfit =
+        wp.outfit && cDef.outfits && cDef.outfits[wp.outfit]
+          ? wp.outfit
+          : curPref !== 'auto'
+            ? curPref
+            : undefined;
+      const exprKeys = Object.keys((cDef && cDef.portraits) || { normal: '' }).filter((ek) => {
+        if (wp.charId !== 'watch') return true;
+        if (ek === 'shattered' && !outfitChoices.some((o) => o.id === 'shattered')) return false;
+        if (ek === 'sealed' && !outfitChoices.some((o) => o.id === 'sealed')) return false;
+        return true;
+      });
+      if (!exprKeys.includes(wp.expr)) wp.expr = exprKeys[0] || 'normal';
+      const pRes = resolveStoryPortrait(
+        { speaker: wp.charId, expr: wp.expr, ...(activeViewOutfit ? { outfit: activeViewOutfit } : {}) },
+        { sceneType: 'hangout' }
+      );
+
+      const wardCard = document.createElement('div');
+      wardCard.className = 'story-wardrobe-card';
+      wardCard.innerHTML = `
+        <div class="story-wardrobe-tabs"></div>
+        <div class="story-wardrobe-body">
+          <div class="story-portrait-box story-wardrobe-portrait" style="border-color:${cDef.color};">
+            <img class="px-sprite story-portrait-img" src="${pRes.src}" alt="${cDef.name}" />
+          </div>
+          <div class="story-wardrobe-controls">
+            <div class="story-wardrobe-name" style="color:${cDef.color};">${cDef.name} <span class="story-wardrobe-role">${cDef.role}</span></div>
+            <div class="story-wardrobe-row" data-row="outfits"></div>
+            <div class="story-wardrobe-row" data-row="exprs"></div>
+          </div>
+        </div>
+      `;
+      const tabsEl = wardCard.querySelector('.story-wardrobe-tabs');
+      for (const cid of unlockedGalleryChars) {
+        const cd = Data.STORY_CHARACTERS[cid];
+        const tBtn = document.createElement('button');
+        tBtn.type = 'button';
+        tBtn.className = `rates-btn story-wardrobe-tab${cid === wp.charId ? ' is-active' : ''}`;
+        if (cid === wp.charId) tBtn.style.borderColor = cd.color;
+        tBtn.textContent = cd.name;
+        tBtn.addEventListener('click', () => {
+          Audio.playUiClick();
+          state.wardrobePreview = { charId: cid, expr: 'normal', outfit: null };
+          openStoryArchiveModal();
+        });
+        tabsEl.appendChild(tBtn);
+      }
+
+      const outfitsRow = wardCard.querySelector('[data-row="outfits"]');
+      for (const oc of outfitChoices) {
+        const isSel =
+          wp.charId === 'watch'
+            ? (wp.outfit || 'default') === oc.id
+            : wp.outfit
+              ? wp.outfit === oc.id
+              : curPref === oc.id;
+        const oBtn = document.createElement('button');
+        oBtn.type = 'button';
+        oBtn.className = `rates-btn story-wardrobe-chip${isSel ? ' is-active' : ''}`;
+        oBtn.textContent = oc.id === 'auto' ? '👗 自動' : oc.label;
+        oBtn.addEventListener('click', () => {
+          Audio.playUiClick();
+          if (wp.charId !== 'watch' && Engine.setCharacterOutfitPref) {
+            Engine.setCharacterOutfitPref(meta, wp.charId, oc.id);
+            saveMeta();
+            wp.outfit = oc.id === 'auto' ? null : oc.id;
+          } else {
+            wp.outfit = oc.id;
+          }
+          openStoryArchiveModal();
+        });
+        outfitsRow.appendChild(oBtn);
+      }
+
+      const exprsRow = wardCard.querySelector('[data-row="exprs"]');
+      const exprLabels = (cDef && cDef.exprLabels) || {};
+      for (const ek of exprKeys) {
+        const eBtn = document.createElement('button');
+        eBtn.type = 'button';
+        eBtn.className = `rates-btn story-wardrobe-chip${wp.expr === ek ? ' is-active' : ''}`;
+        eBtn.textContent = exprLabels[ek] || ek;
+        eBtn.addEventListener('click', () => {
+          Audio.playUiClick();
+          wp.expr = ek;
+          openStoryArchiveModal();
+        });
+        exprsRow.appendChild(eBtn);
+      }
+
+      listEl.appendChild(wardCard);
+    }
+
     for (const item of entries) {
       const row = document.createElement('div');
       row.className = `story-archive-item${item.unlocked ? '' : ' is-locked'}`;

@@ -495,6 +495,7 @@
         shion: 0,
       },
       hangoutPlot: { natsume: 0, rokka: 0, shion: 0 },
+      outfitPrefs: { jin: 'auto', natsume: 'auto', rokka: 'auto', shion: 'auto' },
       recentEventIds: [],
       autoSkipSeen: false,
     };
@@ -546,6 +547,17 @@
         : base.affection[cid] > 0
           ? 1
           : 0;
+    }
+    if (raw.outfitPrefs && typeof raw.outfitPrefs === 'object') {
+      for (const cid of ['jin', 'natsume', 'rokka', 'shion']) {
+        const val = raw.outfitPrefs[cid];
+        const cDef = Data.STORY_CHARACTERS && Data.STORY_CHARACTERS[cid];
+        if (val === 'auto') {
+          base.outfitPrefs[cid] = 'auto';
+        } else if (typeof val === 'string' && cDef && cDef.outfits && cDef.outfits[val]) {
+          base.outfitPrefs[cid] = val;
+        }
+      }
     }
     return base;
   }
@@ -7587,6 +7599,150 @@
       }));
   }
 
+  function getAvailableCharacterOutfits(meta, charId, { includeAuto = true } = {}) {
+    const chars = Data.STORY_CHARACTERS || {};
+    const cDef = chars[charId];
+    if (!cDef || !isStoryCharacterUnlocked(meta, charId)) return [];
+    const outfitsObj = cDef.outfits || {};
+    const list = [];
+    if (includeAuto && charId !== 'watch') {
+      list.push({ id: 'auto', label: '自動（季節・状況）' });
+    }
+    for (const [oid, oDef] of Object.entries(outfitsObj)) {
+      if (charId === 'watch') {
+        const st = (meta && meta.story) || {};
+        const seenEnds = st.seenEndings || {};
+        if (oid === 'shattered' && !isUraUnlocked(meta) && !(st.seenNormalStages && st.seenNormalStages['10'])) {
+          continue;
+        }
+        if (
+          oid === 'sealed' &&
+          !seenEnds.good &&
+          !seenEnds.reconcile &&
+          !seenEnds.good_natsume &&
+          !seenEnds.good_rokka &&
+          !seenEnds.good_shion
+        ) {
+          continue;
+        }
+      }
+      list.push({ id: oid, label: oDef.label || oid });
+    }
+    return list;
+  }
+
+  function getCharacterOutfitPref(meta, charId) {
+    if (!meta || !meta.story || !meta.story.outfitPrefs) return 'auto';
+    return meta.story.outfitPrefs[charId] || 'auto';
+  }
+
+  function setCharacterOutfitPref(meta, charId, outfitId) {
+    if (!meta || !['jin', 'natsume', 'rokka', 'shion'].includes(charId)) return 'auto';
+    meta.story = normalizeStoryState(meta.story);
+    const cDef = Data.STORY_CHARACTERS && Data.STORY_CHARACTERS[charId];
+    if (outfitId === 'auto' || !(cDef && cDef.outfits && cDef.outfits[outfitId])) {
+      meta.story.outfitPrefs[charId] = 'auto';
+    } else {
+      meta.story.outfitPrefs[charId] = outfitId;
+    }
+    return meta.story.outfitPrefs[charId];
+  }
+
+  function cycleCharacterOutfitPref(meta, charId) {
+    const opts = getAvailableCharacterOutfits(meta, charId, { includeAuto: true });
+    if (opts.length === 0) return 'auto';
+    const cur = getCharacterOutfitPref(meta, charId);
+    const idx = opts.findIndex((o) => o.id === cur);
+    const next = opts[(idx + 1) % opts.length];
+    return setCharacterOutfitPref(meta, charId, next.id);
+  }
+
+  function resolveCharacterOutfit(charId, ctx = {}, meta = null) {
+    const chars = Data.STORY_CHARACTERS || {};
+    const cDef = chars[charId];
+    if (!cDef || !cDef.outfits) return 'default';
+
+    if (ctx && ctx.outfit && cDef.outfits[ctx.outfit]) {
+      return ctx.outfit;
+    }
+
+    if (charId === 'watch') {
+      if (ctx && ctx.isUra && cDef.outfits.shattered) return 'shattered';
+      return 'default';
+    }
+
+    const pref = getCharacterOutfitPref(meta, charId);
+    if (pref && pref !== 'auto' && cDef.outfits[pref]) {
+      return pref;
+    }
+
+    const sceneType = (ctx && ctx.sceneType) || '';
+    if (sceneType === 'opening' || sceneType === 'shop_unlock') {
+      return 'default';
+    }
+
+    const season = (ctx && ctx.season) || getRealCalendarSeason(new Date());
+    const timeOfDay = (ctx && ctx.timeOfDay) || resolveTimeOfDaySlot(new Date().getHours());
+    const bondTier = (ctx && ctx.bondTier) || '';
+
+    if (season === 'winter' && cDef.outfits.winter) {
+      if (charId !== 'jin' && timeOfDay === 'late_night' && bondTier === 'intimate' && cDef.outfits.casual) {
+        return 'casual';
+      }
+      return 'winter';
+    }
+    if (season === 'summer' && cDef.outfits.summer) {
+      return 'summer';
+    }
+
+    if (
+      charId !== 'jin' &&
+      cDef.outfits.casual &&
+      (timeOfDay === 'late_night' || (bondTier === 'intimate' && timeOfDay === 'night'))
+    ) {
+      return 'casual';
+    }
+
+    return 'default';
+  }
+
+  function resolveStoryPortrait(line = {}, ctx = {}, meta = null) {
+    const chars = Data.STORY_CHARACTERS || {};
+    const charKey = line.portraitChar || (line.speaker === 'narrator' ? 'jin' : line.speaker) || 'jin';
+    const cDef = chars[charKey] || chars.jin;
+    const expr = line.expr || 'normal';
+    const mergedCtx = line.outfit ? { ...(ctx || {}), outfit: line.outfit } : ctx || {};
+    const outfitId = resolveCharacterOutfit(charKey, mergedCtx, meta);
+    const outfitDef = (cDef && cDef.outfits && cDef.outfits[outfitId]) || null;
+
+    let src = null;
+    // Keep Jin's cursed hollow golden-gear eyes visible whenever 'possessed' is active!
+    if (charKey === 'jin' && expr === 'possessed' && cDef && cDef.portraits && cDef.portraits.possessed) {
+      src = cDef.portraits.possessed;
+    } else if (outfitDef && outfitDef.portraits) {
+      src = outfitDef.portraits[expr] || outfitDef.portraits.normal || null;
+    }
+    if (!src && cDef && cDef.portraits) {
+      src = cDef.portraits[expr] || cDef.portraits.normal || null;
+    }
+    if (!src) {
+      src = 'assets/pixel/portraits/jin_normal.png';
+    }
+
+    const speakerDef = line.speaker && line.speaker !== 'narrator' ? chars[line.speaker] : null;
+    const speakerName = line.name || (speakerDef ? `${speakerDef.name}` : '語り');
+    const accent = (speakerDef && speakerDef.color) || (cDef && cDef.color) || '#e8b959';
+    return {
+      charKey,
+      expr,
+      outfitId,
+      outfitLabel: (outfitDef && outfitDef.label) || '通常',
+      src,
+      speakerName,
+      accent,
+    };
+  }
+
   function isCardlessClear(run) {
     if (!run) return false;
     if (run.everUsedCard) return false;
@@ -8565,6 +8721,12 @@
     isShatekiShopUnlocked,
     isStoryCharacterUnlocked,
     getAvailableHangoutCharacters,
+    getAvailableCharacterOutfits,
+    getCharacterOutfitPref,
+    setCharacterOutfitPref,
+    cycleCharacterOutfitPref,
+    resolveCharacterOutfit,
+    resolveStoryPortrait,
     isCardlessClear,
     discardRunCard,
     analyzeRunTimingProfile,

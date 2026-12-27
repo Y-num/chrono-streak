@@ -14378,10 +14378,18 @@ button .shateki-emblem-icon {
   margin-bottom: 10px;
 }
 
+.hangout-char-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
 .hangout-char-btn {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex: 1;
+  min-width: 0;
   width: 100%;
   padding: 8px 10px;
   border-radius: 4px;
@@ -14390,6 +14398,16 @@ button .shateki-emblem-icon {
   color: #f8fafc;
   text-align: left;
   cursor: pointer;
+}
+
+.hangout-outfit-btn {
+  flex-shrink: 0;
+  padding: 4px 8px;
+  font-size: 10px;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .hangout-char-btn:hover {
@@ -14473,6 +14491,72 @@ button .shateki-emblem-icon {
 
 .story-archive-item.is-locked {
   opacity: 0.52;
+}
+
+.story-wardrobe-card {
+  padding: 9px;
+  border-radius: 4px;
+  border: 1.5px solid rgba(232, 185, 89, 0.45);
+  background: rgba(16, 15, 26, 0.94);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.story-wardrobe-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.story-wardrobe-tab.is-active,
+.story-wardrobe-chip.is-active {
+  background: rgba(232, 185, 89, 0.28);
+  border-color: #fde047;
+  color: #fef08a;
+}
+
+.story-wardrobe-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.story-wardrobe-portrait {
+  width: 96px;
+  height: 96px;
+}
+
+.story-wardrobe-controls {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.story-wardrobe-name {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.story-wardrobe-role {
+  font-size: 10px;
+  font-weight: 400;
+  color: #94a3b8;
+  margin-left: 4px;
+}
+
+.story-wardrobe-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.story-wardrobe-chip {
+  padding: 2px 7px;
+  font-size: 10px;
 }
 
 .summary-ending-banner {

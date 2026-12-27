@@ -2158,11 +2158,93 @@
       role: '裏路地のごろつき（30歳）',
       color: '#e8b959',
       unlockRule: 'always',
+      exprLabels: {
+        normal: '通常',
+        smirk: '不敵',
+        serious: '真剣',
+        laugh: '快笑',
+        surprise: '驚愕',
+        tired: '消耗',
+        bright: '晴れやか',
+        possessed: '侵食',
+      },
       portraits: {
         normal: 'assets/pixel/portraits/jin_normal.png',
         smirk: 'assets/pixel/portraits/jin_smirk.png',
         possessed: 'assets/pixel/portraits/jin_possessed.png',
         bright: 'assets/pixel/portraits/jin_bright.png',
+        surprise: 'assets/pixel/portraits/jin_surprise.png',
+        serious: 'assets/pixel/portraits/jin_serious.png',
+        tired: 'assets/pixel/portraits/jin_tired.png',
+        laugh: 'assets/pixel/portraits/jin_laugh.png',
+      },
+      outfits: {
+        default: {
+          id: 'default',
+          label: '裏路地の外套',
+          portraits: {
+            normal: 'assets/pixel/portraits/jin_normal.png',
+            smirk: 'assets/pixel/portraits/jin_smirk.png',
+            possessed: 'assets/pixel/portraits/jin_possessed.png',
+            bright: 'assets/pixel/portraits/jin_bright.png',
+            surprise: 'assets/pixel/portraits/jin_surprise.png',
+            serious: 'assets/pixel/portraits/jin_serious.png',
+            tired: 'assets/pixel/portraits/jin_tired.png',
+            laugh: 'assets/pixel/portraits/jin_laugh.png',
+          },
+        },
+        summer: {
+          id: 'summer',
+          label: '夏場の軽装',
+          portraits: {
+            normal: 'assets/pixel/portraits/jin_summer_normal.png',
+            serious: 'assets/pixel/portraits/jin_summer_normal.png',
+            tired: 'assets/pixel/portraits/jin_summer_normal.png',
+            surprise: 'assets/pixel/portraits/jin_summer_normal.png',
+            smirk: 'assets/pixel/portraits/jin_summer_smirk.png',
+            bright: 'assets/pixel/portraits/jin_summer_smirk.png',
+            laugh: 'assets/pixel/portraits/jin_summer_smirk.png',
+          },
+        },
+        winter: {
+          id: 'winter',
+          label: '冬の襟巻外套',
+          portraits: {
+            normal: 'assets/pixel/portraits/jin_winter_normal.png',
+            serious: 'assets/pixel/portraits/jin_winter_normal.png',
+            tired: 'assets/pixel/portraits/jin_winter_normal.png',
+            surprise: 'assets/pixel/portraits/jin_winter_normal.png',
+            smirk: 'assets/pixel/portraits/jin_winter_smirk.png',
+            bright: 'assets/pixel/portraits/jin_winter_smirk.png',
+            laugh: 'assets/pixel/portraits/jin_winter_smirk.png',
+          },
+        },
+        craftsman: {
+          id: 'craftsman',
+          label: '職人の仕事着',
+          portraits: {
+            normal: 'assets/pixel/portraits/jin_craftsman_normal.png',
+            serious: 'assets/pixel/portraits/jin_craftsman_normal.png',
+            tired: 'assets/pixel/portraits/jin_craftsman_normal.png',
+            surprise: 'assets/pixel/portraits/jin_craftsman_normal.png',
+            smirk: 'assets/pixel/portraits/jin_craftsman_bright.png',
+            bright: 'assets/pixel/portraits/jin_craftsman_bright.png',
+            laugh: 'assets/pixel/portraits/jin_craftsman_bright.png',
+          },
+        },
+        suit: {
+          id: 'suit',
+          label: '三つ揃いスーツ',
+          portraits: {
+            normal: 'assets/pixel/portraits/jin_suit_smirk.png',
+            smirk: 'assets/pixel/portraits/jin_suit_smirk.png',
+            serious: 'assets/pixel/portraits/jin_suit_smirk.png',
+            tired: 'assets/pixel/portraits/jin_suit_smirk.png',
+            surprise: 'assets/pixel/portraits/jin_suit_smirk.png',
+            bright: 'assets/pixel/portraits/jin_suit_bright.png',
+            laugh: 'assets/pixel/portraits/jin_suit_bright.png',
+          },
+        },
       },
       bio: '日銭を稼いで裏路地を彷徨う30歳のごろつき。拾った懐中時計を骨董屋に売り払おうとしたことで、刻の呪いと奇妙な縁に巻き込まれる。',
     },
@@ -2172,8 +2254,51 @@
       role: '刻を喰らう魔時計',
       color: '#fb7185',
       unlockRule: 'always',
+      exprLabels: {
+        normal: '魔眼',
+        laugh: '嘲笑',
+        shattered: '風防破損',
+        angry: '激昂',
+        sealed: '封印・静穏',
+      },
       portraits: {
         normal: 'assets/pixel/portraits/watch_spirit.png',
+        laugh: 'assets/pixel/portraits/watch_laugh.png',
+        shattered: 'assets/pixel/portraits/watch_shattered.png',
+        angry: 'assets/pixel/portraits/watch_angry.png',
+        sealed: 'assets/pixel/portraits/watch_sealed.png',
+      },
+      outfits: {
+        default: {
+          id: 'default',
+          label: '金無垢の魔時計',
+          portraits: {
+            normal: 'assets/pixel/portraits/watch_spirit.png',
+            laugh: 'assets/pixel/portraits/watch_laugh.png',
+            shattered: 'assets/pixel/portraits/watch_shattered.png',
+            angry: 'assets/pixel/portraits/watch_angry.png',
+            sealed: 'assets/pixel/portraits/watch_sealed.png',
+          },
+        },
+        shattered: {
+          id: 'shattered',
+          label: '砕けた風防（裏）',
+          portraits: {
+            normal: 'assets/pixel/portraits/watch_shattered.png',
+            laugh: 'assets/pixel/portraits/watch_shattered.png',
+            shattered: 'assets/pixel/portraits/watch_shattered.png',
+            angry: 'assets/pixel/portraits/watch_angry.png',
+            sealed: 'assets/pixel/portraits/watch_sealed.png',
+          },
+        },
+        sealed: {
+          id: 'sealed',
+          label: '静穏の古時計',
+          portraits: {
+            normal: 'assets/pixel/portraits/watch_sealed.png',
+            sealed: 'assets/pixel/portraits/watch_sealed.png',
+          },
+        },
       },
       bio: '持ち主に「指定した時間に針を止めろ」と囁き、報酬と引き換えに少しずつ神経と執着を蝕んでいく古時計。',
     },
@@ -2185,11 +2310,83 @@
       color: '#4ade80',
       unlockRule: 'always',
       relationshipNote: '爆弾屋のロッカとは路地裏育ちの幼馴染。最近、複製会社のシオン社長が射的場に妙な刻銘札の景品を卸しているのを怪しんでいる。',
+      exprLabels: {
+        normal: '通常',
+        smile: '笑顔',
+        worry: '心配',
+        angry: '怒り',
+        pout: 'むすっ',
+        surprise: '驚き',
+        blush: '赤面',
+        dere: 'デレ笑顔',
+      },
       portraits: {
         normal: 'assets/pixel/portraits/natsume_normal.png',
         smile: 'assets/pixel/portraits/natsume_smile.png',
         worry: 'assets/pixel/portraits/natsume_worry.png',
         blush: 'assets/pixel/portraits/natsume_blush.png',
+        angry: 'assets/pixel/portraits/natsume_angry.png',
+        pout: 'assets/pixel/portraits/natsume_pout.png',
+        surprise: 'assets/pixel/portraits/natsume_surprise.png',
+        dere: 'assets/pixel/portraits/natsume_dere.png',
+      },
+      outfits: {
+        default: {
+          id: 'default',
+          label: '店番エプロン',
+          portraits: {
+            normal: 'assets/pixel/portraits/natsume_normal.png',
+            smile: 'assets/pixel/portraits/natsume_smile.png',
+            worry: 'assets/pixel/portraits/natsume_worry.png',
+            blush: 'assets/pixel/portraits/natsume_blush.png',
+            angry: 'assets/pixel/portraits/natsume_angry.png',
+            pout: 'assets/pixel/portraits/natsume_pout.png',
+            surprise: 'assets/pixel/portraits/natsume_surprise.png',
+            dere: 'assets/pixel/portraits/natsume_dere.png',
+          },
+        },
+        casual: {
+          id: 'casual',
+          label: 'リボン私服',
+          portraits: {
+            normal: 'assets/pixel/portraits/natsume_casual_normal.png',
+            smile: 'assets/pixel/portraits/natsume_casual_smile.png',
+            worry: 'assets/pixel/portraits/natsume_casual_pout.png',
+            angry: 'assets/pixel/portraits/natsume_casual_pout.png',
+            pout: 'assets/pixel/portraits/natsume_casual_pout.png',
+            surprise: 'assets/pixel/portraits/natsume_casual_pout.png',
+            blush: 'assets/pixel/portraits/natsume_casual_blush.png',
+            dere: 'assets/pixel/portraits/natsume_casual_blush.png',
+          },
+        },
+        summer: {
+          id: 'summer',
+          label: '夏祭り浴衣',
+          portraits: {
+            normal: 'assets/pixel/portraits/natsume_summer_smile.png',
+            smile: 'assets/pixel/portraits/natsume_summer_smile.png',
+            worry: 'assets/pixel/portraits/natsume_summer_blush.png',
+            angry: 'assets/pixel/portraits/natsume_summer_blush.png',
+            pout: 'assets/pixel/portraits/natsume_summer_blush.png',
+            surprise: 'assets/pixel/portraits/natsume_summer_smile.png',
+            blush: 'assets/pixel/portraits/natsume_summer_blush.png',
+            dere: 'assets/pixel/portraits/natsume_summer_blush.png',
+          },
+        },
+        winter: {
+          id: 'winter',
+          label: '冬マフラー',
+          portraits: {
+            normal: 'assets/pixel/portraits/natsume_winter_normal.png',
+            smile: 'assets/pixel/portraits/natsume_winter_normal.png',
+            worry: 'assets/pixel/portraits/natsume_winter_normal.png',
+            angry: 'assets/pixel/portraits/natsume_winter_blush.png',
+            pout: 'assets/pixel/portraits/natsume_winter_blush.png',
+            surprise: 'assets/pixel/portraits/natsume_winter_normal.png',
+            blush: 'assets/pixel/portraits/natsume_winter_blush.png',
+            dere: 'assets/pixel/portraits/natsume_winter_blush.png',
+          },
+        },
       },
       bio: '素直になれないツンデレ看板娘。「在庫処分だから！」と言い張って、なぜかジンのために路地裏で射的屋を開いてしまう。口は悪いが誰よりジンの無茶を心配している。',
     },
@@ -2201,11 +2398,83 @@
       color: '#f97316',
       unlockRule: 'bomb_shateki',
       relationshipNote: 'ナツメとは腐れ縁の幼馴染。シオンの地下複製工場に特殊火薬を卸す取引相手でもあるが、シオンの底知れなさは警戒中。',
+      exprLabels: {
+        normal: '通常',
+        laugh: '豪快笑い',
+        wink: 'ウインク',
+        annoyed: '不機嫌',
+        angry: '怒鳴り',
+        surprise: '驚愕',
+        serious: '職人顔',
+        blush: '照れ',
+      },
       portraits: {
         normal: 'assets/pixel/portraits/rokka_normal.png',
         laugh: 'assets/pixel/portraits/rokka_laugh.png',
         annoyed: 'assets/pixel/portraits/rokka_annoyed.png',
         blush: 'assets/pixel/portraits/rokka_blush.png',
+        wink: 'assets/pixel/portraits/rokka_wink.png',
+        angry: 'assets/pixel/portraits/rokka_angry.png',
+        surprise: 'assets/pixel/portraits/rokka_surprise.png',
+        serious: 'assets/pixel/portraits/rokka_serious.png',
+      },
+      outfits: {
+        default: {
+          id: 'default',
+          label: '工房ベスト',
+          portraits: {
+            normal: 'assets/pixel/portraits/rokka_normal.png',
+            laugh: 'assets/pixel/portraits/rokka_laugh.png',
+            annoyed: 'assets/pixel/portraits/rokka_annoyed.png',
+            blush: 'assets/pixel/portraits/rokka_blush.png',
+            wink: 'assets/pixel/portraits/rokka_wink.png',
+            angry: 'assets/pixel/portraits/rokka_angry.png',
+            surprise: 'assets/pixel/portraits/rokka_surprise.png',
+            serious: 'assets/pixel/portraits/rokka_serious.png',
+          },
+        },
+        casual: {
+          id: 'casual',
+          label: '革ライダース私服',
+          portraits: {
+            normal: 'assets/pixel/portraits/rokka_casual_normal.png',
+            serious: 'assets/pixel/portraits/rokka_casual_normal.png',
+            laugh: 'assets/pixel/portraits/rokka_casual_laugh.png',
+            wink: 'assets/pixel/portraits/rokka_casual_laugh.png',
+            annoyed: 'assets/pixel/portraits/rokka_casual_annoyed.png',
+            angry: 'assets/pixel/portraits/rokka_casual_annoyed.png',
+            surprise: 'assets/pixel/portraits/rokka_casual_annoyed.png',
+            blush: 'assets/pixel/portraits/rokka_casual_blush.png',
+          },
+        },
+        summer: {
+          id: 'summer',
+          label: '花火師の夏法被',
+          portraits: {
+            normal: 'assets/pixel/portraits/rokka_summer_laugh.png',
+            laugh: 'assets/pixel/portraits/rokka_summer_laugh.png',
+            wink: 'assets/pixel/portraits/rokka_summer_laugh.png',
+            serious: 'assets/pixel/portraits/rokka_summer_laugh.png',
+            surprise: 'assets/pixel/portraits/rokka_summer_laugh.png',
+            annoyed: 'assets/pixel/portraits/rokka_summer_blush.png',
+            angry: 'assets/pixel/portraits/rokka_summer_blush.png',
+            blush: 'assets/pixel/portraits/rokka_summer_blush.png',
+          },
+        },
+        winter: {
+          id: 'winter',
+          label: '冬のボア飛行服',
+          portraits: {
+            normal: 'assets/pixel/portraits/rokka_winter_normal.png',
+            laugh: 'assets/pixel/portraits/rokka_winter_normal.png',
+            wink: 'assets/pixel/portraits/rokka_winter_normal.png',
+            serious: 'assets/pixel/portraits/rokka_winter_normal.png',
+            surprise: 'assets/pixel/portraits/rokka_winter_normal.png',
+            annoyed: 'assets/pixel/portraits/rokka_winter_blush.png',
+            angry: 'assets/pixel/portraits/rokka_winter_blush.png',
+            blush: 'assets/pixel/portraits/rokka_winter_blush.png',
+          },
+        },
       },
       bio: '地下の「360°爆弾射的場」を仕切る豪快な女店長。8.98秒の爆破波長を叩き出した者だけを店に招き入れる。',
     },
@@ -2217,11 +2486,83 @@
       color: '#38bdf8',
       unlockRule: 'card_clone_co',
       relationshipNote: 'ナツメの射的場の陰のスポンサーであり、ロッカの大口顧客。実は一族が封じ損ねた「魔時計」と封印石の行方を追っている。',
+      exprLabels: {
+        normal: '通常',
+        smile: '微笑',
+        smirk: '妖艶',
+        serious: '厳格',
+        sad: '憂い',
+        surprise: '驚き',
+        blush: '赤面',
+        gentle: '慈愛',
+      },
       portraits: {
         normal: 'assets/pixel/portraits/shion_normal.png',
         smile: 'assets/pixel/portraits/shion_smile.png',
         serious: 'assets/pixel/portraits/shion_serious.png',
         blush: 'assets/pixel/portraits/shion_blush.png',
+        smirk: 'assets/pixel/portraits/shion_smirk.png',
+        surprise: 'assets/pixel/portraits/shion_surprise.png',
+        sad: 'assets/pixel/portraits/shion_sad.png',
+        gentle: 'assets/pixel/portraits/shion_gentle.png',
+      },
+      outfits: {
+        default: {
+          id: 'default',
+          label: '社長室の黒スーツ',
+          portraits: {
+            normal: 'assets/pixel/portraits/shion_normal.png',
+            smile: 'assets/pixel/portraits/shion_smile.png',
+            serious: 'assets/pixel/portraits/shion_serious.png',
+            blush: 'assets/pixel/portraits/shion_blush.png',
+            smirk: 'assets/pixel/portraits/shion_smirk.png',
+            surprise: 'assets/pixel/portraits/shion_surprise.png',
+            sad: 'assets/pixel/portraits/shion_sad.png',
+            gentle: 'assets/pixel/portraits/shion_gentle.png',
+          },
+        },
+        casual: {
+          id: 'casual',
+          label: '宵のシルク私服',
+          portraits: {
+            normal: 'assets/pixel/portraits/shion_casual_normal.png',
+            smile: 'assets/pixel/portraits/shion_casual_smile.png',
+            smirk: 'assets/pixel/portraits/shion_casual_smile.png',
+            serious: 'assets/pixel/portraits/shion_casual_serious.png',
+            sad: 'assets/pixel/portraits/shion_casual_serious.png',
+            surprise: 'assets/pixel/portraits/shion_casual_serious.png',
+            blush: 'assets/pixel/portraits/shion_casual_blush.png',
+            gentle: 'assets/pixel/portraits/shion_casual_blush.png',
+          },
+        },
+        summer: {
+          id: 'summer',
+          label: '夏場の涼装ベスト',
+          portraits: {
+            normal: 'assets/pixel/portraits/shion_summer_normal.png',
+            smile: 'assets/pixel/portraits/shion_summer_normal.png',
+            smirk: 'assets/pixel/portraits/shion_summer_normal.png',
+            serious: 'assets/pixel/portraits/shion_summer_normal.png',
+            sad: 'assets/pixel/portraits/shion_summer_normal.png',
+            surprise: 'assets/pixel/portraits/shion_summer_normal.png',
+            blush: 'assets/pixel/portraits/shion_summer_blush.png',
+            gentle: 'assets/pixel/portraits/shion_summer_blush.png',
+          },
+        },
+        winter: {
+          id: 'winter',
+          label: '白ファー冬外套',
+          portraits: {
+            normal: 'assets/pixel/portraits/shion_winter_smile.png',
+            smile: 'assets/pixel/portraits/shion_winter_smile.png',
+            smirk: 'assets/pixel/portraits/shion_winter_smile.png',
+            serious: 'assets/pixel/portraits/shion_winter_smile.png',
+            sad: 'assets/pixel/portraits/shion_winter_smile.png',
+            surprise: 'assets/pixel/portraits/shion_winter_smile.png',
+            blush: 'assets/pixel/portraits/shion_winter_blush.png',
+            gentle: 'assets/pixel/portraits/shion_winter_blush.png',
+          },
+        },
       },
       bio: '10.00秒の完全調律を果たした者の前にだけ扉を開く「カード複製会社」の若き女社長。冷静沈着だが、ジンには特別な関心を寄せる。',
     },
@@ -2409,12 +2750,12 @@
         },
         {
           speaker: 'watch',
-          expr: 'normal',
+          expr: 'laugh',
           text: '『……売るだと？ ククッ、二束三文のはした金で俺を手放すたぁ、ずいぶんしみったれた悪党だな』',
         },
         {
           speaker: 'jin',
-          expr: 'normal',
+          expr: 'surprise',
           text: '「うわっ！？ な、なんだ！？ 今、手の中の時計が喋ったのか…！？」',
         },
         {
@@ -2424,7 +2765,7 @@
         },
         {
           speaker: 'watch',
-          expr: 'normal',
+          expr: 'laugh',
           text: '『うまく止められたら、骨董屋の買い取り額なんざ目じゃねえ“いいこと”を起こしてやる。…どうだ、一発試してみるか？』',
         },
         {
@@ -2448,7 +2789,7 @@
         },
         {
           speaker: 'natsume',
-          expr: 'worry',
+          expr: 'pout',
           text: '「……っ、なによジン！ さっきからニヤニヤして、気味の悪い金時計なんか握りしめて。どーせまたロクでもない拾い物でしょ！」',
         },
         {
@@ -2463,7 +2804,7 @@
         },
         {
           speaker: 'jin',
-          expr: 'normal',
+          expr: 'surprise',
           text: '「刻銘札…？ ただのカードだろ？ そんなもんでこの時計がどうにかなるのか？」',
         },
         {
@@ -2473,29 +2814,29 @@
         },
         {
           speaker: 'watch',
-          expr: 'normal',
+          expr: 'laugh',
           text: '『針の歩みを緩めたり、止める幅を広げたり、吐き出す金貨を増やしたりな――その代わり、守りのない札は一度でインクを吸い尽くされて燃え尽きちまうが』',
         },
         {
           speaker: 'jin',
-          expr: 'smirk',
+          expr: 'laugh',
           text: '「へえ、つまりそのカードがあれば俺の時計がもっと強くなるってワケか！ おいナツメ、そいつを全部俺に売ってくれよ！」',
         },
         {
           speaker: 'natsume',
-          expr: 'worry',
+          expr: 'angry',
           text: '「ハァ！？ バ、バカ言わないでよ！ ただの倉庫で余ってた在庫だけど、そんな危ないモンをアンタみたいな無鉄砲なヤツに丸ごと渡せるわけないでしょっ！」',
         },
         {
           speaker: 'narrator',
           name: '語り',
           portraitChar: 'natsume',
-          expr: 'blush',
+          expr: 'pout',
           text: '言いながら、ナツメは勢いよくシャッターを全開にし、奥から年季の入った棚とパチンコを引っ張り出して――あっという間に刻銘札を景品として並べてしまった。',
         },
         {
           speaker: 'natsume',
-          expr: 'blush',
+          expr: 'angry',
           text: '「ほ、欲しいならこの射的台からパチンコで撃ち落としなさいよ！ 手元がフラついてるようなら、時計に呑まれる前に私が止めるんだから！」',
         },
         {
@@ -2523,12 +2864,12 @@
           },
           {
             speaker: 'jin',
-            expr: 'smirk',
+            expr: 'surprise',
             text: '「おうよ、ざっとこんなもんだ…って、おい！？ ポケットの中に勝手に金貨が湧いて出たぞ！？」',
           },
           {
             speaker: 'watch',
-            expr: 'normal',
+            expr: 'laugh',
             text: '『言ったろ、いいことが起きるって。先のステージに進めば進むほど、報酬はもっと跳ね上がるぜ。…さあ、もう一勝負いくか？』',
           },
         ],
@@ -2591,12 +2932,12 @@
         lines: [
           {
             speaker: 'watch',
-            expr: 'normal',
+            expr: 'laugh',
             text: '『ヒャハッ、試練突破だ！ お前の脈拍と俺のテンプが完全に重なってきたぜ！』',
           },
           {
             speaker: 'jin',
-            expr: 'smirk',
+            expr: 'laugh',
             text: '「ハハッ…気持ちいいくらいピタリと止まる！ もっとだ、もっと高い報酬を出せよ相棒！」',
           },
         ],
@@ -2610,12 +2951,12 @@
             speaker: 'narrator',
             name: '語り',
             portraitChar: 'jin',
-            expr: 'normal',
+            expr: 'tired',
             text: 'ジンの掌には、懐中時計の鎖が赤く食い込んでいた。それでも彼は時計をポケットにしまうことすら惜しむようになっていた。',
           },
           {
             speaker: 'jin',
-            expr: 'normal',
+            expr: 'serious',
             text: '「…手放してたまるかよ。こいつは俺だけの宝だ。誰にも渡さねえ…」',
           },
         ],
@@ -2683,35 +3024,35 @@
           },
           {
             speaker: 'watch',
-            expr: 'normal',
+            expr: 'laugh',
             text: '『クカカカッ！ 見事だジン！ これでお前の身体も時間も、丸ごと俺のモンだ――』',
           },
           {
             speaker: 'narrator',
             name: '語り',
             portraitChar: 'watch',
-            expr: 'normal',
+            expr: 'shattered',
             sfx: 'stone_crash',
             text: '――ガシャアアアンッ！！ その刹那、夜空の彼方から鋭い閃光を放つ『宝石』が飛来し、懐中時計の風防ガラスを激しく撃ち砕いた！',
           },
           {
             speaker: 'watch',
-            expr: 'normal',
+            expr: 'angry',
             text: '『グァァァッ！？ な、なんだこの忌々しい光は……ッ！ まさか、かつて俺を封じようとした《封印の宝石》だと！？』',
           },
           {
             speaker: 'jin',
-            expr: 'normal',
+            expr: 'surprise',
             text: '「……ハッ！？ お、俺は今、何を……？ 時計のガラスにヒビが入って、すぐ足元に輝く石が落ちてやがる…！」',
           },
           {
             speaker: 'watch',
-            expr: 'normal',
+            expr: 'shattered',
             text: '『……痛え、痛えじゃねえか……だが、クククッ……面白い！ 俺を封印するために用意されたってんなら、その宝石には途轍もない力が宿ってるってことだ！』',
           },
           {
             speaker: 'watch',
-            expr: 'normal',
+            expr: 'angry',
             text: '『おいジン！ さらなる深淵《裏ステージ》へ潜り込み、飛んでくる封印の宝石を全部かき集めろ！ 封印なんざ捻じ伏せて、俺の最高の“装飾品”に仕立て上げてやるぜ！！』',
           },
         ],
@@ -2725,12 +3066,12 @@
         lines: [
           {
             speaker: 'watch',
-            expr: 'normal',
+            expr: 'shattered',
             text: '『ククッ、手に入ったな、封印の宝石が！ 俺の枠にはめ込めば凄まじい力になるぜ……せいぜい磨いて飾れよ！』',
           },
           {
             speaker: 'jin',
-            expr: 'normal',
+            expr: 'serious',
             text: '「…妙だ。宝石を握っていると、時計に呑まれかけた意識が少しだけ澄んでいく気がする…」',
           },
         ],
@@ -2756,12 +3097,12 @@
         lines: [
           {
             speaker: 'watch',
-            expr: 'normal',
+            expr: 'angry',
             text: '『おいジン、何で宝石どもが勝手に熱を帯びてやがる！？ まさかお前、俺を飾るんじゃなく封じる気じゃあるまいな！？』',
           },
           {
             speaker: 'jin',
-            expr: 'normal',
+            expr: 'serious',
             text: '「……さあな。だが俺の親指が最後にどこで針を止めるか、決めるのはお前じゃねえ――俺自身だ！」',
           },
         ],
@@ -2774,7 +3115,7 @@
           lines: [
             {
               speaker: 'natsume',
-              expr: 'worry',
+              expr: 'surprise',
               text: '「ちょっと、まだ準備中よ！ ……って、なんだジンか。射的なら今、棚を並べてるとこだから待ってなさいよ」',
             },
             {
@@ -2784,7 +3125,7 @@
             },
             {
               speaker: 'natsume',
-              expr: 'blush',
+              expr: 'angry',
               text: '「うちは茶店じゃないんだけど！？ ……そこ、座れば。ちょうどお湯が沸いたとこだし」',
             },
             {
@@ -2799,7 +3140,7 @@
             },
             {
               speaker: 'natsume',
-              expr: 'blush',
+              expr: 'pout',
               text: '「それが怪しいって言ってるの！ ……ほら、これ持ってって。余り物だからね、余り物！」',
             },
           ],
@@ -2814,12 +3155,12 @@
             },
             {
               speaker: 'jin',
-              expr: 'normal',
+              expr: 'serious',
               text: '「……あの社長が、なんか言ってたのか」',
             },
             {
               speaker: 'natsume',
-              expr: 'worry',
+              expr: 'pout',
               text: '「何も。だから余計に気になるんじゃない」',
             },
             {
@@ -2829,7 +3170,7 @@
             },
             {
               speaker: 'natsume',
-              expr: 'blush',
+              expr: 'dere',
               text: '「っ……！ そういうことをサラッと言わないでよ、バカ！ ……ちゃんと、帰ってきなさいよね」',
             },
           ],
@@ -2844,7 +3185,7 @@
             },
             {
               speaker: 'natsume',
-              expr: 'worry',
+              expr: 'surprise',
               text: '「ジン？ ……ちょっと、どこ見てるのよ。こっち向きなさい！」',
             },
             {
@@ -2881,7 +3222,7 @@
             },
             {
               speaker: 'rokka',
-              expr: 'annoyed',
+              expr: 'wink',
               text: '「チッ、ナツメのやつは昔から世話焼きすぎなんだよ！ ほら、ウチの特製オイルを時計に垂らしてやる。クセは強いが一発はデカいぞ！」',
             },
           ],
@@ -2891,7 +3232,7 @@
           lines: [
             {
               speaker: 'rokka',
-              expr: 'annoyed',
+              expr: 'serious',
               text: '「おいジン、その時計…複製会社のシオン社長に火薬を納品しに行った時、社長室の古文書でそっくりの絵を見たぞ。『持ち主を喰う魔時計』ってな」',
             },
             {
@@ -2916,7 +3257,7 @@
             },
             {
               speaker: 'rokka',
-              expr: 'annoyed',
+              expr: 'angry',
               text: '「シャキッとしろジン！ 時計なんかに魂売ってみろ、アタシが特大ボムでその時計ごと吹っ飛ばしてやるからな！」',
             },
             {
@@ -2953,7 +3294,7 @@
             },
             {
               speaker: 'shion',
-              expr: 'normal',
+              expr: 'smirk',
               text: '「ふふ、人聞きが悪いわね。“才能ある刻み屋への投資”と呼んでちょうだい。次のステージ用に特別な調整を施しておいたわ」',
             },
           ],
@@ -2963,17 +3304,17 @@
           lines: [
             {
               speaker: 'shion',
-              expr: 'serious',
+              expr: 'sad',
               text: '「…単刀直入に言うわ、ジン。あなたの持つその時計は、かつて私の一族が封印に失敗した厄災の遺物よ。使い続ければいずれ心ごと奪われる」',
             },
             {
               speaker: 'jin',
-              expr: 'normal',
+              expr: 'serious',
               text: '「だったら俺から取り上げるか？」',
             },
             {
               speaker: 'shion',
-              expr: 'smile',
+              expr: 'gentle',
               text: '「いいえ。針を極限の精度でビタ止めできる者が現れれば、封印の宝石と共鳴して呪いを断ち切れる…私はあなたに賭けてみたくなったのよ」',
             },
           ],
@@ -2998,7 +3339,7 @@
             },
             {
               speaker: 'shion',
-              expr: 'blush',
+              expr: 'gentle',
               text: '「……全部終わったら、あなたのその時間を、少し私に預けてみない？ 契約書は、短くしておくから」',
             },
           ],
@@ -3026,7 +3367,7 @@
           },
           {
             speaker: 'watch',
-            expr: 'normal',
+            expr: 'laugh',
             text: '『クククッ……哀れなもんだなァ。時計より常に先回りして針を断ち切るってことは、テメェ自身の残りの寿命を前借りして削ってたってことさ』',
           },
           {
@@ -3038,7 +3379,7 @@
             speaker: 'narrator',
             name: '語り',
             portraitChar: 'watch',
-            expr: 'normal',
+            expr: 'shattered',
             text: '誰にも看取られぬ夜明け前の裏路地に、ジンは糸の切れた人形のように崩れ落ち、二度と動かなかった。',
           },
           {
@@ -3075,7 +3416,7 @@
           },
           {
             speaker: 'watch',
-            expr: 'normal',
+            expr: 'laugh',
             text: '『ああ、最高だぜジン。封印石まで俺の極上の飾りにしてくれたお前は、歴代で一番従順な磨き職人だよ』',
           },
           {
@@ -3087,7 +3428,7 @@
             speaker: 'narrator',
             name: '語り',
             portraitChar: 'watch',
-            expr: 'normal',
+            expr: 'laugh',
             text: '雨戸を閉め切った薄暗い小部屋で、男は今日も虚ろな笑みを浮かべながら、狂おしいほど美しい魔時計をただ磨き続けている――。',
           },
         ],
@@ -3100,24 +3441,24 @@
         baseLines: [
           {
             speaker: 'watch',
-            expr: 'normal',
+            expr: 'shattered',
             text: '『バ、バカな……！？ 装飾品にしたはずの宝石どもが、お前の正確無比なビタ止めの波長と共鳴して鎖になりやがった……！？』',
           },
           {
             speaker: 'jin',
-            expr: 'normal',
+            expr: 'serious',
             text: '「早すぎもせず、遅すぎもしねえ。お前に踊らされるんじゃなく、俺自身の意志で刻んだ『零の瞬間』だ！」',
           },
           {
             speaker: 'watch',
-            expr: 'normal',
+            expr: 'angry',
             text: '『やめろォォッ！ 俺の声が、歯車が、石の中に封じられ――……ッ！！』',
           },
           {
             speaker: 'narrator',
             name: '語り',
-            portraitChar: 'jin',
-            expr: 'bright',
+            portraitChar: 'watch',
+            expr: 'sealed',
             text: '眩い五色の光が溢れ出し、懐中時計の邪悪な鼓動は完全に沈黙した。ただの静かなアンティーク時計に戻ったそいつを懐に収め、ジンはついに路地裏のごろつき稼業から足を洗ったのだった。',
           },
           {
@@ -3133,17 +3474,20 @@
             lines: [
               {
                 speaker: 'natsume',
-                expr: 'blush',
+                expr: 'pout',
+                outfit: 'casual',
                 text: '「ほ、ほらジン！ お弁当作ってあげたわよ！ ……べ、別にアンタのために早起きしたわけじゃなくて、作りすぎただけだからねっ！」',
               },
               {
                 speaker: 'jin',
                 expr: 'bright',
+                outfit: 'craftsman',
                 text: '「ハハ、相変わらずだなナツメ。でもまあ、この射的屋の共同経営兼修理係ってのも、やってみると悪くねえもんだな」',
               },
               {
                 speaker: 'natsume',
-                expr: 'blush',
+                expr: 'dere',
+                outfit: 'casual',
                 text: '「ロッカには『結局お前が一番の大当たりを撃ち落としやがったな』ってからかわれたけど…っ、ば、バカ！ これから毎日、私の隣で同じ時間を刻みなさいよねっ！」',
               },
             ],
@@ -3155,16 +3499,19 @@
               {
                 speaker: 'rokka',
                 expr: 'laugh',
+                outfit: 'casual',
                 text: '「ギャハハ！ 見ろよジン、アンタが正確な秒数管理を手伝うようになってから、ウチの特注花火と発破装置の注文が殺到してんだ！」',
               },
               {
                 speaker: 'jin',
                 expr: 'bright',
+                outfit: 'craftsman',
                 text: '「ごろつきから真っ当な発破技師に転職とはな。ま、お前の隣にいると退屈しなくて性に合ってるよ」',
               },
               {
                 speaker: 'rokka',
                 expr: 'blush',
+                outfit: 'casual',
                 text: '「なっ…！ 昼間っから照れるようなこと言うんじゃねえよバカ！ …ほら、今夜はナツメの店を冷やかしたあと、二人で祝杯あげに行くぞ！」',
               },
             ],
@@ -3176,16 +3523,19 @@
               {
                 speaker: 'shion',
                 expr: 'smile',
+                outfit: 'casual',
                 text: '「封印された時計は、一族の金庫で厳重に保管しておいたわ。…それにしても、スーツ姿もなかなか様になってきたじゃない、ジン専務？」',
               },
               {
                 speaker: 'jin',
-                expr: 'bright',
+                expr: 'smirk',
+                outfit: 'suit',
                 text: '「専務ってガラかよ、元ごろつきだぞ俺は。…だがまあ、アンタに拾われてからの毎日が一番充実してるのは確かだな」',
               },
               {
                 speaker: 'shion',
                 expr: 'blush',
+                outfit: 'casual',
                 text: '「ふふ、投資は大成功だったわね。…仕事はここまで。今夜からのプライベートの時間は、社長ではなく“あなたの恋人”として独占させてもらうわよ」',
               },
             ],
@@ -3197,6 +3547,7 @@
               {
                 speaker: 'jin',
                 expr: 'bright',
+                outfit: 'craftsman',
                 text: '「射的屋に顔を出せば仲間もいるし、腕に染み付いた精密作業の勘で時計修理の見習い先も決まった。…さあて、新しい一日を始めるとするか！」',
               },
             ],
@@ -3211,27 +3562,28 @@
         lines: [
           {
             speaker: 'watch',
-            expr: 'normal',
+            expr: 'shattered',
             text: '『……おい、マジかよジン。本当に最初から最後まで、カードの一枚も借りずに10ステージ全部止め切りやがったのか……』',
           },
           {
             speaker: 'jin',
-            expr: 'smirk',
+            expr: 'serious',
             text: '「ああ。お前の囁きにも、誰かのインチキな刻銘札にも頼りたくなかったんだ。俺の親指と脈拍だけで、正々堂々ケリをつけたぜ」',
           },
           {
             speaker: 'watch',
-            expr: 'normal',
+            expr: 'laugh',
             text: '『……ハッ、ハハハッ！ 完敗だわ、ちくしょう！ 何百年も色んな欲深え連中を喰ってきたが、素手ひとつで俺を黙らせた男はお前が初めてだ！』',
           },
           {
             speaker: 'watch',
-            expr: 'normal',
+            expr: 'sealed',
             text: '『封印なんて野暮な真似はいらねえ。……どうだジン、お前を喰うのはやめてやる。代わりにその腕で、これからも俺の隣で刻を刻んでみねえか？』',
           },
           {
             speaker: 'jin',
-            expr: 'bright',
+            expr: 'laugh',
+            outfit: 'craftsman',
             text: '「へっ、ようやく素直になりやがったな相棒。ごろつきは今日で廃業だ。まずは路地の角に、小さな時計修理の店でも開くとするか！」',
           },
           {
@@ -3239,6 +3591,7 @@
             name: '語り',
             portraitChar: 'jin',
             expr: 'bright',
+            outfit: 'craftsman',
             text: '朝日の差す作業台で、三十路の元ごろつきが油差しを手に笑う。チョッキの胸ポケットから聞こえる軽快なチクタク音は、もう二度と彼を急かすことも、引き留めることもなかった。',
           },
         ],

@@ -4280,7 +4280,7 @@ test('v92: 850+ multi-factor non-repeating story & commentary catalog (0 repeats
   assert.equal(engineJs.includes('覗き×'), false, 'Unified チラ見 wording');
   assert.equal(shatekiJs.includes('ランダム性能ロール'), false, 'Fixed English slang ロール -> 付与');
   assert.equal(html.includes('復元・引き継ぐ'), false, 'Fixed grammar mismatch 復元・引き継ぐ -> 復元・引き継ぎ');
-  assert.equal(html.includes('js/story_events.js?v=95') && html.includes('js/app.js?v=95'), true);
+  assert.equal(/js\/story_events\.js\?v=\d+/.test(html) && /js\/app\.js\?v=\d+/.test(html), true);
 });
 
 test('v93: clock never drops time — long frames, rewinds and skill expiry integrate exactly', () => {
@@ -4505,5 +4505,124 @@ test('v94 今日の一刻: same prompt for everyone, one try a day, no double re
   assert.ok(text.endsWith('https://example.com'));
   assert.equal(Daily.titleMeta({ daily: { key: '2026-12-28', stops: [0, 0.1] } }, '2026-12-28'), '2/5');
   assert.doesNotThrow(() => Daily.normalize({ key: 5, stops: 'x', best: 'y' }));
+});
+
+test('v96 portraits & outfits: all 69 128x128 expression and outfit PNGs exist, resolve by season/time/epilogue/pref, and keep locked characters hidden', () => {
+  const chars = Data.STORY_CHARACTERS;
+  const expectedOutfits = {
+    jin: ['default', 'summer', 'winter', 'craftsman', 'suit'],
+    natsume: ['default', 'casual', 'summer', 'winter'],
+    rokka: ['default', 'casual', 'summer', 'winter'],
+    shion: ['default', 'casual', 'summer', 'winter'],
+    watch: ['default', 'shattered', 'sealed'],
+  };
+
+  const uniquePngPaths = new Set();
+  for (const [cid, expected] of Object.entries(expectedOutfits)) {
+    const cDef = chars[cid];
+    assert.ok(cDef, `Character ${cid} exists`);
+    const expCount = cid === 'watch' ? 5 : 8;
+    assert.equal(Object.keys(cDef.portraits).length, expCount, `${cid} has ${expCount} expressions`);
+    assert.deepEqual(Object.keys(cDef.outfits), expected, `${cid} has expected outfits`);
+    for (const src of Object.values(cDef.portraits)) uniquePngPaths.add(src);
+    for (const oDef of Object.values(cDef.outfits)) {
+      assert.ok(oDef.label && oDef.portraits, `${cid}.${oDef.id} has label and portraits`);
+      for (const src of Object.values(oDef.portraits)) uniquePngPaths.add(src);
+    }
+  }
+
+  // Every single referenced portrait PNG (69 unique files) exists and is a valid 128x128 PNG!
+  assert.equal(uniquePngPaths.size, 69, '69 unique 128x128 portrait & outfit PNGs wired');
+  for (const rel of uniquePngPaths) {
+    const full = path.join(ROOT, rel);
+    assert.ok(fs.existsSync(full), `Missing portrait PNG: ${rel}`);
+    const buf = fs.readFileSync(full);
+    assert.equal(buf.slice(0, 8).toString('hex'), '89504e470d0a1a0a', `${rel} has PNG signature`);
+    const width = buf.readUInt32BE(16);
+    const height = buf.readUInt32BE(20);
+    assert.equal(width, 128, `${rel} width is 128`);
+    assert.equal(height, 128, `${rel} height is 128`);
+  }
+
+  // Hidden-until-unlocked safety for character outfits & Watch spoiler states
+  const fresh = Engine.createDefaultMeta();
+  assert.equal(Engine.getAvailableCharacterOutfits(fresh, 'rokka').length, 0, 'Locked Rokka outfits hidden');
+  assert.equal(Engine.getAvailableCharacterOutfits(fresh, 'shion').length, 0, 'Locked Shion outfits hidden');
+  assert.deepEqual(
+    Engine.getAvailableCharacterOutfits(fresh, 'watch', { includeAuto: false }).map((o) => o.id),
+    ['default'],
+    'Watch shattered & sealed states hidden on fresh save'
+  );
+
+  // Automatic context outfit resolution (season, late-night/intimate casual, debut default, Ura shattered watch)
+  assert.equal(
+    Engine.resolveStoryPortrait({ speaker: 'natsume', expr: 'smile' }, { sceneType: 'shop_unlock', season: 'winter' }, fresh).outfitId,
+    'default',
+    'Shop unlock debut keeps iconic default apron'
+  );
+  assert.equal(
+    Engine.resolveStoryPortrait({ speaker: 'natsume', expr: 'smile' }, { sceneType: 'hangout', season: 'summer', timeOfDay: 'daytime' }, fresh).src,
+    'assets/pixel/portraits/natsume_summer_smile.png'
+  );
+  assert.equal(
+    Engine.resolveStoryPortrait({ speaker: 'jin', expr: 'smirk' }, { sceneType: 'intermission', season: 'winter', timeOfDay: 'night' }, fresh).src,
+    'assets/pixel/portraits/jin_winter_smirk.png'
+  );
+  assert.equal(
+    Engine.resolveStoryPortrait({ speaker: 'shion', expr: 'blush' }, { sceneType: 'hangout', season: 'autumn', timeOfDay: 'late_night', bondTier: 'intimate' }, fresh).src,
+    'assets/pixel/portraits/shion_casual_blush.png'
+  );
+  assert.equal(
+    Engine.resolveStoryPortrait({ speaker: 'watch', expr: 'normal' }, { sceneType: 'intermission', isUra: true }, fresh).src,
+    'assets/pixel/portraits/watch_shattered.png'
+  );
+
+  // Manual player outfit preference overrides auto season (while keeping Jin possessed eyes safe!) + persists across save/load
+  Engine.setCharacterOutfitPref(fresh, 'jin', 'suit');
+  Engine.setCharacterOutfitPref(fresh, 'natsume', 'casual');
+  assert.equal(
+    Engine.resolveStoryPortrait({ speaker: 'jin', expr: 'bright' }, { sceneType: 'intermission', season: 'summer' }, fresh).src,
+    'assets/pixel/portraits/jin_suit_bright.png'
+  );
+  assert.equal(
+    Engine.resolveStoryPortrait({ speaker: 'jin', expr: 'possessed' }, { sceneType: 'intermission', season: 'summer' }, fresh).src,
+    'assets/pixel/portraits/jin_possessed.png',
+    'Possessed horror state always preserves cursed eyes'
+  );
+  assert.equal(
+    Engine.resolveStoryPortrait({ speaker: 'natsume', expr: 'pout' }, { sceneType: 'hangout', season: 'winter' }, fresh).src,
+    'assets/pixel/portraits/natsume_casual_pout.png'
+  );
+  const reloaded = Engine.importSaveCode(Engine.exportSaveCode(fresh));
+  assert.equal(reloaded.ok, true);
+  assert.equal(reloaded.meta.story.outfitPrefs.jin, 'suit');
+  assert.equal(reloaded.meta.story.outfitPrefs.natsume, 'casual');
+
+  // Good End & Reconcile Epilogues showcase explicit reformed outfits & sealed watch
+  const shionEp = Data.STORY_SCENES.endings.good.epilogues.shion.lines;
+  assert.equal(Engine.resolveStoryPortrait(shionEp[0]).src, 'assets/pixel/portraits/shion_casual_smile.png');
+  assert.equal(Engine.resolveStoryPortrait(shionEp[1]).src, 'assets/pixel/portraits/jin_suit_smirk.png');
+  const recLines = Data.STORY_SCENES.endings.reconcile.lines;
+  assert.equal(Engine.resolveStoryPortrait(recLines[3]).src, 'assets/pixel/portraits/watch_sealed.png');
+  assert.equal(Engine.resolveStoryPortrait(recLines[4]).src, 'assets/pixel/portraits/jin_craftsman_bright.png');
+
+  // Every single line across STORY_SCENES resolves to an existing portrait PNG on disk
+  const collectSceneLines = (node, acc = []) => {
+    if (!node || typeof node !== 'object') return acc;
+    if (Array.isArray(node)) {
+      for (const x of node) collectSceneLines(x, acc);
+      return acc;
+    }
+    if (Array.isArray(node.lines)) acc.push(...node.lines);
+    if (Array.isArray(node.baseLines)) acc.push(...node.baseLines);
+    for (const [k, v] of Object.entries(node)) {
+      if (k !== 'lines' && k !== 'baseLines' && typeof v === 'object') collectSceneLines(v, acc);
+    }
+    return acc;
+  };
+  for (const ln of collectSceneLines(Data.STORY_SCENES)) {
+    const res = Engine.resolveStoryPortrait(ln);
+    assert.ok(fs.existsSync(path.join(ROOT, res.src)), `STORY_SCENES line resolved missing PNG ${res.src}`);
+  }
 });
 
