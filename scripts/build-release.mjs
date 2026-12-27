@@ -76,7 +76,7 @@ CHRONO STREAK ${isDemo ? `無料体験版 (〜STAGE ${demoMaxStage})` : `製品�
 【遊び方 / How to Play】
 ・itch.io / Webサーバー版：ブラウザ上でそのままプレイできます。
 ・ローカルフォルダで開く場合：
-  ブラウザのセキュリティ仕様（CORS）により、ローカルでは同梱の簡易サーバーまたは任意のローカルWebサーバー経由で開くと全機能が安定動作します。
+  ブラウザのセキュリティ仕様（CORS）により、ローカルWebサーバー経由で開くと全機能が安定動作します。
   （例：Pythonがある場合はこのフォルダで \`python3 -m http.server 8080\` → http://localhost:8080 を開く）
 ・セーブデータの引き継ぎ・バックアップ：
   画面右上の「統計」ボタン →「💾 データ引継」から引き継ぎコードを発行・読込できます。
@@ -138,6 +138,7 @@ zipDirectory(demoDir, demoZip);
 
 fs.mkdirSync(storeDir, { recursive: true });
 copyRecursive(path.join(ROOT, 'assets/store/cover-630x500.png'), path.join(storeDir, 'cover-630x500.png'));
+copyRecursive(path.join(ROOT, 'assets/store/screenshots'), path.join(storeDir, 'screenshots'));
 copyRecursive(path.join(ROOT, 'assets/icons/icon-1024.png'), path.join(storeDir, 'icon-1024.png'));
 copyRecursive(path.join(ROOT, 'assets/icons/icon-512.png'), path.join(storeDir, 'icon-512.png'));
 
