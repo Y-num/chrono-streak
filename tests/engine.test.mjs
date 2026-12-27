@@ -4272,5 +4272,46 @@ test('v92: 850+ multi-factor non-repeating story & commentary catalog (0 repeats
   assert.equal(engineJs.includes('覗き×'), false, 'Unified チラ見 wording');
   assert.equal(shatekiJs.includes('ランダム性能ロール'), false, 'Fixed English slang ロール -> 付与');
   assert.equal(html.includes('復元・引き継ぐ'), false, 'Fixed grammar mismatch 復元・引き継ぐ -> 復元・引き継ぎ');
-  assert.equal(html.includes('js/story_events.js?v=92') && html.includes('js/app.js?v=92'), true);
+  assert.equal(html.includes('js/story_events.js?v=93') && html.includes('js/app.js?v=93'), true);
+});
+
+test('v93: clock never drops time — long frames, rewinds and skill expiry integrate exactly', () => {
+  const run = Engine.createNewRun();
+  const rc = { round: 1, target: 3.0, baseSpeed: 1.0, speedMode: 'constant' };
+
+  // One 300ms hitch equals the same span in 60fps frames (previously clamped to 50ms)
+  assert.ok(Math.abs(Engine.advanceClock(rc, 1.0, run, {}, 0.3) - 1.3) < 1e-9);
+
+  // A press that landed before the last rendered frame rewinds to the press
+  assert.ok(Math.abs(Engine.advanceClock(rc, 3.01, run, {}, -0.01) - 3.0) < 1e-9);
+
+  // Slow-mo (x0.35) that runs out in the middle of a hitch only slows its own share
+  const fx = { slowmoRemaining: 0.1, peekRemaining: 0.5 };
+  const t = Engine.advanceClock(rc, 0, run, fx, 0.4);
+  assert.ok(Math.abs(t - (0.1 * 0.35 + 0.3)) < 0.008, `got ${t}`);
+  assert.equal(fx.slowmoRemaining, 0);
+  assert.ok(Math.abs(fx.peekRemaining - 0.1) < 1e-9);
+
+  // Variable-speed trials give the same answer at any frame rate, well inside the ±5ms JUST window
+  for (const trial of [
+    { ...rc, speedMode: 'wave', waveAmp: 0.35 },
+    { ...rc, speedMode: 'ramp', speedStart: 0.7, speedEnd: 1.4 },
+  ]) {
+    const at = (fps) => {
+      let e = 0;
+      for (let i = 0; i < 3 * fps; i++) e = Engine.advanceClock(trial, e, run, {}, 1 / fps);
+      return e;
+    };
+    assert.ok(Math.abs(at(20) - at(144)) < 0.005, `${trial.speedMode}: ${at(20)} vs ${at(144)}`);
+  }
+});
+
+test('v93: stopwatch uses real input time, effects never step backwards, and the stop moment is wired', () => {
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+  const fxJs = fs.readFileSync(path.join(ROOT, 'js/effects.js'), 'utf8');
+  assert.equal(/Math\.min\(0\.05[^\n]*lastFrameTs/.test(appJs), false, 'stopwatch must not clamp frame time');
+  assert.ok(appJs.includes('startStopwatch(e)') && appJs.includes('stopStopwatch(false, e)'));
+  assert.ok(appJs.includes("addEventListener('visibilitychange'"));
+  assert.ok(fxJs.includes('Math.max(0, (now - this.lastTime) / 1000)'));
+  for (const fn of ['revealHiddenHand(res)', 'renderStopGhosts()', 'FX.flash()']) assert.ok(appJs.includes(fn), fn);
 });

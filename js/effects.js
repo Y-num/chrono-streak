@@ -77,7 +77,8 @@
       this.running = true;
       this.lastTime = performance.now();
       const tick = (now) => {
-        const dt = Math.min(0.05, (now - this.lastTime) / 1000);
+        // rAF timestamps can precede performance.now(): never step backwards
+        const dt = Math.min(0.05, Math.max(0, (now - this.lastTime) / 1000));
         this.lastTime = now;
         this._updateAndDraw(dt);
         if (this.particles.length > 0 || this.rings.length > 0) {
@@ -143,15 +144,47 @@
       setTimeout(() => el.classList.remove(cls), 380);
     }
 
+    prefersReducedMotion() {
+      return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+
+    haptic(pattern) {
+      if (!navigator.vibrate || this.prefersReducedMotion()) return;
+      try {
+        navigator.vibrate(pattern);
+      } catch (_) {
+        /* unsupported */
+      }
+    }
+
+    // One-shot full-screen flash reserved for ★ピタリ賞★
+    flash(color = '#ffd670') {
+      if (this.prefersReducedMotion()) return;
+      const node = document.createElement('div');
+      node.className = 'just-flash';
+      node.style.background = color;
+      document.body.appendChild(node);
+      setTimeout(() => node.remove(), 420);
+    }
+
     spawnFloatText(container, text, color = '#ffb800', large = false) {
       if (!container) return;
       const node = document.createElement('div');
       node.className = `float-text${large ? ' float-text--lg' : ''}`;
       node.textContent = text;
       node.style.color = color;
-      // Spawn strictly above the stopwatch dial (in the quota/header band) so it NEVER covers the clock!
-      node.style.left = `${50 + (Math.random() - 0.5) * 14}%`;
-      node.style.top = `${11 + (Math.random() - 0.5) * 3}%`;
+      // Spawn in the gap between the quota strip and the watch, so it hides neither the score nor the clock.
+      const box = container.getBoundingClientRect();
+      const strip = container.querySelector('.quota-strip');
+      const dial = container.querySelector('.dial-frame');
+      let top = box.height * 0.11;
+      if (strip && dial) {
+        const gapTop = strip.getBoundingClientRect().bottom - box.top;
+        const gapBottom = dial.getBoundingClientRect().top - box.top;
+        top = Math.max(gapTop + 26, gapTop + (gapBottom - gapTop) * 0.62);
+      }
+      node.style.left = `${50 + (Math.random() - 0.5) * 8}%`;
+      node.style.top = `${Math.round(top)}px`;
       container.appendChild(node);
       setTimeout(() => node.remove(), 1100);
     }

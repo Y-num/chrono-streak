@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="assets/icons/favicon.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=92" />
+  <link rel="stylesheet" href="css/style.css?v=93" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -724,6 +724,7 @@
                   </div>
                   <div class="watch-pendulum-rig" id="dial-pendulum-rig">
                     <div class="dial-frame" id="dial-frame">
+                      <div class="dial-aura" id="dial-aura" aria-hidden="true"></div>
                       <div class="dial-watch-rig" id="dial-watch-rig">
                   <!-- Mechanical Watch Shell + 3 Independently Sinking Crowns / Pushers -->
                   <div class="dial-watch-shell-wrap" id="dial-watch-shell-wrap" aria-hidden="true">
@@ -814,6 +815,7 @@
                   <div class="pbar-zone pbar-zone--safe" id="pbar-safe"></div>
                   <div class="pbar-zone pbar-zone--perfect" id="pbar-perfect"></div>
                   <div class="pbar-center"></div>
+                  <div class="pbar-ghosts" id="pbar-ghosts" aria-hidden="true"></div>
                   <div class="pbar-needle" id="pbar-needle"></div>
                 </div>
               </div>
@@ -1174,14 +1176,14 @@
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
 
-  <script defer src="js/build_config.js?v=92"></script>
-  <script defer src="js/data.js?v=92"></script>
-  <script defer src="js/story_events.js?v=92"></script>
-  <script defer src="js/engine.js?v=92"></script>
-  <script defer src="js/audio.js?v=92"></script>
-  <script defer src="js/effects.js?v=92"></script>
-  <script defer src="js/shateki.js?v=92"></script>
-  <script defer src="js/bomb_arena.js?v=92"></script>
-  <script defer src="js/app.js?v=92"></script>
+  <script defer src="js/build_config.js?v=93"></script>
+  <script defer src="js/data.js?v=93"></script>
+  <script defer src="js/story_events.js?v=93"></script>
+  <script defer src="js/engine.js?v=93"></script>
+  <script defer src="js/audio.js?v=93"></script>
+  <script defer src="js/effects.js?v=93"></script>
+  <script defer src="js/shateki.js?v=93"></script>
+  <script defer src="js/bomb_arena.js?v=93"></script>
+  <script defer src="js/app.js?v=93"></script>
 </body>
 </html>

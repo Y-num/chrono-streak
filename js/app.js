@@ -91,6 +91,7 @@
     uraGemCycleIdx: 0,
     titleOrbitReveal: 0,
     stageChoiceAnimTimers: [],
+    stageGhosts: [], // signed deltas of this stage's previous stops
     animateDeckDeal: false,
     justPlacedSlotIdx: -1,
     forgerSelectedIds: [],
@@ -5700,6 +5701,7 @@
     clearPendingPhaseTimer();
     const run = state.run;
     if (resetStage) {
+      state.stageGhosts = [];
       Engine.initStageState(run, roundNum);
     } else {
       run.round = roundNum;
@@ -5770,6 +5772,7 @@
     const comboEl = $('quota-combo-badge');
     comboEl.textContent = `次 ×${nextMult}`;
     comboEl.classList.toggle('is-hot', nextMult >= 4);
+    $('dial-frame').dataset.heat = String(Math.round(Math.log2(Math.max(1, nextMult))));
 
     $('quota-tries-text').textContent = `上位 ${scoredCnt}/${maxScored}反映`;
   }
@@ -5786,8 +5789,24 @@
     renderBuffDrawer();
     updateDialZones();
     if (!keepReadout) updateDialVisual(0, false);
+    renderStopGhosts();
     renderControls();
     renderOwnedParts($('parts-grid'), []);
+  }
+
+  function precisionBarPct(delta) {
+    return Engine.clamp(50 + (delta / 0.65) * 50, 2, 98);
+  }
+
+  // Faint marks where this stage's earlier stops landed, so the next press can be corrected by feel.
+  function renderStopGhosts() {
+    const recent = state.stageGhosts.slice(-5);
+    $('pbar-ghosts').innerHTML = recent
+      .map((g, i) => {
+        const opacity = 0.3 + 0.55 * ((i + 1) / recent.length);
+        return `<i class="${g.success ? 'is-hit' : 'is-miss'}" style="left:${precisionBarPct(g.delta).toFixed(1)}%;opacity:${opacity.toFixed(2)}"></i>`;
+      })
+      .join('');
   }
 
   function updateClockSpeedPill(spd, isCrazy, show) {
@@ -7472,10 +7491,10 @@
     }
   }
 
-  function handleCenterCrownPress() {
+  function handleCenterCrownPress(e) {
     if (state.screen !== 'play') return;
-    if (state.phase === 'ready') startStopwatch();
-    else if (state.phase === 'running') stopStopwatch(false);
+    if (state.phase === 'ready') startStopwatch(e);
+    else if (state.phase === 'running') stopStopwatch(false, e);
   }
 
   function handleLeftCrownPress() {
@@ -7508,7 +7527,7 @@
     }
   }
 
-  function handleRightCrownPress() {
+  function handleRightCrownPress(e) {
     if (state.screen !== 'play' || !state.run) return;
     if (state.phase === 'running') {
       const slowCfg = Engine.getSlowmoConfig(state.run);
@@ -7516,7 +7535,7 @@
         activateSlowmo();
         return;
       }
-      stopStopwatch(false);
+      stopStopwatch(false, e);
       return;
     }
     if (state.phase === 'ready') {
@@ -7576,14 +7595,21 @@
     ring.classList.add(className);
   }
 
-  function startStopwatch() {
+  // The moment the finger/key actually went down, not when this handler got its turn on a busy main thread.
+  function inputTimeOf(e) {
+    const now = performance.now();
+    const ts = e && Number(e.timeStamp);
+    return ts > 0 && ts <= now && now - ts < 400 ? ts : now;
+  }
+
+  function startStopwatch(e = null) {
     if (state.phase !== 'ready') return;
     cancelTempoTune();
     settleWatchDrop('play');
     state.phase = 'running';
     state.elapsed = 0;
     state.activeEffects.realElapsed = 0;
-    state.lastFrameTs = performance.now();
+    state.lastFrameTs = inputTimeOf(e);
     state.lastHalfTickIdx = 0;
     state.lastWholeSecIdx = 0;
     state.escapementAcc = 0;
@@ -7598,8 +7624,9 @@
     clearPlayReadoutUi();
 
     Audio.playStart();
+    FX.haptic(8);
     const frameEl = $('dial-frame');
-    frameEl.classList.remove('is-start-kick', 'is-stop-snap', 'is-slowmo-active');
+    frameEl.classList.remove('is-start-kick', 'is-stop-snap', 'is-slowmo-active', 'is-just');
     void frameEl.offsetWidth;
     frameEl.classList.add('is-running', 'is-start-kick');
     setTimeout(() => frameEl.classList.remove('is-start-kick'), 260);
@@ -7614,8 +7641,8 @@
 
     const loop = (now) => {
       if (state.phase !== 'running') return;
-      const dt = Math.min(0.05, Math.max(0, (now - state.lastFrameTs) / 1000));
-      state.lastFrameTs = now;
+      const dt = Math.max(0, (now - state.lastFrameTs) / 1000);
+      state.lastFrameTs = Math.max(state.lastFrameTs, now);
 
       // 🌀 Anti-Gravity Stone: dial turns into a live spinning roulette wheel (no overlapping text!)
       if (state.run && state.run.stageAntiGravityActive && !Engine.isNakedActive(state.run)) {
@@ -7626,19 +7653,8 @@
         return;
       }
 
-      if (state.activeEffects.peekRemaining > 0) {
-        state.activeEffects.peekRemaining = Math.max(0, state.activeEffects.peekRemaining - dt);
-      }
-      if (state.activeEffects.halfFlashRemaining > 0) {
-        state.activeEffects.halfFlashRemaining = Math.max(0, state.activeEffects.halfFlashRemaining - dt);
-      }
-      if (state.activeEffects.slowmoRemaining > 0) {
-        state.activeEffects.slowmoRemaining = Math.max(0, state.activeEffects.slowmoRemaining - dt);
-      }
-      state.activeEffects.realElapsed = (state.activeEffects.realElapsed || 0) + dt;
-
+      state.elapsed = Engine.advanceClock(state.roundConfig, state.elapsed, state.run, state.activeEffects, dt);
       const speed = Engine.computeClockSpeed(state.roundConfig, state.elapsed, state.run, state.activeEffects);
-      state.elapsed += dt * speed;
 
       // Running mechanical stopwatch ticking:
       // - Normal Mode: rapid 21,600 vph Swiss escapement ("ちっちっちっち...")
@@ -7756,16 +7772,40 @@
     }
   }
 
-  function stopStopwatch(timedOut = false) {
+  // Leaving the app mid-measurement voids the attempt (same target, no try spent), unless it was already a sure overshoot.
+  function handleAppHiddenDuringRun() {
+    if (state.phase !== 'running' || !state.run || !state.roundConfig) return;
+    const isRoulette = state.run.stageAntiGravityActive && !Engine.isNakedActive(state.run);
+    if (!isRoulette) {
+      const dt = (performance.now() - state.lastFrameTs) / 1000;
+      const at = Engine.advanceClock(state.roundConfig, state.elapsed, state.run, { ...state.activeEffects }, dt);
+      const win = Engine.getEffectiveWindows(state.roundConfig.round, state.run);
+      if (at > state.roundConfig.target + win.late) {
+        stopStopwatch(true);
+        return;
+      }
+    }
+    const sameRound = state.roundConfig;
+    cancelStopwatchLoop();
+    prepareRound(state.run.round, false, { resetStage: false });
+    state.roundConfig = sameRound;
+    renderPlayUi(false);
+    showToast('⏸ 中断したので、いまの計測はノーカウント');
+  }
+
+  function stopStopwatch(timedOut = false, e = null) {
     if (state.phase !== 'running') return;
 
     const isRoulette = Boolean(state.run && state.run.stageAntiGravityActive && !Engine.isNakedActive(state.run));
-    const now = performance.now();
-    const dt = timedOut ? 0 : Math.min(0.05, Math.max(0, (now - state.lastFrameTs) / 1000));
+    const dt = timedOut ? 0 : (inputTimeOf(e) - state.lastFrameTs) / 1000;
+    const exactElapsed = timedOut
+      ? state.roundConfig.timeoutAt
+      : isRoulette
+        ? state.elapsed
+        : Engine.advanceClock(state.roundConfig, state.elapsed, state.run, state.activeEffects, dt);
     const speed = isRoulette
       ? 1.0
-      : Engine.computeClockSpeed(state.roundConfig, state.elapsed, state.run, state.activeEffects);
-    const exactElapsed = timedOut ? state.roundConfig.timeoutAt : state.elapsed + dt * speed;
+      : Engine.computeClockSpeed(state.roundConfig, exactElapsed, state.run, state.activeEffects);
 
     cancelStopwatchLoop();
     if (!timedOut) Audio.playStopwatchStop();
@@ -7815,10 +7855,38 @@
       });
 
       state.elapsed = res.effectiveTime;
+      if (!displayAtStop.showDialHand && !timedOut && !FX.prefersReducedMotion()) {
+        revealHiddenHand(res);
+        return;
+      }
       updateDialVisual(res.effectiveTime, true, res.success);
     }
 
     applyAttemptResult(res);
+  }
+
+  // Blind stop: the unseen hand races from the start mark to where it really was, and only then is the call made.
+  const HAND_REVEAL_MS = 380;
+  function revealHiddenHand(res) {
+    const run = state.run;
+    const t0 = performance.now();
+    const isLive = () => state.phase === 'cooldown' && state.screen === 'play' && state.run === run;
+    const draw = (now) => {
+      if (!isLive() || !state.pendingPhaseTimer) return;
+      const p = Engine.clamp((now - t0) / HAND_REVEAL_MS, 0, 1);
+      updateDialVisual(res.effectiveTime * (1 - Math.pow(1 - p, 3)), true, true);
+      if (p < 1) requestAnimationFrame(draw);
+    };
+    schedulePhaseTimer(() => {
+      if (!isLive()) return;
+      updateDialVisual(res.effectiveTime, true, res.success);
+      applyAttemptResult(res);
+    }, HAND_REVEAL_MS);
+    updateDialVisual(0, true, true);
+    requestAnimationFrame(draw);
+    for (let i = 0; i < 5; i++) {
+      setTimeout(() => isLive() && Audio.playEscapementTick(i % 2 === 1), 30 + i * i * 18);
+    }
   }
 
   function applyAttemptResult(res) {
@@ -7867,10 +7935,22 @@
       resReadout.classList.add('is-shown');
     }
 
-    const needlePct = Engine.clamp(50 + (res.delta / 0.65) * 50, 2, 98);
     const needle = $('pbar-needle');
-    needle.style.left = `${needlePct}%`;
+    needle.style.left = `${precisionBarPct(res.delta)}%`;
     needle.classList.add('is-visible');
+
+    if (!res.isRoulette && !res.timedOut) state.stageGhosts.push({ delta: res.delta, success: res.success });
+    if (res.grade === 'JUST') {
+      const frameEl = $('dial-frame');
+      frameEl.classList.remove('is-just');
+      void frameEl.offsetWidth;
+      frameEl.classList.add('is-just');
+      setTimeout(() => frameEl.classList.remove('is-just'), 1150);
+      FX.flash();
+      FX.haptic([22, 40, 70]);
+    } else {
+      FX.haptic(!res.success ? [45, 35, 45] : res.grade === 'PERFECT' ? 28 : 14);
+    }
 
     const dialRect = $('dial-frame').getBoundingClientRect();
     const cx = dialRect.left + dialRect.width / 2;
@@ -7926,7 +8006,7 @@
       }
       saveMeta();
 
-      Audio.playGrade(res.grade === 'SAFE' ? 'GOOD' : res.grade);
+      Audio.playGrade(res.grade === 'SAFE' ? 'GOOD' : res.grade, Math.log2(Math.max(1, res.comboDoublingMult || 1)));
       Audio.playCoin();
 
       if (stageRes.gainedLife) {
@@ -7941,7 +8021,7 @@
       } else if (res.grade === 'JUST') {
         FX.burst(cx, cy, '#ffb800', 46, 350);
         FX.shake($('app-shell'), 'heavy');
-        FX.spawnFloatText($('chrono-panel'), `+${res.stagePointsEarned}点 (×${res.comboDoublingMult})`, '#ffb800', true);
+        FX.spawnFloatText($('chrono-panel'), `ピタリ！ +${res.stagePointsEarned}点`, '#ffd670', true);
       } else if (res.grade === 'PERFECT') {
         FX.burst(cx, cy, '#00e5ff', 28, 280);
         FX.spawnFloatText($('chrono-panel'), `+${res.stagePointsEarned}点 (×${res.comboDoublingMult})`, '#00e5ff', false);
@@ -9649,12 +9729,12 @@
 
     $('btn-trigger').addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      if (state.phase === 'ready') startStopwatch();
-      else if (state.phase === 'running') stopStopwatch(false);
+      if (state.phase === 'ready') startStopwatch(e);
+      else if (state.phase === 'running') stopStopwatch(false, e);
     });
     $('btn-crown-center').addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      handleCenterCrownPress();
+      handleCenterCrownPress(e);
     });
     $('btn-crown-left').addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -9662,7 +9742,7 @@
     });
     $('btn-crown-right').addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      handleRightCrownPress();
+      handleRightCrownPress(e);
     });
     $('btn-peek').addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -9796,6 +9876,10 @@
       if (state.screen === 'shateki') Shateki.resize();
     });
 
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) handleAppHiddenDuringRun();
+    });
+
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
 
@@ -9845,9 +9929,9 @@
           if (state.phase === 'ready') {
             const budget = Engine.getRunShatekiBudget(state.run);
             if (budget.isQuotaMet && budget.triesLeft <= 0) advanceClearedStage();
-            else startStopwatch();
+            else startStopwatch(e);
           } else if (state.phase === 'running') {
-            stopStopwatch(false);
+            stopStopwatch(false, e);
           }
         } else if (e.code === 'Digit1') {
           activatePeek();

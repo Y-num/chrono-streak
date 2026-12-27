@@ -3880,6 +3880,31 @@
     return clamp(speed, 0.22, 2.5);
   }
 
+  /**
+   * Advances the in-game clock by a real-time span (seconds) without ever dropping time.
+   * JUST is a ±5ms call, so long frames are integrated in small steps instead of being clamped,
+   * and skill timers expire at their true moment inside the span. A negative span rewinds the clock
+   * to an input that happened before the last rendered frame (skill timers are left as they are).
+   */
+  function advanceClock(roundConfig, elapsed, run, activeEffects, dtSec) {
+    const fx = activeEffects || {};
+    const total = Number(dtSec) || 0;
+    if (total === 0) return elapsed;
+    const steps = Math.max(1, Math.ceil(Math.abs(total) / 0.008));
+    const h = total / steps;
+    let t = elapsed;
+    for (let i = 0; i < steps; i++) {
+      t += h * computeClockSpeed(roundConfig, t, run, fx);
+      if (h > 0) {
+        for (const key of ['peekRemaining', 'halfFlashRemaining', 'slowmoRemaining']) {
+          if (fx[key] > 0) fx[key] = Math.max(0, fx[key] - h);
+        }
+      }
+    }
+    fx.realElapsed = Math.max(0, (fx.realElapsed || 0) + total);
+    return Math.max(0, t);
+  }
+
   function formatDisplayValue(roundConfig, elapsed, precision) {
     if (precision === 'hidden') return '--.--';
     if (precision === 'blackout') return '??.--';
@@ -8309,6 +8334,7 @@
     getEffectiveWindows,
     generateRoundConfig,
     computeClockSpeed,
+    advanceClock,
     getClockDisplayState,
     computeActiveBuffSummary,
     inspectDigits,

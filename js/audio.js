@@ -425,25 +425,27 @@
       }
     }
 
-    playGrade(grade) {
+    // comboStep (0..4) lifts the melody up a scale so a growing ×2/×4/×8/×16 chain is audible
+    playGrade(grade, comboStep = 0) {
+      const lift = Math.pow(2, [0, 2, 4, 7, 9][Math.max(0, Math.min(4, comboStep | 0))] / 12);
       if (grade === 'JUST') {
         // Radiant harmonic major-9th burst + deep sub impact
         this._tone({ freq: 110, endFreq: 52, duration: 0.28, type: 'sine', gain: 0.24 });
         const notes = [523.25, 659.25, 783.99, 1046.5, 1174.66];
         notes.forEach((n, idx) => {
-          this._tone({ freq: n, duration: 0.36, type: 'triangle', gain: 0.11, delay: idx * 0.032 });
+          this._tone({ freq: n * lift, duration: 0.36, type: 'triangle', gain: 0.11, delay: idx * 0.032 });
         });
       } else if (grade === 'PERFECT') {
         this._tone({ freq: 140, endFreq: 65, duration: 0.18, type: 'sine', gain: 0.19 });
-        this._tone({ freq: 587.33, duration: 0.16, type: 'triangle', gain: 0.13, delay: 0.01 });
-        this._tone({ freq: 880, duration: 0.22, type: 'sine', gain: 0.14, delay: 0.05 });
-        this._tone({ freq: 1174.66, duration: 0.24, type: 'triangle', gain: 0.11, delay: 0.09 });
+        this._tone({ freq: 587.33 * lift, duration: 0.16, type: 'triangle', gain: 0.13, delay: 0.01 });
+        this._tone({ freq: 880 * lift, duration: 0.22, type: 'sine', gain: 0.14, delay: 0.05 });
+        this._tone({ freq: 1174.66 * lift, duration: 0.24, type: 'triangle', gain: 0.11, delay: 0.09 });
       } else if (grade === 'GREAT') {
-        this._tone({ freq: 440, duration: 0.11, type: 'triangle', gain: 0.13 });
-        this._tone({ freq: 659.25, duration: 0.15, type: 'sine', gain: 0.12, delay: 0.04 });
+        this._tone({ freq: 440 * lift, duration: 0.11, type: 'triangle', gain: 0.13 });
+        this._tone({ freq: 659.25 * lift, duration: 0.15, type: 'sine', gain: 0.12, delay: 0.04 });
       } else if (grade === 'GOOD') {
-        this._tone({ freq: 392, duration: 0.1, type: 'triangle', gain: 0.11 });
-        this._tone({ freq: 493.88, duration: 0.1, type: 'sine', gain: 0.09, delay: 0.04 });
+        this._tone({ freq: 392 * lift, duration: 0.1, type: 'triangle', gain: 0.11 });
+        this._tone({ freq: 493.88 * lift, duration: 0.1, type: 'sine', gain: 0.09, delay: 0.04 });
       } else {
         // MISS buzzer + thud
         this._tone({ freq: 185, endFreq: 88, duration: 0.22, type: 'sawtooth', gain: 0.14 });
