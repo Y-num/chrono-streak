@@ -15,10 +15,10 @@ const ROOT = path.resolve(__dirname, '..');
 const Data = globalThis.ChronoData;
 const Engine = globalThis.ChronoEngine;
 
-test('all 40 MTG cards have valid 5-color archetypes, typeLine, flavor, statBadge, and are reachable', () => {
-  assert.equal(Data.PARTS.length, 40);
-  assert.equal(Data.PARTS[0].cardNo, '01/40');
-  assert.equal(Data.PARTS[39].cardNo, '40/40');
+test('all 46 MTG cards have valid 5-color archetypes, typeLine, flavor, statBadge, and are reachable', () => {
+  assert.equal(Data.PARTS.length, 46);
+  assert.equal(Data.PARTS[0].cardNo, '01/46');
+  assert.equal(Data.PARTS[45].cardNo, '46/46');
 
   const archCounts = { early: 0, mid: 0, late: 0, precision: 0, risk: 0 };
   for (const p of Data.PARTS) {
@@ -36,10 +36,10 @@ test('all 40 MTG cards have valid 5-color archetypes, typeLine, flavor, statBadg
   for (const ms of Data.UNLOCK_MILESTONES) {
     for (const pid of ms.unlockParts || []) reachable.add(pid);
   }
-  assert.equal(reachable.size, 40);
+  assert.equal(reachable.size, 46);
 });
 
-test('display & needle rules: mod_whole_sec at 1.00s, mod_tenth_digit at 0.55s, mod_analog_hand full needle (3-slot SSR cost), mod_full_display 1.40x & -0.08s', () => {
+test('display & needle rules: mod_whole_sec at 1.00s, mod_tenth_digit at 0.55s, mod_analog_hand full needle (3-slot SSR cost), mod_full_display 1.40x & -0.06s', () => {
   const runWhole = Engine.createNewRun();
   Engine.applyStageChoice(runWhole, 'mod_whole_sec');
   const rc = { round: 2, target: 3.0, baseSpeed: 1.0, speedMode: 'constant', countdown: false };
@@ -72,14 +72,14 @@ test('display & needle rules: mod_whole_sec at 1.00s, mod_tenth_digit at 0.55s, 
   assert.equal(handLate.handBlackedOut, true);
   assert.ok(
     Engine.getEffectiveWindows(1, runHand).early < Engine.getEffectiveWindows(1, Engine.createNewRun()).early,
-    'mod_analog_hand narrows OK window by -0.03s'
+    'mod_analog_hand narrows OK window by -0.01s'
   );
 
-  // mod_full_display: 1.40x speed & -0.08s narrower window; sloppy stop (-22%) vs precision ±0.04s (1.45x + free ball!)
+  // mod_full_display: 1.40x speed & -0.06s narrower window; sloppy stop (-22%) vs precision ±0.04s (1.45x + free ball!)
   const runFull = Engine.createNewRun();
   Engine.applyStageChoice(runFull, 'mod_full_display');
   assert.equal(Engine.computeClockSpeed(rc, 1.0, runFull, {}), 1.4);
-  assert.equal(Engine.getEffectiveWindows(1, runFull).early, 0.4);
+  assert.equal(Engine.getEffectiveWindows(1, runFull).early, 0.42);
 
   const runPlain = Engine.createNewRun();
   const ptPlainSloppy = Engine.evaluateAttempt({ rawElapsed: 3.25, roundConfig: rc, run: runPlain }).pointsEarned;
@@ -107,10 +107,10 @@ test('milestone-unlocked cards deliver strong build-defining power', () => {
   assert.equal(Engine.computeClockSpeed(rc3, 1.0, runSlow, { slowmoRemaining: 1.0 }), 0.35);
   assert.ok(Engine.getEffectiveWindows(3, runSlow, true).early > Engine.getEffectiveWindows(3, runSlow, false).early);
 
-  // 🟡UR ast_zero_miracle triggers on .50 too, adds +0.05s magnet & +2 balls!
+  // 🟡UR ast_zero_miracle triggers on .50 too, adds +0.07s magnet & +2 balls!
   const runZero = Engine.createNewRun();
   Engine.applyStageChoice(runZero, 'ast_zero_miracle');
-  assert.equal(Engine.getMagnetAssist(runZero), 0.05);
+  assert.equal(Engine.getMagnetAssist(runZero), 0.07);
   const mir = Engine.evaluateAttempt({ rawElapsed: 1.5, roundConfig: rc3, run: runZero });
   assert.equal(mir.success, true);
   assert.equal(mir.grade, 'JUST');
@@ -133,8 +133,8 @@ test('5-color build archetypes trigger resonance synergies across early, mid, la
   Engine.applyStageChoice(runEarly, 'eco_even_pt');
   assert.equal(Engine.getActiveArchetypes(runEarly).has('early'), true);
   const wEarly1 = Engine.getEffectiveWindows(1, runEarly).early;
-  // base 0.48 + wide 0.024 + wide early bonus 0.03 + early resonance 0.04 = 0.574 -> 0.57
-  assert.equal(wEarly1, 0.57);
+  // base 0.48 + wide 0.03 + wide early bonus 0.03 + opening resonance 0.09 + eco_even_pt passive 0.015 = 0.645 -> 0.65
+  assert.equal(wEarly1, 0.65);
 
   // 🔵 Mid Build (2+ blue cards): dampens mid-game trial speed + S5..10 safe window!
   const runMid = Engine.createNewRun();
@@ -265,8 +265,8 @@ test('Guard, Gold (2x), and Gold Guard sleeves start at 0 unlocked and work with
   assert.equal(Engine.getRunUsedSlots(run), 3);
   assert.equal(Engine.getPartEffectivePower(run, 'eco_even_pt'), 2, 'Gold Sleeve grants 2x power');
   assert.equal(Engine.getPartEffectivePower(run, 'ast_wide_bezel'), 2);
-  // base 0.48 + wide(2*0.024=0.048) + early bonus 0.03 + early resonance 0.04 = 0.598 -> 0.60
-  assert.equal(Engine.getEffectiveWindows(1, run).early, 0.6);
+  // base 0.48 + wide(2*0.03) + early bonus 0.03 + opening resonance 0.09 + eco_even_pt passive 0.015 = 0.675 -> 0.68
+  assert.equal(Engine.getEffectiveWindows(1, run).early, 0.68);
   // Leveling up already-owned card costs 0 extra slots!
   assert.equal(Engine.canFitCardInRun(run, 'ast_magnet'), true);
   assert.equal(Engine.applyStageChoice(run, 'ast_magnet').ok, true);
@@ -280,7 +280,9 @@ test('Guard, Gold (2x), and Gold Guard sleeves start at 0 unlocked and work with
 test('10-stage point-clear quota, doubling combo (x1..x16), top-5 scoring cap, and STAGE 10 5x JUST victory (without trial score inflation)', () => {
   assert.equal(Data.STAGE_QUOTAS.length, 10);
   assert.equal(Engine.getStageQuota(1), 80);
-  assert.equal(Engine.getStageQuota(10), 3100);
+  assert.equal(Engine.getStageQuota(10), 5800);
+  // Bare-handed runs keep the lighter curve so five JUSTs still clear STAGE 10
+  assert.equal(Engine.getStageQuota(10, Engine.createNewRun()), 3100);
 
   // STAGE 10 (including trial countdown gimmick!) pure no-card JUST x5 consecutive = 100 + 200 + 400 + 800 + 1600 = 3,100 -> VICTORY!
   const run10 = Engine.createNewRun();
@@ -634,7 +636,7 @@ test('all static DOM IDs referenced in app.js exist in index.html', () => {
   }
 });
 
-test('all generated pixel art sprites exist for slingshot, shateki emblem, stopwatch, watch hand, 40 cards, 8 crown caps (+16 fitted watch mounts), 5 gems, and 3 grand complications', () => {
+test('all generated pixel art sprites exist for slingshot, shateki emblem, stopwatch, watch hand, 46 cards, 8 crown caps (+16 fitted watch mounts), 5 gems, and 3 grand complications', () => {
   const required = [
     'assets/pixel/slingshot.png',
     'assets/pixel/shateki_emblem.png',
@@ -1155,7 +1157,8 @@ test('v38: 12 conditional base-score cards (+ and -), rare Crazy Time with live 
   runLast.stageTriesUsed = 0;
   const fullTriesHit = evalStop(baseRc, 2.91, runLast);
   assert.ok(lastHit.stagePointsEarned > baseEarly.stagePointsEarned, 'eco_last_stand_base boosts final try');
-  assert.ok(fullTriesHit.stagePointsEarned < baseEarly.stagePointsEarned, 'eco_last_stand_base penalizes early try');
+  assert.ok(fullTriesHit.stagePointsEarned > baseEarly.stagePointsEarned, 'eco_last_stand_base keeps a small bonus early');
+  assert.ok(lastHit.stagePointsEarned > fullTriesHit.stagePointsEarned, 'eco_last_stand_base peaks on the final try');
 
   // eco_mid_sweetspot: mid stage (round 4) boosts (+45), target<=2.50 reduces (-14)
   const midRc = { ...baseRc, round: 4, target: 3.0 };
@@ -1166,13 +1169,14 @@ test('v38: 12 conditional base-score cards (+ and -), rare Crazy Time with live 
   assert.ok(midStageRes.stagePointsEarned > baseEarly.stagePointsEarned, 'eco_mid_sweetspot boosts S4-S7');
   assert.ok(s1StageRes.stagePointsEarned < s1BaseRes.stagePointsEarned, 'eco_mid_sweetspot penalizes short <=2.50s targets');
 
-  // eco_zero_digit_base: unpadded zeroCount! 2.91 -> 0 zeros (-12), 3.01 -> 1 zero (+32), 3.00 -> 2 zeros (+64)
-  const zeroHit = evalStop(baseRc, 3.01, makeRunWith('eco_zero_digit_base'));
+  // eco_zero_digit_base: unpadded zeroCount! none -> +15, one -> +70, 3.00 -> two zeros (+140); its own pull moves the stop slightly
+  const zeroHit = evalStop(baseRc, 3.04, makeRunWith('eco_zero_digit_base'));
   const noZeroHit = evalStop(baseRc, 2.91, makeRunWith('eco_zero_digit_base'));
-  assert.equal(zeroHit.digits.zeroCount, 1, '3.01 has exactly 1 unpadded zero (not 2)');
+  assert.equal(zeroHit.digits.zeroCount, 1, '3.0x has exactly 1 unpadded zero (not 2)');
   assert.equal(noZeroHit.digits.zeroCount, 0, '2.91 has 0 unpadded zeros (leading pad 0 ignored)');
-  assert.ok(zeroHit.stagePointsEarned > baseEarly.stagePointsEarned, 'eco_zero_digit_base boosts 3.01 (+32)');
-  assert.ok(noZeroHit.stagePointsEarned < baseEarly.stagePointsEarned, 'eco_zero_digit_base penalizes 2.91 (-12)');
+  assert.ok(zeroHit.stagePointsEarned > baseEarly.stagePointsEarned, 'eco_zero_digit_base boosts 3.0x (+70)');
+  assert.ok(noZeroHit.stagePointsEarned > baseEarly.stagePointsEarned, 'eco_zero_digit_base keeps a small bonus without zeros');
+  assert.ok(zeroHit.stagePointsEarned > noZeroHit.stagePointsEarned, 'zeros pay more than none');
 
   // eco_glass_cannon: ±0.07s boosts (+58), outside ±0.13s reduces (-18)
   const gcTight = evalStop(baseRc, 2.95, makeRunWith('eco_glass_cannon'));
@@ -1385,7 +1389,7 @@ test('v44: starter card cooldowns trigger ONLY on STAGE 10 clear (not on failure
   assert.equal(meta.deckSlots[1].partId, 'eco_even_pt', 'Normal card with remaining stock also stays equipped after failed run');
   const winRun = Engine.createNewRun(meta, { consumeDeck: true });
   Engine.initStageState(winRun, 10);
-  winRun.stageHitScores = [3500];
+  winRun.stageHitScores = [6500];
   Engine.recomputeStageScore(winRun);
   const winFin = Engine.completeCurrentStage(winRun, meta);
   assert.equal(winFin.isVictory, true);
@@ -1424,7 +1428,7 @@ test('v44: starter card cooldowns trigger ONLY on STAGE 10 clear (not on failure
   const run2 = Engine.createNewRun(meta, { consumeDeck: true });
   assert.equal(Engine.getCardCooldownRemaining(meta, 'ast_magnet'), 1, 'Abandoning Run 2 mid-run does NOT skip Run 1 cooldown');
   Engine.initStageState(run2, 10);
-  run2.stageHitScores = [3500];
+  run2.stageHitScores = [6500];
   Engine.recomputeStageScore(run2);
   Engine.completeCurrentStage(run2, meta);
   assert.equal(Engine.getCardCooldownRemaining(meta, 'ast_magnet'), 0, 'ast_magnet recovers after resting through Run 2');
@@ -2871,7 +2875,7 @@ test('v79: Run Conditions ("時の気流") completely removed from Title, Equipm
   const run = Engine.createNewRun(meta, { consumeDeck: true });
   assert.equal(run.runCondition, null, 'createNewRun no longer attaches any 時の気流 condition');
   Engine.initStageState(run, 3);
-  assert.equal(run.stageQuota, Engine.getStageQuota(3), 'Normal Stage 3 quota is pure standard quota');
+  assert.equal(run.stageQuota, Engine.getStageQuota(3, run), 'Normal Stage 3 quota is pure standard quota');
   const rc1 = Engine.generateRoundConfig(1, run, () => 0.5);
   assert.equal(rc1.target, 3.0);
   assert.equal(rc1.baseSpeed, 1.0);
@@ -3739,7 +3743,7 @@ test('v88: Counterfeit Chimera Card Mixer (RP-revealed & unlocked, random rarity
   const freshAfter = Engine.normalizeMeta(Engine.createDefaultMeta());
   assert.equal(Engine.isForgerRevealed(freshAfter), false);
   assert.equal(Engine.isForgerUnlocked(freshAfter), false);
-  assert.equal(Data.PARTS.length, 40, 'Canonical Data.PARTS stays strictly 40 cards');
+  assert.equal(Data.PARTS.length, 46, 'Canonical Data.PARTS stays strictly 46 cards');
 
   // 4) Escalating Stage Story Rewards + Hangout Character Unlock Gating + Next-Stage Merit/Demerit Buffs
   let prevPt = 0;
@@ -3878,6 +3882,7 @@ test('v89: Dynamic intermissions (timing/cards/relationships), Cardless Watch Re
   };
   assert.equal(Engine.analyzeRunTimingProfile(runLateForged).profile, 'late');
   assert.equal(Engine.analyzeRunCardProfile(runLateForged).kind, 'forged');
+  meta.story.hangoutPlot = { natsume: 3, rokka: 3, shion: 3 }; // plot scenes already played
   const visitNatsumeFirst = Engine.applyHangoutVisit(runLateForged, meta, 'natsume');
   assert.equal(visitNatsumeFirst.ok, true);
   assert.ok(visitNatsumeFirst.lines.some((l) => l.text.includes('縫い合わせた')), 'Natsume notices forged card');
@@ -4132,7 +4137,7 @@ test('v92: 850+ multi-factor non-repeating story & commentary catalog (0 repeats
   }
   assert.ok(allIds.size >= 850, `Expected >=850 unique event blocks, got ${allIds.size}`);
 
-  // 2) Every single one of the 40 canonical cards has a dedicated Watch card commentary block!
+  // 2) Every single one of the 46 canonical cards has a dedicated Watch card commentary block!
   const coveredCardIds = new Set();
   for (const blk of cat.watchDeckBlocks) {
     for (const pid of blk.partIds || []) coveredCardIds.add(pid);
@@ -4272,7 +4277,7 @@ test('v92: 850+ multi-factor non-repeating story & commentary catalog (0 repeats
   assert.equal(engineJs.includes('覗き×'), false, 'Unified チラ見 wording');
   assert.equal(shatekiJs.includes('ランダム性能ロール'), false, 'Fixed English slang ロール -> 付与');
   assert.equal(html.includes('復元・引き継ぐ'), false, 'Fixed grammar mismatch 復元・引き継ぐ -> 復元・引き継ぎ');
-  assert.equal(html.includes('js/story_events.js?v=93') && html.includes('js/app.js?v=93'), true);
+  assert.equal(html.includes('js/story_events.js?v=94') && html.includes('js/app.js?v=94'), true);
 });
 
 test('v93: clock never drops time — long frames, rewinds and skill expiry integrate exactly', () => {
@@ -4315,3 +4320,150 @@ test('v93: stopwatch uses real input time, effects never step backwards, and the
   assert.ok(fxJs.includes('Math.max(0, (now - this.lastTime) / 1000)'));
   for (const fn of ['revealHiddenHand(res)', 'renderStopGhosts()', 'FX.flash()']) assert.ok(appJs.includes(fn), fn);
 });
+
+test('v94 story: plot hangouts play once in order, and talk matches time, bond and unlocks', () => {
+  const meta = Engine.createDefaultMeta();
+  const run = Engine.createNewRun(meta);
+  const plot = Data.STORY_SCENES.hangouts.natsume;
+  run.round = 1;
+  const v1 = Engine.applyHangoutVisit(run, meta, 'natsume');
+  assert.deepEqual(v1.lines, plot[0].lines, 'first visit plays the first plot scene');
+  run.round = 2;
+  const v2 = Engine.applyHangoutVisit(run, meta, 'natsume');
+  assert.ok(!String(v2.episodeId).startsWith('hplot_'), 'the next plot scene waits for its stage');
+  run.round = 8;
+  assert.deepEqual(Engine.applyHangoutVisit(run, meta, 'natsume').lines, plot[1].lines);
+  assert.deepEqual(Engine.applyHangoutVisit(run, meta, 'natsume').lines, plot[2].lines);
+  assert.ok(!String(Engine.applyHangoutVisit(run, meta, 'natsume').episodeId).startsWith('hplot_'));
+
+  // Progress survives a reload; an old save that already knows a heroine skips only the introduction.
+  assert.equal(Engine.normalizeMeta(JSON.parse(JSON.stringify(meta))).story.hangoutPlot.natsume, 3);
+  const old = JSON.parse(JSON.stringify(meta));
+  delete old.story.hangoutPlot;
+  assert.equal(Engine.normalizeMeta(old).story.hangoutPlot.natsume, 1);
+  assert.equal(Engine.normalizeMeta(old).story.hangoutPlot.rokka, 0);
+
+  // Scenes where Jin is losing himself are not followed by jokes about the deck.
+  const heavy = Engine.buildStageIntermissionScene(Engine.createNewRun(meta), Engine.createDefaultMeta(), 8, {
+    firstTimeStage: true,
+  });
+  assert.deepEqual(heavy.lines, Data.STORY_SCENES.normalStages[8].lines);
+
+  // Night-only wording never appears without a time condition.
+  for (const ep of Data.STORY_EVENT_CATALOG.watchStageEpisodes) {
+    const text = ep.lines.map((l) => l.text).join('');
+    if (/朧月|今夜|宵の|冴え渡る月/.test(text)) {
+      assert.ok(ep.times && !ep.times.includes('daytime'), `${ep.id} needs a night condition`);
+    }
+  }
+  const all = JSON.stringify([Data.STORY_SCENES, Data.STORY_EVENT_CATALOG, Data.HANGOUT_BUFF_POOL]);
+  assert.ok(!/コルク|イトケン|骨董品屋/.test(all), 'shooting gallery uses a slingshot; no real-person names');
+});
+
+test('v94 balance: six new cards, always-on help and the opening build work as their texts say', () => {
+  const rc = (round, target = 3.0) => ({ round, target, baseSpeed: 1.0, speedMode: 'constant' });
+  const withParts = (...ids) => {
+    const run = Engine.createNewRun();
+    for (const id of ids) Engine.applyStageChoice(run, id, { forceIgnoreSlots: true });
+    return run;
+  };
+  const stop = (run, raw, cfg = rc(1)) => Engine.evaluateAttempt({ rawElapsed: raw, roundConfig: cfg, run, rng: () => 0.99 });
+
+  // 号砲の一撃: landing the first stop powers the stage, missing it switches the bonus off
+  const salvo = withParts('eco_opening_salvo');
+  assert.ok(stop(salvo, 3.08).triggeredParts.includes('eco_opening_salvo'));
+  salvo.stageTriesUsed = 2;
+  salvo.stageOpeningHit = true;
+  assert.ok(stop(salvo, 3.08).triggeredParts.includes('eco_opening_salvo'));
+  salvo.stageOpeningHit = false;
+  assert.equal(stop(salvo, 3.08).triggeredParts.includes('eco_opening_salvo'), false);
+  Engine.initStageState(salvo, 2);
+  assert.equal(salvo.stageOpeningHit, null, 'each stage starts fresh');
+
+  // 黎明の王冠: combo starts one step ahead
+  const bare = Engine.createNewRun();
+  assert.equal(Engine.getNextComboMult(withParts('eco_dawn_crown')), Engine.getNextComboMult(bare) * 2);
+
+  // 匠の連環: grows with consecutive GREAT+ stops
+  const chain = withParts('eco_master_chain');
+  const first = stop(chain, 3.0).pointsEarned;
+  chain.stageFineChain = 4;
+  assert.ok(stop(chain, 3.0).pointsEarned > first);
+
+  // 五色の歯車: more colours, more score
+  const mono = withParts('eco_rainbow_gear');
+  const multi = withParts('eco_rainbow_gear', 'ast_magnet', 'ast_wide_bezel');
+  assert.ok(stop(multi, 3.0).pointsEarned > stop(mono, 3.0).pointsEarned);
+
+  // 身軽の心得: loses strength as the slots fill up
+  const light = withParts('eco_light_load');
+  const heavy = withParts('eco_light_load', 'eco_golden_all');
+  assert.ok(Engine.getEffectiveWindows(6, light).early > Engine.getEffectiveWindows(6, withParts('eco_light_load', 'mod_peek_unit', 'ast_magnet', 'mod_whole_sec')).early - 0.02);
+  assert.ok(Engine.getRunSlotCapacity(light) - Engine.getRunUsedSlots(light) > Engine.getRunSlotCapacity(heavy) - Engine.getRunUsedSlots(heavy));
+
+  // Card texts always state the passive help they really give
+  for (const [id, v] of Object.entries(Data.CARD_PASSIVES)) {
+    const part = Data.PARTS.find((p) => p.id === id);
+    assert.ok(part, `${id} exists`);
+    for (const n of Object.values(v)) {
+      assert.ok(part.desc(1).includes(`＋${n}秒`), `${id} desc shows ${n}`);
+      assert.ok(part.mainEffect(1).includes(`+${n}s`), `${id} mainEffect shows ${n}`);
+    }
+  }
+
+  // Quotas never fall, and a bare-handed run keeps the lighter curve
+  for (let i = 0; i < 10; i += 1) {
+    assert.ok(Data.BARE_HAND_QUOTAS[i] <= Data.STAGE_QUOTAS[i]);
+    if (i) assert.ok(Data.STAGE_QUOTAS[i] > Data.STAGE_QUOTAS[i - 1]);
+  }
+});
+
+test('v94 今日の一刻: same prompt for everyone, one try a day, no double reward, saved with the meta', async () => {
+  await import('../js/daily.js');
+  const Daily = globalThis.ChronoDaily;
+
+  // Deterministic, always five playable targets, never the same theme on consecutive days
+  let prevTheme = null;
+  const seen = new Set();
+  for (let i = 0; i < 400; i += 1) {
+    const key = Daily.dateKey(new Date(2026, 0, 1 + i, 12));
+    const c = Daily.getChallenge(key);
+    assert.deepEqual(c, Daily.getChallenge(key));
+    assert.equal(c.targets.length, 5);
+    for (const t of c.targets) assert.ok(t >= 1 && t <= 9, `${key} target ${t}`);
+    assert.notEqual(c.theme, prevTheme);
+    prevTheme = c.theme;
+    seen.add(c.theme);
+  }
+  assert.equal(seen.size, Daily.THEMES.length);
+
+  const meta = Engine.createDefaultMeta();
+  const play = (key, deltas) => deltas.map((d) => Daily.recordStop(meta, key, d)).at(-1);
+  const day1 = play('2026-12-28', [0, 0.02, -0.05, 0.1, -0.03]);
+  assert.equal(day1.done, true);
+  assert.equal(day1.total, 0.2);
+  assert.equal(day1.rewardPt, 100);
+  assert.equal(Daily.recordStop(meta, '2026-12-28', 0).rewardPt, 0, 'a finished day takes no more stops');
+  assert.equal(meta.daily.stops.length, 5);
+
+  // Survives save and load, including a half-finished day
+  const loaded = Engine.normalizeMeta(JSON.parse(JSON.stringify(meta)));
+  assert.deepEqual(Daily.normalize(loaded.daily), Daily.normalize(meta.daily));
+
+  assert.equal(play('2026-12-29', [0.4, 0.4, 0.4, 0.4, 5]).rewardPt, 50);
+  assert.equal(meta.daily.streak, 2);
+  assert.equal(meta.daily.stops[4], 1, 'one stop never costs more than a second');
+  assert.equal(meta.daily.best, 0.2);
+  assert.equal(play('2026-12-27', [0, 0, 0, 0, 0]).rewardPt, 0, 'turning the clock back pays nothing');
+  play('2027-01-03', [0, 0, 0, 0, 0]);
+  assert.equal(meta.daily.streak, 1, 'a missed day restarts the streak');
+
+  const text = Daily.shareText({ key: '2026-12-28', stops: [0, 0.02, -0.05, 0.2, -0.9], streak: 3 }, 'https://example.com');
+  assert.ok(text.includes('今日の一刻 12/28'));
+  assert.ok(text.includes('🟨🟩🟦🟪⬛'));
+  assert.ok(text.includes('3日連続'));
+  assert.ok(text.endsWith('https://example.com'));
+  assert.equal(Daily.titleMeta({ daily: { key: '2026-12-28', stops: [0, 0.1] } }, '2026-12-28'), '2/5');
+  assert.doesNotThrow(() => Daily.normalize({ key: 5, stops: 'x', best: 'y' }));
+});
+

@@ -7,6 +7,7 @@
   const FX = window.ChronoFX;
   const Shateki = window.ChronoShateki;
   const BombArena = window.ChronoBombArena;
+  const Daily = window.ChronoDaily;
 
   const META_KEY = 'chrono_streak_meta_v5';
   const DEBUG_MODE_KEY = 'chrono_streak_debug_mode_v1';
@@ -433,6 +434,7 @@
     const m = state.meta;
     Engine.syncStarterDeckWithStock(m);
     Engine.syncEquippedCharms(m);
+    $('title-daily-meta').textContent = Daily.titleMeta(m);
     const usedSlots = Engine.getUsedStarterSlotCost(m);
     const slotLimit = Engine.getStarterSlotLimit(m);
     const totalStock = Engine.getTotalStockCount(m);
@@ -9197,6 +9199,7 @@
     // Universal tactile mechanical click for all normal UI buttons (debounced 35ms inside Audio.playUiClick)
     const NON_CLICK_BUTTON_IDS = new Set([
       'btn-trigger',
+      'btn-daily-stop',
       'btn-crown-center',
       'btn-crown-left',
       'btn-crown-right',
@@ -9225,6 +9228,27 @@
     );
 
     $('btn-start-run').addEventListener('click', startNewRun);
+
+    const dailyUi = Daily.mount({
+      getMeta: () => state.meta,
+      save: saveMeta,
+      audio: Audio,
+      fx: FX,
+      toast: showToast,
+      grantPt: (pt) => {
+        grantPermanentPt(pt);
+        renderTopHud();
+      },
+      close: () => switchScreen('title'),
+      shareUrl: () => {
+        const links = Engine.getBuildConfig().storeLinks || {};
+        return links.steam || links.itch || links.booth || '';
+      },
+    });
+    $('btn-title-daily').addEventListener('click', () => {
+      switchScreen('daily');
+      dailyUi.open();
+    });
 
     const eventsToggleBtn = $('btn-title-events-toggle');
     if (eventsToggleBtn) {

@@ -59,11 +59,11 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`CHRONO BREAK Local:   http://127.0.0.1:${PORT}`);
+  console.log(`CHRONO STREAK Local:   http://127.0.0.1:${PORT}`);
   const lan = getLanUrls(PORT);
   if (lan.length > 0) {
     for (const item of lan) {
-      console.log(`CHRONO BREAK Mobile:  ${item.url} (${item.iface})`);
+      console.log(`CHRONO STREAK Mobile:  ${item.url} (${item.iface})`);
     }
   } else {
     console.log('No LAN IPv4 address detected.');

@@ -494,6 +494,7 @@
         rokka: 0,
         shion: 0,
       },
+      hangoutPlot: { natsume: 0, rokka: 0, shion: 0 },
       recentEventIds: [],
       autoSkipSeen: false,
     };
@@ -536,6 +537,15 @@
       for (const cid of ['natsume', 'rokka', 'shion']) {
         base.affection[cid] = Math.max(0, Math.floor(Number(raw.affection[cid]) || 0));
       }
+    }
+    // Saves made before plot scenes existed: skip the "first meeting" scene for heroines already met.
+    for (const cid of ['natsume', 'rokka', 'shion']) {
+      const rawPlot = raw.hangoutPlot && Number(raw.hangoutPlot[cid]);
+      base.hangoutPlot[cid] = Number.isFinite(rawPlot)
+        ? Math.max(0, Math.floor(rawPlot))
+        : base.affection[cid] > 0
+          ? 1
+          : 0;
     }
     return base;
   }
@@ -1041,6 +1051,7 @@
       analytics: createDefaultAnalytics(),
       funStats: createDefaultFunStats(),
       story: createDefaultStoryState(),
+      daily: null,
     };
   }
 
@@ -1331,8 +1342,9 @@
     return sum;
   }
 
-  function getStageQuota(stageNum) {
-    const list = Data.STAGE_QUOTAS || [100, 220, 380, 600, 900, 1250, 1650, 2100, 2600, 3100];
+  function getStageQuota(stageNum, run = null) {
+    const bareHand = Boolean(run) && !Object.values(run.parts || {}).some((lv) => lv > 0);
+    const list = (bareHand && Data.BARE_HAND_QUOTAS) || Data.STAGE_QUOTAS || [100, 220, 380, 600, 900, 1250, 1650, 2100, 2600, 3100];
     const idx = clamp((Number(stageNum) || 1) - 1, 0, list.length - 1);
     return list[idx];
   }
@@ -1345,16 +1357,50 @@
       .reduce((sum, v) => sum + (Number(v) || 0), 0);
   }
 
+  // Small always-on OK-window / pull bonuses, listed in Data.CARD_PASSIVES (seconds, not scaled by level).
+  function getCardPassives(run) {
+    const sum = { ok: 0, pull: 0, early: 0, late: 0 };
+    for (const [id, p] of Object.entries(Data.CARD_PASSIVES || {})) {
+      if (!hasPart(run, id)) continue;
+      for (const k of Object.keys(sum)) sum[k] += p[k] || 0;
+    }
+    return sum;
+  }
+
+  // The first two stops of a stage: where the opening (green) build does its work.
+  function isOpeningShot(run) {
+    return !run || (run.stageTriesUsed || 0) < 2;
+  }
+
+  // Opening momentum: the first stop of the stage landed (or is landing right now).
+  function hasOpeningMomentum(run) {
+    if (!run) return false;
+    return run.stageOpeningHit === true || (run.stageOpeningHit == null && !(run.stageTriesUsed > 0));
+  }
+
+  // Number of different colours among the equipped cards (0-5).
+  function getEquippedColorCount(run) {
+    return Object.values(getArchetypeCounts(run && run.parts)).filter((n) => n > 0).length;
+  }
+
+  // Free slots counted by 身軽の心得 (0-4, and 0 without the card).
+  function getLightLoadSlots(run) {
+    if (!run || !hasPart(run, 'eco_light_load')) return 0;
+    return clamp(getRunSlotCapacity(run) - getRunUsedSlots(run), 0, 4);
+  }
+
   function getComboDoublingMult(round, comboStepIndex, run = null) {
     const step = Math.max(0, Math.floor(Number(comboStepIndex) || 0));
     const drainLv = run ? getDemeritLevel(run, 'cur_combo_drain') : 0;
     const maxExp = Math.max(2, 4 - drainLv); // Normally 4 (x16); curse Lv1 -> 3 (x8), Lv2 -> 2 (x4)
+    // 🟢UR 黎明の王冠: every stage starts one combo step ahead.
+    const headStart = run && hasPart(run, 'eco_dawn_crown') ? 1 : 0;
     // STAGE 8..10: 6th+ consecutive hit stays at maxExp (allows replacing 1st x1 hit via top-5 scoring!)
     // STAGE 1..7: 5 consecutive hits is the cap; 6th hit resets to x1!
     if ((Number(round) || 1) >= 8) {
-      return Math.pow(2, Math.min(maxExp, step));
+      return Math.pow(2, Math.min(maxExp, step + headStart));
     }
-    return Math.pow(2, Math.min(maxExp, step % 5));
+    return Math.pow(2, Math.min(maxExp, (step % 5) + headStart));
   }
 
   function getNextComboMult(run) {
@@ -1814,6 +1860,7 @@
       analytics: normalizeAnalytics(raw.analytics),
       funStats: normalizeFunStats(raw.funStats),
       story: normalizeStoryState(raw.story),
+      daily: raw.daily && typeof raw.daily === 'object' ? { ...raw.daily } : null,
     };
 
     // Retroactively grant any milestones already earned by bestStreak / totalJust / bestErrorMs!
@@ -2470,6 +2517,8 @@
     run.stageTriesTotal = Math.max(1, run.lives || Data.SHATEKI_CONFIG.initialLives || 3);
     run.stageTriesUsed = 0;
     run.stageCombo = 0;
+    run.stageFineChain = 0;
+    run.stageOpeningHit = null;
     run.stageHitScores = [];
     run.stageGemBonusScore = 0;
     run.stageRawScore = 0;
@@ -2515,7 +2564,7 @@
         run.nakedNeutralizedReason = 'repeater_044_shield';
         run.repeaterNakedShield = false;
       }
-      let q = getStageQuota(clampedStage) * ((Data.URA_CONFIG && Data.URA_CONFIG.quotaBaseMult) || 1.25) * hbQuotaMult;
+      let q = getStageQuota(clampedStage, run) * ((Data.URA_CONFIG && Data.URA_CONFIG.quotaBaseMult) || 1.25) * hbQuotaMult;
       if (run.uraGimmick && run.uraGimmick.id === 'big_point') {
         q *= run.uraGimmick.quotaMult || 1.4;
       }
@@ -2534,8 +2583,8 @@
         if (tr && tr.quotaMult) trialQuotaMult = tr.quotaMult;
       }
       const combinedMult = trialQuotaMult * hbQuotaMult;
-      const rawQ = getStageQuota(clampedStage) * combinedMult;
-      run.stageQuota = Math.abs(combinedMult - 1.0) < 0.001 ? getStageQuota(clampedStage) : Math.round(rawQ / 10) * 10;
+      const rawQ = getStageQuota(clampedStage, run) * combinedMult;
+      run.stageQuota = Math.abs(combinedMult - 1.0) < 0.001 ? getStageQuota(clampedStage, run) : Math.round(rawQ / 10) * 10;
     }
     return run;
   }
@@ -3207,6 +3256,7 @@
   }
 
   function applyStageAttempt(run, res, meta = null) {
+    if (run && res && run.stageOpeningHit == null) run.stageOpeningHit = Boolean(res.success);
     const maxScored = Data.SHATEKI_CONFIG.maxScoredStopsPerStage || 5;
     const maxStages = run.maxStages || Data.SHATEKI_CONFIG.maxStages || 10;
     const budgetBefore = getRunShatekiBudget(run, meta);
@@ -3287,6 +3337,7 @@
     if (res.success) {
       run.stageTriesUsed = (run.stageTriesUsed || 0) + 1;
       run.stageCombo = (run.stageCombo || 0) + 1;
+      run.stageFineChain = res.grade === 'SAFE' ? 0 : (run.stageFineChain || 0) + 1;
       if (!Array.isArray(run.stageHitScores)) run.stageHitScores = [];
       const stopPts = res.stagePointsEarned || res.pointsEarned || 0;
       run.stageHitScores.push(stopPts);
@@ -3402,6 +3453,7 @@
 
     run.stageTriesUsed = (run.stageTriesUsed || 0) + 1;
     run.stageCombo = 0; // Reset doubling multiplier on miss!
+    run.stageFineChain = 0;
     run.lifeStreak = 0;
     run.stats.blindStreak = 0;
     recomputeStageScore(run);
@@ -3567,14 +3619,16 @@
     if (pow > 0 && rawAbsDelta !== null && rawAbsDelta <= 0.105) {
       partMag += 0.015; // 【技巧】Near-pin extra pull!
     }
-    if (hasPart(run, 'ast_time_slow')) partMag += 0.02;
-    if (hasPart(run, 'ast_zero_miracle')) partMag += 0.05;
-    if (hasPart(run, 'eco_chronos_ledger')) partMag += 0.025;
+    if (hasPart(run, 'ast_time_slow')) partMag += 0.03;
+    if (hasPart(run, 'ast_zero_miracle')) partMag += 0.07;
+    if (hasPart(run, 'eco_chronos_ledger')) partMag += 0.045;
     if (hasPart(run, 'eco_blind_master') && !hasPart(run, 'mod_full_display')) partMag += 0.025;
+
+    partMag += getCardPassives(run).pull;
 
     const alertPow = getPartEffectivePower(run, 'mod_countdown_ring');
     if (alertPow > 0 && wasApproachingAlert) {
-      partMag += 0.04 + (alertPow - 1) * 0.025;
+      partMag += 0.025 + (alertPow - 1) * 0.02;
     }
 
     const syn = getActiveArchetypes(run);
@@ -3630,34 +3684,43 @@
     const calcFor = (r, b) => {
       const syn = getActiveArchetypes(run);
       const widePow = getPartEffectivePower(run, 'ast_wide_bezel');
-      let flat = widePow * 0.024;
+      let flat = widePow * 0.03;
       if (widePow > 0 && r <= 5) flat += 0.03; // 🟢【初動】STAGE 1〜5 bonus
 
       const earlyExtra = getPartEffectivePower(run, 'ast_early_pad') * 0.07;
       const latePow = getPartEffectivePower(run, 'ast_late_pad');
-      const lateExtra = latePow * 0.07;
+      const lateExtra = latePow * 0.09;
       if (latePow > 0 && run && run.lives <= 2) flat += 0.09; // 🟣【背水】赤♥2以下 bonus
 
-      if (hasPart(run, 'mod_whole_sec')) flat += 0.025; // 🔵【中盤】砂時計の刻印（常時OK拡大）
-      if (hasPart(run, 'mod_half_flash')) flat += r >= 5 && r <= 10 ? 0.04 : 0.025; // 🔵【中盤】折り返しの閃光
-      if (hasPart(run, 'mod_metronome')) flat += 0.03; // 🔵【中盤】調律メトロノーム
-      if (hasPart(run, 'eco_high_target_hunter')) flat += 0.02; // 🔵SSR 長針の支配者
+      if (hasPart(run, 'mod_whole_sec')) flat += 0.015; // 🔵【中盤】砂時計の刻印（常時OK拡大）
+      if (hasPart(run, 'mod_metronome')) flat += 0.06; // 🔵【中盤】調律メトロノーム
+      if (hasPart(run, 'eco_high_target_hunter')) flat += 0.07; // 🔴SSR 長針の支配者
       if (hasPart(run, 'ast_shrink_brake') && r >= 5) flat += 0.04; // 🟣【覚醒】停滞の楔
       if (hasPart(run, 'eco_golden_all')) flat += 0.045; // 🟣UR 終焉の黄金王冠
       if (hasPart(run, 'eco_blind_master') && !hasPart(run, 'mod_full_display')) flat += 0.03; // 🔴【心眼】
-      if (wasSlowmo && hasPart(run, 'mod_slowmo_unit')) flat += 0.05; // 🟣 氷結スロー中OK拡大
+      if (wasSlowmo && hasPart(run, 'mod_slowmo_unit')) flat += 0.08; // 🟣 氷結スロー中OK拡大
 
-      // 🔴UR【制約】紅の秒針 (mod_analog_hand): 70% needle blackout + -0.03s narrower OK window!
-      if (hasPart(run, 'mod_analog_hand')) flat -= 0.03;
-      // 🔴【制約】禁断の全知眼 (mod_full_display): 1.40x speed + -0.08s narrower OK window!
-      if (hasPart(run, 'mod_full_display')) flat -= 0.08;
+      // 🔴UR【制約】紅の秒針 (mod_analog_hand): 70% needle blackout + -0.01s narrower OK window!
+      if (hasPart(run, 'mod_analog_hand')) flat -= 0.01;
+      if (hasPart(run, 'mod_tenth_digit')) flat -= 0.03;
+      // 🔴【制約】禁断の全知眼 (mod_full_display): 1.40x speed + -0.06s narrower OK window!
+      if (hasPart(run, 'mod_full_display')) flat -= 0.06;
 
       // 🔴【制約】強欲の契約書 (eco_discount) narrows safe window for massive score!
       const greedPow = getPartEffectivePower(run, 'eco_discount');
-      if (greedPow > 0) flat -= Math.min(0.12, greedPow * 0.025);
+      if (greedPow > 0) flat -= Math.min(0.06, greedPow * 0.015);
 
       // 5-Color Archetype Resonance Bonuses!
-      if (syn.has('early') && r <= 4) flat += 0.04;
+      const isOpening = isOpeningShot(run);
+      if (syn.has('early')) flat += isOpening ? 0.09 : 0.04;
+      const salvoPow = getPartEffectivePower(run, 'eco_opening_salvo');
+      if (salvoPow > 0 && run && !(run.stageTriesUsed > 0)) flat += 0.1;
+      if (isOpening && hasPart(run, 'eco_dawn_crown')) flat += 0.08;
+      if (hasPart(run, 'eco_rainbow_gear')) flat += getEquippedColorCount(run) * 0.03;
+      flat += getLightLoadSlots(run) * 0.025;
+
+      const passive = getCardPassives(run);
+      flat += passive.ok;
       if (syn.has('mid') && r >= 5 && r <= 10) flat += 0.03;
       if (syn.has('late') && (r >= 7 || (run && run.streak >= 5))) flat += 0.035;
       if (syn.has('risk') && !hasPart(run, 'mod_full_display')) flat += 0.02;
@@ -3690,11 +3753,11 @@
 
       let early = Math.max(
         0.02,
-        round2(b + flat + earlyExtra + charmSafe + goldInstSafe + forgedEarlyDelta + hbOk + hbEarly - heavyCurse)
+        round2(b + flat + earlyExtra + passive.early + charmSafe + goldInstSafe + forgedEarlyDelta + hbOk + hbEarly - heavyCurse)
       );
       let late = Math.max(
         0.02,
-        round2(b + flat + lateExtra + charmSafe + goldInstSafe + forgedLateDelta + hbOk + hbLate - heavyCurse)
+        round2(b + flat + lateExtra + passive.late + charmSafe + goldInstSafe + forgedLateDelta + hbOk + hbLate - heavyCurse)
       );
 
       // 🪽 Ura Gimmick: One Wing (片翼の刻) bans either late (overshoot) or early (undershoot) stops while keeping 1.00x fair clock!
@@ -4294,14 +4357,14 @@
         triggeredParts.push('ast_early_pad');
       }
       if (hasPart(run, 'ast_rewind') && run.lives >= 3) {
-        subtotal += 12;
+        subtotal += 20;
         triggeredParts.push('ast_rewind');
       }
 
       // 🔵 中盤 cards
       const wholeSecPow = getPartEffectivePower(run, 'mod_whole_sec');
       if (wholeSecPow > 0 && wasBlackout) {
-        const wBonus = wholeSecPow * 22;
+        const wBonus = wholeSecPow * 16;
         subtotal += wBonus;
         breakdown.push({ label: '砂時計', value: `+${wBonus}`, type: 'relic' });
         triggeredParts.push('mod_whole_sec');
@@ -4315,7 +4378,7 @@
         triggeredParts.push('mod_analog_hand');
       }
       if (hasPart(run, 'mod_half_flash')) {
-        subtotal += 14;
+        subtotal += 10;
         triggeredParts.push('mod_half_flash');
       }
       const isSpeedChallenge =
@@ -4340,7 +4403,7 @@
       // 🟡 狙撃手の報酬
       const precPow = getPartEffectivePower(run, 'eco_precision_pt');
       if (precPow > 0 && (absDelta <= 0.07 || grade === 'JUST')) {
-        subtotal += precPow * (grade === 'JUST' ? 45 : 16);
+        subtotal += precPow * (grade === 'JUST' ? 60 : 28);
         triggeredParts.push('eco_precision_pt');
       }
 
@@ -4352,7 +4415,7 @@
       // 🟢 序盤の収穫
       const evenPow = getPartEffectivePower(run, 'eco_even_pt');
       if (evenPow > 0 && digits.isEvenLast) {
-        subtotal += evenPow * 14;
+        subtotal += evenPow * 22;
         triggeredParts.push('eco_even_pt');
       }
 
@@ -4360,12 +4423,12 @@
       const repPow = getPartEffectivePower(run, 'eco_repdigit_pt');
       if (repPow > 0) {
         if (digits.isRepdigit) {
-          subtotal += repPow * 60;
+          subtotal += repPow * 80;
           bonusBallsEarned += 1;
           triggeredParts.push('eco_repdigit_pt');
         }
         if (absDelta <= 0.05) {
-          subtotal += 24;
+          subtotal += 40;
           triggeredParts.push('eco_repdigit_pt');
         }
       }
@@ -4374,7 +4437,7 @@
       const l7Pow = getPartEffectivePower(run, 'eco_lucky7_pt');
       if (l7Pow > 0) {
         if (digits.sevenCount > 0) {
-          subtotal += digits.sevenCount * l7Pow * 50;
+          subtotal += digits.sevenCount * l7Pow * 70;
           bonusBallsEarned += digits.sevenCount;
           if (digits.sevenCount >= 2) freeTicketsEarned += 1;
         } else if (rng() < 0.25) {
@@ -4391,13 +4454,13 @@
       const earlySniperPow = getPartEffectivePower(run, 'eco_early_sniper');
       if (earlySniperPow > 0) {
         if (rawDelta <= -0.005) {
-          const v = earlySniperPow * 28;
+          const v = earlySniperPow * 38;
           subtotal += v;
           breakdown.push({ label: '先制', value: `+${v}`, type: 'relic' });
           triggeredParts.push('eco_early_sniper');
         } else if (rawDelta >= 0.005 && delta > 0) {
-          subtotal -= 14;
-          breakdown.push({ label: '先制遅', value: '-14', type: 'skill' });
+          subtotal -= 8;
+          breakdown.push({ label: '先制遅', value: '-8', type: 'skill' });
         }
       }
 
@@ -4405,13 +4468,13 @@
       const lateGamblePow = getPartEffectivePower(run, 'eco_late_gambler');
       if (lateGamblePow > 0) {
         if (rawDelta >= 0.005) {
-          const v = lateGamblePow * 32;
+          const v = lateGamblePow * 38;
           subtotal += v;
           breakdown.push({ label: '残響', value: `+${v}`, type: 'relic' });
           triggeredParts.push('eco_late_gambler');
         } else if (rawDelta <= -0.005 && delta < 0) {
-          subtotal -= 14;
-          breakdown.push({ label: '残響早', value: '-14', type: 'skill' });
+          subtotal -= 8;
+          breakdown.push({ label: '残響早', value: '-8', type: 'skill' });
         }
       }
 
@@ -4419,7 +4482,7 @@
       const oddPow = getPartEffectivePower(run, 'eco_odd_pulse');
       if (oddPow > 0) {
         if (digits.isOddLast) {
-          const v = oddPow * 24;
+          const v = oddPow * 34;
           subtotal += v;
           breakdown.push({ label: '奇数', value: `+${v}`, type: 'relic' });
           triggeredParts.push('eco_odd_pulse');
@@ -4433,7 +4496,7 @@
       const firstStrikePow = getPartEffectivePower(run, 'eco_first_strike');
       if (firstStrikePow > 0) {
         if (tryIndex <= 3) {
-          const v = firstStrikePow * 30;
+          const v = firstStrikePow * 38;
           subtotal += v;
           breakdown.push({ label: '初撃', value: `+${v}`, type: 'relic' });
           triggeredParts.push('eco_first_strike');
@@ -4447,7 +4510,7 @@
       const midSweetPow = getPartEffectivePower(run, 'eco_mid_sweetspot');
       if (midSweetPow > 0) {
         if ((roundConfig.round >= 4 && roundConfig.round <= 7) || roundConfig.target >= 3.5) {
-          const v = midSweetPow * 45;
+          const v = midSweetPow * 60;
           subtotal += v;
           breakdown.push({ label: '職人', value: `+${v}`, type: 'relic' });
           triggeredParts.push('eco_mid_sweetspot');
@@ -4461,13 +4524,13 @@
       const zeroDigPow = getPartEffectivePower(run, 'eco_zero_digit_base');
       if (zeroDigPow > 0) {
         if (digits.zeroCount > 0) {
-          const v = digits.zeroCount * zeroDigPow * 45;
+          const v = digits.zeroCount * zeroDigPow * 70;
           subtotal += v;
           breakdown.push({ label: `零×${digits.zeroCount}`, value: `+${v}`, type: 'relic' });
           triggeredParts.push('eco_zero_digit_base');
         } else {
-          subtotal -= 8;
-          breakdown.push({ label: '零無', value: '-8', type: 'skill' });
+          subtotal += 15;
+          breakdown.push({ label: '零無', value: '+15', type: 'relic' });
         }
       }
 
@@ -4475,13 +4538,13 @@
       const lastStandPow = getPartEffectivePower(run, 'eco_last_stand_base');
       if (lastStandPow > 0) {
         if (triesRemainingBefore <= 1 || run.lives <= 2) {
-          const v = lastStandPow * 55;
+          const v = lastStandPow * 100;
           subtotal += v;
           breakdown.push({ label: '背水', value: `+${v}`, type: 'relic' });
           triggeredParts.push('eco_last_stand_base');
         } else {
-          subtotal -= 12;
-          breakdown.push({ label: '余裕減', value: '-12', type: 'skill' });
+          subtotal += 20;
+          breakdown.push({ label: '備え', value: '+20', type: 'relic' });
         }
       }
 
@@ -4489,7 +4552,7 @@
       const glassPow = getPartEffectivePower(run, 'eco_glass_cannon');
       if (glassPow > 0) {
         if (absDelta <= 0.07 || grade === 'JUST') {
-          const v = glassPow * 58;
+          const v = glassPow * 95;
           subtotal += v;
           breakdown.push({ label: '硝子砲', value: `+${v}`, type: 'relic' });
           triggeredParts.push('eco_glass_cannon');
@@ -4503,13 +4566,13 @@
       const highTgtPow = getPartEffectivePower(run, 'eco_high_target_hunter');
       if (highTgtPow > 0) {
         if (roundConfig.target >= 3.2) {
-          const v = highTgtPow * 85;
+          const v = highTgtPow * 125;
           subtotal += v;
           breakdown.push({ label: '長針', value: `+${v}`, type: 'relic' });
           triggeredParts.push('eco_high_target_hunter');
         } else if (roundConfig.target < 2.6) {
-          subtotal -= 25;
-          breakdown.push({ label: '短計測', value: '-25', type: 'skill' });
+          subtotal -= 10;
+          breakdown.push({ label: '短計測', value: '-10', type: 'skill' });
         }
       }
 
@@ -4517,7 +4580,7 @@
       const anvilPow = getPartEffectivePower(run, 'eco_combo_anvil');
       if (anvilPow > 0) {
         if (nextStageCombo >= 3) {
-          const v = anvilPow * 75;
+          const v = anvilPow * 140;
           subtotal += v;
           breakdown.push({ label: '鍛冶炉', value: `+${v}`, type: 'relic' });
           triggeredParts.push('eco_combo_anvil');
@@ -4532,7 +4595,7 @@
       const darkFoundryPow = getPartEffectivePower(run, 'eco_dark_foundry');
       if (darkFoundryPow > 0) {
         if (pureBlind) {
-          const v = darkFoundryPow * 65;
+          const v = darkFoundryPow * 100;
           subtotal += v;
           breakdown.push({ label: '闇鋳造', value: `+${v}`, type: 'relic' });
           triggeredParts.push('eco_dark_foundry');
@@ -4545,7 +4608,7 @@
       // 12) 🟡UR クロノスの出納帳 (GREAT以上±0.11s/JUSTで桁和×6 + ±0.05sで+55, セーフ±0.11s超で-15のみ)
       if (hasPart(run, 'eco_chronos_ledger')) {
         if (absDelta <= 0.11 || grade === 'JUST') {
-          const sumBonus = digits.digitSum * 6 + (absDelta <= 0.05 || grade === 'JUST' ? 55 : 0);
+          const sumBonus = digits.digitSum * 10 + (absDelta <= 0.05 || grade === 'JUST' ? 80 : 0);
           subtotal += sumBonus;
           breakdown.push({ label: '出納帳', value: `+${sumBonus}`, type: 'relic' });
           triggeredParts.push('eco_chronos_ledger');
@@ -4553,6 +4616,33 @@
           subtotal -= 15;
           breakdown.push({ label: '帳簿減', value: '-15', type: 'skill' });
         }
+      }
+
+      // 🟢SR 号砲の一撃: landing the first stop powers the whole stage
+      const salvoPow = getPartEffectivePower(run, 'eco_opening_salvo');
+      if (salvoPow > 0 && hasOpeningMomentum(run)) {
+        const v = salvoPow * 50;
+        subtotal += v;
+        breakdown.push({ label: '号砲', value: `+${v}`, type: 'relic' });
+        triggeredParts.push('eco_opening_salvo');
+      }
+
+      // 🟡SSR 匠の連環: grows while every stop in the stage stays GREAT or better
+      const chainPow = getPartEffectivePower(run, 'eco_master_chain');
+      if (chainPow > 0 && grade !== 'SAFE') {
+        const v = Math.min(5, (run.stageFineChain || 0) + 1) * (45 + (chainPow - 1) * 20);
+        subtotal += v;
+        breakdown.push({ label: '連環', value: `+${v}`, type: 'relic' });
+        triggeredParts.push('eco_master_chain');
+      }
+
+      // 🔴R 身軽の心得: every free slot (max 4) is worth base points
+      const freeSlots = getLightLoadSlots(run);
+      if (freeSlots > 0) {
+        const v = freeSlots * (18 + (getPartEffectivePower(run, 'eco_light_load') - 1) * 8);
+        subtotal += v;
+        breakdown.push({ label: `空き${freeSlots}枠`, value: `+${v}`, type: 'relic' });
+        triggeredParts.push('eco_light_load');
       }
 
       // Stage 5 Precision Trial: fair 1.00x clock — GREAT+ gets bonus base pts, SAFE still keeps combo at half score!
@@ -4619,8 +4709,8 @@
 
       // 🔵 警告の蒼輪: +24% on stopping while lit
       if (hasPart(run, 'mod_countdown_ring') && wasApproachingAlert) {
-        mult *= 1.24;
-        breakdown.push({ label: '蒼輪', value: '+24%', type: 'relic' });
+        mult *= 1.1;
+        breakdown.push({ label: '蒼輪', value: '+10%', type: 'relic' });
         triggeredParts.push('mod_countdown_ring');
       }
 
@@ -4635,8 +4725,8 @@
       }
 
       // 🟡 双子のダイス & 幸運のセブン + 零秒の奇跡
-      if (repPow > 0) mult *= round2(1 + repPow * 0.14);
-      if (l7Pow > 0) mult *= 1.12;
+      if (repPow > 0) mult *= round2(1 + repPow * 0.2);
+      if (l7Pow > 0) mult *= 1.2;
       if (hasPart(run, 'ast_zero_miracle') && grade === 'JUST') {
         mult *= 1.6;
         triggeredParts.push('ast_zero_miracle');
@@ -4645,7 +4735,7 @@
       // 🔴 強欲の契約書 (+42%/Lv + 20% free ball!)
       const greedPow = getPartEffectivePower(run, 'eco_discount');
       if (greedPow > 0) {
-        mult *= round2(1 + greedPow * 0.42);
+        mult *= round2(1 + greedPow * 0.7);
         if (rng() < 0.2) bonusBallsEarned += 1;
         triggeredParts.push('eco_discount');
       }
@@ -4659,13 +4749,13 @@
         triggeredParts.push('eco_blind_master');
       }
       if (handBlackoutActive) {
-        mult *= 1.35;
-        breakdown.push({ label: '紅針暗転', value: '×1.35', type: 'relic' });
+        mult *= 1.6;
+        breakdown.push({ label: '紅針暗転', value: '×1.6', type: 'relic' });
         triggeredParts.push('mod_analog_hand');
       }
       if (hasPart(run, 'mod_tenth_digit') && wasBlackout) {
-        mult *= 1.35;
-        breakdown.push({ label: '残像暗転', value: '×1.35', type: 'relic' });
+        mult *= 1.1;
+        breakdown.push({ label: '残像暗転', value: '×1.1', type: 'relic' });
         triggeredParts.push('mod_tenth_digit');
       }
 
@@ -4689,8 +4779,29 @@
         if (isGold || nextStreak % 2 === 0) freeTicketsEarned += 1;
       }
 
+      // ==================== V94 BUILD-DEFINING CARDS ====================
+      if (hasPart(run, 'eco_dawn_crown')) {
+        if (hasOpeningMomentum(run)) mult *= 1.3;
+        triggeredParts.push('eco_dawn_crown');
+      }
+      if (hasPart(run, 'eco_rainbow_gear')) {
+        const colors = getEquippedColorCount(run);
+        const rMult = round2(1 + colors * 0.18);
+        mult *= rMult;
+        breakdown.push({ label: `${colors}色`, value: `×${rMult}`, type: 'relic' });
+        triggeredParts.push('eco_rainbow_gear');
+      }
+      if (hasPart(run, 'eco_void_king') && pureBlind) {
+        const vMult = round2(1.4 + Math.min(5, nextStageCombo) * 0.25);
+        mult *= vMult;
+        breakdown.push({ label: '無明', value: `×${vMult}`, type: 'relic' });
+        triggeredParts.push('eco_void_king');
+      }
+      if (hasPart(run, 'mod_slowmo_unit') && wasSlowmo) mult *= 1.3;
+      if (hasPart(run, 'ast_time_slow')) mult *= round2(1 + Math.min(10, nextStreak) * 0.03);
+
       // 5-Color Archetype Resonance score multipliers!
-      if (syn.has('early') && roundConfig.round <= 4) mult *= 1.15;
+      if (syn.has('early') && hasOpeningMomentum(run)) mult *= 1.3;
       if (syn.has('mid') && roundConfig.isTrial) mult *= 1.25;
       if (syn.has('late') && (roundConfig.round >= 7 || nextStreak >= 5)) mult *= 1.25;
       if (syn.has('risk') && pureBlind) mult *= 1.2;
@@ -4915,6 +5026,12 @@
     'eco_combo_anvil',
     'eco_dark_foundry',
     'eco_chronos_ledger',
+    'eco_opening_salvo',
+    'eco_dawn_crown',
+    'eco_master_chain',
+    'eco_void_king',
+    'eco_rainbow_gear',
+    'eco_light_load',
   ]);
 
   function rollStageChoices(
@@ -5346,7 +5463,7 @@
     const baseMagnet = getMagnetAssist(run, null, false);
     const nearPinExtra = getPartEffectivePower(run, 'ast_magnet') > 0 ? 0.015 : 0;
     const alertPow = getPartEffectivePower(run, 'mod_countdown_ring');
-    const alertExtra = alertPow > 0 ? round3(0.04 + (alertPow - 1) * 0.025) : 0;
+    const alertExtra = alertPow > 0 ? round3(0.025 + (alertPow - 1) * 0.02) : 0;
     const magDetails = [];
     if (nearPinExtra > 0) magDetails.push(`ニアピン時 +${nearPinExtra.toFixed(3)}s`);
     if (alertExtra > 0) magDetails.push(`蒼輪点灯時 +${alertExtra.toFixed(3)}s`);
@@ -5390,15 +5507,17 @@
     if (hasPart(run, 'ast_late_pad') && run.lives <= 2) passMult *= 1.25;
     if (hasPart(run, 'ast_shrink_brake') && round >= 5) passMult *= 1.16;
     const repPow = getPartEffectivePower(run, 'eco_repdigit_pt');
-    if (repPow > 0) passMult *= round2(1 + repPow * 0.14);
-    if (getPartEffectivePower(run, 'eco_lucky7_pt') > 0) passMult *= 1.12;
+    if (repPow > 0) passMult *= round2(1 + repPow * 0.2);
+    if (getPartEffectivePower(run, 'eco_lucky7_pt') > 0) passMult *= 1.2;
+    if (hasPart(run, 'eco_rainbow_gear')) passMult *= round2(1 + getEquippedColorCount(run) * 0.18);
     const greedPow = getPartEffectivePower(run, 'eco_discount');
-    if (greedPow > 0) passMult *= round2(1 + greedPow * 0.42);
+    if (greedPow > 0) passMult *= round2(1 + greedPow * 0.7);
     if (hasPart(run, 'eco_golden_all')) {
       const isGold = isGoldPart(run, 'eco_golden_all');
       passMult *= isGold ? 2.4 : round >= 6 ? 2.0 : 1.65;
     }
-    if (syn.has('early') && round <= 4) passMult *= 1.15;
+    if (syn.has('early') && hasOpeningMomentum(run)) passMult *= 1.3;
+    if (hasPart(run, 'eco_dawn_crown') && hasOpeningMomentum(run)) passMult *= 1.3;
     if (syn.has('mid') && cfg.isTrial) passMult *= 1.25;
     if (syn.has('late') && (round >= 7 || (run.streak || 0) >= 5)) passMult *= 1.25;
     if (!naked && (run.goldToggleInstruments || 0) > 0) {
@@ -5424,9 +5543,9 @@
 
     const blindPow = getPartEffectivePower(run, 'eco_blind_master');
     if (blindPow > 0) condNotes.push(`心眼×${round2(1.38 + (blindPow - 1) * 0.25)}`);
-    if (hasPart(run, 'mod_analog_hand')) condNotes.push('暗転針×1.35');
-    if (hasPart(run, 'mod_tenth_digit')) condNotes.push('暗転コンマ×1.35');
-    if (hasPart(run, 'mod_countdown_ring')) condNotes.push('蒼輪×1.24');
+    if (hasPart(run, 'mod_analog_hand')) condNotes.push('暗転針×1.60');
+    if (hasPart(run, 'mod_tenth_digit')) condNotes.push('暗転コンマ×1.10');
+    if (hasPart(run, 'mod_countdown_ring')) condNotes.push('蒼輪×1.10');
     if (hasPart(run, 'ast_zero_miracle')) condNotes.push('JUST×1.60');
     if (syn.has('risk')) condNotes.push('心眼共鳴×1.20');
 
@@ -5446,8 +5565,14 @@
     // 5. Flat Score & Bonus Balls
     let flatGuaranteed = 0;
     const flatNotes = [];
-    if (hasPart(run, 'mod_half_flash')) flatGuaranteed += 14;
-    if (hasPart(run, 'ast_rewind') && run.lives >= 3) flatGuaranteed += 12;
+    if (hasPart(run, 'mod_half_flash')) flatGuaranteed += 10;
+    if (hasPart(run, 'ast_rewind') && run.lives >= 3) flatGuaranteed += 20;
+    const lightPow = getPartEffectivePower(run, 'eco_light_load');
+    if (lightPow > 0) flatGuaranteed += getLightLoadSlots(run) * (10 + lightPow * 8);
+    const salvoPow = getPartEffectivePower(run, 'eco_opening_salvo');
+    if (salvoPow > 0 && hasOpeningMomentum(run)) flatNotes.push(`号砲+${salvoPow * 50}`);
+    const chainPow = getPartEffectivePower(run, 'eco_master_chain');
+    if (chainPow > 0) flatNotes.push(`連環+${(25 + chainPow * 20) * Math.min(5, (run.stageFineChain || 0) + 1)}`);
     const streakEcoPow = getPartEffectivePower(run, 'eco_streak_pt');
     if (streakEcoPow > 0) {
       const stPts = Math.round(Math.min(5, Math.max(1, (run.stageCombo || 0) + 1)) * streakEcoPow * 5);
@@ -5456,23 +5581,23 @@
     }
     if (hasPart(run, 'ast_early_pad')) flatNotes.push(`早止+${round <= 4 ? 28 : 16}`);
     const precPow = getPartEffectivePower(run, 'eco_precision_pt');
-    if (precPow > 0) flatNotes.push(`±0.07s:+${precPow * 16}`);
-    if (evenPow > 0) flatNotes.push(`偶数+${evenPow * 14}`);
+    if (precPow > 0) flatNotes.push(`±0.07s:+${precPow * 28}`);
+    if (evenPow > 0) flatNotes.push(`偶数+${evenPow * 22}`);
     if (getPartEffectivePower(run, 'eco_early_sniper') > 0) flatNotes.push(`早止+${getPartEffectivePower(run, 'eco_early_sniper') * 28}/遅-14`);
     if (getPartEffectivePower(run, 'eco_late_gambler') > 0) flatNotes.push(`遅止+${getPartEffectivePower(run, 'eco_late_gambler') * 32}/早-14`);
     if (getPartEffectivePower(run, 'eco_odd_pulse') > 0) flatNotes.push(`奇数+${getPartEffectivePower(run, 'eco_odd_pulse') * 24}/偶-10`);
-    if (getPartEffectivePower(run, 'eco_first_strike') > 0) flatNotes.push(`初撃+${getPartEffectivePower(run, 'eco_first_strike') * 30}/5投-10`);
-    if (getPartEffectivePower(run, 'eco_mid_sweetspot') > 0) flatNotes.push(`中盤+${getPartEffectivePower(run, 'eco_mid_sweetspot') * 45}`);
-    if (getPartEffectivePower(run, 'eco_zero_digit_base') > 0) flatNotes.push(`零毎+${getPartEffectivePower(run, 'eco_zero_digit_base') * 45}/無-8`);
-    if (getPartEffectivePower(run, 'eco_last_stand_base') > 0) flatNotes.push(`背水+${getPartEffectivePower(run, 'eco_last_stand_base') * 55}`);
-    if (getPartEffectivePower(run, 'eco_glass_cannon') > 0) flatNotes.push(`硝子+${getPartEffectivePower(run, 'eco_glass_cannon') * 58}/粗-18`);
-    if (getPartEffectivePower(run, 'eco_high_target_hunter') > 0) flatNotes.push(`長針+${getPartEffectivePower(run, 'eco_high_target_hunter') * 85}`);
-    if (getPartEffectivePower(run, 'eco_combo_anvil') > 0) flatNotes.push(`3連+${getPartEffectivePower(run, 'eco_combo_anvil') * 75}`);
-    if (getPartEffectivePower(run, 'eco_dark_foundry') > 0) flatNotes.push(`闇+${getPartEffectivePower(run, 'eco_dark_foundry') * 65}/明-25`);
-    if (hasPart(run, 'eco_chronos_ledger')) flatNotes.push('桁和×6/粗-15');
-    if (repPow > 0) flatNotes.push(`ゾロ目+${repPow * 60}`);
+    if (getPartEffectivePower(run, 'eco_first_strike') > 0) flatNotes.push(`初撃+${getPartEffectivePower(run, 'eco_first_strike') * 38}/5投-10`);
+    if (getPartEffectivePower(run, 'eco_mid_sweetspot') > 0) flatNotes.push(`中盤+${getPartEffectivePower(run, 'eco_mid_sweetspot') * 60}`);
+    if (getPartEffectivePower(run, 'eco_zero_digit_base') > 0) flatNotes.push(`零毎+${getPartEffectivePower(run, 'eco_zero_digit_base') * 70}/無+15`);
+    if (getPartEffectivePower(run, 'eco_last_stand_base') > 0) flatNotes.push(`背水+${getPartEffectivePower(run, 'eco_last_stand_base') * 100}`);
+    if (getPartEffectivePower(run, 'eco_glass_cannon') > 0) flatNotes.push(`硝子+${getPartEffectivePower(run, 'eco_glass_cannon') * 95}/粗-18`);
+    if (getPartEffectivePower(run, 'eco_high_target_hunter') > 0) flatNotes.push(`長針+${getPartEffectivePower(run, 'eco_high_target_hunter') * 125}`);
+    if (getPartEffectivePower(run, 'eco_combo_anvil') > 0) flatNotes.push(`3連+${getPartEffectivePower(run, 'eco_combo_anvil') * 140}`);
+    if (getPartEffectivePower(run, 'eco_dark_foundry') > 0) flatNotes.push(`闇+${getPartEffectivePower(run, 'eco_dark_foundry') * 100}/明-25`);
+    if (hasPart(run, 'eco_chronos_ledger')) flatNotes.push('桁和×10/粗-15');
+    if (repPow > 0) flatNotes.push(`ゾロ目+${repPow * 80}`);
     const l7Pow = getPartEffectivePower(run, 'eco_lucky7_pt');
-    if (l7Pow > 0) flatNotes.push(`7:+${l7Pow * 50}`);
+    if (l7Pow > 0) flatNotes.push(`7:+${l7Pow * 70}`);
     if (charmBonus.justBonusPt > 0) flatNotes.push(`JUST+${Math.round(charmBonus.justBonusPt * 0.5)}`);
     if (charmBonus.shatekiBallChance > 0) flatNotes.push(`玉+${charmBonus.shatekiBallChance}%`);
     categories.push({
@@ -7613,6 +7738,7 @@
         if (run.uraGimmick.id === 'big_point') playTags.add('ura_bigpoint');
         if (run.uraGimmick.id === 'downer_param') playTags.add('ura_downer');
       }
+      if (isUra && (run.forcedShatekiTotalBalls || 0) > 0) playTags.add('forced_shateki');
       if (Object.values(run.demerits || {}).some((lv) => lv > 0)) playTags.add('cursed');
       if (Array.isArray(run.gems) && run.gems.some((g) => g && g.used)) playTags.add('used_gem');
       if (
@@ -7652,6 +7778,7 @@
     else progressTags.add('veteran');
     if (meta) {
       if (isUraUnlocked(meta)) progressTags.add('ura_unlocked');
+      if (areGrandComplicationsUnlocked(meta)) progressTags.add('complications_unlocked');
       if (isBombShatekiUnlocked(meta)) progressTags.add('bomb_unlocked');
       if (isCardCloneUnlocked(meta)) progressTags.add('clone_unlocked');
       if (isForgerUnlocked(meta)) progressTags.add('forger_unlocked');
@@ -7858,27 +7985,29 @@
 
     let timingLines = [];
     let playingBlockId = null;
-    if (catalog && Array.isArray(catalog.watchPlayingBlocks) && catalog.watchPlayingBlocks.length > 0) {
+    // Jokes about the last stop or the deck would break a scene where Jin is losing himself.
+    const isHeavyScene = epLines.some((l) => l && l.expr === 'possessed');
+    if (!isHeavyScene && catalog && Array.isArray(catalog.watchPlayingBlocks) && catalog.watchPlayingBlocks.length > 0) {
       const pBlk = pickStoryEventBlock(catalog.watchPlayingBlocks, ctx, run, meta, {}, rng);
       if (pBlk) {
         playingBlockId = pBlk.id;
         timingLines = pBlk.lines;
       }
     }
-    if (timingLines.length === 0) {
+    if (!isHeavyScene && timingLines.length === 0) {
       timingLines = (variants.watchTimingLines && variants.watchTimingLines[ctx.timing.profile]) || [];
     }
 
     let deckLines = [];
     let deckBlockId = null;
-    if (catalog && Array.isArray(catalog.watchDeckBlocks) && catalog.watchDeckBlocks.length > 0) {
+    if (!isHeavyScene && catalog && Array.isArray(catalog.watchDeckBlocks) && catalog.watchDeckBlocks.length > 0) {
       const dBlk = pickStoryEventBlock(catalog.watchDeckBlocks, ctx, run, meta, {}, rng);
       if (dBlk) {
         deckBlockId = dBlk.id;
         deckLines = dBlk.lines;
       }
     }
-    if (deckLines.length === 0) {
+    if (!isHeavyScene && deckLines.length === 0) {
       deckLines = (variants.watchDeckLines && variants.watchDeckLines[ctx.deck.kind]) || [];
     }
 
@@ -7994,12 +8123,30 @@
     let deckId = null;
     let closingId = null;
 
-    if (hCat) {
+    // Plot scenes carry the story the endings rely on, so each one plays once, in order.
+    const plotScenes =
+      (Data.STORY_SCENES && Data.STORY_SCENES.hangouts && Data.STORY_SCENES.hangouts[charId]) || [];
+    let plotScene = null;
+    if (meta && meta.story) {
+      if (!meta.story.hangoutPlot) meta.story.hangoutPlot = { natsume: 0, rokka: 0, shion: 0 };
+      const next = plotScenes[meta.story.hangoutPlot[charId] || 0];
+      const curStage = (run && run.round) || 1;
+      if (next && curStage >= (next.minStage || 1)) {
+        plotScene = next;
+        episodeId = `hplot_${charId}_${meta.story.hangoutPlot[charId] || 0}`;
+        meta.story.hangoutPlot[charId] = (meta.story.hangoutPlot[charId] || 0) + 1;
+      }
+    }
+
+    if (plotScene) {
+      lines = [...(plotScene.lines || [])];
+    } else if (hCat) {
       const openerBlk = pickStoryEventBlock(hCat.openers, ctx, run, meta, pickExtra, rng);
       const epBlk = pickStoryEventBlock(hCat.episodes, ctx, run, meta, pickExtra, rng);
       const playBlk = pickStoryEventBlock(hCat.playing, ctx, run, meta, pickExtra, rng);
       const deckBlk = pickStoryEventBlock(hCat.decks, ctx, run, meta, pickExtra, rng);
-      const closeBlk = pickStoryEventBlock(hCat.closings, ctx, run, meta, pickExtra, rng);
+      const isFarewell = Boolean(epBlk && epBlk.farewell);
+      const closeBlk = isFarewell ? null : pickStoryEventBlock(hCat.closings, ctx, run, meta, pickExtra, rng);
 
       openerId = openerBlk && openerBlk.id;
       episodeId = epBlk && epBlk.id;
@@ -8024,7 +8171,9 @@
         (closeBlk && closeBlk.lines) ||
         (hVar && hVar.closings && (hVar.closings[bondTier] || hVar.closings.first)) ||
         [];
-      lines = [...openerLines, ...epLines, ...timingLines, ...deckLines, ...closingLines];
+      lines = isFarewell
+        ? [...openerLines, ...timingLines, ...deckLines, ...epLines]
+        : [...openerLines, ...epLines, ...timingLines, ...deckLines, ...closingLines];
     } else if (hVar) {
       const openerLines =
         (hVar.openers && (hVar.openers[relationKey] || hVar.openers[bondTier] || hVar.openers.first)) || [];
