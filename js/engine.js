@@ -4621,7 +4621,7 @@
       // 🟢SR 号砲の一撃: landing the first stop powers the whole stage
       const salvoPow = getPartEffectivePower(run, 'eco_opening_salvo');
       if (salvoPow > 0 && hasOpeningMomentum(run)) {
-        const v = salvoPow * 50;
+        const v = salvoPow * 32;
         subtotal += v;
         breakdown.push({ label: '号砲', value: `+${v}`, type: 'relic' });
         triggeredParts.push('eco_opening_salvo');
@@ -4801,7 +4801,7 @@
       if (hasPart(run, 'ast_time_slow')) mult *= round2(1 + Math.min(10, nextStreak) * 0.03);
 
       // 5-Color Archetype Resonance score multipliers!
-      if (syn.has('early') && hasOpeningMomentum(run)) mult *= 1.3;
+      if (syn.has('early') && hasOpeningMomentum(run)) mult *= 1.5;
       if (syn.has('mid') && roundConfig.isTrial) mult *= 1.25;
       if (syn.has('late') && (roundConfig.round >= 7 || nextStreak >= 5)) mult *= 1.25;
       if (syn.has('risk') && pureBlind) mult *= 1.2;
@@ -5516,7 +5516,7 @@
       const isGold = isGoldPart(run, 'eco_golden_all');
       passMult *= isGold ? 2.4 : round >= 6 ? 2.0 : 1.65;
     }
-    if (syn.has('early') && hasOpeningMomentum(run)) passMult *= 1.3;
+    if (syn.has('early') && hasOpeningMomentum(run)) passMult *= 1.5;
     if (hasPart(run, 'eco_dawn_crown') && hasOpeningMomentum(run)) passMult *= 1.3;
     if (syn.has('mid') && cfg.isTrial) passMult *= 1.25;
     if (syn.has('late') && (round >= 7 || (run.streak || 0) >= 5)) passMult *= 1.25;
@@ -5570,7 +5570,7 @@
     const lightPow = getPartEffectivePower(run, 'eco_light_load');
     if (lightPow > 0) flatGuaranteed += getLightLoadSlots(run) * (10 + lightPow * 8);
     const salvoPow = getPartEffectivePower(run, 'eco_opening_salvo');
-    if (salvoPow > 0 && hasOpeningMomentum(run)) flatNotes.push(`号砲+${salvoPow * 50}`);
+    if (salvoPow > 0 && hasOpeningMomentum(run)) flatNotes.push(`号砲+${salvoPow * 32}`);
     const chainPow = getPartEffectivePower(run, 'eco_master_chain');
     if (chainPow > 0) flatNotes.push(`連環+${(25 + chainPow * 20) * Math.min(5, (run.stageFineChain || 0) + 1)}`);
     const streakEcoPow = getPartEffectivePower(run, 'eco_streak_pt');
