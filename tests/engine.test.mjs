@@ -3834,11 +3834,13 @@ test('v89: Dynamic intermissions (timing/cards/relationships), Cardless Watch Re
   };
   assert.equal(Engine.analyzeRunTimingProfile(runBita).profile, 'bita');
   assert.equal(Engine.analyzeRunCardProfile(runBita).kind, 'cardless');
-  const sBita = Engine.buildStageIntermissionScene(runBita, meta, 1);
+  const later = { firstTimeStage: false }; // the first pass of a stage plays its plot scene alone
+  const sBita = Engine.buildStageIntermissionScene(runBita, meta, 1, later);
   assert.equal(sBita.timingProfile, 'bita');
   assert.equal(sBita.deckProfile, 'cardless');
   assert.ok(sBita.lines.some((l) => l.text.includes('鳥肌')), 'Watch reacts to Bita stop');
-  assert.ok(sBita.lines.some((l) => l.text.includes('素手')), 'Watch reacts to cardless run');
+  const sBare = Engine.buildStageIntermissionScene(Engine.createNewRun(meta, { consumeDeck: false }), meta, 2, later);
+  assert.ok(sBare.lines.some((l) => l.text.includes('素手')), 'Watch reacts to cardless run');
 
   // Early + Risk archetype profile
   const runEarly = Engine.createNewRun(meta, { consumeDeck: false });
@@ -3856,7 +3858,7 @@ test('v89: Dynamic intermissions (timing/cards/relationships), Cardless Watch Re
   };
   assert.equal(Engine.analyzeRunTimingProfile(runEarly).profile, 'early');
   assert.equal(Engine.analyzeRunCardProfile(runEarly).kind, 'risk');
-  const sEarly = Engine.buildStageIntermissionScene(runEarly, meta, 2);
+  const sEarly = Engine.buildStageIntermissionScene(runEarly, meta, 3, later);
   assert.ok(sEarly.lines.some((l) => l.text.includes('前のめり')), 'Watch reacts to early stop');
 
   // Late + Forged chimera card profile
@@ -3885,8 +3887,9 @@ test('v89: Dynamic intermissions (timing/cards/relationships), Cardless Watch Re
   meta.story.hangoutPlot = { natsume: 3, rokka: 3, shion: 3 }; // plot scenes already played
   const visitNatsumeFirst = Engine.applyHangoutVisit(runLateForged, meta, 'natsume');
   assert.equal(visitNatsumeFirst.ok, true);
-  assert.ok(visitNatsumeFirst.lines.some((l) => l.text.includes('縫い合わせた')), 'Natsume notices forged card');
   assert.ok(visitNatsumeFirst.lines.some((l) => l.text.includes('遅れ気味')), 'Natsume notices late stop');
+  const visitNatsumeAgain = Engine.applyHangoutVisit(runLateForged, meta, 'natsume');
+  assert.ok(visitNatsumeAgain.lines.some((l) => l.text.includes('縫い合わせた')), 'Natsume notices forged card');
 
   // Visiting Rokka right after Natsume triggers inter-character crossover line!
   const visitRokkaAfter = Engine.applyHangoutVisit(runLateForged, meta, 'rokka');
@@ -4277,7 +4280,7 @@ test('v92: 850+ multi-factor non-repeating story & commentary catalog (0 repeats
   assert.equal(engineJs.includes('覗き×'), false, 'Unified チラ見 wording');
   assert.equal(shatekiJs.includes('ランダム性能ロール'), false, 'Fixed English slang ロール -> 付与');
   assert.equal(html.includes('復元・引き継ぐ'), false, 'Fixed grammar mismatch 復元・引き継ぐ -> 復元・引き継ぎ');
-  assert.equal(html.includes('js/story_events.js?v=94') && html.includes('js/app.js?v=94'), true);
+  assert.equal(html.includes('js/story_events.js?v=95') && html.includes('js/app.js?v=95'), true);
 });
 
 test('v93: clock never drops time — long frames, rewinds and skill expiry integrate exactly', () => {
@@ -4358,6 +4361,43 @@ test('v94 story: plot hangouts play once in order, and talk matches time, bond a
   }
   const all = JSON.stringify([Data.STORY_SCENES, Data.STORY_EVENT_CATALOG, Data.HANGOUT_BUFF_POOL]);
   assert.ok(!/コルク|イトケン|骨董品屋/.test(all), 'shooting gallery uses a slingshot; no real-person names');
+});
+
+test('v95 talk: every exchange gets an answer, one remark per talk, and no double greeting', () => {
+  const cat = Data.STORY_EVENT_CATALOG;
+  const answered = (b) => new Set(b.lines.map((l) => l.speaker)).size > 1;
+  for (const b of [...cat.watchStageEpisodes, ...cat.watchPlayingBlocks, ...cat.watchDeckBlocks]) {
+    assert.ok(answered(b), `${b.id} is a monologue`);
+  }
+  for (const [cid, h] of Object.entries(cat.heroines)) {
+    for (const b of [...h.openers, ...h.episodes]) assert.ok(answered(b) || b.farewell, `${cid} ${b.id} is a monologue`);
+    assert.ok(h.episodes.some((b) => b.arrival), `${cid} has an arrival episode`);
+  }
+
+  const byId = new Map(Object.values(cat.heroines).flatMap((h) => h.episodes).map((b) => [b.id, b]));
+  const meta = Engine.createDebugUnlockedMeta();
+  meta.story.hangoutPlot = { natsume: 3, rokka: 3, shion: 3 };
+  let seed = 7;
+  const rng = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const topics = new Set();
+  for (let r = 0; r < 12; r++) {
+    const run = Engine.createNewRun(meta, { consumeDeck: false, mode: r % 3 === 2 ? 'ura' : 'normal' });
+    Engine.applyStageChoice(run, Data.PARTS[r].id, { forceIgnoreSlots: true });
+    for (let st = 1; st <= 9; st++) {
+      run.round = st;
+      const now = new Date(2026, (r * 3) % 12, 5, [6, 12, 17, 21, 2][st % 5]);
+      const scene = Engine.buildStageIntermissionScene(run, meta, st, { rng, now, firstTimeStage: false });
+      assert.ok(!(scene.playingBlockId && scene.deckBlockId), 'the watch makes one remark');
+      const v = Engine.applyHangoutVisit(run, meta, ['natsume', 'rokka', 'shion'][(r + (st >> 1)) % 3], rng, { now });
+      assert.ok(!(v.playingId && v.deckId), 'a heroine makes one remark');
+      topics.add(v.playingId ? 'playing' : 'deck');
+      const ep = byId.get(v.episodeId);
+      assert.equal(Boolean(v.openerId), !ep.arrival, `${v.episodeId}: exactly one greeting`);
+      assert.equal(Boolean(v.closingId), !ep.farewell, `${v.episodeId}: exactly one goodbye`);
+      assert.ok(v.lines.length <= 10, `${v.episodeId}: ${v.lines.length} lines`);
+    }
+  }
+  assert.equal(topics.size, 2, 'shops talk about both stops and cards');
 });
 
 test('v94 balance: six new cards, always-on help and the opening build work as their texts say', () => {

@@ -7919,6 +7919,21 @@
     return chosen;
   }
 
+  // One remark per talk, about how Jin stops or what he carries. The watch alternates by
+  // stage and a shop takes the other subject. Being down to the last life always comes first.
+  function pickTalkRemark(playingPool, deckPool, topicFirst, ctx, run, meta, extra, rng) {
+    const urgent = ctx.playTags.has('clutch_life');
+    const order = !urgent && topicFirst === 'deck' ? ['deck', 'playing'] : ['playing', 'deck'];
+    for (const topic of order) {
+      const block = pickStoryEventBlock(topic === 'deck' ? deckPool : playingPool, ctx, run, meta, extra, rng);
+      if (block) {
+        if (run) run.lastTalkTopic = topic;
+        return { topic, block };
+      }
+    }
+    return null;
+  }
+
   function buildStageIntermissionScene(run, meta = null, stageNum = null, opts = {}) {
     const st = clamp(Math.floor(Number(stageNum || (run && run.round) || 1)), 1, 9);
     const rng = (opts && typeof opts.rng === 'function') ? opts.rng : Math.random;
@@ -7930,7 +7945,6 @@
       : scenes.normalStages && scenes.normalStages[st];
 
     const catalog = Data.STORY_EVENT_CATALOG || null;
-    const variants = Data.INTERMISSION_VARIANTS || {};
     const runSeen = new Set((run && Array.isArray(run.seenEventIds)) ? run.seenEventIds : []);
     const recentSeen = new Set(
       (meta && meta.story && Array.isArray(meta.story.recentEventIds)) ? meta.story.recentEventIds : []
@@ -7983,35 +7997,17 @@
       epLines = [...(baseScene.lines || [])];
     }
 
-    let timingLines = [];
-    let playingBlockId = null;
-    // Jokes about the last stop or the deck would break a scene where Jin is losing himself.
-    const isHeavyScene = epLines.some((l) => l && l.expr === 'possessed');
-    if (!isHeavyScene && catalog && Array.isArray(catalog.watchPlayingBlocks) && catalog.watchPlayingBlocks.length > 0) {
-      const pBlk = pickStoryEventBlock(catalog.watchPlayingBlocks, ctx, run, meta, {}, rng);
-      if (pBlk) {
-        playingBlockId = pBlk.id;
-        timingLines = pBlk.lines;
-      }
-    }
-    if (!isHeavyScene && timingLines.length === 0) {
-      timingLines = (variants.watchTimingLines && variants.watchTimingLines[ctx.timing.profile]) || [];
-    }
+    // Plot scenes and scenes where Jin is losing himself stand alone; elsewhere the watch
+    // reacts to the stop first, then the episode closes the scene.
+    const standsAlone = episodeId === baseId || epLines.some((l) => l && l.expr === 'possessed');
+    const remark =
+      !standsAlone && catalog
+        ? pickTalkRemark(catalog.watchPlayingBlocks, catalog.watchDeckBlocks, st % 2 ? 'playing' : 'deck', ctx, run, meta, {}, rng)
+        : null;
+    const playingBlockId = remark && remark.topic === 'playing' ? remark.block.id : null;
+    const deckBlockId = remark && remark.topic === 'deck' ? remark.block.id : null;
 
-    let deckLines = [];
-    let deckBlockId = null;
-    if (!isHeavyScene && catalog && Array.isArray(catalog.watchDeckBlocks) && catalog.watchDeckBlocks.length > 0) {
-      const dBlk = pickStoryEventBlock(catalog.watchDeckBlocks, ctx, run, meta, {}, rng);
-      if (dBlk) {
-        deckBlockId = dBlk.id;
-        deckLines = dBlk.lines;
-      }
-    }
-    if (!isHeavyScene && deckLines.length === 0) {
-      deckLines = (variants.watchDeckLines && variants.watchDeckLines[ctx.deck.kind]) || [];
-    }
-
-    const lines = [...epLines, ...timingLines, ...deckLines];
+    const lines = [...(remark ? remark.block.lines : []), ...epLines];
     return {
       episodeId,
       playingBlockId,
@@ -8141,39 +8137,28 @@
     if (plotScene) {
       lines = [...(plotScene.lines || [])];
     } else if (hCat) {
-      const openerBlk = pickStoryEventBlock(hCat.openers, ctx, run, meta, pickExtra, rng);
-      const epBlk = pickStoryEventBlock(hCat.episodes, ctx, run, meta, pickExtra, rng);
-      const playBlk = pickStoryEventBlock(hCat.playing, ctx, run, meta, pickExtra, rng);
-      const deckBlk = pickStoryEventBlock(hCat.decks, ctx, run, meta, pickExtra, rng);
+      // An arrival episode is itself the greeting, so it replaces a plain opener.
+      const plainGreeting = relationKey === bondTier && !ctx.isUra;
+      const episodes = plainGreeting ? hCat.episodes : hCat.episodes.filter((b) => !b.arrival);
+      const epBlk = pickStoryEventBlock(episodes, ctx, run, meta, pickExtra, rng);
+      const openerBlk =
+        epBlk && epBlk.arrival ? null : pickStoryEventBlock(hCat.openers, ctx, run, meta, pickExtra, rng);
+      const topicFirst = run && run.lastTalkTopic === 'playing' ? 'deck' : 'playing';
+      const remark = pickTalkRemark(hCat.playing, hCat.decks, topicFirst, ctx, run, meta, pickExtra, rng);
       const isFarewell = Boolean(epBlk && epBlk.farewell);
       const closeBlk = isFarewell ? null : pickStoryEventBlock(hCat.closings, ctx, run, meta, pickExtra, rng);
 
       openerId = openerBlk && openerBlk.id;
       episodeId = epBlk && epBlk.id;
-      playingId = playBlk && playBlk.id;
-      deckId = deckBlk && deckBlk.id;
+      if (remark && remark.topic === 'playing') playingId = remark.block.id;
+      if (remark && remark.topic === 'deck') deckId = remark.block.id;
       closingId = closeBlk && closeBlk.id;
 
-      const openerLines =
-        (openerBlk && openerBlk.lines) ||
-        (hVar && hVar.openers && (hVar.openers[relationKey] || hVar.openers[bondTier] || hVar.openers.first)) ||
-        [];
-      const epLines = (epBlk && epBlk.lines) || [];
-      const timingLines =
-        (playBlk && playBlk.lines) ||
-        (hVar && hVar.byTiming && hVar.byTiming[timing.profile]) ||
-        [];
-      const deckLines =
-        (deckBlk && deckBlk.lines) ||
-        (hVar && hVar.byDeck && hVar.byDeck[deck.kind]) ||
-        [];
-      const closingLines =
-        (closeBlk && closeBlk.lines) ||
-        (hVar && hVar.closings && (hVar.closings[bondTier] || hVar.closings.first)) ||
-        [];
+      const linesOf = (block) => (block && block.lines) || [];
+      const remarkLines = linesOf(remark && remark.block);
       lines = isFarewell
-        ? [...openerLines, ...timingLines, ...deckLines, ...epLines]
-        : [...openerLines, ...epLines, ...timingLines, ...deckLines, ...closingLines];
+        ? [...linesOf(openerBlk), ...remarkLines, ...linesOf(epBlk)]
+        : [...linesOf(openerBlk), ...linesOf(epBlk), ...remarkLines, ...linesOf(closeBlk)];
     } else if (hVar) {
       const openerLines =
         (hVar.openers && (hVar.openers[relationKey] || hVar.openers[bondTier] || hVar.openers.first)) || [];

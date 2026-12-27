@@ -954,6 +954,7 @@
     B('wt_spec_overkill_03', { playTags: ['overkill_score'], priority: 3 }, [
       L('watch', 'normal', '『圧倒的なオーバーキルだ！ 俺の歯車から金貨が滝みてえに溢れ出しちまったじゃねえか』'),
       L('jin', 'smirk', '「まだまだ絞れるだけ絞り取らせてもらうぜ、相棒」'),
+      L('jin', 'smirk', '「拾うのを手伝え。……ああ、手がねえんだったな」'),
     ]),
     B('wt_spec_razor_01', { playTags: ['razor_quota'], priority: 3 }, [
       L('watch', 'normal', '『ククッ、ノルマすれすれの紙一重突破だな！ あと数点足りなきゃ今頃泥の中だったぜ？』'),
@@ -978,265 +979,349 @@
     // --- Canonical & Archetype / Special Build Blocks ---
     B('wd_cardless_00', { decks: ['cardless'], canonicalFirst: true }, [
       L('watch', 'normal', '『……相変わらずカード一枚も持たずに素手で挑むたぁ、狂ってるのか本物なのか分からねえな』'),
+      L('jin', 'smirk', '「どっちでもいいさ。止まりゃ同じだ」'),
     ]),
     B('wd_cardless_01', { decks: ['cardless'] }, [
       L('watch', 'normal', '『刻銘札の力を一切借りずに俺とタイマン張る気か。その意地、どこまで通せるか見ものだぜ』'),
+      L('jin', 'normal', '「通せるところまでだ。最後まで、ってことだがな」'),
     ]),
     B('wd_cardless_02', { decks: ['cardless'] }, [
       L('watch', 'normal', '『素手ひとつ、己の脈拍だけで針を射抜くか……まるで昔の剣豪みてえなストイックさだな』'),
+      L('jin', 'smirk', '「剣豪は時計なんか拾わねえだろ」'),
     ]),
     B('wd_cardless_03', { decks: ['cardless'] }, [
       L('watch', 'normal', '『枠が丸ごと空っぽだぜ？ 細工なしの真っ向勝負で俺を黙らせるつもりかよ、恐れ入るね』'),
+      L('jin', 'normal', '「細工があると、お前の声まで濁るんでな」'),
     ]),
     B('wd_cardless_04', { decks: ['cardless'] }, [
       L('watch', 'normal', '『どんなレア札よりも、お前自身の親指を信じてるって顔だな。ククッ、最高に生意気だぜ！』'),
+      L('jin', 'smirk', '「長い付き合いだからな。お前よりずっと」'),
     ]),
     B('wd_cardless_05', { decks: ['cardless'] }, [
       L('watch', 'normal', '『補助輪なしの丸腰ランニング！ 一つのミスも誤魔化せねえそのヒリつき、嫌いじゃねえぞ』'),
+      L('jin', 'normal', '「転んだら痛えぶん、よく前を見るようになるのさ」'),
     ]),
 
     B('wd_forged_00', { decks: ['forged'], canonicalFirst: true }, [
       L('watch', 'normal', '『うぇっ、何だそのツギハギだらけの違法カードは！ 歯車が軋むような嫌な気配がしやがるぜ』'),
+      L('jin', 'smirk', '「好き嫌いすんなよ。残さず食え」'),
     ]),
     B('wd_forged_01', { decks: ['forged'] }, [
       L('watch', 'normal', '『おいおい、複数の刻銘札を無理やり縫い合わせたキメラ札じゃねえか！ 読み込むこっちの歯車が酔いそうだぜ』'),
+      L('jin', 'normal', '「酔って手元が狂うのは、お前の方だけにしてくれ」'),
     ]),
     B('wd_forged_02', { decks: ['forged'] }, [
       L('watch', 'normal', '『文字化けした図面から異質な魔力が噴き出してるぞ。毒と薬を一緒に飲み込むような無茶をしやがる』'),
+      L('jin', 'smirk', '「薬だけ選んで飲めるほど、上品な育ちじゃねえんだ」'),
     ]),
     B('wd_forged_03', { decks: ['forged'] }, [
       L('watch', 'normal', '『その偽造札、恩恵もデカいが反動も混ざってるな。暴れ馬を乗りこなすスリルがそんなに好きかい？』'),
+      L('jin', 'smirk', '「お前を握ってる時点で、今さらだろ」'),
     ]),
     B('wd_forged_04', { decks: ['forged'] }, [
       L('watch', 'normal', '『正規の時計師が見たら卒倒するような違法改造札だぜ。お前らしい悪党の戦い方だなァ！』'),
+      L('jin', 'smirk', '「正規の客なんざ、この路地には来ねえよ」'),
     ]),
     B('wd_forged_05', { decks: ['forged'] }, [
       L('watch', 'normal', '『縫い目から共鳴インクが滲んでやがる……予測不能なキメラの歯車、俺の内部でも暴れ回ってるぜ』'),
+      L('jin', 'normal', '「なら暴れてるうちに止める。それだけだ」'),
     ]),
 
     B('wd_arch_early_00', { decks: ['early'] }, [
       L('watch', 'normal', '『初動で足場を固める緑の堅実な札ばかりだな。らしくねえ石橋の叩き方だぜ』'),
+      L('jin', 'normal', '「渡る前に落ちたら、笑い話にもならねえからな」'),
     ]),
     B('wd_arch_early_01', { decks: ['early'] }, [
-      L('watch', 'normal', '『立ち上がりの安定感を最優先にした緑ビルドか。序盤でリズムを作って逃げ切る算段だな』'),
+      L('watch', 'normal', '『立ち上がりを固める緑の札が多いな。序盤でリズムを作って、そのまま逃げ切る算段か』'),
+      L('jin', 'smirk', '「逃げるんじゃねえ。先に行って待ってるのさ」'),
     ]),
     B('wd_arch_early_02', { decks: ['early'] }, [
       L('watch', 'normal', '『翠色の刻銘札が俺の初速を穏やかに整えてやがる。堅実すぎて付け入る隙が少ねえなァ』'),
+      L('jin', 'smirk', '「隙がねえって褒め言葉か、そいつは」'),
     ]),
     B('wd_arch_early_03', { decks: ['early'] }, [
       L('watch', 'normal', '『事故防止の基本に忠実な構成だ。だが終盤の荒波をその堅実さだけで乗り切れるかな？』'),
+      L('jin', 'normal', '「荒波が来る頃には、足場ができてるさ」'),
     ]),
 
     B('wd_arch_mid_00', { decks: ['mid'] }, [
       L('watch', 'normal', '『中盤の仕掛けを見透かすような蒼い札か。随分と俺の癖を調べ上げたもんだな』'),
+      L('jin', 'smirk', '「毎日握ってりゃ、嫌でも覚えるさ」'),
     ]),
     B('wd_arch_mid_01', { decks: ['mid'] }, [
-      L('watch', 'normal', '『音や光、計器で俺のギミックを丸裸にする蒼ビルドだな。知恵の回る悪党は手強いぜ』'),
+      L('watch', 'normal', '『音に光に計器……蒼い札で俺の手の内を丸裸にする気か。知恵の回る悪党は手強いぜ』'),
+      L('jin', 'smirk', '「隠し事が多いお前が悪い」'),
     ]),
     B('wd_arch_mid_02', { decks: ['mid'] }, [
       L('watch', 'normal', '『蒼い補助計器の図面がズラリと並んでやがる。冷静な観察眼でねじ伏せるつもりか』'),
+      L('jin', 'normal', '「ねじ伏せるんじゃねえ。見てから決めるだけだ」'),
     ]),
     B('wd_arch_mid_03', { decks: ['mid'] }, [
       L('watch', 'normal', '『速度の揺らぎも暗転も計算ずくってわけか。テクニカルな組み方をしてくれるじゃねえか』'),
+      L('jin', 'normal', '「計算は苦手だが、癖を読むのは得意でね」'),
     ]),
 
     B('wd_arch_late_00', { decks: ['late'] }, [
-      L('watch', 'normal', '『後半へ賭け金を積み上げる紫の大器晩成ビルドか…いい度胸だ、ヒリついてきやがる！』'),
+      L('watch', 'normal', '『後半へ賭け金を積み上げる紫の札ばかりか……いい度胸だ、ヒリついてきやがる！』'),
+      L('jin', 'smirk', '「前半で勝って終わる博打ほど、つまらねえもんはねえよ」'),
     ]),
     B('wd_arch_late_01', { decks: ['late'] }, [
       L('watch', 'normal', '『紫の終盤札が奥で静かに牙を研いでるな。深い階層へ行くほど化ける恐ろしい構成だぜ』'),
+      L('jin', 'normal', '「化けるまで、俺が立ってりゃの話だがな」'),
     ]),
     B('wd_arch_late_02', { decks: ['late'] }, [
       L('watch', 'normal', '『連撃と終盤の爆発力にすべてを賭けた紫の布陣！ 尻上がりに熱くなる勝負になりそうだ』'),
+      L('jin', 'smirk', '「熱くなりすぎて、溶けるんじゃねえぞ」'),
     ]),
     B('wd_arch_late_03', { decks: ['late'] }, [
       L('watch', 'normal', '『重厚な紫の魔力がゼンマイに絡みついてやがる。終盤の覚醒を見越した玄人の組み方だな』'),
+      L('jin', 'normal', '「待つのは慣れてる。三十年、出番待ちだったんでな」'),
     ]),
 
     B('wd_arch_prec_00', { decks: ['precision'] }, [
       L('watch', 'normal', '『ゾロ目だの引き寄せだの、細工師みてえな金色の札が揃ってるな。嫌いじゃねえぜ』'),
+      L('jin', 'smirk', '「細けえ仕事ほど、後で効いてくるもんさ」'),
     ]),
     B('wd_arch_prec_01', { decks: ['precision'] }, [
       L('watch', 'normal', '『黄金の技巧札でコンマ数ミリの奇跡を狙い撃つか。職人とギャンブラーの合の子みてえな構成だ』'),
+      L('jin', 'smirk', '「どっちの親にも、勘当されそうだな」'),
     ]),
     B('wd_arch_prec_02', { decks: ['precision'] }, [
-      L('watch', 'normal', '『数字の並びとピタリ賞で大儲けを狙う金色ビルドだな。決まった時の配当は目が眩むぜ！』'),
+      L('watch', 'normal', '『数字の並びとピタリ賞で大儲けを狙う金色の札か。決まった時の配当は目が眩むぜ！』'),
+      L('jin', 'normal', '「眩んでる暇はねえ。次の一本がある」'),
     ]),
     B('wd_arch_prec_03', { decks: ['precision'] }, [
       L('watch', 'normal', '『精密さそのものを金貨に変える黄金の図面群……お前の鋭い親指には一番似合ってるかもな』'),
+      L('jin', 'smirk', '「今日はやけに素直じゃねえか。何か企んでるな」'),
     ]),
 
     B('wd_arch_risk_00', { decks: ['risk'] }, [
       L('watch', 'normal', '『視界を閉じてまで倍率を追う紅の心眼札か…いい狂いっぷりだ、ジン！』'),
+      L('jin', 'smirk', '「見えてたって外す時は外す。なら同じことだ」'),
     ]),
     B('wd_arch_risk_01', { decks: ['risk'] }, [
       L('watch', 'normal', '『真っ赤なハイリスク札ばかり詰め込みやがって！ 針を見ずに心眼で斬る覚悟、痺れるねえ！』'),
+      L('jin', 'normal', '「お前の針は、見てると惑わされるからな」'),
     ]),
     B('wd_arch_risk_02', { decks: ['risk'] }, [
-      L('watch', 'normal', '『自ら制約を背負って火力を跳ね上げる紅の狂戦士ビルドか。一歩間違えりゃ即死だぜ、ククッ！』'),
+      L('watch', 'normal', '『自分から枷をはめて倍率を跳ね上げる紅の札か。一歩間違えりゃ即死だぜ、ククッ！』'),
+      L('jin', 'smirk', '「間違えなきゃいいんだろ。簡単な話だ」'),
     ]),
     B('wd_arch_risk_03', { decks: ['risk'] }, [
       L('watch', 'normal', '『暗闇こそが稼ぎ場と言わんばかりの心眼構成だな。お前の度胸には俺も舌を巻くぜ』'),
+      L('jin', 'normal', '「暗いとこで育ったんでね。目が慣れてるのさ」'),
     ]),
 
     // --- Sleeve / Slot / Resonance / Cap Special Deck Callouts ---
     B('wd_tag_gold_01', { deckTags: ['hasGold'], priority: 2 }, [
       L('watch', 'normal', '『ほう、ゴールドスリーブで札の出力を倍増させてやがるな！ 眩しくて歯車が焼けそうだぜ』'),
+      L('jin', 'smirk', '「金無垢のお前が、金に目を細めんなよ」'),
     ]),
     B('wd_tag_guard_01', { deckTags: ['hasGuard'], priority: 2 }, [
       L('watch', 'normal', '『ガードスリーブで大切な札を保護してやがるのか。チッ、インクを吸い尽くせなくて残念だぜ』'),
+      L('jin', 'smirk', '「食い意地の張った時計がいるんでな。戸締まりさ」'),
     ]),
     B('wd_tag_multi_01', { deckTags: ['multiColor'], priority: 2 }, [
       L('watch', 'normal', '『三色以上の札を混ぜた多色構成か。いろんな歯車を噛み合わせる器用な真似をするじゃねえか』'),
+      L('jin', 'normal', '「選べなかっただけだ。……結果がよけりゃいいだろ」'),
     ]),
     B('wd_tag_full_01', { deckTags: ['fullSlots'], priority: 2 }, [
       L('watch', 'normal', '『スロット枠の上限いっぱいまで刻銘札を満載してやがる！ 俺の内部も大賑わいだぜ』'),
+      L('jin', 'smirk', '「満員御礼だ。文句は受け付けねえぞ」'),
     ]),
     B('wd_tag_charm_01', { deckTags: ['hasCharm'], priority: 2 }, [
       L('watch', 'normal', '『左右のプッシャーに嵌めたリューズキャップ、なかなか俺の顔に似合ってるじゃねえか』'),
+      L('jin', 'smirk', '「色気づいたな、古時計のくせに」'),
     ]),
     B('wd_tag_res_01', { deckTags: ['hasResonance'], priority: 2 }, [
       L('watch', 'normal', '『同じ色の札同士が呼び合って色共鳴を起こしてるぞ。図面の波長が綺麗に揃ってやがる』'),
+      L('jin', 'normal', '「どうりで、さっきから耳触りがいいわけだ」'),
     ]),
 
     // --- ALL 40 INDIVIDUAL CARD CALLOUTS (1 Dedicated Watch Reaction Per Card!) ---
     B('wd_c_mod_first_second', { partIds: ['mod_first_second'], priority: 3 }, [
       L('watch', 'normal', '『《始動のレンズ》か。最初の一歩だけ俺の針を覗き見て、残りの歩幅を測る堅実な手口だな』'),
+      L('jin', 'normal', '「出だしさえ見えりゃ、あとは体が覚えてる」'),
     ]),
     B('wd_c_ast_wide_bezel', { partIds: ['ast_wide_bezel'], priority: 3 }, [
       L('watch', 'normal', '『《開拓者の外枠》で俺のベゼルの当たり幅を広げてやがるな。多少荒っぽくても拾わせる気か』'),
+      L('jin', 'smirk', '「拾えるもんは拾う。お前もそうやって拾ったんだ」'),
     ]),
     B('wd_c_mod_heartbeat_1s', { partIds: ['mod_heartbeat_1s'], priority: 3 }, [
       L('watch', 'normal', '『《旅立ちの鐘》が1秒目にチーンと鳴るたび、お前の肩の力がスッと抜けてるのが分かるぜ』'),
+      L('jin', 'normal', '「いい音だからな。お前の声と違って」'),
     ]),
     B('wd_c_eco_even_pt', { partIds: ['eco_even_pt'], priority: 3 }, [
       L('watch', 'normal', '『《序盤の収穫》で偶数の末尾をきっちり小銭に変えてやがる。抜け目のねえ稼ぎ方だ』'),
+      L('jin', 'smirk', '「小銭を笑うなよ。昔はそれで三日食えた」'),
     ]),
     B('wd_c_ast_early_pad', { partIds: ['ast_early_pad'], priority: 3 }, [
       L('watch', 'normal', '『《早撃ちの構え》を入れてるのか。前のめりに引き金を引いても許される保険とは考えたな』'),
+      L('jin', 'normal', '「せっかちなのは直らねえ。なら、備える方が早い」'),
     ]),
     B('wd_c_ast_rewind', { partIds: ['ast_rewind'], priority: 3 }, [
       L('watch', 'normal', '『チッ、《守護の護符》の水色ハートか！ 一度だけ失敗を無かったことにする厄介なお守りだぜ』'),
+      L('jin', 'normal', '「お守りくらい持たせろよ。相手がお前なんだから」'),
     ]),
     B('wd_c_mod_whole_sec', { partIds: ['mod_whole_sec'], priority: 3 }, [
       L('watch', 'normal', '『《砂時計の刻印》で1秒ごとに針を跳ねさせてるな。消灯した最後の1秒をどう斬るかが見ものだぜ』'),
+      L('jin', 'smirk', '「最後の一秒くらい、自分で数えるさ」'),
     ]),
     B('wd_c_mod_peek_unit', { partIds: ['mod_peek_unit'], priority: 3 }, [
       L('watch', 'normal', '『左リューズに《透視の単眼鏡》を仕込んだか。ここぞの一瞬だけ俺の素顔をチラ見するつもりだな？』'),
+      L('jin', 'smirk', '「一瞬で十分だ。長く見る顔でもねえ」'),
     ]),
     B('wd_c_mod_half_flash', { partIds: ['mod_half_flash'], priority: 3 }, [
       L('watch', 'normal', '『折り返し地点でピカッと光る《折り返しの閃光》か。半分の秒数から逆算する頭脳プレイだな』'),
+      L('jin', 'normal', '「頭脳ってほどじゃねえ。半分を二回やるだけだ」'),
     ]),
     B('wd_c_mod_speedometer', { partIds: ['mod_speedometer'], priority: 3 }, [
       L('watch', 'normal', '『《時速の羅針盤》で俺の速度を監視しながら減速させるとはな。ギミック戦をカモにする気か』'),
+      L('jin', 'normal', '「お前が急に走り出すからだろ。見張りがいるんだよ」'),
     ]),
     B('wd_c_mod_metronome', { partIds: ['mod_metronome'], priority: 3 }, [
       L('watch', 'normal', '『おっと、《調律のメトロノーム》かよ！ 俺の速度変化ギミックを強制的に等速へ縛りつける天敵の札だぜ』'),
+      L('jin', 'smirk', '「たまには行儀よく歩け」'),
     ]),
     B('wd_c_mod_countdown_ring', { partIds: ['mod_countdown_ring'], priority: 3 }, [
       L('watch', 'normal', '『目標直前で蒼く光る《警告の蒼輪》だな。光った瞬間に反射で射抜く居合抜きみてえな仕掛けだ』'),
+      L('jin', 'normal', '「光ってから考えてちゃ遅い。光る前に構えとくのさ」'),
     ]),
     B('wd_c_eco_streak_pt', { partIds: ['eco_streak_pt'], priority: 3 }, [
       L('watch', 'normal', '『《連撃の契約》を積んでるな。連続で止めるほど基礎点が膨れ上がる、コンボ狂いにはたまらねえ札だ』'),
+      L('jin', 'smirk', '「やめ時が分からねえ性分でね」'),
     ]),
     B('wd_c_ast_late_pad', { partIds: ['ast_late_pad'], priority: 3 }, [
       L('watch', 'normal', '『《粘り腰の呪印》か。遅れ側に余裕を持たせつつ、ピンチになると逆に牙を剥くしぶとい図面だぜ』'),
+      L('jin', 'normal', '「余裕のあるうちに片づけるさ。牙が出る前にな」'),
     ]),
     B('wd_c_ast_time_slow', { partIds: ['ast_time_slow'], priority: 3 }, [
       L('watch', 'normal', '『うぐっ、《重力の魔導》で俺の針が鉛みてえに重く引きずられてやがる……連勝するほど遅くする気か！』'),
+      L('jin', 'smirk', '「少しは歩幅を合わせろよ、相棒」'),
     ]),
     B('wd_c_ast_shrink_brake', { partIds: ['ast_shrink_brake'], priority: 3 }, [
       L('watch', 'normal', '『《停滞の楔》を打ち込んだな。後半ステージで当たり幅を狭めようとする俺の力を強引に押し留めてやがる』'),
+      L('jin', 'normal', '「ドアに足を挟んでるだけだ。閉めさせねえよ」'),
     ]),
     B('wd_c_mod_slowmo_unit', { partIds: ['mod_slowmo_unit'], priority: 3 }, [
       L('watch', 'normal', '『右リューズに《氷結の懐中時計》か！ 終盤の刹那を0.35倍速に凍りつかせるたぁ冷酷な男だぜ』'),
+      L('jin', 'smirk', '「頭を冷やせって、よく言われるだろ」'),
     ]),
     B('wd_c_eco_golden_all', { partIds: ['eco_golden_all'], priority: 4 }, [
       L('watch', 'normal', '『出たな伝説札《終焉の黄金王冠》！ 後半からスコアを2倍に跳ね上げる覇王の冠、俺の金庫が空になっちまう！』'),
+      L('jin', 'smirk', '「空にしてから言え。まだまだ入ってそうだぞ」'),
     ]),
     B('wd_c_ast_magnet', { partIds: ['ast_magnet'], priority: 3 }, [
       L('watch', 'normal', '『《引力の磁石》の磁力で、わずかなズレが目標線の真ん中へグイッと吸い寄せられてやがるぜ』'),
+      L('jin', 'normal', '「引っ張ってくれるだけだ。押すのは俺だよ」'),
     ]),
     B('wd_c_eco_precision_pt', { partIds: ['eco_precision_pt'], priority: 3 }, [
       L('watch', 'normal', '『《狙撃手の報酬》か。±0.07秒の急所を射抜くたびに賞金を上乗せする、腕に自信がなきゃ持てねえ札だ』'),
+      L('jin', 'smirk', '「自信がなきゃ、お前なんか握ってねえ」'),
     ]),
     B('wd_c_eco_repdigit_pt', { partIds: ['eco_repdigit_pt'], priority: 3 }, [
       L('watch', 'normal', '『《双子のダイス》で小数点のゾロ目を狙ってるな？ 博打と精密さを両立させるとは粋じゃねえか』'),
+      L('jin', 'smirk', '「揃うと気分がいいだろ。それだけさ」'),
     ]),
     B('wd_c_eco_lucky7_pt', { partIds: ['eco_lucky7_pt'], priority: 3 }, [
       L('watch', 'normal', '『《幸運のセブン》か！ 秒数に「7」が並ぶたびに射的玉まで吐き出させるとは、強欲なスロット打ちだぜ』'),
+      L('jin', 'smirk', '「縁起は担げるだけ担ぐ主義でね」'),
     ]),
     B('wd_c_ast_zero_miracle', { partIds: ['ast_zero_miracle'], priority: 4 }, [
       L('watch', 'normal', '『《零秒の奇跡》だと……！？ 「.00」か「.50」に揃えただけで理屈をねじ曲げてピタリ賞にしちまう神業の札だ！』'),
+      L('jin', 'normal', '「奇跡だって、狙って起こせば腕のうちだ」'),
     ]),
     B('wd_c_eco_blind_master', { partIds: ['eco_blind_master'], priority: 3 }, [
       L('watch', 'normal', '『《心眼の極意》！ 針を一切見ずに暗闇の中で倍率を跳ね上げる、命知らずの達人芸だな』'),
+      L('jin', 'normal', '「見えねえ方が、お前の音がよく聞こえるんだよ」'),
     ]),
     B('wd_c_eco_discount', { partIds: ['eco_discount'], priority: 3 }, [
       L('watch', 'normal', '『《強欲の契約書》にサインしやがったな。OK範囲を削ってスコア倍率を買うたぁ、悪魔も裸足で逃げ出す強欲さだ』'),
+      L('jin', 'normal', '「悪魔ならもう間に合ってる。手の中にいるんでな」'),
     ]),
     B('wd_c_mod_analog_hand', { partIds: ['mod_analog_hand'], priority: 4 }, [
       L('watch', 'normal', '『UR《紅の秒針》か！ 70%まで紅い針で導いて、最後の三割は闇の中で斬らせる妖刀みてえな札だぜ』'),
+      L('jin', 'normal', '「七割も見せてくれりゃ、残りは釣りが来る」'),
     ]),
     B('wd_c_mod_tenth_digit', { partIds: ['mod_tenth_digit'], priority: 3 }, [
       L('watch', 'normal', '『《残像のコンマ計》で0.1秒刻みの歩幅を目に焼き付けてから、残り0.55秒の闇へ飛び込む作戦だな』'),
+      L('jin', 'normal', '「歩幅さえ分かれば、闇の中でも歩ける」'),
     ]),
     B('wd_c_mod_full_display', { partIds: ['mod_full_display'], priority: 4 }, [
       L('watch', 'normal', '『まさか《禁断の全知眼》を積むとはな！ 針が常時丸見えになる代償の1.4倍速と極狭範囲、見事御してみせろよ！』'),
+      L('jin', 'normal', '「見えてりゃ楽だと思ったんだがな。……速えよ、お前」'),
     ]),
     B('wd_c_eco_early_sniper', { partIds: ['eco_early_sniper'], priority: 3 }, [
       L('watch', 'normal', '『《先制の刻印》で早止め専門に絞ってきたか。遅れたら減点される背水の早撃ちスタイルだな』'),
+      L('jin', 'smirk', '「待つのが嫌いな俺向きだろ」'),
     ]),
     B('wd_c_eco_late_gambler', { partIds: ['eco_late_gambler'], priority: 3 }, [
       L('watch', 'normal', '『《残響の賭け》で目標を越えた遅止め側に賭けてるな。ギリギリまで引きつける強心臓の札だぜ』'),
+      L('jin', 'smirk', '「慌てる奴から降りてく。博打はいつもそうさ」'),
     ]),
     B('wd_c_eco_odd_pulse', { partIds: ['eco_odd_pulse'], priority: 3 }, [
       L('watch', 'normal', '『《奇数の拍動》か。割り切れねえ奇数の末尾ばかり拾って火力を出すとは、ひねくれた拍子が好きだなァ』'),
+      L('jin', 'smirk', '「割り切れねえ男で悪かったな」'),
     ]),
     B('wd_c_eco_first_strike', { partIds: ['eco_first_strike'], priority: 3 }, [
       L('watch', 'normal', '『《初撃の閃き》で最初の三投にすべてを懸ける速攻戦術か。長期戦を嫌う殺し屋みてえな組み方だ』'),
+      L('jin', 'normal', '「長引くと、お前の無駄口が増えるんでね」'),
     ]),
     B('wd_c_eco_mid_sweetspot', { partIds: ['eco_mid_sweetspot'], priority: 3 }, [
       L('watch', 'normal', '『《中盤の職人芸》が効いてやがるな。長い目標秒数や中盤ステージで確実に基礎点を稼ぐ渋い一枚だ』'),
+      L('jin', 'normal', '「派手なだけじゃ食っていけねえよ」'),
     ]),
     B('wd_c_eco_zero_digit_base', { partIds: ['eco_zero_digit_base'], priority: 3 }, [
       L('watch', 'normal', '『《零の刻印》で秒数の中の「0」を集めてるのか。零が並ぶほど輝く、時計屋好みの美しい札だぜ』'),
+      L('jin', 'smirk', '「何もねえのが値打ちになる。いい話じゃねえか」'),
     ]),
     B('wd_c_eco_last_stand_base', { partIds: ['eco_last_stand_base'], priority: 3 }, [
       L('watch', 'normal', '『《背水の礎》！ 余裕がある時は損をして、土壇場のラスト一投で爆発する根っからのギャンブラー札だな』'),
+      L('jin', 'smirk', '「追い込まれてからが、俺の持ち時間だ」'),
     ]),
     B('wd_c_eco_glass_cannon', { partIds: ['eco_glass_cannon'], priority: 3 }, [
       L('watch', 'normal', '『《硝子の大砲》とはよく言ったもんだ。±0.07秒以内なら大火力、雑なセーフなら自傷する剃刀の砲身だぜ』'),
+      L('jin', 'normal', '「割れ物だろ。丁寧に扱うさ」'),
     ]),
     B('wd_c_eco_high_target_hunter', { partIds: ['eco_high_target_hunter'], priority: 3 }, [
       L('watch', 'normal', '『《長針の支配者》か。3.2秒以上の長い沈黙を耐え抜いた時だけ莫大な基礎点を吐き出す大物狩りの札だな』'),
+      L('jin', 'normal', '「黙って待つのも勝負のうちだ。お前には無理だろうが」'),
     ]),
     B('wd_c_eco_combo_anvil', { partIds: ['eco_combo_anvil'], priority: 3 }, [
       L('watch', 'normal', '『《連撃の鍛冶炉》が真っ赤に燃えてるぞ！ 3連続目から槌を振るうたび、倍々コンボと掛け算で大爆発だ！』'),
+      L('jin', 'smirk', '「鉄は熱いうちに、ってな」'),
     ]),
     B('wd_c_eco_dark_foundry', { partIds: ['eco_dark_foundry'], priority: 3 }, [
       L('watch', 'normal', '『《闇の鋳造炉》！ チラ見すら封じて完全な暗闇で基礎点を鋳造するとは、心眼の極致だな』'),
+      L('jin', 'normal', '「火の色くらいは、まぶたの裏でも見えるさ」'),
     ]),
     B('wd_c_eco_chronos_ledger', { partIds: ['eco_chronos_ledger'], priority: 4 }, [
       L('watch', 'normal', '『伝説の《クロノスの出納帳》まで持ち出したか！ 止めた秒数の全桁を帳簿に刻んで得点に変える神の算盤だぜ』'),
+      L('jin', 'smirk', '「算盤は苦手だ。お前が数えといてくれ」'),
     ]),
     B('wd_c_eco_opening_salvo', { partIds: ['eco_opening_salvo'], priority: 3 }, [
       L('watch', 'normal', '『《号砲の一撃》か。一投目さえ決まりゃ、その部屋じゅうお前の独壇場だ。出だしだけは絶対に外すなよ』'),
+      L('jin', 'normal', '「第一印象が大事ってやつだな。……柄じゃねえが」'),
     ]),
     B('wd_c_eco_dawn_crown', { partIds: ['eco_dawn_crown'], priority: 4 }, [
       L('watch', 'normal', '『《黎明の王冠》だと！？ 夜明け前から倍々が一段進んでやがる。最初の一投で勝負を決める王の冠だぜ』'),
+      L('jin', 'smirk', '「王様扱いは悪くねえ。起こすなら静かに頼むぜ」'),
     ]),
     B('wd_c_eco_master_chain', { partIds: ['eco_master_chain'], priority: 4 }, [
       L('watch', 'normal', '『《匠の連環》は、丁寧に止めるほど鎖が伸びていく。一度でも雑に止めりゃ、鎖はそこで切れちまうぞ』'),
+      L('jin', 'normal', '「雑にやるのは、お前との口喧嘩だけにしとくよ」'),
     ]),
     B('wd_c_eco_void_king', { partIds: ['eco_void_king'], priority: 4 }, [
       L('watch', 'normal', '『《無明の王》……目を閉じたまま玉座に座る札だ。針を見ずに決めるたび、闇がどんどん濃くなりやがる』'),
+      L('jin', 'normal', '「座り心地は悪くねえ。……目を開けるのが惜しいくらいだ」'),
     ]),
     B('wd_c_eco_rainbow_gear', { partIds: ['eco_rainbow_gear'], priority: 4 }, [
       L('watch', 'normal', '『《五色の歯車》が回ってる！ 色の違う札を並べるほどよく噛み合う、欲張り者のための歯車だな』'),
+      L('jin', 'smirk', '「一色に決められねえのは、昔からの癖でね」'),
     ]),
     B('wd_c_eco_light_load', { partIds: ['eco_light_load'], priority: 3 }, [
       L('watch', 'normal', '『《身軽の心得》ときたか。懐が空いてるほど指が軽くなる。札を我慢するのも、立派な腕前ってことさ』'),
+      L('jin', 'smirk', '「懐が空なのには慣れてる。年季が違うぜ」'),
     ]),
   ];
 
@@ -1245,100 +1330,128 @@
     openers: [
       B('hn_op_first_00', { relations: ['first'] }, [
         L('natsume', 'worry', '「な、なによジン！ 暇なら一息くらいついていきなさいよね！」'),
+        L('jin', 'smirk', '「じゃあ一息だけな。長居すると店番を手伝わされそうだ」'),
       ]),
       B('hn_op_first_01', { relations: ['first'] }, [
-        L('natsume', 'normal', '「ちょっと、泥のついた靴で敷居を踏まないでよ！ ……まあ、椅子くらいは貸してあげるけど」'),
+        L('natsume', 'normal', '「ちょっと、泥のついた靴で入ってこないでよ！ ……まあ、椅子くらいは貸してあげるけど」'),
+        L('jin', 'normal', '「へいへい。払ってきたぞ、これでいいか」'),
       ]),
       B('hn_op_first_02', { relations: ['first'] }, [
         L('natsume', 'worry', '「また来たの？ 景品の棚ならまだ並べ替え中よ……え、ただの休憩？ フン、勝手になさい」'),
+        L('jin', 'normal', '「ああ、ただの休憩だ。棚はゆっくり並べてくれ」'),
       ]),
       B('hn_op_first_03', { relations: ['first'] }, [
-        L('natsume', 'blush', '「べ、別にアンタが来ると思ってお湯を沸かしてたわけじゃないからね！ たまたまよ、たまたま！」'),
+        L('natsume', 'blush', '「お湯なら沸いてるわよ。……たまたまよ、たまたま！ アンタが来る時間なんて知らないし！」'),
+        L('jin', 'smirk', '「へえ、湯呑みが二つ出てるのもたまたまか」'),
       ]),
 
       B('hn_op_close_00', { relations: ['close'] }, [
-        L('natsume', 'blush', '「お、遅いわよバカ！ ……べ、別にアンタのこと待ってたわけじゃないんだからっ！」'),
+        L('natsume', 'blush', '「お、遅いわよバカ！ お茶が冷めちゃったじゃない！」'),
+        L('jin', 'smirk', '「待っててくれたのか。悪かったな」'),
       ]),
       B('hn_op_close_01', { relations: ['close'] }, [
         L('natsume', 'normal', '「あ、来た。……ほら、端っこのいつもの丸椅子、空けてあるからさっさと座りなさいよ」'),
+        L('jin', 'normal', '「おう、助かる。ここが一番落ち着くんだよな」'),
       ]),
       B('hn_op_close_02', { relations: ['close'] }, [
         L('natsume', 'worry', '「アンタの足音なんて、路地の角を曲がった時点で分かるわよ。少し歩き方が疲れてんじゃない？」'),
+        L('jin', 'normal', '「……そんなとこまで聞いてんのか。まあ、少しくたびれた」'),
       ]),
       B('hn_op_close_03', { relations: ['close'] }, [
         L('natsume', 'smile', '「フン、また私の顔を見に来たの？ ……ま、少しだけなら話し相手になってあげなくもないわ」'),
+        L('jin', 'smirk', '「そいつは光栄だ。じゃ、遠慮なく座らせてもらうぜ」'),
       ]),
       B('hn_op_close_04', { relations: ['close'] }, [
         L('natsume', 'blush', '「ちょっと、いきなり暖簾の隙間から顔を出さないでよ！ 心臓が跳ねたじゃない、もう…！」'),
+        L('jin', 'smirk', '「声をかけたのに気づかなかったのはそっちだろ」'),
       ]),
 
       B('hn_op_inti_00', { relations: ['intimate'] }, [
         L('natsume', 'blush', '「っ…来たのね。……さ、さっきまで表を覗いてたのは、外の空気を吸ってただけよ！ ホッとした顔を見られたからって、調子に乗らないでよね！」'),
+        L('jin', 'smirk', '「じゃあ俺も、外の空気を吸いに来たってことにしとくか」'),
       ]),
       B('hn_op_inti_01', { relations: ['intimate'] }, [
         L('natsume', 'blush', '「……おかえり、ジン。……な、何よその顔！ ただの挨拶でしょ、変な意味に取らないでよバカっ！」'),
+        L('jin', 'normal', '「……ただいま」'),
       ]),
       B('hn_op_inti_02', { relations: ['intimate'] }, [
         L('natsume', 'smile', '「アンタが無事に戻ってくるたび、胸のつかえが下りるのよね……って、今のなし！ 忘れなさい！」'),
+        L('jin', 'normal', '「忘れろって言われてもな。もう聞いちまった」'),
       ]),
       B('hn_op_inti_03', { relations: ['intimate'] }, [
         L('natsume', 'blush', '「ほら、もっと近くに来なさいよ。……顔色を見るだけよ、他意なんてないんだからっ」'),
+        L('jin', 'smirk', '「これ以上寄ったら、俺の方が顔色変わるぞ」'),
       ]),
       B('hn_op_inti_04', { relations: ['intimate'] }, [
         L('natsume', 'blush', '「アンタが来ないと屋台が静かすぎて調子狂うのよ……責任取って、ちゃんとお茶飲んでいきなさいよね」'),
+        L('jin', 'normal', '「そのつもりで来たんだ。熱いのを頼む」'),
       ]),
 
       B('hn_op_rokka_00', { relations: ['after_rokka'], priority: 3 }, [
         L('natsume', 'worry', '「うわっ、火薬臭い！ またロッカの店に寄ってきたでしょ？ あの子、危ないもんばっか渡すから、アンタも少しは断りなさいよねっ！」'),
+        L('jin', 'normal', '「断ると余計に増えるんだよ、あいつの土産は」'),
       ]),
       B('hn_op_rokka_01', { relations: ['after_rokka'], priority: 3 }, [
-        L('natsume', 'blush', '「ちょっと、袖に黒い煤がついてるわよ！ ロッカの地下射的場帰りね？ ……べ、別に誰の店に行こうがアンタの勝手だけどさ！」'),
+        L('natsume', 'blush', '「ちょっと、袖に黒い煤がついてるわよ！ ロッカの地下射的場帰りね？ ……ふーん、先にあっちへ行ったんだ」'),
+        L('jin', 'smirk', '「帰り道にこっちがあるんだよ。拗ねるなって」'),
       ]),
       B('hn_op_rokka_02', { relations: ['after_rokka'], priority: 3 }, [
         L('natsume', 'worry', '「ロッカのやつ、また豪快に笑いながら妙なオイルを勧めてきたんじゃない？ あの子とは幼馴染だから分かるの、無茶だけは乗っちゃダメよ」'),
+        L('jin', 'normal', '「分かってる。最後に決めるのは俺の指だ」'),
       ]),
       B('hn_op_rokka_03', { relations: ['after_rokka'], priority: 3 }, [
         L('natsume', 'blush', '「硝煙の匂いをぷんぷんさせて……うちのパチンコじゃ物足りないって言うつもり！？ フン、どうせ私は堅実派よ！」'),
+        L('jin', 'smirk', '「堅実で結構だ。火薬の後は、ここの静けさが沁みる」'),
       ]),
 
       B('hn_op_shion_00', { relations: ['after_shion'], priority: 3 }, [
         L('natsume', 'worry', '「フン、シオン社長のところ帰り？ ……うちの景品の刻銘札を卸してくれてるけど、あの人どこまで本気なのか分かんないんだから気をつけなさいよ」'),
+        L('jin', 'normal', '「お前がそこまで言うなら、話半分に聞いとくよ」'),
       ]),
       B('hn_op_shion_01', { relations: ['after_shion'], priority: 3 }, [
-        L('natsume', 'blush', '「なんだか高級な香水の匂いが移ってるじゃない……シオン社長の部屋に行ってたのね？ べ、別に気にしてなんかいないわよ！」'),
+        L('natsume', 'blush', '「なんだか高級な香水の匂いが移ってるじゃない……シオン社長の部屋に行ってたのね？ 分かるんだから、そういうの」'),
+        L('jin', 'smirk', '「鼻が利くな。茶を一杯もらえりゃ、匂いも消えるさ」'),
       ]),
       B('hn_op_shion_02', { relations: ['after_shion'], priority: 3 }, [
         L('natsume', 'worry', '「シオン社長、この前うちの屋台を見に来た時もアンタのこと聞いてきたのよ。変な契約書にサインさせられてないでしょうね？」'),
+        L('jin', 'smirk', '「字が細かすぎて読む気にもならねえよ。サインはしてない」'),
       ]),
       B('hn_op_shion_03', { relations: ['after_shion'], priority: 3 }, [
         L('natsume', 'blush', '「綺麗な社長室でお茶したあとに、こんな木組みの屋台に来て満足なの？ ……そ、そう、落ち着くならいいけどっ！」'),
+        L('jin', 'normal', '「あっちの椅子は柔らかすぎて、尻が落ち着かねえんだ」'),
       ]),
 
       B('hn_op_tri_00', { relations: ['triangle'], priority: 3 }, [
-        L('natsume', 'blush', '「むぅ…最近アンタ、いろんな女に声かけられてんじゃないの？ ……べ、別にヤキモチじゃないし！ 私のお茶だって負けないんだからねっ！」'),
+        L('natsume', 'blush', '「むぅ……最近アンタ、あちこちで可愛がられてるみたいじゃない。言っとくけど、私のお茶だって負けないんだからねっ！」'),
+        L('jin', 'smirk', '「誰も勝負してねえよ。……だが、茶ならここが一番だ」'),
       ]),
       B('hn_op_tri_01', { relations: ['triangle'], priority: 3 }, [
-        L('natsume', 'blush', '「ロッカの店にもシオン社長のビルにも顔を出して、ずいぶん顔が広くなったもんね！ ……一番最初に店を開けてあげたのが誰か、忘れてないでしょうね！？」'),
+        L('natsume', 'blush', '「あっちにもこっちにも顔を出して、ずいぶん顔が広くなったもんね！ ……一番最初に店を開けてあげたのが誰か、忘れてないでしょうね！？」'),
+        L('jin', 'smirk', '「忘れるかよ。シャッターを蹴り上げた時の顔まで覚えてるぜ」'),
       ]),
       B('hn_op_tri_02', { relations: ['triangle'], priority: 3 }, [
         L('natsume', 'worry', '「アンタって昔から変なところで人たらしよね……。フラフラして足元を掬われないよう、私が目を光らせといてあげるわ！」'),
+        L('jin', 'normal', '「たらした覚えはねえんだがな。ま、よろしく頼む」'),
       ]),
 
       B('hn_op_ura_00', { modes: ['ura'], priority: 2 }, [
         L('natsume', 'worry', '「っ、ちょっとジン！ その時計のガラス、バキバキに割れてるじゃない……！ 一体どんな危ない勝負に首を突っ込んでるのよ！」'),
+        L('jin', 'normal', '「首を突っ込んだんじゃねえ。向こうから降ってきたんだ」'),
       ]),
       B('hn_op_ura_01', { modes: ['ura'], priority: 2 }, [
         L('natsume', 'worry', '「アンタの纏ってる空気、いつもよりずっと張り詰めてて怖いくらいよ……。ほら、深呼吸！ 私の前くらい肩の力を抜きなさい！」'),
+        L('jin', 'normal', '「……ふう。悪い、顔に出てたか」'),
       ]),
       B('hn_op_ura_02', { modes: ['ura'], priority: 2 }, [
         L('natsume', 'blush', '「そんなボロボロの風防を抱えてでも私に会いに来たの？ ……バカ、無理してないか顔を見せなさいよ」'),
+        L('jin', 'normal', '「見ての通り、まだちゃんと俺だよ」'),
       ]),
     ],
 
     // --- 104 Unique Natsume Centerpiece Mini-Episodes ---
     episodes: [
       // Time-of-day (10)
-      B('hn_ep_morn_01', { times: ['early_morning'], priority: 2 }, [
+      B('hn_ep_morn_01', { times: ['early_morning'], priority: 2, arrival: true }, [
         L('natsume', 'normal', '「ふわぁ……っ、見ないでよ！ 朝の仕込みで玉を磨いてただけなんだから！」'),
         L('jin', 'smirk', '「欠伸しながら磨いたら玉が歪むぞ、看板娘さんよ」'),
         L('natsume', 'blush', '「歪まないわよ！ アンタが朝っぱらから来るから気が緩んだだけでしょ！」'),
@@ -1346,13 +1459,14 @@
       B('hn_ep_morn_02', { times: ['early_morning'], priority: 2 }, [
         L('natsume', 'smile', '「朝の路地って空気が澄んでて、一番奥の3段目の棚までくっきり見えるのよね。ほら、淹れたての朝茶よ」'),
         L('jin', 'normal', '「ありがてえ。五臓六腑に染みるな」'),
+        L('natsume', 'smile', '「でしょ。朝の一杯だけは手を抜かないの」'),
       ]),
       B('hn_ep_day_01', { times: ['daytime'], priority: 2 }, [
         L('natsume', 'worry', '「昼間は表通りの買い物客がたまに迷い込んでくるのよ。『この金属札は何ですか』って聞かれて誤魔化すの大変なんだから」'),
         L('jin', 'smirk', '「『時計が喰う餌です』なんて言ったら腰を抜かすだろうな」'),
       ]),
       B('hn_ep_day_02', { times: ['daytime'], priority: 2 }, [
-        L('natsume', 'normal', '「昼下がりは陽が射して屋台の屋根が暑くなるのよね。アンタも水分くらいちゃんとお摂りなさいよ」'),
+        L('natsume', 'normal', '「昼下がりは陽が射して、屋台の屋根が熱くなるのよね。アンタも水くらいちゃんと飲みなさいよ」'),
         L('jin', 'normal', '「お前こそ店番で倒れるなよ、ナツメ」'),
       ]),
       B('hn_ep_eve_01', { times: ['evening'], priority: 2 }, [
@@ -1362,6 +1476,7 @@
       B('hn_ep_eve_02', { times: ['evening'], priority: 2 }, [
         L('natsume', 'blush', '「夕方になると商店街のコロッケ屋からいい匂いが流れてくるのよ。……ほら半分あげる、買いすぎただけだから！」'),
         L('jin', 'smirk', '「揚げたてじゃねえか。素直にご馳走になっとくぜ」'),
+        L('natsume', 'blush', '「……素直に食べなさいよ、いつもそうやって」'),
       ]),
       B('hn_ep_ngt_01', { times: ['night'], priority: 2 }, [
         L('natsume', 'worry', '「夜は酔っ払いが『一発撃たせろ』って絡んでくることがあるの。まあ、私の睨み一発で追い返してやるけどね！」'),
@@ -1369,14 +1484,17 @@
       ]),
       B('hn_ep_ngt_02', { times: ['night'], priority: 2 }, [
         L('natsume', 'smile', '「夜の歓楽街がどれだけ騒がしくても、アンタがパチンコを構える瞬間だけはピタッと音が消えるのよね。ちょっと不思議な気分」'),
+        L('jin', 'normal', '「俺もだ。あの時だけは、時計の声も聞こえねえ」'),
       ]),
-      B('hn_ep_mid_01', { times: ['late_night'], priority: 2 }, [
+      B('hn_ep_mid_01', { times: ['late_night'], priority: 2, arrival: true }, [
         L('natsume', 'worry', '「ちょっとジン、今何時だと思ってんのよ！ 真夜中まで時計ばっかり触って……目の下、また黒くなってるじゃない！」'),
         L('jin', 'normal', '「そう言うお前こそ、なんでこんな時間まで店を開けてんだよ」'),
         L('natsume', 'blush', '「う、うるさいわね！ 棚の帳簿をつけてただけよ！ ほら、生姜湯飲んで少し温まりなさい！」'),
       ]),
       B('hn_ep_mid_02', { times: ['late_night'], priority: 2 }, [
         L('natsume', 'blush', '「深夜の裏通りなんて物騒なんだから……べ、別に怖くなんかないけど、アンタが居てくれるならもう少しだけ店を開けといてあげる」'),
+        L('jin', 'smirk', '「へえ、怖くねえなら帰るか」'),
+        L('natsume', 'blush', '「か、帰れとは言ってないでしょ！」'),
       ]),
 
       // Seasons (12)
@@ -1387,6 +1505,7 @@
       ]),
       B('hn_ep_spr_02', { seasons: ['spring'], priority: 2 }, [
         L('natsume', 'worry', '「春先は昼と夜の寒暖差が激しいんだから、薄着で路地に突っ立って風邪ひかないでよね」'),
+        L('jin', 'smirk', '「お前こそ鼻が赤いぞ。先に自分の心配をしろよ」'),
       ]),
       B('hn_ep_spr_03', { seasons: ['spring'], priority: 2 }, [
         L('natsume', 'blush', '「春限定で桜餅を買ってきたんだけど、三つ入りで一個余ったの。……食べなさいよ、捨てるのもったいないでしょ！」'),
@@ -1398,9 +1517,11 @@
       ]),
       B('hn_ep_sum_02', { seasons: ['summer'], priority: 2 }, [
         L('natsume', 'worry', '「夏場は手汗でパチンコも時計の竜頭も滑りやすいのよ。この乾いた手拭い、貸してあげるからちゃんと拭きなさいよね」'),
+        L('jin', 'normal', '「気が利くな。……洗って返す」'),
       ]),
       B('hn_ep_sum_03', { seasons: ['summer'], priority: 2, times: ['evening', 'night'] }, [
-        L('natsume', 'blush', '「遠くで夏祭りの太鼓が聞こえるわね……。まあ、屋台の雰囲気だけならここも負けてないでしょ？ ……アンタさえ居れば、だけど」'),
+        L('natsume', 'blush', '「遠くで夏祭りの太鼓が聞こえるわね……。向こうは賑やかなんでしょうけど、私はこっちでいいわ」'),
+        L('jin', 'normal', '「俺もこっちでいい。人混みは苦手だ」'),
       ]),
       B('hn_ep_aut_01', { seasons: ['autumn'], priority: 2 }, [
         L('natsume', 'normal', '「秋風が吹くと番茶の湯気がよく立つのよね。ほら、焼き栗も剥いといたから口に放り込みなさいよ」'),
@@ -1408,9 +1529,12 @@
       ]),
       B('hn_ep_aut_02', { seasons: ['autumn'], priority: 2 }, [
         L('natsume', 'smile', '「金木犀の匂いがすると、昔ロッカと路地裏を駆け回ってた頃を思い出すわ。あの頃からあの子、火薬玉ばっかり作ってたのよ」'),
+        L('jin', 'smirk', '「で、お前は後ろで『危ない』って叫んでたんだろ」'),
+        L('natsume', 'worry', '「なんで分かるのよ……」'),
       ]),
       B('hn_ep_aut_03', { seasons: ['autumn'], priority: 2, times: ['evening', 'night', 'late_night'] }, [
         L('natsume', 'worry', '「秋の夜は急に冷え込むから、指先の血行を落とさないよう湯呑みを両手で包んでおきなさい」'),
+        L('jin', 'normal', '「……あったけえな。しばらく離したくねえ」'),
       ]),
       B('hn_ep_win_01', { seasons: ['winter'], priority: 2 }, [
         L('natsume', 'worry', '「ちょっと貸しなさいその右手！ ……ほらやっぱり、氷みたいに冷たいじゃない！ こんな指でコンマ何秒が押せるわけ！？」'),
@@ -1419,9 +1543,11 @@
       ]),
       B('hn_ep_win_02', { seasons: ['winter'], priority: 2 }, [
         L('natsume', 'normal', '「屋台の足元に小さな火鉢を置いたの。少しだけ当たっていきなさいよ、すぐ出て行ったら承知しないから」'),
+        L('jin', 'smirk', '「言われなくても動けねえよ、こいつは反則だ」'),
       ]),
       B('hn_ep_win_03', { seasons: ['winter'], priority: 2 }, [
         L('natsume', 'blush', '「白い息を吐きながら真剣な顔で時計を睨んでるアンタ、ちょっとだけ絵になってたわよ……ほら、熱いほうじ茶！」'),
+        L('jin', 'normal', '「見てたのかよ。……もらうぜ、手がかじかんでたとこだ」'),
       ]),
 
       // Universal Shop / Alley / Tsundere / Bond / Progression Vignettes (82)
@@ -1431,9 +1557,10 @@
       ]),
       B('hn_ep_u02', {}, [
         L('natsume', 'worry', '「アンタが拾ったその時計、カウンターの近くに置くと棚の刻銘札がかすかに震えるのよね……やっぱりただの骨董品じゃないわ」'),
+        L('jin', 'normal', '「怯えてんのか、喜んでんのか。どっちだろうな」'),
       ]),
       B('hn_ep_u03', {}, [
-        L('natsume', 'blush', '「さっき近所のおばちゃんに『旦那さんの店を手伝ってるのかい』って聞かれて、否定するのに大変だったんだから！」'),
+        L('natsume', 'blush', '「さっき近所のおばちゃんに『旦那さんはまだ来ないのかい』って聞かれて、否定するのに大変だったんだから！」'),
         L('jin', 'smirk', '「ハハ、俺が旦那に見えるたぁ、おばちゃんも目が曇ってるな」'),
         L('natsume', 'worry', '「なっ……そこは少しぐらい照れなさいよ、ムードのないバカ！」'),
       ]),
@@ -1443,9 +1570,11 @@
       ]),
       B('hn_ep_u05', { minAffection: 2 }, [
         L('natsume', 'worry', '「昔のアンタって、昼間からフラフラして危なっかしい目をしてたけど……今は少なくとも、何かに本気で向き合う目をしてるわね」'),
+        L('jin', 'normal', '「本気になれるもんがなかっただけさ。褒め言葉として受け取っとく」'),
       ]),
       B('hn_ep_u06', {}, [
         L('natsume', 'blush', '「この屋台の暖簾、ほつれてたから昨夜縫い直しといたの。アンタがくぐる時に頭に引っかかったら格好つかないでしょ」'),
+        L('jin', 'smirk', '「道理で今日は、頭をはたかれなかったわけだ」'),
       ]),
       B('hn_ep_u07', {}, [
         L('natsume', 'normal', '「たまにハズレの空き缶を混ぜてるけど、あれに落書きしてるのは私じゃないわよ。最初から妙な数字が書いてあったの」'),
@@ -1458,12 +1587,17 @@
       ]),
       B('hn_ep_u09', {}, [
         L('natsume', 'normal', '「リューズキャップの景品が入荷した時は、私も思わず見惚れちゃうの。小さいのに宝石みたいな細工なのよね」'),
+        L('jin', 'smirk', '「欲しけりゃ一個やるぞ。撃ち落としたやつだが」'),
+        L('natsume', 'blush', '「それ、元はうちの景品でしょ！」'),
       ]),
       B('hn_ep_u10', {}, [
         L('natsume', 'blush', '「アンタが他の客より一番多く景品を落としていくから、帳簿の上じゃ完全に赤字なのよ！ ……まあ、PTで払ってくれてるからいいけど」'),
+        L('jin', 'smirk', '「出禁にするなら今のうちだぜ」'),
+        L('natsume', 'worry', '「……しないわよ、そんなこと」'),
       ]),
       B('hn_ep_u11', {}, [
         L('natsume', 'worry', '「時計の竜頭を押す親指ばっかり酷使して、腱鞘炎にならない？ ほら、手首を軽く回してほぐしておきなさい」'),
+        L('jin', 'normal', '「言われてみりゃ少し張ってるな。……お、楽になった」'),
       ]),
       B('hn_ep_u12', {}, [
         L('natsume', 'smile', '「お茶っ葉をいつもの安物から一等級だけ上のやつに変えてみたの。香り、分かる？」'),
@@ -1472,18 +1606,25 @@
       ]),
       B('hn_ep_u13', {}, [
         L('natsume', 'normal', '「ロッカとは子供の頃、この路地の空き箱を的にしてパチンコで勝負してたのよ。命中率だけは私の方が上だったんだから」'),
+        L('jin', 'smirk', '「あいつが火薬に走ったのは、お前に負け続けたせいか」'),
+        L('natsume', 'smile', '「かもね。本人には言わないであげて」'),
       ]),
       B('hn_ep_u14', {}, [
         L('natsume', 'worry', '「シオン社長の使いの黒服が、今朝も新しい刻銘札の木箱を置いていったわ。あの会社、いったいどこでこんな札を作ってるのかしら…」'),
+        L('jin', 'normal', '「知らねえまま並べてたのか。今度、本人に聞いてみろよ」'),
       ]),
       B('hn_ep_u15', { minAffection: 2 }, [
-        L('natsume', 'blush', '「アンタが真剣な顔で秒数を数えてる時、ちょっとだけ声をかけづらいのよ。別に見惚れてたわけじゃないけど！」'),
+        L('natsume', 'blush', '「アンタが真剣な顔で秒数を数えてる時って、ちょっと声をかけづらいのよ」'),
+        L('jin', 'smirk', '「怒鳴り声なら、いつもよく聞こえてるぞ」'),
       ]),
       B('hn_ep_u16', {}, [
         L('natsume', 'normal', '「屋台の照明の角度を少し変えてみたの。刻銘札の金箔や銀箔が一番綺麗に光る角度よ」'),
+        L('jin', 'normal', '「言われてみりゃ、狙う前に見とれちまうな。……罠か？」'),
+        L('natsume', 'smile', '「さあ、どうかしら」'),
       ]),
       B('hn_ep_u17', {}, [
         L('natsume', 'worry', '「たまには時計をポケットにしまって、何にも追われずにぼーっとする時間も作りなさいよね。ここはそういう場所でもあるんだから」'),
+        L('jin', 'normal', '「……ああ。今がその時間だと思ってるよ」'),
       ]),
       B('hn_ep_u18', { minAffection: 3 }, [
         L('natsume', 'blush', '「お守りのリボン、ちゃんと無くさずに持ってるでしょうね？ 雑に扱ったら絶交だからね！」'),
@@ -1492,19 +1633,26 @@
       ]),
       B('hn_ep_u19', {}, [
         L('natsume', 'normal', '「射的ってね、的に当てようと力むと絶対に狙いが下がるの。息を吐いて、肩を落とした時が一番当たるのよ。時計止めと似てるでしょ？」'),
+        L('jin', 'normal', '「なるほどな。力んだら負け、か」'),
       ]),
       B('hn_ep_u20', { minAffection: 2 }, [
         L('natsume', 'smile', '「最近、路地裏の野良猫がこの屋台の下に居着いちゃって。アンタと同じで、図々しい奴には弱いのよね、私」'),
+        L('jin', 'smirk', '「おい、猫と一緒にすんな。俺は茶代くらい払うぞ」'),
+        L('natsume', 'smile', '「猫は小言を言わないわよ」'),
       ]),
       B('hn_ep_u21', {}, [
         L('natsume', 'worry', '「アンタが持ってくるその歯車模様の金貨、両替商の爺さんが『百年前の特鋳金貨だ』って腰を抜かしてたわよ」'),
+        L('jin', 'normal', '「百年前ねえ。出どころは、あんまり考えたくねえな」'),
       ]),
       B('hn_ep_u22', {}, [
         L('natsume', 'blush', '「塩むすび握ったんだけど、形が少し崩れちゃったからアンタが片づけなさいよ！ 味は保証するわ！」'),
         L('jin', 'smirk', '「塩加減が絶妙じゃねえか。勝負飯には最高だ」'),
+        L('natsume', 'blush', '「……そ、そう。次も余ったら、持ってくるわ」'),
       ]),
       B('hn_ep_u23', {}, [
         L('natsume', 'normal', '「ばら撒き撃ちで一気に棚をさらわれると、並べ直すこっちの身にもなりなさいよって思うわ……まあ、気持ちいいくらい鮮やかだけどさ」'),
+        L('jin', 'smirk', '「悪いな。並べ直すの、手伝うか？」'),
+        L('natsume', 'worry', '「いいわよ。アンタが並べると全部斜めになるし」'),
       ]),
       B('hn_ep_u24', { minAffection: 4 }, [
         L('natsume', 'worry', '「ねえジン、その時計が全部終わったら……アンタ、この街からどこか遠くへ行っちゃったりしないわよね？」'),
@@ -1513,15 +1661,21 @@
       ]),
       B('hn_ep_u25', {}, [
         L('natsume', 'normal', '「玉に蜜蝋をほんの少し塗って磨いておくと、離れがよくなって弾道が安定するの。企業秘密よ」'),
+        L('jin', 'smirk', '「企業秘密を客に喋っていいのかよ」'),
+        L('natsume', 'blush', '「……アンタが言いふらさなければいいの！」'),
       ]),
       B('hn_ep_u26', {}, [
         L('natsume', 'worry', '「アンタのコートのボタン、ひとつ糸が緩んでるじゃない。あとで貸しなさい、付け直してあげるから」'),
+        L('jin', 'normal', '「これくらい平気だ。……分かった、分かったから引っ張るな」'),
       ]),
       B('hn_ep_u27', { times: ['night', 'late_night'] }, [
-        L('natsume', 'blush', '「私が何で毎日こんなに遅くまで屋台に立ってるかって？ ……ざ、在庫がまだ片づかないからに決まってるでしょ！」'),
+        L('jin', 'normal', '「そういやお前、毎日こんな遅くまで立ってて平気なのか？」'),
+        L('natsume', 'blush', '「へ、平気よ。ざ、在庫がまだ片づかないからに決まってるでしょ！」'),
+        L('jin', 'smirk', '「その在庫、昨日も同じ数だった気がするがな」'),
       ]),
       B('hn_ep_u28', {}, [
         L('natsume', 'smile', '「最初はほんとに成り行きで開けた射的屋だったけど、棚のレイアウトを考えるの、案外楽しくなってきちゃった」'),
+        L('jin', 'normal', '「いい顔するようになったじゃねえか。店主らしくなってきたな」'),
       ]),
       B('hn_ep_u29', {}, [
         L('natsume', 'worry', '「もし時計の声がうるさくなったら、私の怒鳴り声を思い出しなさい。魔物の囁きなんか一発で吹き飛ばしてあげるから！」'),
@@ -1529,158 +1683,207 @@
       ]),
       B('hn_ep_u30', {}, [
         L('natsume', 'normal', '「湯呑みの茶柱が立ってるわよ！ ……ほら、アンタの方にあげる。次のステージで縁起がいいでしょ」'),
+        L('jin', 'normal', '「いいのか？ じゃ、半分ずつってことにしとこうぜ」'),
       ]),
       B('hn_ep_u31', { progressTags: ['bomb_unlocked'] }, [
         L('natsume', 'worry', '「ロッカの360°ボム射的場が開いたって聞いたわよ。爆弾を放り投げて景品を取るなんて、相変わらずメチャクチャな幼馴染だわ…」'),
+        L('jin', 'smirk', '「お前は行くなよ。店ごと怒鳴りつけそうだ」'),
       ]),
       B('hn_ep_u32', { progressTags: ['clone_unlocked'] }, [
         L('natsume', 'worry', '「アンタ、シオン社長の複製会社に出入りしてるんでしょ？ 機械で増やした札ばっかり使って、うちの屋台を忘れたら怒るからね！」'),
+        L('jin', 'normal', '「忘れるかよ。機械は茶を淹れてくれねえしな」'),
       ]),
       B('hn_ep_u33', { progressTags: ['forger_unlocked'] }, [
         L('natsume', 'worry', '「最近、裏通りで複数の札をミキサーにかけた違法キメラ札が出回ってるって噂……まさかアンタが張本人じゃないでしょうね？」'),
+        L('jin', 'smirk', '「……さあ、どこの悪党だろうな」'),
+        L('natsume', 'worry', '「目をそらさないでよ！」'),
       ]),
       B('hn_ep_u34', { progressTags: ['wealthy'] }, [
-        L('natsume', 'blush', '「ずいぶんPTを貯め込んでるじゃない。羽振りがいいからって変な夜の店にフラフラ行ったら承知しないわよ！」'),
+        L('natsume', 'worry', '「ずいぶん羽振りがいいじゃない。気が大きくなって、変な儲け話に引っかからないでよ」'),
+        L('jin', 'smirk', '「引っかかるなら、喋る時計だけで十分だ」'),
       ]),
       B('hn_ep_u35', { progressTags: ['broke'] }, [
-        L('natsume', 'smile', '「ふふっ、PTすっからかんじゃないの。いいわよ、お茶と差し入れくらいタダで出してあげるから元気出しなさい」'),
+        L('natsume', 'smile', '「ふふっ、すっからかんじゃないの。いいわよ、お茶くらいタダで出してあげるから元気出しなさい」'),
+        L('jin', 'normal', '「恩に着るぜ。出世払いで頼む」'),
       ]),
       B('hn_ep_u36', { progressTags: ['veteran'] }, [
         L('natsume', 'blush', '「アンタがこの屋台に通い始めてから、もうずいぶん経つわね。……今さら来なくなったら寂しいんだから、ちゃんと毎回顔を出しなさいよ」'),
+        L('jin', 'normal', '「来なくなる理由がねえよ。ここの椅子は、もう俺の形だ」'),
       ]),
       B('hn_ep_u37', { stageBands: ['early'] }, [
         L('natsume', 'normal', '「まだ序盤なんだから、今のうちに呼吸のペースを掴んでおきなさいよ。最初から飛ばしすぎは厳禁！」'),
+        L('jin', 'normal', '「分かってる。長丁場だからな」'),
       ]),
       B('hn_ep_u38', { stages: [5] }, [
-        L('natsume', 'worry', '「折り返しのステージね。ここから急に時計の仕掛けが意地悪になるって言うから、気持ちを引き締めなさいよ」'),
+        L('natsume', 'worry', '「折り返しね。ここから急に時計の仕掛けが意地悪になるって言うじゃない。大丈夫なの？」'),
+        L('jin', 'smirk', '「意地が悪いのは持ち主も同じだ。いい勝負になるさ」'),
       ]),
       B('hn_ep_u39', { stageBands: ['late'] }, [
         L('natsume', 'worry', '「もう終盤じゃない……！ アンタの目、すごく張り詰めてる。ほら、一分だけでいいから目を閉じて休みなさい」'),
+        L('jin', 'normal', '「……閉じてても針が見えやがる。だが、お前の声の方がでかいな」'),
       ]),
       B('hn_ep_u40', { minAffection: 2 }, [
         L('natsume', 'normal', '「屋台のカウンターの木目、アンタがいつも肘をつく場所だけ少しツヤが出てきたわよ」'),
+        L('jin', 'smirk', '「そりゃいい、俺の指定席の印だ」'),
       ]),
       B('hn_ep_u41', {}, [
-        L('natsume', 'blush', '「新しい髪留め？ ……き、気づかなくていいわよそんな細かいとこ！ どうせ安物なんだから！」'),
+        L('jin', 'normal', '「……その髪留め、初めて見るな」'),
+        L('natsume', 'blush', '「き、気づかなくていいわよそんな細かいとこ！ どうせ安物なんだから！」'),
+        L('jin', 'normal', '「安物でも似合ってりゃいいだろ」'),
       ]),
       B('hn_ep_u42', {}, [
-        L('natsume', 'normal', '「無料玉券ってね、手元にあるとつい使いたくなるけど、ここぞの棚が並んだ時まで温存するのも立派な戦術よ」'),
+        L('natsume', 'normal', '「無料玉券って、手元にあるとつい使いたくなるでしょ。でも、いい棚が並ぶまで我慢できる人が一番持っていくのよね」'),
+        L('jin', 'smirk', '「店の側がそれを教えちまうのか」'),
       ]),
       B('hn_ep_u43', {}, [
         L('natsume', 'worry', '「さっき表を骨董屋の店主が通って、アンタの懐中時計をチラチラ見てたわよ。やっぱり目をつけられてるんじゃない？」'),
+        L('jin', 'normal', '「今さら売れるかよ。値がつく代物じゃなくなっちまった」'),
       ]),
       B('hn_ep_u44', {}, [
         L('natsume', 'smile', '「はちみつレモンを漬けておいたの。酸っぱいものが平気なら、一切れ齧っていきなさいよ。疲れが飛ぶわよ」'),
+        L('jin', 'normal', '「……すっぺえ！ だが、目は覚めたな」'),
       ]),
       B('hn_ep_u45', { minAffection: 4 }, [
         L('natsume', 'blush', '「アンタが射的で大当たりを落とすたび、悔しいはずなのにちょっと誇らしい気分になるのよね……変なの」'),
+        L('jin', 'smirk', '「なら次は、もっと悔しがらせてやるよ」'),
       ]),
       B('hn_ep_u46', {}, [
-        L('natsume', 'normal', '「ガードスリーブって薄そうに見えて、時計の魔力から札のインクをしっかり遮断する特殊な革でできてるらしいわよ」'),
+        L('natsume', 'normal', '「ガードスリーブって薄いのに、あれで包むと札のインクが燃えないのよね。何の革なのか、聞いても教えてもらえないの」'),
+        L('jin', 'normal', '「知らねえ方がいい革なんだろうな、そいつは」'),
       ]),
       B('hn_ep_u47', {}, [
-        L('natsume', 'worry', '「指先が乾燥してると微妙な押し込みが狂うわ。ほら、無香料のハンドクリーム、ほんの米粒くらい塗っときなさい」'),
+        L('natsume', 'worry', '「指先がかさかさじゃない。竜頭が滑ったらどうするのよ。ほら、クリーム塗っときなさい」'),
+        L('jin', 'smirk', '「ごろつきの手に塗るもんじゃねえな。……お、悪くねえ」'),
       ]),
       B('hn_ep_u48', { progressTags: ['bomb_unlocked'] }, [
-        L('natsume', 'blush', '「ロッカが昨日来て『ジンのやつが来るとナツメの声のトーンが上がる』なんてデタラメ言ってたの！ 全然そんなことないわよね！？」'),
-        L('jin', 'smirk', '「さあな、怒鳴り声のデシベルなら確かに上がってるかもな」'),
+        L('natsume', 'blush', '「ロッカが昨日来て『ジンが来るとナツメの声が高くなる』なんてデタラメ言ってたの！ 全然そんなことないわよね！？」'),
+        L('jin', 'smirk', '「さあな。でかくなるのは確かだが」'),
       ]),
       B('hn_ep_u49', {}, [
         L('natsume', 'normal', '「棚のレールに差す油を替えたら、的の動きが前よりずっと滑らかになったわ。動体視力の鍛錬にはちょうどいいでしょ」'),
+        L('jin', 'normal', '「おかげで前より当てづらくなったぞ。……さては、それが狙いか」'),
       ]),
       B('hn_ep_u50', {}, [
-        L('natsume', 'worry', '「時計に名前とか付けなくていいからね。情が移ったら余計に手放せなくなるんだから」'),
+        L('jin', 'smirk', '「こいつにも、そろそろ名前でも付けてやるかな」'),
+        L('natsume', 'worry', '「ダメよ、絶対ダメ。情が移ったら、余計に手放せなくなるじゃない」'),
       ]),
       B('hn_ep_u51', { minAffection: 2 }, [
         L('natsume', 'smile', '「アンタって口は悪いけど、出したお茶だけは毎回最後の一滴まで綺麗に飲んでいくわよね。……そういうとこ、嫌いじゃないわ」'),
+        L('jin', 'normal', '「残したらもったいねえだろ。……うまいしな」'),
       ]),
       B('hn_ep_u52', {}, [
         L('natsume', 'blush', '「ちょっと、私の顔をじっと見ないでよ！ 何か付いてるの！？ ……付いてないなら余計に見るなバカっ！」'),
+        L('jin', 'smirk', '「いや、眉間のしわが今日は浅いなと思ってな」'),
       ]),
       B('hn_ep_u53', {}, [
         L('natsume', 'normal', '「この裏通り、昔は時計職人の工房が何軒も並んでたらしいわ。だから今でも不思議な遺物が転がってるのかもね」'),
+        L('jin', 'normal', '「職人の幽霊でも出そうだな。……一匹、もう憑いてるか」'),
       ]),
       B('hn_ep_u54', { minAffection: 2 }, [
         L('natsume', 'worry', '「肩がガチガチじゃない。ほら後ろ向きなさい、三回だけ叩いてほぐしてあげるから！」'),
-        L('jin', 'normal', '「いててっ、お前の手刀はなかなか効くな……だが軽くなったぜ」'),
+        L('jin', 'normal', '「いててっ、お前の拳はなかなか効くな……だが軽くなったぜ」'),
       ]),
       B('hn_ep_u55', {}, [
         L('natsume', 'normal', '「お煎餅食べる？ パリッて噛むと頭の芯に響いて、案外眠気覚ましになるのよ」'),
+        L('jin', 'smirk', '「お前の小言といい勝負だな。両方もらえば完璧だ」'),
       ]),
       B('hn_ep_u56', { minAffection: 3 }, [
         L('natsume', 'blush', '「もしアンタがこの勝負から足を洗って真っ当になったら……うちの屋台の荷物運びくらいなら雇ってあげてもいいわよ」'),
+        L('jin', 'smirk', '「給料は番茶と小言か？」'),
+        L('natsume', 'blush', '「お、おにぎりもつけるわよ！」'),
       ]),
       B('hn_ep_u57', {}, [
         L('natsume', 'worry', '「雨の日の翌日は湿気でゴムの伸びが鈍くなるの。時計のゼンマイも天気に左右されたりするのかしら」'),
+        L('jin', 'normal', '「こいつの場合は、天気より機嫌だな」'),
       ]),
       B('hn_ep_u58', {}, [
-        L('natsume', 'normal', '「景品の札を並べる順番にも美学があるのよ。色とレアリティが綺麗に並んだ棚を見るのが好きなの」'),
+        L('natsume', 'normal', '「札を並べる順番にもこだわりがあるのよ。色が綺麗に流れてる棚って、見てるだけで落ち着くの」'),
+        L('jin', 'smirk', '「それを片っ端から崩す俺は、とんだ悪党だな」'),
       ]),
       B('hn_ep_u59', { minAffection: 4 }, [
         L('natsume', 'blush', '「アンタが無茶して帰ってこなかったら、私がその懐中時計をパチンコで撃ち抜いてやるんだから！ 覚悟しときなさい！」'),
+        L('jin', 'normal', '「そいつは怖え。……意地でも帰ってくるよ」'),
       ]),
       B('hn_ep_u60', { minAffection: 2 }, [
-        L('natsume', 'smile', '「ふふ、アンタが丸椅子に座って息を吐く姿を見ると、今日もちゃんと生きてるなって安心するわ」'),
+        L('natsume', 'smile', '「ふふ。アンタがその丸椅子で息を吐くとこを見ると、なんだか安心するのよね」'),
+        L('jin', 'normal', '「妙なとこで安心するなよ。……まあ、俺もだが」'),
       ]),
       B('hn_ep_u61', {}, [
         L('natsume', 'normal', '「黒糖の飴玉、一個あげる。頭をフル回転させてる時は糖分が一番効くのよ」'),
+        L('jin', 'normal', '「ん。……懐かしい味だな、こいつは」'),
       ]),
       B('hn_ep_u62', {}, [
-        L('natsume', 'worry', '「耳の奥でチクタク音が消えない時は、お湯の沸くシュンシュンって音を聴いてなさい。自然な音だから頭が休まるわよ」'),
+        L('natsume', 'worry', '「耳の奥でチクタク鳴って眠れない時は、お湯の沸く音を思い出しなさい。ほら、今もシュンシュンいってるでしょ」'),
+        L('jin', 'normal', '「……ああ。こっちの音の方が、ずっといい」'),
       ]),
       B('hn_ep_u63', { farewell: true }, [
         L('natsume', 'blush', '「……もう行く時間なの？ べ、別に引き留めてないわよ、さっさと勝ってきなさいって意味！」'),
       ]),
       B('hn_ep_u64', {}, [
         L('natsume', 'normal', '「うちの看板のペンキ、少し剥げてきたから今度塗り直すつもりなの。手伝わせても文句言わないでよね」'),
+        L('jin', 'normal', '「ペンキくらいなら塗ってやるよ。曲がっても文句言うなよ」'),
       ]),
       B('hn_ep_u65', {}, [
-        L('natsume', 'worry', '「手首の脈を測らせてみなさい……うん、少し速いけど乱れてはいないわね。合格よ」'),
+        L('natsume', 'worry', '「ちょっと手首貸して。……うん、脈は少し速いけど、乱れてはいないわね」'),
+        L('jin', 'smirk', '「急に手を握られりゃ、誰だって速くなるだろ」'),
+        L('natsume', 'blush', '「み、脈を測っただけでしょ！」'),
       ]),
       B('hn_ep_u66', {}, [
         L('natsume', 'smile', '「アンタが落とした景品を嬉しそうに眺めてる顔、子供みたいでちょっと面白いのよね」'),
+        L('jin', 'normal', '「……見なかったことにしてくれ」'),
       ]),
       B('hn_ep_u67', { minAffection: 2 }, [
         L('natsume', 'blush', '「この屋台はアンタ専用じゃないってば！ ……まあ、一番の得意客なのは認めてあげるけど」'),
+        L('jin', 'smirk', '「得意客には、煎餅の一枚もつくもんだぜ」'),
       ]),
       B('hn_ep_u68', {}, [
-        L('natsume', 'normal', '「刻銘札の表面を指でなぞると、カードごとに彫りの深さが違うの。URの札なんて芸術品みたいよ」'),
+        L('natsume', 'normal', '「刻銘札って、指でなぞると一枚ごとに彫りの深さが違うの。伝説級の札なんて、もう芸術品よ」'),
+        L('jin', 'normal', '「俺には溝にしか見えねえが、お前が言うならそうなんだろうな」'),
       ]),
       B('hn_ep_u69', {}, [
-        L('natsume', 'worry', '「深追いしすぎてボーナス射的でノルマを割ったりしないようにね。堅実に抜けるのも勇気よ」'),
+        L('natsume', 'worry', '「調子がいい時ほど深追いするでしょ、アンタ。引き際を決めておくのも勇気よ」'),
+        L('jin', 'normal', '「耳が痛えな。……肝に銘じとく」'),
       ]),
       B('hn_ep_u70', {}, [
         L('natsume', 'blush', '「ほら、襟元が曲がってるわよ。……じっとしてなさい、直してあげるから！ 近いとか言わないの！」'),
+        L('jin', 'normal', '「おい、近……」'),
+        L('natsume', 'blush', '「言わないのって言ったでしょ！」'),
       ]),
       B('hn_ep_u71', {}, [
         L('natsume', 'normal', '「温かいおしぼりよ。顔と指先を拭くだけで、だいぶ気分が切り替わるでしょ」'),
+        L('jin', 'normal', '「ふう……生き返る。おっさんくさい声が出ちまったな」'),
       ]),
       B('hn_ep_u72', {}, [
         L('natsume', 'smile', '「路地裏の風って冷たいけど、この屋台の灯りの下だけは悪くないでしょ？ いつでも寄っていいんだからね」'),
+        L('jin', 'normal', '「ああ。灯りが見えると、足が勝手に曲がるんだよ」'),
       ]),
       B('hn_ep_u73', {}, [
         L('natsume', 'worry', '「時計が甘い言葉を囁いてきても絶対に信じちゃダメよ。タダで金貨をくれる相手ほど裏があるんだから」'),
+        L('jin', 'smirk', '「拾った初日に言ってほしかったぜ、そいつは」'),
       ]),
       B('hn_ep_u74', { minAffection: 4 }, [
-        L('natsume', 'blush', '「アンタの名前を呼ぶ回数が増えた？ ……き、気のせいよ！ 数えてんじゃないわよバカ！」'),
+        L('jin', 'smirk', '「そういやお前、今日だけでもう五回は俺の名前を呼んだぞ」'),
+        L('natsume', 'blush', '「……き、気のせいよ！ 数えてんじゃないわよバカ！」'),
       ]),
       B('hn_ep_u75', {}, [
         L('natsume', 'normal', '「梅昆布茶にしてみたわ。塩気がある方が、汗をかいたあとにはちょうどいいでしょ」'),
+        L('jin', 'normal', '「しょっぱいのも悪くねえな。体に染みる」'),
       ]),
-      B('hn_ep_u76', {}, [
+      B('hn_ep_u76', { farewell: true }, [
         L('natsume', 'worry', '「どんなに強い札を揃えても、最後にボタンを押すのはアンタ自身の親指なんだから、自分を一番信じなさいよ」'),
       ]),
-      B('hn_ep_u77', {}, [
+      B('hn_ep_u77', { farewell: true }, [
         L('natsume', 'smile', '「よし、いい目に戻ったわね。さっき暖簾をくぐってきた時より、ずっといい顔してるわよ」'),
       ]),
       B('hn_ep_u78', { farewell: true }, [
         L('natsume', 'blush', '「次も無事にクリアできたら、とっておきの茶菓子を開けてあげてもいいわ。……だから絶対勝ってきなさいよ！」'),
       ]),
-      B('hn_ep_u79', {}, [
+      B('hn_ep_u79', { farewell: true }, [
         L('natsume', 'normal', '「パチンコの二股と的を一直線に合わせるみたいに、心と指先を真っ直ぐ揃えて挑みなさい」'),
       ]),
       B('hn_ep_u80', {}, [
         L('natsume', 'worry', '「あんまり無茶な賭け方をして私をハラハラさせたら、次の番茶は激渋にしてやるからね！」'),
+        L('jin', 'smirk', '「前にも一度飲んだな、あれは。……気をつける」'),
       ]),
       B('hn_ep_u81', { farewell: true }, [
         L('natsume', 'smile', '「休憩おしまい！ ほら、背筋を伸ばして！ アンタなら次の壁だって軽く越えられるわよ」'),
@@ -1698,6 +1901,7 @@
       ]),
       B('hn_pl_bita_01', { timings: ['bita'] }, [
         L('natsume', 'smile', '「すごいじゃない、今のビタ止め！ 見てたこっちまでスカッとしたわ……ま、たまには褒めてあげる！」'),
+        L('jin', 'smirk', '「たまに、が余計だ」'),
       ]),
       B('hn_pl_bita_02', { timings: ['bita'] }, [
         L('natsume', 'blush', '「誤差なしの完璧なタイミングじゃない……！ アンタ、本当にただのごろつきだったの？」'),
@@ -1720,7 +1924,7 @@
         L('natsume', 'normal', '「せっかちね、アンタは！ そんなに慌てなくても的も時間も逃げないんだから、どっしり構えなさいよ」'),
       ]),
       B('hn_pl_early_03', { timings: ['early'], progressTags: ['clone_unlocked'] }, [
-        L('natsume', 'worry', '「早止めの癖が出てるわよ。シオン社長も言ってたけど、時計より先に急ぎすぎるのは体に毒なんだからね」'),
+        L('natsume', 'worry', '「また早く押したでしょ。シオン社長も言ってたわよ、時計より急いでると体に毒だって」'),
       ]),
 
       B('hn_pl_late_00', { timings: ['late'], canonicalFirst: true }, [
@@ -1738,7 +1942,7 @@
       ]),
 
       B('hn_pl_clutch_01', { playTags: ['clutch_life'], priority: 3 }, [
-        L('natsume', 'worry', '「ちょっとアンタ、残りハートがひとつしかないじゃない！？ もう、寿命が縮むからそんな瀬戸際で戦わないでよっ！」'),
+        L('natsume', 'worry', '「ちょっとアンタ、もう後がないじゃない！？ 寿命が縮むからそんな瀬戸際で戦わないでよっ！」'),
         L('jin', 'smirk', '「悪ぃ悪ぃ、生きてお前の屋台に辿り着いたんだから勘弁してくれ」'),
       ]),
       B('hn_pl_clutch_02', { playTags: ['clutch_life'], priority: 3 }, [
@@ -1748,7 +1952,7 @@
         L('natsume', 'smile', '「無傷のまま突破してきたのね。……ふふん、私の差し入れと応援が効いたに決まってるわ！」'),
       ]),
       B('hn_pl_overkill_01', { playTags: ['overkill_score'], priority: 2 }, [
-        L('natsume', 'blush', '「ノルマの倍以上も稼いできたの！？ そ、そんなに調子がいいなら……あとで屋台でもたっぷり撃っていきなさいよね！」'),
+        L('natsume', 'blush', '「ノルマの倍以上も稼いできたの！？ そ、そんなに調子がいいなら……うちでもたっぷり撃っていきなさいよね！」'),
       ]),
     ],
 
@@ -1778,19 +1982,19 @@
         L('natsume', 'smile', '「緑の堅実な札で固めてるのね。……べ、別に褒めてないけど、少しは安心できるわよ」'),
       ]),
       B('hn_dk_early_01', { decks: ['early'] }, [
-        L('natsume', 'normal', '「足元を固める初動札メインね。アンタにしちゃ珍しく地に足がついてて悪くないじゃない」'),
+        L('natsume', 'normal', '「出だしを固める緑の札が多いのね。アンタにしちゃ珍しく、地に足がついてるじゃない」'),
       ]),
       B('hn_dk_mid_00', { decks: ['mid'] }, [
         L('natsume', 'normal', '「仕掛けを見切る青い札じゃない。いつの間にそんなに器用になったのよ、生意気ね」'),
       ]),
       B('hn_dk_mid_01', { decks: ['mid'] }, [
-        L('natsume', 'smile', '「澄んだ青色の計器札が揃ってるわね。頭を使って冷静に捌くアンタも、まあ悪くないわ」'),
+        L('natsume', 'smile', '「青い計器の札が揃ってるわね。頭を使って冷静に捌くアンタも、まあ悪くないわ」'),
       ]),
       B('hn_dk_late_00', { decks: ['late'] }, [
         L('natsume', 'smile', '「後半でどーんと逆転する紫の札とか、アンタらしいっていうか…見てるこっちまでハラハラするじゃない！」'),
       ]),
       B('hn_dk_late_01', { decks: ['late'] }, [
-        L('natsume', 'normal', '「終盤型の紫ビルドね。後半になるほど強くなるんだから、途中で転ばないように気をつけなさいよ」'),
+        L('natsume', 'normal', '「後になるほど強くなる紫の札ばっかり。途中で転んだら意味ないんだから、焦らないでよ」'),
       ]),
       B('hn_dk_prec_00', { decks: ['precision'] }, [
         L('natsume', 'blush', '「金色の技巧札…！ ま、まあ、少しは射的の名人らしくなってきたんじゃない？」'),
@@ -1802,15 +2006,15 @@
         L('natsume', 'worry', '「真っ赤な心眼札ばっかり…危なっかしくて、放っておけないじゃないのっ！」'),
       ]),
       B('hn_dk_risk_01', { decks: ['risk'] }, [
-        L('natsume', 'worry', '「針を見ずに倍率を稼ぐ赤い札メイン！？ ほんっとに無鉄砲なんだから、冷や汗かかせないでよね！」'),
+        L('natsume', 'worry', '「針を見ないで止める札ばっかり！？ ほんっとに無鉄砲なんだから、冷や汗かかせないでよね！」'),
       ]),
 
       // Specific Card Callouts by Natsume
       B('hn_dk_c_bell', { partIds: ['mod_heartbeat_1s'], priority: 3 }, [
-        L('natsume', 'smile', '「あ、《旅立ちの鐘》を持ってるのね。1秒目の澄んだ鐘の音、屋台の外まで綺麗に聞こえてたわよ」'),
+        L('natsume', 'smile', '「あ、《旅立ちの鐘》を持ってるのね。あの澄んだ音、屋台の中まで聞こえてたわよ」'),
       ]),
       B('hn_dk_c_rewind', { partIds: ['ast_rewind'], priority: 3 }, [
-        L('natsume', 'smile', '「《守護の護符》を入れてくれてるのね。水色ハートがあれば万が一の時もやり直せるから、私も少し安心だわ」'),
+        L('natsume', 'smile', '「《守護の護符》を入れてるのね。一度転んでもやり直せるなら、私も少し安心だわ」'),
       ]),
       B('hn_dk_c_magnet', { partIds: ['ast_magnet'], priority: 3 }, [
         L('natsume', 'normal', '「《引力の磁石》ね。うちの射的じゃ磁石は反則だけど、その魔時計相手ならどんどん使いなさいよ！」'),
@@ -1844,14 +2048,14 @@
         L('natsume', 'normal', '「さあ、お茶を飲んだらシャキッと行きなさい！ 途中で負けたりしたら屋台出入り禁止よ！」'),
       ]),
       B('hn_cl_first_02', { bondTiers: ['first'] }, [
-        L('natsume', 'worry', '「これ、次のステージ用の差し入れよ。……べ、別に心配なんかしてないんだからね！」'),
+        L('natsume', 'worry', '「これ、次のステージ用の差し入れよ。……まずいなんて言ったら承知しないから」'),
       ]),
       B('hn_cl_first_03', { bondTiers: ['first'] }, [
         L('natsume', 'blush', '「ほら、忘れ物はないわね？ 背筋伸ばして行ってきなさいよ、バカ！」'),
       ]),
 
       B('hn_cl_close_00', { bondTiers: ['close'] }, [
-        L('natsume', 'smile', '「終わったら、また顔見せなさいよね。……べ、別に熱いお茶淹れて待ってるわけじゃないけど、来ないと怒るわよ！」'),
+        L('natsume', 'smile', '「終わったら、また顔見せなさいよね。熱いお茶、淹れておくから」'),
       ]),
       B('hn_cl_close_01', { bondTiers: ['close'] }, [
         L('natsume', 'blush', '「はい、今日の差し入れ！ アンタの好みくらいもう把握してるんだから、ありがたく受け取りなさいよね！」'),
@@ -1873,7 +2077,25 @@
         L('natsume', 'smile', '「いってらっしゃい、ジン。アンタの親指ならどんな時計にも負けないって、私が保証してあげる！」'),
       ]),
       B('hn_cl_inti_03', { bondTiers: ['intimate'] }, [
-        L('natsume', 'blush', '「……全部終わったら、たまには射的抜きでゆっくり話しなさいよね。……待ってるから」'),
+        L('natsume', 'blush', '「……全部終わったら、たまには時計も射的も抜きで、ゆっくり話しましょ。……待ってるから」'),
+      ]),
+      B('hn_cl_inti_04', { bondTiers: ['intimate'] }, [
+        L('natsume', 'smile', '「ほら、襟。……よし、いい男。……って、今のは襟の話だからね！」'),
+      ]),
+      B('hn_cl_inti_05', { bondTiers: ['intimate'] }, [
+        L('natsume', 'worry', '「行く前に、こっち見て。……うん、ちゃんとアンタの目ね。行ってよし」'),
+      ]),
+      B('hn_cl_inti_06', { bondTiers: ['intimate'] }, [
+        L('natsume', 'smile', '「湯呑み、洗わずに置いとくから。……続きを飲みに来なさいよ」'),
+      ]),
+      B('hn_cl_inti_07', { bondTiers: ['intimate'] }, [
+        L('natsume', 'blush', '「……もうちょっとだけ、って言ったら困るでしょ。だから言わない。行ってらっしゃい」'),
+      ]),
+      B('hn_cl_inti_08', { bondTiers: ['intimate'] }, [
+        L('natsume', 'normal', '「勝っても負けても、まずここに来ること。いいわね？」'),
+      ]),
+      B('hn_cl_inti_09', { bondTiers: ['intimate'] }, [
+        L('natsume', 'blush', '「気をつけて。……な、なによ。普通に見送ったら変？」'),
       ]),
     ],
   };
@@ -1883,93 +2105,122 @@
     openers: [
       B('hr_op_first_00', { relations: ['first'] }, [
         L('rokka', 'laugh', '「おうジン！ 火薬の匂いに引き寄せられて来たか！」'),
+        L('jin', 'smirk', '「引き寄せられたっつうか、通りまで匂ってんだよ」'),
       ]),
       B('hr_op_first_01', { relations: ['first'] }, [
         L('rokka', 'normal', '「よう、8.98秒の男！ 地下の空気はちっとばかし熱いが、ゆっくりしてきな！」'),
+        L('jin', 'normal', '「その呼び名、いつの間に決まったんだ」'),
       ]),
       B('hr_op_first_02', { relations: ['first'] }, [
         L('rokka', 'laugh', '「ギャハハ！ 鉄扉を蹴り開ける音でアンタだってすぐ分かったぜ！」'),
+        L('jin', 'smirk', '「蹴ってねえよ。お前んとこの扉が重すぎるんだ」'),
       ]),
       B('hr_op_first_03', { relations: ['first'] }, [
         L('rokka', 'normal', '「いいとこに来たなジン。今ちょうど新型ボムの調合がひと段落したとこさ」'),
+        L('jin', 'normal', '「触っても平気なやつだろうな、それ」'),
       ]),
 
       B('hr_op_close_00', { relations: ['close'] }, [
         L('rokka', 'laugh', '「待ってたぜ相棒！ また一発デカいの打ち上げに行くか？」'),
+        L('jin', 'smirk', '「景気のいい出迎えだな。まずは一息つかせてくれ」'),
       ]),
       B('hr_op_close_01', { relations: ['close'] }, [
         L('rokka', 'laugh', '「おう、いいツラして入ってきやがったな！ 火薬庫の隣の特等席、空いてるぜ！」'),
+        L('jin', 'smirk', '「火薬庫の隣を特等席って呼ぶの、お前くらいだぞ」'),
       ]),
       B('hr_op_close_02', { relations: ['close'] }, [
         L('rokka', 'normal', '「アンタが来ると地下工房の空気がパッと華やぐな。ほら、冷えた炭酸でも飲むか？」'),
+        L('jin', 'normal', '「もらうぜ。階段を降りるだけで喉が渇く」'),
       ]),
       B('hr_op_close_03', { relations: ['close'] }, [
         L('rokka', 'laugh', '「よっ、常連さん！ アンタの親指、今日もいい火花を散らしてそうじゃねえか！」'),
+        L('jin', 'normal', '「火花は散らさねえよ。静かに止めるのが商売だ」'),
       ]),
       B('hr_op_close_04', { relations: ['close'] }, [
         L('rokka', 'annoyed', '「遅かったじゃねえかジン！ 退屈で危うく余った試作ボムを転がすとこだったぜ」'),
+        L('jin', 'smirk', '「間に合ってよかったよ。いろんな意味でな」'),
       ]),
 
       B('hr_op_inti_00', { relations: ['intimate'] }, [
-        L('rokka', 'blush', '「お、おう…ちょうどアンタの顔が見たかったとこだったんだよ。…べ、別に暇だったわけじゃねえからな！」'),
+        L('rokka', 'blush', '「お、おう……ちょうどアンタの顔が見たかったとこだったんだよ。……なんだよ、悪いか」'),
+        L('jin', 'normal', '「悪かねえよ。俺も似たようなもんだ」'),
       ]),
       B('hr_op_inti_01', { relations: ['intimate'] }, [
         L('rokka', 'blush', '「ようジン……アンタが階段を降りてくる靴音、なんだか最近すぐ聞き分けられるようになっちまったぜ」'),
+        L('jin', 'smirk', '「忍び足で来ても無駄ってことか」'),
       ]),
       B('hr_op_inti_02', { relations: ['intimate'] }, [
         L('rokka', 'laugh', '「よく無事で戻ったな！ ……へへ、アンタが元気な顔を見せてくれるのが一番の景気づけだよ」'),
+        L('jin', 'normal', '「お前の笑い声が聞こえると、戻ってきた気がするよ」'),
       ]),
       B('hr_op_inti_03', { relations: ['intimate'] }, [
         L('rokka', 'blush', '「こっち座れよジン。……なんだよ、隣に座ったくらいで照れるガラかよ、お互い！」'),
+        L('jin', 'smirk', '「照れてるのはどっちだよ。耳まで赤いぞ」'),
       ]),
       B('hr_op_inti_04', { relations: ['intimate'] }, [
         L('rokka', 'blush', '「アンタが来ねえ間は火薬の調合まで手につかねえんだ、責任取って少し話し込んでけよな」'),
+        L('jin', 'smirk', '「そいつは大事だ。街の安全のためにも座っていくか」'),
       ]),
 
       B('hr_op_natsume_00', { relations: ['after_natsume'], canonicalFirst: true, priority: 3 }, [
         L('rokka', 'annoyed', '「けっ、ナツメのとこで油売ってきた帰りか？ あいつ、昔っからアタシのことを危なっかしいって言いすぎなんだよな！」'),
+        L('jin', 'smirk', '「間違っちゃいねえだろ。向こうも心配してんのさ」'),
       ]),
       B('hr_op_natsume_01', { relations: ['after_natsume'], priority: 3 }, [
-        L('rokka', 'laugh', '「番茶の匂いがぷんぷんするぜ！ 表のナツメに散々小言を焼かれてきた口だな？ ギャハハ、顔に書いてあるぜ！」'),
+        L('rokka', 'laugh', '「番茶の匂いがぷんぷんするぜ！ 表のナツメにさんざん小言を食らってきた口だな？ ギャハハ、顔に書いてあるぜ！」'),
+        L('jin', 'normal', '「大盛りでな。おかげで腹いっぱいだ」'),
       ]),
       B('hr_op_natsume_02', { relations: ['after_natsume'], priority: 3 }, [
-        L('rokka', 'annoyed', '「あいつ、口じゃツンツンしてるくせにアンタのことになると昔から分かりやすいんだからよ……ま、アタシも人のことは言えねえか」'),
+        L('rokka', 'annoyed', '「ナツメんとこ寄ってきたろ。あいつ、アンタの話になると昔から分かりやすいんだよ……ま、アタシも人のことは言えねえか」'),
+        L('jin', 'normal', '「今、最後になんて言った？」'),
+        L('rokka', 'blush', '「なんでもねえよ！」'),
       ]),
       B('hr_op_natsume_03', { relations: ['after_natsume'], priority: 3 }, [
         L('rokka', 'blush', '「ナツメの屋台もいいが、スリルと火力ならウチの地下工房の方が上だって忘れんなよ！」'),
+        L('jin', 'smirk', '「張り合うなって。茶と火薬は別腹だ」'),
       ]),
 
       B('hr_op_shion_00', { relations: ['after_shion'], priority: 3 }, [
         L('rokka', 'annoyed', '「シオン社長のビルから出てきたろ。…ウチの火薬を大口で買ってくれる上客だが、あの女、笑ってても目が笑ってねえからな」'),
+        L('jin', 'normal', '「金払いがいいだけマシだと思っとけ。ああ見えて、話は通じるぜ」'),
       ]),
       B('hr_op_shion_01', { relations: ['after_shion'], priority: 3 }, [
         L('rokka', 'normal', '「社長室の冷えた空気を纏ってきたな、ジン。あんなお上品な部屋より、こっちの油と硝煙の方が落ち着くだろ？」'),
+        L('jin', 'smirk', '「お上品な椅子で肩が凝ったとこだ。ここの木箱でちょうどいい」'),
       ]),
       B('hr_op_shion_02', { relations: ['after_shion'], priority: 3 }, [
         L('rokka', 'annoyed', '「シオンのやつ、アンタを相当買ってるみてえだが……魂まで契約書に縛られるんじゃねえぞ、相棒」'),
+        L('jin', 'normal', '「縛られるのは、この時計だけで手一杯だよ」'),
       ]),
       B('hr_op_shion_03', { relations: ['after_shion'], priority: 3 }, [
         L('rokka', 'blush', '「女社長の色気に当てられて鼻の下伸ばしてんじゃねえだろうな！ ほら、アタシが気合を入れ直してやるぜ！」'),
+        L('jin', 'smirk', '「待て、振りかぶるな。お前の気合は骨に響くんだよ」'),
       ]),
 
       B('hr_op_tri_00', { relations: ['triangle'], priority: 3 }, [
-        L('rokka', 'blush', '「ちっ、モテる男はいいよな！ …まぁ、一番ド派手な火を貸してやれるのはアタシだけだけどな！」'),
+        L('rokka', 'blush', '「ちっ、あちこちでモテやがって！ ……まぁ、一番ド派手な火を貸してやれるのはアタシだけだけどな！」'),
+        L('jin', 'smirk', '「そこは誰も争ってねえよ」'),
       ]),
       B('hr_op_tri_01', { relations: ['triangle'], priority: 3 }, [
-        L('rokka', 'laugh', '「表の屋台に社長室に地下工房と、歓楽街を股にかける大忙しの男だぜ！ 最後にどこへ転がり込むか楽しみにしてるぜ！」'),
+        L('rokka', 'laugh', '「あっちの店こっちの店と、歓楽街を股にかける大忙しの男だぜ！ 最後にどこへ転がり込むか楽しみにしてるぜ！」'),
+        L('jin', 'normal', '「どこ行っても説教されてるだけだぞ、俺は」'),
       ]),
       B('hr_op_tri_02', { relations: ['triangle'], priority: 3 }, [
         L('rokka', 'blush', '「あちこち顔を出してるみてえだが、一番腹を割って話せる相棒はアタシだろ？ ……違えねえって顔だな！」'),
+        L('jin', 'normal', '「違えねえ。ここじゃ取り繕う気も起きねえからな」'),
       ]),
 
       B('hr_op_ura_00', { modes: ['ura'], priority: 2 }, [
-        L('rokka', 'annoyed', '「おいおいジン、その時計の風防……激しい衝撃で吹っ飛んでるじゃねえか！ 裏の領域に踏み込んだんだな！」'),
+        L('rokka', 'annoyed', '「おいおいジン、その時計の風防……派手に割れてんじゃねえか！ 裏の領域に踏み込んだんだな！」'),
+        L('jin', 'normal', '「ああ。言っとくが、お前の爆弾のせいじゃねえぞ」'),
       ]),
       B('hr_op_ura_01', { modes: ['ura'], priority: 2 }, [
         L('rokka', 'normal', '「殺気立ったいい目をしてるじゃねえか。裏の死線を潜ってる男にしか出せねえ火花だ、嫌いじゃねえぜ！」'),
+        L('jin', 'smirk', '「褒められてんのか、それ」'),
       ]),
       B('hr_op_ura_02', { modes: ['ura'], priority: 2 }, [
         L('rokka', 'blush', '「裏ステージは無茶苦茶だって聞くぞ……あんまり無鉄砲やってアタシを心配させんじゃねえぞ、バカ！」'),
+        L('jin', 'normal', '「……悪いな。無茶はするが、帰ってくる気もある」'),
       ]),
     ],
 
@@ -1981,134 +2232,179 @@
         L('jin', 'smirk', '「お前、さては徹夜で火薬を練ってたな？」'),
         L('rokka', 'laugh', '「ギャハハ、図星だ！ 朝一番の濃いブラック珈琲、アンタも一杯やるか！」'),
       ]),
-      B('hr_ep_morn_02', { times: ['early_morning'], priority: 2 }, [
+      B('hr_ep_morn_02', { times: ['early_morning'], priority: 2, arrival: true }, [
         L('rokka', 'laugh', '「朝っぱらから爆弾屋に顔を出す客なんてアンタくらいだぜ。景気付けに辛いホットドッグでも食ってけ！」'),
+        L('jin', 'normal', '「朝から辛えのかよ。……うお、本当に辛え」'),
       ]),
       B('hr_ep_day_01', { times: ['daytime'], priority: 2 }, [
         L('rokka', 'normal', '「昼間は上の商店街が賑やかだから、派手な試爆は控えて信管の精密加工をやってるのさ。時計修理と似た細かい作業だぜ」'),
+        L('jin', 'normal', '「お前の太い声から、よくそんな細けえ仕事が出てくるな」'),
+        L('rokka', 'annoyed', '「褒めるならちゃんと褒めろ！」'),
       ]),
       B('hr_ep_day_02', { times: ['daytime'], priority: 2 }, [
         L('rokka', 'laugh', '「真昼間から地下のアジトで作戦会議ってのも悪党らしくてワクワクするだろ？」'),
+        L('jin', 'smirk', '「作戦って言っても、お前は『ドカンと行け』しか言わねえだろ」'),
       ]),
       B('hr_ep_eve_01', { times: ['evening'], priority: 2 }, [
-        L('rokka', 'normal', '「夕方になると360°アリーナの照明を一斉に点灯させるんだ。ぐるりと並んだ48枚の景品札が光る景色は壮観だぜ！」'),
+        L('rokka', 'normal', '「夕方になると地下の射的場の照明を一斉に点けるんだ。ぐるっと並んだ景品札が光る景色は壮観だぜ！」'),
+        L('jin', 'normal', '「爆弾投げ込む場所とは思えねえ綺麗さだな」'),
       ]),
       B('hr_ep_eve_02', { times: ['evening'], priority: 2 }, [
         L('rokka', 'laugh', '「腹が減る時間だな！ 鉄板で厚切りベーコンを焼いたとこさ、一切れつまんでエネルギー充填してきな！」'),
+        L('jin', 'smirk', '「火薬の横で肉を焼くなよ……うまいけどな」'),
       ]),
       B('hr_ep_ngt_01', { times: ['night'], priority: 2 }, [
-        L('rokka', 'laugh', '「夜はウチの一番熱い時間だ！ 5分おきにボムが唸りを上げて景品を吹き飛ばす音、聴いてるだけで血が騒ぐだろ！」'),
+        L('rokka', 'laugh', '「夜はウチの一番熱い時間だ！ ボムが唸って景品を吹き飛ばす音、聴いてるだけで血が騒ぐだろ！」'),
+        L('jin', 'smirk', '「近所から苦情が来ねえのが不思議だよ」'),
       ]),
       B('hr_ep_ngt_02', { times: ['night'], priority: 2 }, [
         L('rokka', 'normal', '「夜の湿気具合によって黒色火薬の燃え方がコンマ数秒変わるんだ。アンタならその僅かな差も肌で分かるんじゃねえか？」'),
+        L('jin', 'normal', '「コンマ数秒か。それだけありゃ、俺の勝負は三回ひっくり返る」'),
       ]),
-      B('hr_ep_mid_01', { times: ['late_night'], priority: 2 }, [
+      B('hr_ep_mid_01', { times: ['late_night'], priority: 2, arrival: true }, [
         L('rokka', 'annoyed', '「こんな真夜中にフラッと現れやがって……おい、目が血走ってるぞ。時計に急かされて寝るのも忘れてんじゃねえだろうな」'),
         L('jin', 'normal', '「お前の笑い声を聞いたら少し肩の荷が下りたよ」'),
         L('rokka', 'blush', '「……ッ、そうかよ。なら5分だけソファで目ぇ閉じてろ、変な夢が来ねえよう見張っててやるから」'),
       ]),
       B('hr_ep_mid_02', { times: ['late_night'], priority: 2 }, [
         L('rokka', 'normal', '「深夜の地下工房ってのは静かでいいだろ？ 遠くの水道管の音と、アンタの懐中時計の音しか聞こえねえ」'),
+        L('jin', 'normal', '「……静かすぎて、こいつの声がよく聞こえちまう」'),
+        L('rokka', 'annoyed', '「なら喋ろうぜ。アタシの声の方がでけえ」'),
       ]),
 
       // Seasons (12)
       B('hr_ep_spr_01', { seasons: ['spring'], priority: 2 }, [
         L('rokka', 'laugh', '「春になると花見用の特製打ち上げ花火の注文が入るんだ。今度アンタにも特等席で見せてやるよ！」'),
+        L('jin', 'normal', '「特等席って、まさか筒の隣じゃねえだろうな」'),
       ]),
       B('hr_ep_spr_02', { seasons: ['spring'], priority: 2 }, [
         L('rokka', 'normal', '「換気扇から桜の花びらが一枚落ちてきやがった。火薬皿に入らなくてよかったぜ、風流だけど危ねえからな」'),
+        L('jin', 'smirk', '「桜ごと打ち上げりゃ、花見の手間が省けるな」'),
       ]),
       B('hr_ep_spr_03', { seasons: ['spring'], priority: 2 }, [
         L('rokka', 'laugh', '「春風で頭がぼんやりしてるなら、ウチの激辛ジンジャーエールで一発目を覚ましてきな！」'),
+        L('jin', 'normal', '「ぶはっ……！ 春の匂いが全部飛んだぞ」'),
       ]),
       B('hr_ep_sum_01', { seasons: ['summer'], priority: 2 }, [
         L('rokka', 'laugh', '「夏こそ花火と爆薬の季節だぜ！ 地下は冷房をガンガンに効かせて火薬を守ってるから、地上より涼しいだろ？」'),
         L('jin', 'smirk', '「ああ、天国みてえに涼しいな。長居しちまいそうだ」'),
       ]),
       B('hr_ep_sum_02', { seasons: ['summer'], priority: 2 }, [
-        L('rokka', 'normal', '「昔、夏祭りの夜にナツメと二人で手持ち花火をやってさ。あいつ線香花火が落ちる秒数を必死に数えて泣きべそかいてたっけな」'),
+        L('rokka', 'normal', '「昔、夏祭りの夜にナツメと手持ち花火をやってさ。あいつ、線香花火が落ちるまでの秒を必死に数えて、落ちたら泣きべそかいてたっけな」'),
+        L('jin', 'smirk', '「秒を数えるのは、あいつの方が先輩だったか」'),
       ]),
       B('hr_ep_sum_03', { seasons: ['summer'], priority: 2 }, [
-        L('rokka', 'blush', '「タンクトップ姿が目のやり場に困るだぁ？ 炉の前で火の番してんだ、変なとこ見てんじゃねえよバカ！」'),
+        L('jin', 'normal', '「……ところでお前、その格好。目のやり場に困るんだが」'),
+        L('rokka', 'blush', '「はぁ！？ 炉の前で火の番してんだから仕方ねえだろ！ 変なとこ見てんじゃねえよバカ！」'),
       ]),
       B('hr_ep_aut_01', { seasons: ['autumn'], priority: 2 }, [
         L('rokka', 'laugh', '「秋は空気がカラッと乾いてて火薬のキレが最高なんだ！ ボムの着弾爆風も一年で一番綺麗に広がるぜ！」'),
+        L('jin', 'smirk', '「一年中そんなこと言ってねえか、お前」'),
       ]),
       B('hr_ep_aut_02', { seasons: ['autumn'], priority: 2 }, [
         L('rokka', 'normal', '「炉の余熱でサツマイモをホイル焼きにしてみたんだ。ホクホクだぞ、半分食ってきな！」'),
+        L('jin', 'normal', '「あちっ。……甘えな。火加減はさすがだ」'),
       ]),
       B('hr_ep_aut_03', { seasons: ['autumn'], priority: 2, times: ['evening', 'night', 'late_night'] }, [
         L('rokka', 'normal', '「秋の夜長は精密信管の組み立てが捗るな。アンタの時計止めも、今夜は一段と冴えそうじゃねえか」'),
+        L('jin', 'normal', '「静かな夜は嫌いじゃねえ。指の音までよく聞こえる」'),
       ]),
-      B('hr_ep_win_01', { seasons: ['winter'], priority: 2 }, [
+      B('hr_ep_win_01', { seasons: ['winter'], priority: 2, arrival: true }, [
         L('rokka', 'annoyed', '「外は凍える寒さだろ！ 乾燥しすぎて静電気が飛ぶと火薬庫じゃ一大事だから、入ったらまずこのアース棒に触れよな」'),
+        L('jin', 'normal', '「冬のお前んとこは、玄関からして命がけだな」'),
       ]),
       B('hr_ep_win_02', { seasons: ['winter'], priority: 2 }, [
         L('rokka', 'laugh', '「寒い日はスパイスたっぷりのホットウイスキー……と言いたいが、勝負中だからノンアルの特製スパイス湯だ！ 芯から燃えるぜ！」'),
+        L('jin', 'smirk', '「酒は勝ってからのお楽しみか。……あ、熱っ」'),
       ]),
       B('hr_ep_win_03', { seasons: ['winter'], priority: 2 }, [
         L('rokka', 'blush', '「指がかじかんでんじゃねえか。ほら、使い捨てカイロを二個やるからポケットに突っ込んどきな！」'),
+        L('jin', 'normal', '「二個もいいのか。お前の分は？」'),
+        L('rokka', 'laugh', '「アタシは炉がある！ 遠慮すんな！」'),
       ]),
 
       // Universal Underground Arena / Explosives / Rivalry / Bond Vignettes (73)
       B('hr_ep_u01', {}, [
-        L('rokka', 'normal', '「何で8.98秒がこの店の合言葉かって？ 昔アタシが初めて完璧な時限発破を成功させた記念のタイムが8.98秒なのさ」'),
+        L('jin', 'normal', '「なあ、なんで8.98秒がこの店の合言葉なんだ？」'),
+        L('rokka', 'normal', '「アタシが初めて時限発破を完璧に決めた時のタイムさ。忘れねえように、店の鍵にしちまった」'),
         L('jin', 'smirk', '「なるほど、お前の職人魂が刻まれた数字ってわけか」'),
       ]),
       B('hr_ep_u02', {}, [
-        L('rokka', 'laugh', '「ウチの360°ボム射的場はハズレの空き缶ゼロ、48個ぜんぶ本物の景品だ！ 豪快に吹き飛ばすのがアタシの流儀でね！」'),
+        L('rokka', 'laugh', '「ウチの射的場にハズレの缶は一個もねえ！ 豪快に吹き飛ばして全部持ってけ、がアタシの流儀でね！」'),
+        L('jin', 'smirk', '「商売になってんのか、それで」'),
+        L('rokka', 'laugh', '「なってねえ！ ギャハハ！」'),
       ]),
       B('hr_ep_u03', {}, [
         L('rokka', 'annoyed', '「ナツメのやつ、いまだにアタシが裏通りで無茶やってないか差し入れ持ってくるんだよ。どっちが姉貴分なんだか分かりゃしねえ」'),
+        L('jin', 'normal', '「差し入れは受け取るんだな」'),
+        L('rokka', 'blush', '「……うまいんだよ、あいつのむすびは」'),
       ]),
       B('hr_ep_u04', {}, [
         L('rokka', 'normal', '「火薬屋ってのは大雑把に見えて、実は0.01グラム単位の計量で生きてる商売なんだ。アンタの秒数勝負と根っこは同じだぜ」'),
+        L('jin', 'normal', '「その割に、部屋は爆発したみてえに散らかってるがな」'),
       ]),
       B('hr_ep_u05', {}, [
         L('rokka', 'laugh', '「着弾と同時に弾けるボム、我ながらいい出来だろ！ 投げた瞬間の放物線と、ドカンと弾ける手応えがたまらねえだろ？」'),
+        L('jin', 'smirk', '「投げる方はいいが、片づける方はどうなんだ」'),
+        L('rokka', 'annoyed', '「聞くな。毎晩泣いてる」'),
       ]),
       B('hr_ep_u06', {}, [
-        L('rokka', 'normal', '「シオン社長の工場にあるリサイクル炉、実は着火剤にウチの特殊テルミット粉を納品してるんだ。金属札を溶かすにはあれが要るのさ」'),
+        L('rokka', 'normal', '「シオン社長の工場に、札を溶かす炉があるだろ。あれの着火剤、実はウチが納めてるんだ」'),
+        L('jin', 'normal', '「どいつもこいつも、裏で繋がってやがるな」'),
       ]),
       B('hr_ep_u07', { minAffection: 3 }, [
         L('rokka', 'blush', '「アンタがボムを投げる時のフォーム、なかなか腰が入ってて様になってるぜ。……ちょっと見惚れちまったのは内緒だ」'),
+        L('jin', 'smirk', '「内緒の話を本人に言ってどうすんだよ」'),
       ]),
       B('hr_ep_u08', {}, [
         L('rokka', 'annoyed', '「おいジン、その時計……耳を近づけると普通の金属じゃねえ、どこか生き物の心臓みてえな音がしてやがるな」'),
+        L('jin', 'normal', '「……お前にもそう聞こえるか。俺だけかと思ってた」'),
       ]),
       B('hr_ep_u09', {}, [
         L('rokka', 'laugh', '「細かい悩みなんか全部爆風で吹き飛ばしちまえばいいんだよ！ 迷った時は一番デカい火花が散る方を選べ！」'),
+        L('jin', 'smirk', '「全部そっちを選んだ結果が、この焦げ跡だろ」'),
       ]),
       B('hr_ep_u10', {}, [
         L('rokka', 'normal', '「ゴーグルのレンズに煤がついたから拭いてたんだ。視界が曇ってると、ここぞの照準が1ミリ狂うからな」'),
+        L('jin', 'normal', '「拭く布の方が黒いぞ、それ」'),
       ]),
       B('hr_ep_u11', { minAffection: 2 }, [
         L('rokka', 'blush', '「昔のアンタはただの荒っぽいごろつきだと思ってたが……こうして肩を並べて話してると、案外悪くねえ男だよな」'),
+        L('jin', 'normal', '「ただの荒っぽいごろつきで合ってるさ。今も大して変わらねえ」'),
       ]),
       B('hr_ep_u12', {}, [
         L('rokka', 'laugh', '「もしその魔時計がアンタを飲み込もうとしたら大声で呼べ！ 時計の蓋だけ吹き飛ばす超精密マイクロ爆薬を用意しといてやる！」'),
         L('jin', 'smirk', '「俺の指まで一緒に吹き飛びそうだが、心強いぜ」'),
       ]),
       B('hr_ep_u13', {}, [
-        L('rokka', 'normal', '「5分のボム充填時間はな、アリーナの防護壁と48枚の景品ラックを自動リフトでせり上げるのに必要な時間なんだ」'),
+        L('rokka', 'normal', '「ボムを投げたあと、少し待たせるだろ？ 壁と棚を立て直してんだよ、あの間に。アタシがひとりで」'),
+        L('jin', 'normal', '「手作業なのかよ……。次からは、ゆっくり待つことにする」'),
       ]),
       B('hr_ep_u14', {}, [
         L('rokka', 'annoyed', '「この前、柄の悪い連中がタダでボムを投げさせろって押しかけてきたから、足元に閃光玉を一個転がして追い返してやったぜ！」'),
+        L('jin', 'smirk', '「相手が気の毒になってきたな」'),
       ]),
       B('hr_ep_u15', {}, [
         L('rokka', 'laugh', '「ビーフジャーキー食うか？ 噛めば噛むほど味が出るし、顎を動かすと脳みそに血が回って集中力が上がるぜ！」'),
+        L('jin', 'normal', '「……硬え。導火線じゃねえだろうな、これ」'),
       ]),
       B('hr_ep_u16', {}, [
-        L('rokka', 'normal', '「ウチに置いてあるリューズキャップは、爆風の衝撃試験を生き残った頑丈な極上品ばかりだ。安心して時計に嵌めな！」'),
+        L('rokka', 'normal', '「ウチの景品のリューズキャップは、爆風を食らっても割れなかったやつだけだ。安心して時計に嵌めな！」'),
+        L('jin', 'normal', '「割れた方の数は、聞かないでおくよ」'),
       ]),
       B('hr_ep_u17', { minAffection: 4 }, [
         L('rokka', 'blush', '「ナツメとアタシ、昔から好みが正反対で喧嘩ばっかりだったのに……まさか同じ男を気に掛けるようになるとはな」'),
+        L('jin', 'normal', '「……今、さらっとすげえこと言わなかったか」'),
+        L('rokka', 'blush', '「聞き流せ、バカ」'),
       ]),
       B('hr_ep_u18', {}, [
         L('rokka', 'laugh', '「アンタの時計止めの話、聞いてるだけで導火線に火がついたみてえにワクワクするぜ！」'),
+        L('jin', 'smirk', '「やってる方は冷や汗もんだぞ。代わるか？」'),
+        L('rokka', 'laugh', '「無理だ、アタシは待てねえ！」'),
       ]),
       B('hr_ep_u19', {}, [
-        L('rokka', 'normal', '「ニトロ油をほんの一滴だけ軸に差すと、摩擦が消えて爆発的な回転が出る。リスクを恐れねえアンタ向きの調整さ」'),
+        L('rokka', 'normal', '「ニトロ油をほんの一滴、軸に差すんだ。恐ろしくよく回る。……二滴はやめとけよ」'),
+        L('jin', 'normal', '「二滴だとどうなるんだ。……いや、言わなくていい」'),
       ]),
       B('hr_ep_u20', {}, [
         L('rokka', 'annoyed', '「あんまり思いつめた顔すんなって！ 背中をバシッと叩いてやるから、嫌な空気は全部吐き出しちまいな！」'),
@@ -2116,131 +2412,171 @@
       ]),
       B('hr_ep_u21', {}, [
         L('rokka', 'normal', '「花火師の親方に昔教わったんだ。『一番綺麗な大輪を咲かせる秘訣は、点火したあとの一拍を恐れないこと』ってな」'),
+        L('jin', 'normal', '「一拍を恐れるな、か。いい親方だな」'),
       ]),
       B('hr_ep_u22', {}, [
         L('rokka', 'laugh', '「金貨が貯まったら、いつか街一番の特大打ち上げ花火を上げてやろうぜ。裏路地の連中が全員空を見上げるくらいのやつをな！」'),
+        L('jin', 'normal', '「いいな、それ。この路地の空は、ちっとばかし暗すぎる」'),
       ]),
       B('hr_ep_u23', {}, [
-        L('rokka', 'blush', '「おい、アタシの顔に煤がついてるなら言えよ！ ……え、自分で拭け？ そこは拭いてやる流れだろうが、気が利かねえな！」'),
+        L('rokka', 'blush', '「おい、アタシの顔に煤がついてるなら言えよ！」'),
+        L('jin', 'smirk', '「いつものことだから、そういう化粧かと思ってた」'),
+        L('rokka', 'annoyed', '「そこは黙って拭いてやる流れだろうが、気が利かねえな！」'),
       ]),
       B('hr_ep_u24', {}, [
         L('rokka', 'normal', '「鉛の防護エプロンって見た目以上に肩が凝るんだ。アンタも重い鎖の時計を持ち歩いて、肩が張ってるんじゃねえか？」'),
+        L('jin', 'normal', '「肩より先に、気が重くなるんだよ、こいつは」'),
       ]),
       B('hr_ep_u25', {}, [
-        L('rokka', 'laugh', '「一発のボムでURとSSRをまとめて巻き込んだ時の快感、一度味わうと普通の射的じゃ物足りなくなるだろ？ ギャハハ！」'),
+        L('rokka', 'laugh', '「一発でお宝をまとめて巻き込んだ時の快感、一度味わうと普通の射的じゃ物足りなくなるだろ？ ギャハハ！」'),
+        L('jin', 'normal', '「ナツメの前では言うなよ。俺が怒られる」'),
       ]),
       B('hr_ep_u26', { progressTags: ['clone_unlocked'] }, [
-        L('rokka', 'normal', '「複製工場のラインも動かしてるのか。ウチのボムで原版になるレア札をぶっこ抜いて、工場で増やすのが一番賢い回し方だな！」'),
+        L('rokka', 'normal', '「複製工場も動かしてるのか。ウチでお宝を吹っ飛ばして、工場で増やす。悪党の鑑だな！」'),
+        L('jin', 'smirk', '「真面目に働いてるつもりなんだがな」'),
       ]),
       B('hr_ep_u27', { progressTags: ['forger_unlocked'] }, [
         L('rokka', 'laugh', '「偽造ミキサーまで解放したのかよ！ 混ぜちゃいけねえ薬品をチャンポンするみたいで、アタシは大好きだぜそういうの！」'),
+        L('jin', 'normal', '「混ぜてる最中の音は、心臓に悪いけどな」'),
       ]),
       B('hr_ep_u28', { progressTags: ['wealthy'] }, [
-        L('rokka', 'laugh', '「うおっ、懐が金貨でパンパンじゃねえか！ 今度ウチの火薬庫の増築に一口乗ってくれよ、大儲けさせてやるぜ！」'),
+        L('rokka', 'laugh', '「うおっ、懐がパンパンじゃねえか！ ウチの火薬庫の増築に一口乗ってくれよ、大儲けさせてやるぜ！」'),
+        L('jin', 'smirk', '「その口ぶりは、大損するやつだ」'),
       ]),
       B('hr_ep_u29', { progressTags: ['broke'] }, [
-        L('rokka', 'laugh', '「なんだ、PTを使い果たしてスッテンテンか！ ギャハハ、綺麗に使い切る男は気持ちがよくて好きだぜ！ ボムならタダで投げられるしな！」'),
+        L('rokka', 'laugh', '「なんだ、使い果たしてスッテンテンか！ ギャハハ、綺麗に使い切る男は気持ちがよくて好きだぜ！」'),
+        L('jin', 'normal', '「笑い飛ばしてもらえると、少しは楽になるな」'),
       ]),
       B('hr_ep_u30', { progressTags: ['veteran'] }, [
         L('rokka', 'blush', '「もう何度この地下室で作戦会議したかなァ。今じゃアンタが来ねえと、店の導火線に火が入らねえ気分だよ」'),
+        L('jin', 'normal', '「作戦会議の中身は、何ひとつ覚えてねえけどな」'),
       ]),
       B('hr_ep_u31', { stageBands: ['early'] }, [
         L('rokka', 'laugh', '「序盤戦からエンジン全開で行こうぜ！ 勢いに乗っちまえば中盤なんかあっという間だ！」'),
+        L('jin', 'normal', '「飛ばすのはお前の爆弾だけでいい。俺は最後まで持たせる」'),
       ]),
       B('hr_ep_u32', { stageBands: ['mid'] }, [
-        L('rokka', 'normal', '「中盤の山場だな。ここからは小手先じゃなく、腹の据わった奴だけが抜けられる領域だぜ」'),
+        L('rokka', 'normal', '「ここらが山場だな。小手先じゃなく、腹の据わった奴だけが抜けられる領域だぜ」'),
+        L('jin', 'smirk', '「ようやく面白くなってきたとこだ。降りる気はねえよ」'),
       ]),
       B('hr_ep_u33', { stageBands: ['late'] }, [
         L('rokka', 'annoyed', '「いよいよ終盤か……！ 時計の魔力が一番濃くなる場所だ、自分の鼓動を見失うんじゃねえぞジン！」'),
+        L('jin', 'normal', '「……たまに、どっちが俺の音か分からなくなる」'),
+        L('rokka', 'annoyed', '「分からなくなったら、アタシを呼べ。すぐ怒鳴ってやる」'),
       ]),
       B('hr_ep_u34', {}, [
         L('rokka', 'normal', '「マグネシウム粉を混ぜると閃光が真っ白になるんだ。暗闇を吹き飛ばすには一番の処方さ」'),
+        L('jin', 'normal', '「眩しいのは苦手だが、暗いよりはマシか」'),
       ]),
       B('hr_ep_u35', {}, [
         L('rokka', 'laugh', '「工具箱のレンチを貸してやろうか？ ……冗談だよ、そんな精密時計をレンチで叩いたら一巻の終わりだな！」'),
+        L('jin', 'smirk', '「案外、一発叩けば静かになるかもしれねえぞ」'),
       ]),
       B('hr_ep_u36', { minAffection: 3 }, [
         L('rokka', 'blush', '「アンタって、どんなにヤバい状況でも口元の不敵な笑みだけは消えねえよな。……そこに惚れ込む奴がいるのも分かるぜ」'),
+        L('jin', 'normal', '「笑ってねえと、足が震えてんのがバレるからな」'),
       ]),
       B('hr_ep_u37', {}, [
         L('rokka', 'normal', '「地下360°アリーナの床に描いてある角度目盛、あれはアタシが徹夜でコンパス引いてペンキ塗りした力作なんだぜ」'),
+        L('jin', 'smirk', '「一ヶ所だけ曲がってるの、気づいてるか？」'),
+        L('rokka', 'annoyed', '「どこだ！？ ……おい、嘘だろうな！？」'),
       ]),
       B('hr_ep_u38', {}, [
         L('rokka', 'laugh', '「強い炭酸を一気に飲み干してゲップを我慢すると、横隔膜が締まって呼吸がピタッと止まるんだ。試してみな！」'),
+        L('jin', 'normal', '「横隔膜の前に、鼻に来たぞ……」'),
       ]),
       B('hr_ep_u39', {}, [
         L('rokka', 'annoyed', '「シオンのところの黒服ども、納品のたびに無言で帰っていきやがる。もう少し愛想ってもんがねえのかねえ」'),
+        L('jin', 'smirk', '「お前が毎回、導火線を持ったまま出迎えるからだろ」'),
       ]),
       B('hr_ep_u40', {}, [
         L('rokka', 'normal', '「導火線の長さをミリ単位で切り揃える鋏、見せてやろうか。切れ味だけは日本刀並みだぜ」'),
+        L('jin', 'normal', '「刃物を持って嬉しそうな顔をするな」'),
       ]),
       B('hr_ep_u41', { minAffection: 3 }, [
         L('rokka', 'blush', '「もしアンタが全部片づけて暇になったら……ウチの共同発破技師としてスカウトしてやってもいいんだぜ？」'),
+        L('jin', 'smirk', '「命がいくつあっても足りなさそうだ。……考えとくよ」'),
       ]),
       B('hr_ep_u42', {}, [
         L('rokka', 'laugh', '「ハハッ、アンタの懐中時計、ウチの作業台の上に置くと火薬の粒がリズムに合わせて小さく跳ねるんだ。面白えなあ！」'),
+        L('jin', 'normal', '「笑ってる場合か。一粒でも火がついたら終わりだろ」'),
       ]),
       B('hr_ep_u43', {}, [
-        L('rokka', 'normal', '「耳栓は要らねえか？ ……そうだな、アンタの勝負には自分の耳で聴く秒音が命綱だもんな」'),
+        L('jin', 'normal', '「それにしても、ここにいると耳がおかしくなるな」'),
+        L('rokka', 'normal', '「耳栓、要るか？ ……いや、アンタは要らねえか。自分の耳が命綱だもんな」'),
       ]),
       B('hr_ep_u44', {}, [
         L('rokka', 'annoyed', '「目の奥が疲れてる時は、遠くの標的にピントを合わせてから近くを見るといい。狙撃手と発破屋の基本だ」'),
+        L('jin', 'normal', '「へえ、本当だ。壁の染みまでくっきり見える」'),
       ]),
       B('hr_ep_u45', {}, [
         L('rokka', 'laugh', '「失敗を怖がって縮こまるくらいなら、ドカンと散って笑い飛ばす方が百倍マシだ！ ……ま、アンタは散らずに勝つだろうがな！」'),
+        L('jin', 'normal', '「散る気はねえが、そう言われると気が楽だ」'),
       ]),
       B('hr_ep_u46', {}, [
         L('rokka', 'blush', '「これ、お守り代わりに空薬莢を磨いて作ったキーホルダーだ。……ポケットに入れとけよ、魔除けにはなるぜ」'),
+        L('jin', 'normal', '「空薬莢が魔除けか。……ありがとな、つけとく」'),
       ]),
       B('hr_ep_u47', {}, [
-        L('rokka', 'normal', '「黒煙幕の向こう側で正確に的を射抜くには、煙が立つ前の配置を頭に焼き付けておくことさ。暗転時計と同じだろ？」'),
+        L('rokka', 'normal', '「黒煙の向こうの的を当てるコツは、煙が立つ前の景色を頭に焼き付けとくことさ。針が消えるのも同じだろ？」'),
+        L('jin', 'normal', '「ああ。消える前に、もう勝負は終わってる」'),
       ]),
       B('hr_ep_u48', {}, [
         L('rokka', 'laugh', '「ナツメが淹れるお茶も美味いが、勝負前の気合入れならウチの特製オイルと発破掛けが一番効くぜ！」'),
+        L('jin', 'normal', '「茶は飲むもんで、オイルは飲むもんじゃねえぞ」'),
       ]),
       B('hr_ep_u49', {}, [
         L('rokka', 'normal', '「作業用の革手袋、アンタのサイズも一組置いといてやろうか。ボムを投げる時くらいは手を守りな」'),
+        L('jin', 'normal', '「俺の手の大きさ、いつ測ったんだよ」'),
+        L('rokka', 'blush', '「……見りゃ分かんだろ、そんなもん！」'),
       ]),
       B('hr_ep_u50', { minAffection: 4 }, [
-        L('rokka', 'blush', '「アンタが無事に階段を降りてくるたび、内心ホッとしてるアタシの気も知らねえで……まったく罪な男だぜ」'),
+        L('rokka', 'blush', '「アンタが無事に階段を降りてくるたび、こっちがどんだけホッとしてるか。……まったく、罪な男だぜ」'),
+        L('jin', 'normal', '「……知らなかった。次は、もっと早く降りてくる」'),
       ]),
-      B('hr_ep_u51', {}, [
+      B('hr_ep_u51', { farewell: true }, [
         L('rokka', 'laugh', '「よし、チャージ完了だな！ いい面構えに戻ったぜ、ジン！」'),
       ]),
       B('hr_ep_u52', {}, [
         L('rokka', 'normal', '「湿気取りのシリカゲル、火薬庫からひとつ分けてやるよ。時計ケースに入れとけば錆び知らずだ」'),
+        L('jin', 'normal', '「助かる。こいつ、機嫌だけは年中湿ってるんだ」'),
       ]),
       B('hr_ep_u53', {}, [
         L('rokka', 'annoyed', '「時計の野郎が生意気な口を利いたら、『言うこと聞かねえとロッカの炉に放り込むぞ』って脅しとけ！」'),
+        L('jin', 'smirk', '「今ので針が一瞬止まったぞ。効いてるな」'),
       ]),
       B('hr_ep_u54', {}, [
         L('rokka', 'laugh', '「ウチの特製スパイスナッツ、一掴み持ってきな！ カリッと噛めば眠気なんか一発で吹っ飛ぶぞ！」'),
+        L('jin', 'normal', '「辛っ！ お前の店には辛えもんしかねえのか」'),
       ]),
-      B('hr_ep_u55', { minAffection: 4 }, [
+      B('hr_ep_u55', { minAffection: 4, farewell: true }, [
         L('rokka', 'blush', '「……あんまり危ねえ橋ばっかり渡るなよ。アタシが笑って迎えられるうちに、ちゃんと勝ち切って戻ってこい！」'),
       ]),
       B('hr_ep_u56', {}, [
         L('rokka', 'normal', '「信管のバネと時計のゼンマイ、構造は驚くほどそっくりなんだ。どっちも解き放つ瞬間がすべてを分ける」'),
+        L('jin', 'normal', '「解き放つ瞬間、か。お前が言うと物騒だな」'),
       ]),
       B('hr_ep_u57', { farewell: true }, [
         L('rokka', 'laugh', '「さあて、景気よく次のステージもブチ抜いてこい、相棒！」'),
       ]),
-      B('hr_ep_u58', {}, [
+      B('hr_ep_u58', { farewell: true }, [
         L('rokka', 'normal', '「地下アリーナの換気ファンを最大に回しといた。頭がスッキリした状態で次の勝負に向かいな！」'),
       ]),
-      B('hr_ep_u59', { minAffection: 2 }, [
+      B('hr_ep_u59', { minAffection: 2, farewell: true }, [
         L('rokka', 'blush', '「勝って戻ったら拳を合わせる約束だ。スカッと勝って、最高のハイタッチを決めようぜ！」'),
       ]),
-      B('hr_ep_u60', {}, [
+      B('hr_ep_u60', { farewell: true }, [
         L('rokka', 'laugh', '「アンタの親指には特大の起爆スイッチがかかってるみてえなもんだ。迷わず押し込んでやれ！」'),
       ]),
       B('hr_ep_u61', {}, [
         L('rokka', 'normal', '「古いダイナマイトが汗をかくみたいに、魔時計も魔力が溜まると表面が光るな。扱いには十分気をつけなよ」'),
+        L('jin', 'normal', '「汗かいたダイナマイトと一緒にするなよ……怖えだろ」'),
       ]),
       B('hr_ep_u62', {}, [
         L('rokka', 'annoyed', '「肩で息してんじゃねえ、腹の底から吸って吐け！ 丹田が据わらなきゃいい球は投げられねえぞ」'),
+        L('jin', 'normal', '「すぅ……はぁ。……火薬の匂いで、むせた」'),
       ]),
-      B('hr_ep_u63', {}, [
+      B('hr_ep_u63', { farewell: true }, [
         L('rokka', 'laugh', '「どんな壁が立ち塞がろうが、アンタとアタシの仕掛けがありゃ木っ端微塵さ！」'),
       ]),
       B('hr_ep_u64', { farewell: true }, [
@@ -2248,26 +2584,30 @@
       ]),
       B('hr_ep_u65', {}, [
         L('rokka', 'normal', '「火薬の調合表の裏に、アンタ用の特製オイルのレシピも書き足しておいたぜ。次もバッチリ効くはずだ」'),
+        L('jin', 'normal', '「火薬の配合と間違えるなよ。頼むから」'),
       ]),
       B('hr_ep_u66', {}, [
         L('rokka', 'laugh', '「裏通りの連中に『時計止めのジン』の名が轟き始めてるぜ。鼻が高いよ、アタシもな！」'),
+        L('jin', 'normal', '「名が売れても、ろくなことはねえんだがな」'),
       ]),
       B('hr_ep_u67', {}, [
         L('rokka', 'normal', '「ランプの芯を少し上げて明るくしといた。暗い顔なんて似合わねえからな！」'),
+        L('jin', 'normal', '「……そんなに暗い顔してたか、俺」'),
       ]),
       B('hr_ep_u68', { minAffection: 4 }, [
         L('rokka', 'blush', '「アンタがここをひいきにしてくれる理由、火薬のせいだけじゃねえって思ってていいんだよな……？ なんつってな！」'),
+        L('jin', 'normal', '「火薬だけが目当てなら、とっくに買って帰ってるさ」'),
       ]),
-      B('hr_ep_u69', {}, [
+      B('hr_ep_u69', { farewell: true }, [
         L('rokka', 'laugh', '「ほら、拳を出せジン！ ガツンとぶつけて気合注入だ！」'),
       ]),
-      B('hr_ep_u70', {}, [
+      B('hr_ep_u70', { farewell: true }, [
         L('rokka', 'normal', '「余計な雑念は地下の鉄扉の外に置いていきな。今のアンタなら完璧にやれるぜ」'),
       ]),
       B('hr_ep_u71', { farewell: true }, [
         L('rokka', 'annoyed', '「負けたら罰ゲームで一日中ウチの空薬莢磨きだからな！ 嫌なら絶対勝ってこいよ！」'),
       ]),
-      B('hr_ep_u72', {}, [
+      B('hr_ep_u72', { farewell: true }, [
         L('rokka', 'laugh', '「いい目だ！ 火薬に火がつく寸前の、一番熱くて危ねえ目をしてるぜ！」'),
       ]),
       B('hr_ep_u73', { farewell: true }, [
@@ -2283,6 +2623,7 @@
       ]),
       B('hr_pl_bita_01', { timings: ['bita'] }, [
         L('rokka', 'laugh', '「ド真ん中ストライクじゃねえか！ 精密発破のマイスターでもあそこまで綺麗に秒を切れねえぞ！」'),
+        L('jin', 'normal', '「お前に腕を褒められると、悪い気はしねえな」'),
       ]),
       B('hr_pl_bita_02', { timings: ['bita'] }, [
         L('rokka', 'blush', '「惚れ惚れする一撃だったな……火花が散るのが目に見えたぜ、最高にかっこいいじゃねえか！」'),
@@ -2320,7 +2661,7 @@
       ]),
 
       B('hr_pl_clutch_01', { playTags: ['clutch_life'], priority: 3 }, [
-        L('rokka', 'annoyed', '「おいジン、残りハートが1個しかねえじゃねえか！ 死にかけのツラで笑いながら入ってくんなバカ！」'),
+        L('rokka', 'annoyed', '「おいジン、もう後がねえじゃねえか！ 死にかけのツラで笑いながら入ってくんなバカ！」'),
         L('jin', 'smirk', '「最後の一発が残ってりゃ大逆転には十分だろ？」'),
       ]),
       B('hr_pl_clutch_02', { playTags: ['clutch_life'], priority: 3 }, [
@@ -2346,25 +2687,25 @@
         L('rokka', 'laugh', '「うぉっ、なんだそのつぎはぎの危ねえ偽造カード！ 爆発寸前の混合火薬みたいな面してんじゃねえか！」'),
       ]),
       B('hr_dk_forged_01', { decks: ['forged'] }, [
-        L('rokka', 'annoyed', '「文字までバグった違法キメラ札かよ……暴発しねえようにしっかり手綱を握っとけよ！」'),
+        L('rokka', 'annoyed', '「文字までぐちゃぐちゃの違法札かよ……暴発しねえように、しっかり手綱を握っとけよ！」'),
       ]),
       B('hr_dk_early_00', { decks: ['early'] }, [
         L('rokka', 'annoyed', '「序盤から手堅く守る緑の札かぁ。ま、ナツメは安心するだろうがな」'),
       ]),
       B('hr_dk_early_01', { decks: ['early'] }, [
-        L('rokka', 'normal', '「初動重視の緑ビルドだな。土台を固めてからドカンと行くのも悪くねえ戦術だ」'),
+        L('rokka', 'normal', '「緑の札で足場を固めてんのか。土台を作ってからドカンと行くのも、悪くねえ手だ」'),
       ]),
       B('hr_dk_mid_00', { decks: ['mid'] }, [
         L('rokka', 'normal', '「青い仕掛け制御の札か。精密発破でも狙う気かよ」'),
       ]),
       B('hr_dk_mid_01', { decks: ['mid'] }, [
-        L('rokka', 'laugh', '「計器や合図を使いこなす青ビルド！ クールに決めるアンタもなかなか新鮮だぜ」'),
+        L('rokka', 'laugh', '「計器だの合図だの、青い札をずいぶん使いこなすじゃねえか！ クールなアンタも新鮮だぜ」'),
       ]),
       B('hr_dk_late_00', { decks: ['late'] }, [
         L('rokka', 'laugh', '「後半に大爆発させる紫の札！ そうこなくっちゃな！」'),
       ]),
       B('hr_dk_late_01', { decks: ['late'] }, [
-        L('rokka', 'laugh', '「溜めて溜めて終盤で一気に吹き飛ばす紫ビルド！ アタシの特大ボムと同じロマンを感じるぜ！」'),
+        L('rokka', 'laugh', '「溜めて溜めて、最後に一気に吹き飛ばす紫の札！ アタシの特大ボムと同じロマンだぜ！」'),
       ]),
       B('hr_dk_prec_00', { decks: ['precision'] }, [
         L('rokka', 'normal', '「狙い澄ました金色の札だな。一点突破の成形炸薬弾ってヤツか」'),
@@ -2376,7 +2717,7 @@
         L('rokka', 'laugh', '「赤いハイリスク札ばかり抱え込んで…いい根性してるぜ！」'),
       ]),
       B('hr_dk_risk_01', { decks: ['risk'] }, [
-        L('rokka', 'laugh', '「視界を捨てて火力を取る真っ赤な心眼構成！ ヒリつく勝負が好きなアンタらしいぜ！」'),
+        L('rokka', 'laugh', '「針も見ねえで突っ込む赤い札ばっかりか！ ヒリつく勝負が好きなアンタらしいぜ！」'),
       ]),
 
       // Specific Card Callouts by Rokka
@@ -2390,16 +2731,16 @@
         L('rokka', 'normal', '「《闇の鋳造炉》か……暗闇の中で高火力を練り上げるなんて、地下工房にぴったりの一枚だぜ」'),
       ]),
       B('hr_dk_c_crown', { partIds: ['eco_golden_all'], priority: 4 }, [
-        L('rokka', 'laugh', '「うおっ、UR《終焉の黄金王冠》！ 後半スコア2倍の怪物札、ウチのボムで引き当てたか！？」'),
+        L('rokka', 'laugh', '「うおっ、伝説の《終焉の黄金王冠》じゃねえか！ そんな怪物札、どっから引っ張ってきたんだよ！？」'),
       ]),
       B('hr_dk_c_sniper', { partIds: ['eco_early_sniper'], priority: 3 }, [
-        L('rokka', 'normal', '「《先制の刻印》で早撃ちに特化してるんだな。短導火線と相性抜群じゃねえか」'),
+        L('rokka', 'normal', '「《先制の刻印》で早撃ちに賭けてるんだな。ウチの短い導火線と気が合いそうだぜ」'),
       ]),
       B('hr_dk_c_laststand', { partIds: ['eco_last_stand_base'], priority: 3 }, [
         L('rokka', 'laugh', '「窮地で火力が爆上がりする《背水の礎》！ 崖っぷちほど笑えるアンタのための札だな！」'),
       ]),
       B('hr_dk_c_gold_slv', { deckTags: ['hasGold'], priority: 2 }, [
-        L('rokka', 'laugh', '「ゴールドスリーブで出力2倍ブーストとは豪気だな！ 派手に稼いでこいよ！」'),
+        L('rokka', 'laugh', '「札に金のスリーブたぁ豪気だな！ 派手に稼いでこいよ！」'),
       ]),
       B('hr_dk_c_charm', { deckTags: ['hasCharm'], priority: 2 }, [
         L('rokka', 'normal', '「時計の横に光ってるリューズキャップ、いいツラ構えだ。押し心地も一段と重いだろう？」'),
@@ -2446,6 +2787,24 @@
       B('hr_cl_inti_03', { bondTiers: ['intimate'] }, [
         L('rokka', 'blush', '「……全部片づいたら、朝まで付き合ってもらうから覚悟しとけよな、相棒！」'),
       ]),
+      B('hr_cl_inti_04', { bondTiers: ['intimate'] }, [
+        L('rokka', 'laugh', '「行ってこい！ 帰ってくるまで、この椅子は誰にも座らせねえからな！」'),
+      ]),
+      B('hr_cl_inti_05', { bondTiers: ['intimate'] }, [
+        L('rokka', 'blush', '「……手ぇ出せ。ほら、これでアタシの運も半分持ってけ」'),
+      ]),
+      B('hr_cl_inti_06', { bondTiers: ['intimate'] }, [
+        L('rokka', 'annoyed', '「振り返るなよ。……アタシが引き止めちまうだろうが」'),
+      ]),
+      B('hr_cl_inti_07', { bondTiers: ['intimate'] }, [
+        L('rokka', 'normal', '「待つのは苦手なんだ。だから、とっとと勝って帰ってこい」'),
+      ]),
+      B('hr_cl_inti_08', { bondTiers: ['intimate'] }, [
+        L('rokka', 'laugh', '「負けたら慰めてやる！ 勝ったら……まあ、それも考えとく！」'),
+      ]),
+      B('hr_cl_inti_09', { bondTiers: ['intimate'] }, [
+        L('rokka', 'blush', '「なあ、ジン。……いや、続きは帰ってきてからでいいや」'),
+      ]),
     ],
   };
 
@@ -2454,93 +2813,123 @@
     openers: [
       B('hs_op_first_00', { relations: ['first'] }, [
         L('shion', 'smile', '「ようこそ社長室へ、ジン。短い休憩だけなら付き合ってあげるわ」'),
+        L('jin', 'smirk', '「社長さんの短い休憩ってのは、時計で計るのか？」'),
       ]),
       B('hs_op_first_01', { relations: ['first'] }, [
         L('shion', 'normal', '「10.00秒の扉をくぐる資格を持つ客人はあなただけよ。遠慮せずソファに掛けなさい」'),
+        L('jin', 'normal', '「座っていいのか、これ。俺のコートより高そうなんだが」'),
       ]),
       B('hs_op_first_02', { relations: ['first'] }, [
-        L('shion', 'smile', '「秘書には誰も通すなと言ってあるわ。今はあなたの調律タイムにしましょう」'),
+        L('shion', 'smile', '「秘書には誰も通すなと言ってあるわ。さあ、時計を見せてちょうだい」'),
+        L('jin', 'normal', '「その秘書に、さっき思いきり睨まれたんだが」'),
       ]),
       B('hs_op_first_03', { relations: ['first'] }, [
         L('shion', 'normal', '「いいタイミングね。ちょうど書類仕事に飽きて、刺激的な話し相手が欲しかったところよ」'),
+        L('jin', 'smirk', '「刺激的かどうかは知らねえが、退屈はさせねえよ」'),
       ]),
 
       B('hs_op_close_00', { relations: ['close'] }, [
         L('shion', 'smile', '「予定にはなかったけれど…あなたの顔を見るのは悪くないわね」'),
+        L('jin', 'smirk', '「予定表に書いといてくれ。どうせまた来る」'),
       ]),
       B('hs_op_close_01', { relations: ['close'] }, [
         L('shion', 'smile', '「ふふ、エレベーターが止まる音であなたと分かったわ。珈琲と紅茶、今日はどちらの気分かしら？」'),
+        L('jin', 'normal', '「珈琲で。……いや、あんたが飲んでる方でいい」'),
       ]),
       B('hs_op_close_02', { relations: ['close'] }, [
         L('shion', 'normal', '「投資対象の状態確認は経営者の義務よ。少し近くで顔色を見せてもらえるかしら、ジン」'),
+        L('jin', 'normal', '「どうだ、まだ元は取れそうか」'),
+        L('shion', 'smile', '「ええ。少し寝不足なのが減点だけれど」'),
       ]),
       B('hs_op_close_03', { relations: ['close'] }, [
         L('shion', 'smile', '「いらっしゃい。あなたが来ると、この無機質な社長室にも少し人間らしい温度が戻るわね」'),
+        L('jin', 'smirk', '「温度っつうか、泥と油の匂いだろ」'),
       ]),
       B('hs_op_close_04', { relations: ['close'] }, [
         L('shion', 'normal', '「待っていたわよ。次のステージへ向かう前に、少しだけ頭をクールダウンしていきなさい」'),
+        L('jin', 'normal', '「ちょうど頭が煮えてたとこだ。助かる」'),
       ]),
 
       B('hs_op_inti_00', { relations: ['intimate'] }, [
         L('shion', 'blush', '「…あら、また来てくれたのね。今日の商談は全部キャンセルしても構わないわよ？」'),
+        L('jin', 'smirk', '「やめとけ。相手の社長が泣くぞ」'),
       ]),
       B('hs_op_inti_01', { relations: ['intimate'] }, [
         L('shion', 'blush', '「あなたがドアを開ける瞬間を、時計を見ながら数えてしまっていたわ……私としたことが、らしくないわね」'),
+        L('jin', 'normal', '「……何秒だった？」'),
+        L('shion', 'blush', '「言わないわ。笑うでしょう、あなた」'),
       ]),
       B('hs_op_inti_02', { relations: ['intimate'] }, [
-        L('shion', 'smile', '「おかえりなさい、ジン。無事でいてくれるだけで、どんな四半期決算より価値があるわ」'),
+        L('shion', 'smile', '「おかえりなさい、ジン。……無事でよかった。今日はもう、それだけで十分よ」'),
+        L('jin', 'normal', '「大げさだな。……ただいま」'),
       ]),
       B('hs_op_inti_03', { relations: ['intimate'] }, [
         L('shion', 'blush', '「向かいの席ではなく、こちらの隣に座りなさいな。……社長命令よ、ふふ」'),
+        L('jin', 'smirk', '「社長命令じゃ逆らえねえな」'),
       ]),
       B('hs_op_inti_04', { relations: ['intimate'] }, [
         L('shion', 'blush', '「あなたへの投資、どうやら損得勘定では説明がつかない領域に入ってしまったみたいね」'),
+        L('jin', 'normal', '「損させる気はねえよ。どっちの意味でもな」'),
       ]),
 
       B('hs_op_natsume_00', { relations: ['after_natsume'], priority: 3 }, [
         L('shion', 'smile', '「射的屋の彼女に会ってきたのね。私が卸している景品が、あなたの役に立っているなら嬉しいわ」'),
+        L('jin', 'normal', '「札の出どころ、あいつは今も気味悪がってるぞ」'),
       ]),
       B('hs_op_natsume_01', { relations: ['after_natsume'], priority: 3 }, [
         L('shion', 'normal', '「素朴な番茶の香りがするわね。ナツメの屋台、不器用だけれど温かい場所でしょう？」'),
+        L('jin', 'normal', '「ああ。あの椅子に座ると、だいたい寝そうになる」'),
       ]),
       B('hs_op_natsume_02', { relations: ['after_natsume'], priority: 3 }, [
-        L('shion', 'blush', '「あの子、私が店に顔を出すと警戒した目で睨んでくるのよ。あなたを取られまいと必死なのかしら、可愛らしいわね」'),
+        L('shion', 'smile', '「あの子、私が店に顔を出すと警戒した目で睨んでくるのよ。猫みたいで可愛らしいわ」'),
+        L('jin', 'smirk', '「それ、本人の前で言うなよ。引っかかれるぞ」'),
       ]),
       B('hs_op_natsume_03', { relations: ['after_natsume'], priority: 3 }, [
-        L('shion', 'smile', '「屋台の素朴な応援もいいけれど、最先端の調律が欲しくなった時は私を頼りなさいな」'),
+        L('shion', 'smile', '「屋台のお茶で温まってきた顔ね。では、こちらは頭を冷やす番かしら」'),
+        L('jin', 'normal', '「温めたり冷やしたり、忙しい体だな」'),
       ]),
 
       B('hs_op_rokka_00', { relations: ['after_rokka'], priority: 3 }, [
         L('shion', 'serious', '「ロッカの地下工房帰りね…あの娘の火薬は工場の炉にも使えるけれど、使いすぎると時計まで焦げるから気をつけて」'),
+        L('jin', 'normal', '「あいつにも言ってやってくれ。加減ってもんを知らねえ」'),
       ]),
       B('hs_op_rokka_01', { relations: ['after_rokka'], priority: 3 }, [
         L('shion', 'smile', '「コートに微かな硝煙の香り……ロッカと盛り上がってきたようね。彼女の豪快さは私も買っているわ」'),
+        L('jin', 'smirk', '「盛り上がりすぎて、まだ耳が鳴ってる」'),
       ]),
       B('hs_op_rokka_02', { relations: ['after_rokka'], priority: 3 }, [
         L('shion', 'normal', '「ロッカの爆発力と私の精密管理、両方を使い分けるとはなかなか賢い経営判断ね、ジン」'),
+        L('jin', 'normal', '「経営なんて大層なもんじゃねえ。行きたいとこに行ってるだけだ」'),
       ]),
       B('hs_op_rokka_03', { relations: ['after_rokka'], priority: 3 }, [
         L('shion', 'blush', '「あまり地下で火遊びばかりしていると、私が嫉妬して火薬の発注を止めてしまうかもしれないわよ……冗談よ」'),
+        L('jin', 'smirk', '「冗談なら、目も笑ってくれよ」'),
       ]),
 
       B('hs_op_tri_00', { relations: ['triangle'], priority: 3 }, [
         L('shion', 'blush', '「随分あちこちの店に顔を出しているのね。…私の独占契約は、まだ保留かしら？」'),
+        L('jin', 'normal', '「字が細かくてな。まだ一行目だ」'),
       ]),
       B('hs_op_tri_01', { relations: ['triangle'], priority: 3 }, [
-        L('shion', 'smile', '「射的屋に爆弾屋、そして複製会社……歓楽街の三つの拠点をすべて味方につけるとは、天性の交渉人ね」'),
+        L('shion', 'smile', '「ずいぶん味方が増えたのね。この歓楽街の店主たちに気に入られるなんて、天性の交渉人だわ」'),
+        L('jin', 'smirk', '「交渉した覚えはねえな。怒られて、笑われて、値踏みされてるだけだ」'),
       ]),
       B('hs_op_tri_02', { relations: ['triangle'], priority: 3 }, [
         L('shion', 'blush', '「誰のところへ寄っても構わないけれど、最後に帰ってくる椅子は私の隣に空けてあると覚えておきなさい」'),
+        L('jin', 'normal', '「……座り心地がよすぎるんだよ、あんたの隣は」'),
       ]),
 
       B('hs_op_ura_00', { modes: ['ura'], priority: 2 }, [
         L('shion', 'serious', '「……ついに風防が砕かれ、封印の宝石が目覚めたのね。ここから先は一族の古文書でも生還者のいない裏の刻よ」'),
+        L('jin', 'normal', '「生還者がいねえなら、俺が一人目だ」'),
       ]),
       B('hs_op_ura_01', { modes: ['ura'], priority: 2 }, [
         L('shion', 'serious', '「時計の魔力と封印石の波長が激しくぶつかり合っているわ。あなたの瞳がまだ澄んでいるうちに、精密な調整を施しましょう」'),
+        L('jin', 'normal', '「頼む。……さっきから、こいつの声が近すぎる」'),
       ]),
       B('hs_op_ura_02', { modes: ['ura'], priority: 2 }, [
         L('shion', 'blush', '「裏の深淵からでも私を訪ねてきてくれたのね……。必ず呪いを断ち切れるよう、持てる技術のすべてを貸すわ」'),
+        L('jin', 'normal', '「あんたの顔を見ねえと、戻ってきた気がしなくてな」'),
       ]),
     ],
 
@@ -2552,64 +2941,88 @@
         L('jin', 'normal', '「高いビルの上から見下ろす裏路地ってのは、まるで箱庭みてえだな」'),
       ]),
       B('hs_ep_morn_02', { times: ['early_morning'], priority: 2 }, [
-        L('shion', 'normal', '「早朝は地下の複製ラインも夜間稼働の集計を終える時間よ。朝の澄んだ頭で挑む勝負は勝率が高いわ」'),
+        L('shion', 'normal', '「早朝は、地下の複製機が夜の仕事を終える時間よ。静かでしょう？ 私はこの時間が一番好き」'),
+        L('jin', 'normal', '「確かに、時計の音までおとなしく聞こえるな」'),
       ]),
       B('hs_ep_day_01', { times: ['daytime'], priority: 2 }, [
         L('shion', 'normal', '「昼間は表向き、高級時計部品と金属箔の印刷会社として営業しているの。誰も地下で刻銘札を複製しているとは気づかないわ」'),
+        L('jin', 'smirk', '「表の看板だけ見りゃ、真面目な会社だもんな」'),
+        L('shion', 'smile', '「あら、裏も真面目よ。法に触れているだけで」'),
       ]),
       B('hs_ep_day_02', { times: ['daytime'], priority: 2 }, [
         L('shion', 'smile', '「ランチタイムの休憩なら、ホテルから取り寄せたサンドイッチがあるわよ。片手で摘まめるから食べていきなさい」'),
+        L('jin', 'normal', '「うめえ。……一切れ、いくらするんだこれ」'),
+        L('shion', 'smile', '「聞かない方が美味しく食べられるわ」'),
       ]),
       B('hs_ep_eve_01', { times: ['evening'], priority: 2 }, [
         L('shion', 'smile', '「黄昏時に歓楽街のネオンがひとつずつ灯っていく景色、私のお気に入りなの。グラスを傾けるにはまだ早いけれどね」'),
+        L('jin', 'normal', '「あの明かりのどれかが、ナツメの提灯か」'),
       ]),
       B('hs_ep_eve_02', { times: ['evening'], priority: 2 }, [
-        L('shion', 'normal', '「夕方は人の集中力が一度落ちる時間帯よ。アールグレイにベルガモットの香りを強めに効かせておいたわ」'),
+        L('shion', 'normal', '「夕方は誰でも集中が切れるものよ。香りの強いアールグレイを淹れたわ、どうぞ」'),
+        L('jin', 'normal', '「……花の匂いがするな。茶なのに」'),
       ]),
-      B('hs_ep_ngt_01', { times: ['night'], priority: 2 }, [
+      B('hs_ep_ngt_01', { times: ['night'], priority: 2, arrival: true }, [
         L('shion', 'smile', '「社員を全員帰したあとの夜の社長室は、私だけの静かな城よ。……今夜はあなたという特別な来客がいるけれど」'),
+        L('jin', 'smirk', '「城の番人に追い出される前に帰るさ」'),
+        L('shion', 'blush', '「番人なら、今夜は休ませてあるわ」'),
       ]),
       B('hs_ep_ngt_02', { times: ['night'], priority: 2 }, [
         L('shion', 'normal', '「夜の帳が下りると、その魔時計の金細工がいっそう妖しく光るわね。魅入られないよう、私の声だけ聴いていなさい」'),
+        L('jin', 'normal', '「あんたの声は通るからな。聞き逃しやしねえ」'),
       ]),
-      B('hs_ep_mid_01', { times: ['late_night'], priority: 2 }, [
+      B('hs_ep_mid_01', { times: ['late_night'], priority: 2, arrival: true }, [
         L('shion', 'blush', '「深夜零時を回って社長室を訪ねるなんて、大胆な人ね……。ちょうど私も古文書の解読で眠れなかったところよ」'),
         L('jin', 'smirk', '「お互い夜更かしが過ぎるタチらしいな、社長さん」'),
       ]),
       B('hs_ep_mid_02', { times: ['late_night'], priority: 2 }, [
-        L('shion', 'serious', '「真夜中の静寂は思考を鋭くする反面、時計の囁きも増幅させるわ。温かいカモミールで神経を鎮めていきなさい」'),
+        L('shion', 'smile', '「真夜中は頭が冴える反面、時計の囁きもよく響くわ。カモミールを淹れたから、飲んでいきなさい」'),
+        L('jin', 'normal', '「……効くな。囁きより先に、まぶたが落ちそうだ」'),
       ]),
 
       // Seasons (12)
       B('hs_ep_spr_01', { seasons: ['spring'], priority: 2 }, [
         L('shion', 'smile', '「デスクに生けた白桜がちょうど満開よ。短い間しか咲かないからこそ、一瞬の美しさに価値が宿るのよね」'),
+        L('jin', 'normal', '「路地の桜は、とっくに踏まれて泥だらけだったぜ」'),
+        L('shion', 'smile', '「では、ここで見ていきなさい。二人分は咲いているわ」'),
       ]),
       B('hs_ep_spr_02', { seasons: ['spring'], priority: 2 }, [
         L('shion', 'normal', '「春は新年度の契約シーズンで忙しいのだけれど、あなたとの面会は何より優先事項にしてあるわ」'),
+        L('jin', 'smirk', '「俺より大事な客が泣いてんじゃねえのか」'),
       ]),
       B('hs_ep_spr_03', { seasons: ['spring'], priority: 2, minAffection: 3 }, [
         L('shion', 'blush', '「春の陽気は人を少し無防備にするわね。……普段なら言わないようなことまで口にしてしまいそうだわ」'),
+        L('jin', 'normal', '「言えばいいだろ。ここには俺しかいねえよ」'),
+        L('shion', 'blush', '「……あなたがいるから、困っているのよ」'),
       ]),
-      B('hs_ep_sum_01', { seasons: ['summer'], priority: 2 }, [
+      B('hs_ep_sum_01', { seasons: ['summer'], priority: 2, arrival: true }, [
         L('shion', 'smile', '「外は猛暑でしょう？ 社長室の空調は精密機械に合わせて常に快適に保ってあるわ。冷たい水出し紅茶をどうぞ」'),
+        L('jin', 'normal', '「生き返る……。もう外に出たくねえな」'),
       ]),
       B('hs_ep_sum_02', { seasons: ['summer'], priority: 2 }, [
         L('shion', 'normal', '「夏の湿気は古文書にも精密時計にも大敵なの。あなたの時計も、少し除湿チャンバーに通しておきましょうか」'),
+        L('jin', 'smirk', '「だとよ、相棒。風呂に入れてもらえるらしいぞ」'),
       ]),
       B('hs_ep_sum_03', { seasons: ['summer'], priority: 2, times: ['night'], minAffection: 3 }, [
         L('shion', 'blush', '「窓の向こうに遠くの夏花火が見えるわね。高い場所から二人で見下ろす花火も、なかなか悪くないでしょう？」'),
+        L('jin', 'normal', '「音が遅れて来るんだな。……一秒と、少しか」'),
+        L('shion', 'smile', '「こんな時まで数えるのね、あなたは」'),
       ]),
       B('hs_ep_aut_01', { seasons: ['autumn'], priority: 2, times: ['night', 'late_night'] }, [
         L('shion', 'smile', '「秋の澄んだ夜空は月齢がよく見えるわ。あなたの時計のムーンフェイズとも寸分違わず一致しているわね」'),
+        L('jin', 'normal', '「月と時計が揃ってるのは、あんまり気味のいいもんじゃねえな」'),
       ]),
       B('hs_ep_aut_02', { seasons: ['autumn'], priority: 2 }, [
-        L('shion', 'normal', '「深煎りの秋ブレンドを淹れたところよ。ビターチョコレートをひと欠片添えておいたわ、脳の栄養になさい」'),
+        L('shion', 'normal', '「深煎りの珈琲を淹れたところよ。チョコレートも一欠片どうぞ。よく合うの」'),
+        L('jin', 'normal', '「苦いのに苦いのを合わせるのか。……いや、悪くねえな」'),
       ]),
       B('hs_ep_aut_03', { seasons: ['autumn'], priority: 2 }, [
         L('shion', 'normal', '「秋風が吹き始めると、一族が時計を封じ損ねた古い秋の記録を思い出すわ。今年こそ、あなたの手で終止符を打てるかしら」'),
+        L('jin', 'normal', '「今年で最後だ。来年の秋は、別の話をしようぜ」'),
       ]),
-      B('hs_ep_win_01', { seasons: ['winter'], priority: 2 }, [
-        L('shion', 'normal', '「コートに雪の名残がついているわよ。暖炉の火を強めておいたから、指先の感覚が完全に戻るまで温まっていきなさい」'),
+      B('hs_ep_win_01', { seasons: ['winter'], priority: 2, arrival: true }, [
+        L('shion', 'normal', '「コートに雪がついているわよ。暖炉の火を強めたから、指の感覚が戻るまで温まっていきなさい」'),
+        L('jin', 'normal', '「暖炉のある会社なんて、初めて見たぜ」'),
       ]),
       B('hs_ep_win_02', { seasons: ['winter'], priority: 2, minAffection: 2 }, [
         L('shion', 'blush', '「……少し手を貸してごらんなさい。やはり冷え切っているわね、私の手で温めるくらい、投資家として当然のケアよ」'),
@@ -2617,6 +3030,8 @@
       ]),
       B('hs_ep_win_03', { seasons: ['winter'], priority: 2, times: ['evening', 'night', 'late_night'] }, [
         L('shion', 'smile', '「冬の透き通った夜景は宝石箱をひっくり返したみたいでしょう？ ホットショコラを用意しておいたわ」'),
+        L('jin', 'smirk', '「宝石箱ねえ。俺には、消し忘れの山に見えるがな」'),
+        L('shion', 'smile', '「ふふ。あなたらしいわ」'),
       ]),
 
       // Universal Executive / Ancient Lore / Factory Economics / Bond Vignettes (73)
@@ -2625,185 +3040,252 @@
         L('jin', 'normal', '「そいつをたまたま裏路地の泥水から拾ったのが俺ってわけか。皮肉な巡り合わせだな」'),
       ]),
       B('hs_ep_u02', {}, [
-        L('shion', 'normal', '「なぜナツメの射的場に刻銘札を卸していたか？ 魔時計に選ばれた持ち主が現れれば、必ず札の波長に惹かれて屋台へ来ると読んでいたからよ」'),
+        L('jin', 'normal', '「なあ、なんでナツメの店に札を卸してたんだ？」'),
+        L('shion', 'normal', '「札は持ち主を呼ぶの。魔時計を拾った人が現れるなら、必ずあの棚の前に立つ。そう読んでいたのよ」'),
+        L('jin', 'normal', '「まんまと釣られたってわけか、俺は」'),
       ]),
       B('hs_ep_u03', {}, [
-        L('shion', 'smile', '「10.00秒ピッタリで針を止めるというのは、偶然ではまず起こらない調律波長なの。あなたがそれを出した瞬間、すぐに直通扉を開かせたわ」'),
+        L('shion', 'smile', '「10.00秒ちょうどで針を止めるなんて、偶然ではまず起こらないの。だからあなたが出した瞬間、扉を開けさせたわ」'),
+        L('jin', 'smirk', '「偶然だったら、今ごろどうなってた？」'),
+        L('shion', 'smile', '「お茶を一杯出して、丁重にお帰りいただいたわね」'),
       ]),
       B('hs_ep_u04', {}, [
-        L('shion', 'normal', '「複製工場の原版スロットはね、オリジナルの一枚から図面の溝をレーザーで読み取って共鳴インクを転写しているの。だから複製は原版にはできないわ」'),
+        L('shion', 'normal', '「複製した札は、もう一度原版にはできないの。写しの写しは、どうしても溝が潰れてしまうから」'),
+        L('jin', 'normal', '「本物は一枚きり、か。人間と同じだな」'),
       ]),
       B('hs_ep_u05', {}, [
-        L('shion', 'smile', '「最初は赤字だったリサイクル炉も、研究を重ねれば複製カードの解体だけでRPが黒字になる……完全自給自足の永久機関、美しいと思わない？」'),
+        L('shion', 'smile', '「あの炉も最初は赤字だったのよ。今では溶かした札が次の札になって、ひとりでに回っている。美しいと思わない？」'),
+        L('jin', 'smirk', '「金の話をしてる時が、一番いい顔するよな、あんた」'),
       ]),
       B('hs_ep_u06', {}, [
-        L('shion', 'blush', '「ごろつきだったはずの男が、私の工場のノード配線を器用に組み替えている姿を見るたび、少し微笑ましくなるのよ」'),
+        L('shion', 'smile', '「ごろつきだったはずの男が、私の工場の配線を器用に組み替えている。その姿を見るたび、少し微笑ましくなるのよ」'),
+        L('jin', 'normal', '「見てたのかよ。……変なとこ触ってねえだろうな、俺」'),
       ]),
       B('hs_ep_u07', {}, [
         L('shion', 'serious', '「気をつけてね、ジン。その時計は持ち主の『早く終わらせたい焦り』と『いつまでも浸っていたい執着』の両方を餌にして育つの」'),
+        L('jin', 'normal', '「急いでも、浸っても、こいつの腹が膨れるってことか」'),
+        L('shion', 'serious', '「ええ。だから、ちょうどで止めるの」'),
       ]),
       B('hs_ep_u08', {}, [
-        L('shion', 'normal', '「リューズキャップの合成装置も、元々は封印石の欠片を精錬するための技術だったのよ。時計の左右に嵌めれば波長を安定させてくれるわ」'),
+        L('shion', 'normal', '「リューズキャップの合成装置は、元は封印石の欠片を磨くためのものだったの。時計が落ち着くのも、そのせいね」'),
+        L('jin', 'normal', '「道理で、嵌めるとこいつが少し黙るわけだ」'),
       ]),
       B('hs_ep_u09', {}, [
         L('shion', 'smile', '「あなたって、権力にも大金にも媚びない目をしているわね。経営者として多くの人間を見てきたけれど、そういう男は滅多にいないわ」'),
+        L('jin', 'smirk', '「媚び方を知らねえだけさ。習う金もなかった」'),
       ]),
       B('hs_ep_u10', {}, [
         L('shion', 'normal', '「デスクの上の砂時計？ ちょうど3.00秒で落ち切る特注品よ。商談相手が嘘をついた時の沈黙を測るのに重宝しているの」'),
+        L('jin', 'normal', '「じゃあ、今の沈黙は？」'),
+        L('shion', 'smile', '「一秒と少し。正直な人ね」'),
       ]),
       B('hs_ep_u11', { minAffection: 3 }, [
         L('shion', 'blush', '「もしあなたが普通の時計技師や実業家として生まれていたら、今頃どんな顔をして私と名刺交換していたのかしらね」'),
+        L('jin', 'smirk', '「名刺の渡し方が分からなくて、突っ立ってただろうな」'),
       ]),
       B('hs_ep_u12', {}, [
         L('shion', 'serious', '「古文書にはね、『カードに一切頼らず己の鼓動のみで十の刻を制した者、魔時計と対等の友とならん』という謎の一節も残っているのよ」'),
+        L('jin', 'normal', '「友達、ねえ。……こいつと茶を飲む日が来るとは思えねえが」'),
       ]),
       B('hs_ep_u13', {}, [
-        L('shion', 'normal', '「地下のリサイクルスリーブは割合指定で自動分配できるように設計させたわ。手持ちの在庫を枯らさずにRPを回すのがコツよ」'),
+        L('shion', 'normal', '「炉に入れる札の割合は、決めておけば機械が守ってくれるわ。手持ちまで溶かしてしまう人が多いのよ」'),
+        L('jin', 'normal', '「……俺の方を見て言うなよ」'),
       ]),
-      B('hs_ep_u14', {}, [
-        L('shion', 'smile', '「ロッカの無鉄砲さとナツメのお節介、どちらもあなたを現実に繋ぎ止める大切な錨になっているわ。良い仲間に恵まれたわね」'),
+      B('hs_ep_u14', { progressTags: ['bomb_unlocked'] }, [
+        L('shion', 'smile', '「ロッカの無鉄砲さもナツメのお節介も、あなたをこちら側に繋ぎ止めているのね。少し羨ましいわ」'),
+        L('jin', 'normal', '「あんたもその一人だろ。何を他人事みたいに」'),
       ]),
       B('hs_ep_u15', {}, [
-        L('shion', 'normal', '「最高級のダージリンを淹れたわ。香りを深く吸い込むだけで、張り詰めた交感神経がすっと落ち着くはずよ」'),
+        L('shion', 'normal', '「いいダージリンが入ったの。飲む前に、まず香りだけどうぞ」'),
+        L('jin', 'normal', '「……肩の力が抜けるな。毒じゃねえよな、これ」'),
       ]),
       B('hs_ep_u16', { minAffection: 3 }, [
         L('shion', 'blush', '「ネクタイは嫌いかしら？ ……いつかあなたに似合うチャコールグレーのスーツを仕立ててみたいと、ふと思っただけよ」'),
         L('jin', 'smirk', '「勘弁してくれ、窮屈な襟元じゃ親指のキレが鈍っちまうぜ」'),
       ]),
       B('hs_ep_u17', { progressTags: ['complications_unlocked'] }, [
-        L('shion', 'serious', '「時計の内部にある三大複雑機構――ミニッツリピーター、パーペチュアルカレンダー、トゥールビヨン。あれは時計師の叡智の結晶よ」'),
+        L('shion', 'smile', '「ミニッツリピーター、パーペチュアルカレンダー、トゥールビヨン。その時計には、時計師の夢が三つとも詰まっているのよ」'),
+        L('jin', 'smirk', '「舌を噛みそうな夢だな」'),
       ]),
       B('hs_ep_u18', { progressTags: ['complications_unlocked'] }, [
-        L('shion', 'normal', '「トゥールビヨンは本来、重力による姿勢差の誤差を打ち消す機構。暴走する時の流れすら75%も均してしまうのはその理屈ね」'),
+        L('shion', 'normal', '「トゥールビヨンは、重力の狂いを打ち消すための機構よ。暴れる針まで宥めてしまうのは、作った人も予想外でしょうね」'),
+        L('jin', 'normal', '「そいつのおかげで、何度か命拾いしてるよ」'),
       ]),
       B('hs_ep_u19', { progressTags: ['complications_unlocked'] }, [
-        L('shion', 'smile', '「ミニッツリピーターが0.11や0.22のゾロ目に反応して鐘を鳴らす音、一度聴くと忘れられない澄んだ音色でしょう？」'),
+        L('shion', 'smile', '「ミニッツリピーターの音、一度聴くと忘れられないでしょう？ ゾロ目で止めた時だけ鳴るなんて、洒落ているわ」'),
+        L('jin', 'normal', '「ああ。こいつの声で、唯一好きになれる音だ」'),
       ]),
       B('hs_ep_u20', {}, [
-        L('shion', 'normal', '「あなたの打鍵データを密かに分析してみたけれど、迷いを捨てた時の再現性が驚異的ね。天性のリズム感よ」'),
+        L('shion', 'normal', '「あなたの止め方の記録を、こっそり分析してみたの。迷いを捨てた時だけ、怖いほど揃うのね」'),
+        L('jin', 'normal', '「こっそりの意味、知ってるか？」'),
       ]),
       B('hs_ep_u21', { minAffection: 2 }, [
         L('shion', 'blush', '「他の役員たちには『極秘プロジェクトの外部顧問』と説明してあるわ。あながち嘘ではないでしょう？」'),
+        L('jin', 'smirk', '「顧問ねえ。せめて顧問らしい靴くらい、履いてくるか」'),
       ]),
       B('hs_ep_u22', { progressTags: ['ura_unlocked'] }, [
-        L('shion', 'serious', '「封印の五宝石は一度手にすれば消耗しない永久の楔よ。スロットを開孔して嵌め込めば、裏の死線でもあなたを守ってくれるわ」'),
+        L('shion', 'smile', '「封印の五宝石は、使っても減らない永久の楔よ。裏の死線でも、きっとあなたを守ってくれるわ」'),
+        L('jin', 'normal', '「減らねえ味方ってのは、ありがたいな」'),
       ]),
       B('hs_ep_u23', {}, [
-        L('shion', 'smile', '「カカオ85%のタブレットよ。甘すぎず、集中力を長く保つのに最適なの。一枚どうぞ」'),
+        L('shion', 'smile', '「カカオ85%のチョコレートよ。一枚どうぞ」'),
+        L('jin', 'normal', '「……苦え。菓子だと思って油断した」'),
       ]),
       B('hs_ep_u24', {}, [
         L('shion', 'normal', '「社長室の防音ガラスは街の雑音を完全に遮断しているわ。今ここで鳴っているのは、あなたの時計と私たちの呼吸だけよ」'),
+        L('jin', 'normal', '「……静かすぎて、落ち着かねえな」'),
+        L('shion', 'smile', '「では、もう少し話しましょうか」'),
       ]),
       B('hs_ep_u25', { minAffection: 3 }, [
-        L('shion', 'blush', '「冷静沈着な女社長で通してきたのに、あなたの勝負の行方だけは株価の暴落より気になってしまうのよ」'),
+        L('shion', 'blush', '「冷静な女社長で通してきたのに。あなたの勝負の行方だけは、株価の暴落より気になってしまうのよ」'),
+        L('jin', 'smirk', '「大損はさせねえよ。見てな」'),
       ]),
       B('hs_ep_u26', { progressTags: ['forger_unlocked'] }, [
-        L('shion', 'serious', '「地下最深部の偽造ミキサー……あれは一族が封印した禁忌の縫合機よ。まさかRPを貯めて本当に稼働させてしまうとはね」'),
+        L('shion', 'serious', '「地下の奥の偽造ミキサー……あれは一族が封じた禁忌の機械よ。本当に動かしてしまうとはね」'),
+        L('jin', 'normal', '「止めなかったあんたも同罪だろ」'),
+        L('shion', 'smile', '「ええ。だから、一緒に叱られてあげるわ」'),
       ]),
       B('hs_ep_u27', { progressTags: ['bomb_unlocked'] }, [
-        L('shion', 'smile', '「ロッカの360°ボム射的場とうちの複製工場を併用しているのね。原版確保と量産、理想的なサプライチェーンだわ」'),
+        L('shion', 'smile', '「ロッカのところで手に入れて、うちで増やす。理想的な分業だわ」'),
+        L('jin', 'smirk', '「爆弾屋と社長が俺の下請けか。出世したもんだ」'),
       ]),
       B('hs_ep_u28', { progressTags: ['wealthy'] }, [
-        L('shion', 'smile', '「見事なキャッシュフローね、手元のPTが潤沢だわ。効率化やスロット研究に投資すれば、さらに複利で資産が回るわよ」'),
+        L('shion', 'smile', '「ずいぶん貯まったのね。寝かせておくのはもったいないわ、工場の研究に回してみない？」'),
+        L('jin', 'smirk', '「さすが、金の匂いには敏感だな」'),
       ]),
       B('hs_ep_u29', { progressTags: ['broke'] }, [
-        L('shion', 'smile', '「手元資金をすべて設備と装備に再投資したのね？ 攻めの経営姿勢、嫌いじゃないわ。今回の調律費はツケにしておいてあげる」'),
+        L('shion', 'smile', '「見事に使い切ったのね。攻めの姿勢、嫌いじゃないわ。お茶代はツケにしておいてあげる」'),
+        L('jin', 'normal', '「金取るつもりだったのかよ、この茶」'),
       ]),
       B('hs_ep_u30', { progressTags: ['veteran'] }, [
         L('shion', 'blush', '「あなたとこうして向き合う時間も、すっかり私の日常の一部になったわね。……契約が終わったあとも、続いてほしいと思うくらいに」'),
+        L('jin', 'normal', '「契約が終わったら、手ぶらで来るさ」'),
       ]),
       B('hs_ep_u31', { stageBands: ['early'] }, [
-        L('shion', 'normal', '「序盤のステージはリスクを抑えて基盤を固めるフェーズよ。冷静にコンボを積み上げていきなさい」'),
+        L('shion', 'normal', '「まだ序盤よ。ここで無理をする理由はひとつもないわ。まずは足場を固めて」'),
+        L('jin', 'normal', '「分かってる。派手なのは後に取っとくよ」'),
       ]),
       B('hs_ep_u32', { stageBands: ['mid'] }, [
-        L('shion', 'normal', '「中盤の分岐点ね。手持ちのスロット枠と相談して、後半に伸びるカードへ入れ替える準備を始めなさい」'),
+        L('shion', 'normal', '「ちょうど分かれ道ね。後半で伸びる札を、そろそろ考えておいたら？」'),
+        L('jin', 'normal', '「捨てる札を選ぶ方が、難しいんだよな」'),
       ]),
       B('hs_ep_u33', { stageBands: ['late'] }, [
-        L('shion', 'serious', '「最終局面が近いわね。時計の支配力が最も強まる時間帯よ、私の目をしっかり見て意識を保ちなさい」'),
+        L('shion', 'serious', '「終わりが近いわ。時計の支配が最も強まる頃よ。……私の目を見て。まだ、あなたね」'),
+        L('jin', 'normal', '「ああ。まだ俺だ」'),
       ]),
       B('hs_ep_u34', {}, [
         L('shion', 'normal', '「精密ピンセットで時計の塵を払っておいたわ。微かな引っかかりも、今のあなたにはノイズになるでしょうから」'),
+        L('jin', 'normal', '「俺の目には、塵なんか見えねえがな」'),
+        L('shion', 'smile', '「見えないものほど、気になる性分なの」'),
       ]),
       B('hs_ep_u35', { minAffection: 2 }, [
         L('shion', 'smile', '「あなたが泥水から時計を拾わなければ、私たちは一生すれ違うことすらなかった……運命というのは不思議なものね」'),
+        L('jin', 'normal', '「泥水に感謝する日が来るとはな」'),
       ]),
       B('hs_ep_u36', {}, [
         L('shion', 'blush', '「少し髪が乱れているわよ、ジン。……じっとしていなさい、これでも手先は器用なのよ」'),
+        L('jin', 'normal', '「……距離が近えよ、社長さん」'),
       ]),
       B('hs_ep_u37', {}, [
-        L('shion', 'normal', '「ミントのアロマを焚いておいたわ。視覚が暗転した時の空間把握能力がわずかに冴えるはずよ」'),
+        L('shion', 'normal', '「ミントを焚いてみたの。暗闇で針を追う時は、鼻が通っている方がいいでしょう？」'),
+        L('jin', 'normal', '「ロッカの店の後だと、なおさら沁みるな」'),
       ]),
       B('hs_ep_u38', {}, [
-        L('shion', 'serious', '「もし時計が『魂を預ければ楽になる』と囁いても、絶対に取引してはダメ。悪魔との契約書に書かれた免責事項はいつも罠よ」'),
+        L('shion', 'serious', '「時計が『魂を預ければ楽になる』と囁いても、取引してはだめ。甘い条件ほど、裏に小さな字があるものよ」'),
+        L('jin', 'smirk', '「あんたの契約書にも、小さい字が山ほどあったが」'),
+        L('shion', 'smile', '「私のは、読めば分かるように書いてあるわ」'),
       ]),
       B('hs_ep_u39', {}, [
         L('shion', 'smile', '「ふふ、革張りのソファに足を組んで座る姿だけは、どこかの大物フィクサーに見えなくもないわね」'),
+        L('jin', 'smirk', '「だろ？ 中身は茶を飲みに来たごろつきだがな」'),
       ]),
       B('hs_ep_u40', { progressTags: ['ura_unlocked'] }, [
-        L('shion', 'normal', '「ゴールドガードスリーブ……裏の頂点を極めた者にしか扱えない、無消費かつ出力2倍・クールタイム無効の至宝よ」'),
+        L('shion', 'normal', '「金のガードスリーブ……裏を極めた者だけが扱える至宝よ。私も実物を見るのは初めてだわ」'),
+        L('jin', 'normal', '「あんたが初めてってのは、相当だな」'),
       ]),
       B('hs_ep_u41', { minAffection: 4 }, [
         L('shion', 'blush', '「あなたを見送るたび、エレベーターの扉が閉まるまでの数秒間がやけに長く感じるのよ」'),
+        L('jin', 'normal', '「……俺もだ。あの扉、閉まるのが遅いんだよ」'),
       ]),
       B('hs_ep_u42', {}, [
-        L('shion', 'normal', '「目の疲れには蒸しタオルが一番よ。三十秒だけ瞼に乗せておきなさい、視界のコントラストが戻るわ」'),
+        L('shion', 'normal', '「目が赤いわね。蒸しタオルがあるから、三十秒だけ乗せていなさい」'),
+        L('jin', 'normal', '「……三十秒、数えなくていいのがいいな」'),
       ]),
       B('hs_ep_u43', {}, [
-        L('shion', 'smile', '「うちの工場のホッパーは最大5サイクル分まで自動で溜め込めるよう設計してあるわ。あなたが戦っている間も資産は増え続けているわよ」'),
+        L('shion', 'smile', '「あなたが戦っている間も、下の機械は働いているわ。戻ったら受け取ってちょうだい」'),
+        L('jin', 'smirk', '「俺より働き者だな。給料やった方がいいんじゃねえか」'),
       ]),
       B('hs_ep_u44', { progressTags: ['ura_unlocked'] }, [
-        L('shion', 'serious', '「平均誤差を極限まで詰め、5回以上のビタ止めを刻むこと……それが封印石を真に覚醒させる唯一の条件よ」'),
+        L('shion', 'serious', '「狂いなく、何度も刻み続けること。それだけが、封印石を目覚めさせる条件よ」'),
+        L('jin', 'normal', '「簡単に言うなよ。……だが、やることは同じか」'),
       ]),
       B('hs_ep_u45', {}, [
-        L('shion', 'smile', '「お水は常温の軟水にしておいたわ。急激に冷たいものを入れるより、指先の血流が安定するの」'),
+        L('shion', 'smile', '「お水は常温にしておいたわ。冷たいと、指先が縮こまるでしょう？」'),
+        L('jin', 'normal', '「水にまで気を遣うのか。恐れ入るよ」'),
       ]),
       B('hs_ep_u46', { minAffection: 4 }, [
         L('shion', 'blush', '「私がここまで一人の男に肩入れするなんて、亡くなった先代が知ったらどんな顔をするかしらね」'),
+        L('jin', 'normal', '「怒られたら俺のせいにしとけ。慣れてる」'),
       ]),
       B('hs_ep_u47', {}, [
-        L('shion', 'normal', '「カードごとの枠コスト、Rが1枠でURが4枠というのは、時計の歯車が一度に読み込める図面容量の限界なのよ」'),
+        L('shion', 'normal', '「強い札ほど枠を食うのは、時計が一度に読める量に限りがあるからよ。欲張りには厳しい仕組みね」'),
+        L('jin', 'smirk', '「大食らいのくせに、口は小さいってわけだ」'),
       ]),
       B('hs_ep_u48', {}, [
-        L('shion', 'smile', '「ただし初期枠でURを持ち込む時だけは、リューズキャップの共鳴回路を1枠借りることで起動できるわ。よくできた抜け道でしょう？」'),
+        L('shion', 'smile', '「伝説級の札を最初から持ち込みたいなら、リューズキャップに少し肩代わりさせるの。よくできた抜け道でしょう？」'),
+        L('jin', 'smirk', '「社長さんの口から抜け道って言葉が出るとはな」'),
       ]),
       B('hs_ep_u49', {}, [
         L('shion', 'normal', '「万年筆のインクを補充していたところよ。共鳴インクほどではないけれど、契約書にはやはり本物のインクでないとね」'),
+        L('jin', 'smirk', '「俺のサインは、まだインクが乾いてねえか？」'),
+        L('shion', 'smile', '「ええ。一生乾かないインクだもの」'),
       ]),
       B('hs_ep_u50', { minAffection: 4 }, [
         L('shion', 'blush', '「あなたが勝って戻ってきた時の不敵な笑みを見るのが、最近の私の密かな楽しみなのよ」'),
+        L('jin', 'smirk', '「なら、また勝って見せに来るしかねえな」'),
       ]),
       B('hs_ep_u51', {}, [
-        L('shion', 'serious', '「深呼吸をひとつ。吸う息で意識を集め、吐く息で雑念を手放しなさい。……ええ、とても綺麗な波長よ」'),
+        L('shion', 'smile', '「深呼吸をひとつ。吸って……ゆっくり吐いて。……ええ、いい顔になったわ」'),
+        L('jin', 'normal', '「医者みてえだな、あんた」'),
       ]),
       B('hs_ep_u52', {}, [
         L('shion', 'smile', '「街の骨董屋に売られていたら、せいぜい銀貨数枚だった時計よ。あなたはその何千倍もの価値を引き出してみせたわ」'),
+        L('jin', 'normal', '「値段がつく前に拾えて、よかったのか悪かったのか」'),
       ]),
       B('hs_ep_u53', {}, [
-        L('shion', 'normal', '「手首のスナップではなく、親指の第一関節だけを垂直に落とす……あなたのフォーム、理想的な打鍵軌道に近づいているわ」'),
+        L('shion', 'normal', '「手首を使わず、親指だけを真下に落とす。あなたの止め方、とても無駄がないわ」'),
+        L('jin', 'normal', '「そんなとこまで見られてると、押しづれえな」'),
       ]),
       B('hs_ep_u54', { minAffection: 4 }, [
         L('shion', 'blush', '「すべての決着がついたら、この会社の特別顧問……いえ、もっと近しい肩書きを用意して待っているわね」'),
+        L('jin', 'normal', '「肩書きなんかいらねえよ。椅子がありゃ十分だ」'),
       ]),
       B('hs_ep_u55', {}, [
         L('shion', 'smile', '「時間というのは平等なようでいて、集中した者にだけ濃密に流れる資源よ。今のあなたは誰よりも豊かだわ」'),
+        L('jin', 'normal', '「豊かねえ。財布は軽いままだが」'),
       ]),
       B('hs_ep_u56', {}, [
-        L('shion', 'normal', '「時計の裏蓋から微かに漏れていた磁気ノイズを消磁器で抜いておいたわ。これで針の滑りも一段と澄むはずよ」'),
+        L('shion', 'normal', '「裏蓋から妙なノイズが漏れていたから、消しておいたわ。針の滑りが違うはずよ」'),
+        L('jin', 'normal', '「……本当だ。こいつ、ちょっと不機嫌そうだぞ」'),
       ]),
       B('hs_ep_u57', { minAffection: 4 }, [
         L('shion', 'blush', '「あまり無茶をして私の投資を焦げ付かせないでちょうだいね。……あなた自身の代わりは、世界中どこにもいないのだから」'),
+        L('jin', 'normal', '「……そういうことを、真顔で言うなよ」'),
       ]),
       B('hs_ep_u58', {}, [
-        L('shion', 'smile', '「小菓子にマロングラッセを置いておいたわ。上品な甘さだけれど、瞬発的な集中にはよく効くのよ」'),
+        L('shion', 'smile', '「マロングラッセはいかが？ 甘いものは、頭を使う人のためにあるのよ」'),
+        L('jin', 'normal', '「一粒でこの甘さか。……もう一個いいか」'),
       ]),
-      B('hs_ep_u59', {}, [
+      B('hs_ep_u59', { farewell: true }, [
         L('shion', 'normal', '「さあ、調律は完了よ。データの上でもあなたのコンディションは最高値が出ているわ」'),
       ]),
       B('hs_ep_u60', {}, [
-        L('shion', 'serious', '「針が消える暗闇を恐れないで。目に見える針は過去の残像、真の現在時刻はあなたの内側にあるわ」'),
+        L('shion', 'serious', '「針が消える暗闇を恐れないで。見えていた時の拍子は、もうあなたの中にあるわ」'),
+        L('jin', 'normal', '「ああ。目を閉じても鳴ってやがるからな」'),
       ]),
-      B('hs_ep_u61', {}, [
-        L('shion', 'smile', '「ナツメの優しさもロッカの情熱も素敵だけれど、あなたを頂点へ導く戦略なら私が一番よ」'),
+      B('hs_ep_u61', { progressTags: ['bomb_unlocked'] }, [
+        L('shion', 'smile', '「ナツメの優しさもロッカの情熱も素敵ね。けれど勝つための相談なら、私にしておきなさい」'),
+        L('jin', 'smirk', '「相談料が一番高そうだな」'),
       ]),
       B('hs_ep_u62', { farewell: true }, [
         L('shion', 'blush', '「もう少しだけ引き留めたいところだけれど……勝負の流れを冷ますわけにはいかないわね」'),
@@ -2813,21 +3295,28 @@
       ]),
       B('hs_ep_u64', {}, [
         L('shion', 'smile', '「ふふ、いい目をしているわね。今のあなたに賭けない投資家がいたら失格だわ」'),
+        L('jin', 'smirk', '「外したら、あんたも失格だぜ」'),
+        L('shion', 'smile', '「外さないわ。私、見る目だけは確かなの」'),
       ]),
       B('hs_ep_u65', {}, [
-        L('shion', 'normal', '「もし途中でカードの枠が一杯になっても、低い枠コストの札へ上手く入れ替えれば空き枠はすぐ戻るわ。冷静に計算してね」'),
+        L('shion', 'normal', '「枠が埋まったら、軽い札に替えてみるのも手よ。身軽な方が強い時もあるわ」'),
+        L('jin', 'normal', '「引き算か。……苦手なんだよな、それ」'),
       ]),
       B('hs_ep_u66', { minAffection: 2 }, [
         L('shion', 'blush', '「あなたがこの部屋に残していく煙と油の匂い、不思議と嫌いになれないのよね」'),
+        L('jin', 'normal', '「洗っても落ちねえんだ。悪いな」'),
+        L('shion', 'smile', '「落とさなくていいと言っているのよ」'),
       ]),
       B('hs_ep_u67', {}, [
         L('shion', 'serious', '「一族の悲願と、あなた自身の自由な未来……その両方が、その親指ひとつに懸かっているわ」'),
+        L('jin', 'normal', '「重てえ親指だな。……ま、押すだけだ」'),
       ]),
       B('hs_ep_u68', { farewell: true }, [
         L('shion', 'smile', '「どんな結果になろうと、私が選んだ男はあなただけよ。自信を持って刻んでらっしゃい」'),
       ]),
       B('hs_ep_u69', {}, [
-        L('shion', 'normal', '「銀の懐中時計スタンドに一度置いて共鳴を整えたわ。次のステージ限定で特別な出力補正がかかるはずよ」'),
+        L('shion', 'normal', '「銀のスタンドで少し休ませておいたわ。時計も、あなたと同じで疲れるのよ」'),
+        L('jin', 'smirk', '「こいつの方が、待遇がいい気がするな」'),
       ]),
       B('hs_ep_u70', { farewell: true }, [
         L('shion', 'blush', '「……無事に帰ってきたら、今度こそ仕事抜きでグラスを傾けましょう。約束よ、ジン」'),
@@ -2850,13 +3339,14 @@
         L('jin', 'smirk', '「社長さんの目に狂いがねえところ、見せつけてやるさ」'),
       ]),
       B('hs_pl_bita_01', { timings: ['bita'] }, [
-        L('shion', 'smile', '「完璧な零秒の調律ね……計測グラフが一直線に重なっていたわ、芸術的な精度よ」'),
+        L('shion', 'smile', '「見事ね。計測のグラフが、綺麗に一本の線になっていたわ」'),
+        L('jin', 'normal', '「俺には、ただ針が止まっただけに見えたがな」'),
       ]),
       B('hs_pl_bita_02', { timings: ['bita'] }, [
         L('shion', 'blush', '「あそこまで美しく中心を射抜かれると、見ているこちらまで胸が高鳴ってしまうわね」'),
       ]),
       B('hs_pl_bita_03', { timings: ['bita'], playTags: ['multi_just'], priority: 3 }, [
-        L('shion', 'smile', '「ピタリ賞の連続記録……！ 一族の古文書に記された伝説の調律師すら凌駕する波長だわ！」'),
+        L('shion', 'smile', '「ピタリ賞がこんなに続くなんて……！ 古文書の調律師たちでも、ここまでの記録はないわ」'),
       ]),
 
       B('hs_pl_early_00', { timings: ['early'] }, [
@@ -2864,7 +3354,7 @@
         L('jin', 'normal', '「…了解だ。次は慌てずに止める」'),
       ]),
       B('hs_pl_early_01', { timings: ['early'] }, [
-        L('shion', 'serious', '「コンマ数秒の早切り傾向が出ているわ。時計より先へ急ぎ続けると、あなた自身の生気が摩耗してしまうから注意して」'),
+        L('shion', 'serious', '「少しずつ早く切る癖が出ているわ。時計より先を急ぐと、先に疲れるのはあなたよ」'),
       ]),
       B('hs_pl_early_02', { timings: ['early'] }, [
         L('shion', 'normal', '「少し攻め急いでいるようね。リスク管理の基本は、機が熟す最後の瞬間まで待つことよ」'),
@@ -2878,24 +3368,24 @@
         L('jin', 'normal', '「…ああ、背筋が伸びたよ」'),
       ]),
       B('hs_pl_late_01', { timings: ['late'] }, [
-        L('shion', 'serious', '「目標を僅かに越えてからの打鍵ね。余韻に浸りすぎると魔時計の支配に絡め取られるわ、気を引き締めて」'),
+        L('shion', 'serious', '「わずかに行き過ぎてから止めているわ。余韻に浸ると、時計に引きずり込まれるわよ」'),
       ]),
       B('hs_pl_late_02', { timings: ['late'] }, [
         L('shion', 'normal', '「慎重に見極めるのは結構だけれど、決断が一瞬遅れているわ。直感を信じてスパッと断ち切りなさい」'),
       ]),
       B('hs_pl_late_03', { timings: ['late'] }, [
-        L('shion', 'serious', '「蓄積した疲労で神経伝達に僅かなラグが出ているわね。この調整で反応速度を戻しておきましょう」'),
+        L('shion', 'serious', '「反応が少し遅れているわ。疲れているのね。……座って、楽になさい」'),
       ]),
 
       B('hs_pl_clutch_01', { playTags: ['clutch_life'], priority: 3 }, [
-        L('shion', 'serious', '「ジン、残りのライフがひとつきりじゃない……！ 綱渡りの経営は好まないわ、万全のケアをして送り出すから座りなさい」'),
+        L('shion', 'serious', '「ジン、もう後がないじゃない……！ 綱渡りの経営は好まないわ。万全にして送り出すから座りなさい」'),
         L('jin', 'smirk', '「心配すんなって。ギリギリの資金繰りほど知恵が回るもんだろ？」'),
       ]),
       B('hs_pl_clutch_02', { playTags: ['clutch_life'], priority: 3 }, [
         L('shion', 'blush', '「そんな極限状態で戻ってくるなんて、私の心臓まで試すつもり？ ……絶対に次で落とさないと誓ってちょうだい」'),
       ]),
       B('hs_pl_flawless_01', { playTags: ['flawless_stage'], priority: 2 }, [
-        L('shion', 'smile', '「無傷での完全突破ね。リスクゼロで最大利益を上げるとは、理想的な運用成績だわ」'),
+        L('shion', 'smile', '「無傷で抜けてきたのね。損失ゼロの決算だなんて、うちの役員たちに見せてやりたいわ」'),
       ]),
       B('hs_pl_overkill_01', { playTags: ['overkill_score'], priority: 2 }, [
         L('shion', 'smile', '「ノルマを大きく上回る圧倒的なスコアね。余剰利益の使い道まで計算に入れているなら満点よ」'),
@@ -2914,70 +3404,70 @@
         L('shion', 'serious', '「……うちの地下にある偽造ミキサーを使ったのね。あんな危険なキメラ、よく手懐けて戦えるものだわ…」'),
       ]),
       B('hs_dk_forged_01', { decks: ['forged'] }, [
-        L('shion', 'smile', '「複数の図面を縫合した違法キメラ札……。予測不能なデメリットごと利益に変えるとは、恐ろしい勝負師ね」'),
+        L('shion', 'serious', '「継ぎはぎの違法札……。反動まで利益に変えてしまうなんて、恐ろしい勝負師ね」'),
       ]),
       B('hs_dk_early_00', { decks: ['early'] }, [
-        L('shion', 'normal', '「序盤の損失を抑える堅実な緑のポートフォリオね。経営者として高く評価するわ」'),
+        L('shion', 'normal', '「緑の札で、まず損を減らす。地味だけれど、長く勝つ人のやり方よ」'),
       ]),
       B('hs_dk_early_01', { decks: ['early'] }, [
-        L('shion', 'smile', '「初動を安定させる緑主体の構成ね。基礎固めを怠らない姿勢、とても信頼できるわ」'),
+        L('shion', 'smile', '「足場から固めているのね。その慎重さ、普段の生活にも分けてあげたいわ」'),
       ]),
       B('hs_dk_mid_00', { decks: ['mid'] }, [
-        L('shion', 'smile', '「波を読む青い構成ね。状況に適応する知性、嫌いじゃないわ」'),
+        L('shion', 'smile', '「青い札で相手の癖を読む。乱暴そうに見えて、本当は頭で勝つ人なのよね」'),
       ]),
       B('hs_dk_mid_01', { decks: ['mid'] }, [
-        L('shion', 'normal', '「情報と制御を重視する青の計器ビルドね。不確実性を排除するスマートな戦略だわ」'),
+        L('shion', 'normal', '「計器の札が多いのね。分からないものを減らしていく、いい戦い方だわ」'),
       ]),
       B('hs_dk_late_00', { decks: ['late'] }, [
-        L('shion', 'smile', '「終盤の複利を最大化する紫の構成。私と同じ、長距離型の投資家ね」'),
+        L('shion', 'smile', '「後半に実る紫の札ばかり。私と同じ、気の長い投資家ね」'),
       ]),
       B('hs_dk_late_01', { decks: ['late'] }, [
-        L('shion', 'smile', '「後半ステージでの爆発的成長を見込んだ紫ビルドね。先を見据える目、さすがだわ」'),
+        L('shion', 'smile', '「紫の札は、育つまでが辛抱よ。それまで立っていてちょうだいね」'),
       ]),
       B('hs_dk_prec_00', { decks: ['precision'] }, [
-        L('shion', 'smile', '「精度でリターンを跳ね上げる金色の構成。理想的な美しさだわ」'),
+        L('shion', 'smile', '「正確なほど儲かる金色の札。無駄がなくて、とても美しいわ」'),
       ]),
       B('hs_dk_prec_01', { decks: ['precision'] }, [
-        L('shion', 'smile', '「技術力をそのまま高配当へ転換する黄金の技巧ビルドね。あなたに最もふさわしい構成よ」'),
+        L('shion', 'smile', '「金色の札が揃っているわね。腕ひとつで稼ぐ、あなたらしい選び方だわ」'),
       ]),
       B('hs_dk_risk_00', { decks: ['risk'] }, [
-        L('shion', 'serious', '「心眼にすべてを委ねる赤い構成…スリルは蜜だけれど、足元だけは掬われないでちょうだいね」'),
+        L('shion', 'serious', '「見ずに止める赤い札ばかり……。スリルは蜜だけれど、足元だけは掬われないでちょうだいね」'),
       ]),
       B('hs_dk_risk_01', { decks: ['risk'] }, [
-        L('shion', 'normal', '「高い制約を受け入れて莫大な倍率を得る紅のレバレッジ戦略ね。くれぐれも破綻だけはさせないことよ」'),
+        L('shion', 'normal', '「赤い札は借金と同じよ。返せるうちは、とても頼もしいの」'),
       ]),
 
       // Specific Card Callouts by Shion
       B('hs_dk_c_ledger', { partIds: ['eco_chronos_ledger'], priority: 4 }, [
-        L('shion', 'smile', '「伝説のUR《クロノスの出納帳》を携えているのね！ すべての桁を資産に変える究極の帳簿、私も実物を見るのは久しぶりよ」'),
+        L('shion', 'smile', '「《クロノスの出納帳》……！ どんな端数も見逃さない帳簿ね。うちの経理に欲しいくらいだわ」'),
       ]),
       B('hs_dk_c_discount', { partIds: ['eco_discount'], priority: 3 }, [
-        L('shion', 'smile', '「《強欲の契約書》を使っているのね。厳しい条件と引き換えにリターンを吊り上げる、実にプロ好みの契約札だわ」'),
+        L('shion', 'smile', '「《強欲の契約書》に手を出したのね。条件は厳しいけれど……ふふ、読まずにサインしたでしょう」'),
       ]),
       B('hs_dk_c_zero', { partIds: ['ast_zero_miracle'], priority: 4 }, [
-        L('shion', 'smile', '「《零秒の奇跡》……！ 零と半秒の瞬間を強制的にピタリ賞へ書き換える、一族の秘宝級の図面よ」'),
+        L('shion', 'serious', '「《零秒の奇跡》……！ 一族の書庫で、図面だけは見たことがあるわ。本物が残っていたなんて」'),
       ]),
       B('hs_dk_c_metro', { partIds: ['mod_metronome'], priority: 3 }, [
-        L('shion', 'normal', '「《調律のメトロノーム》を組み込んでいるのね。時計の気まぐれな速度変動を封じる、極めて合理的な選択だわ」'),
+        L('shion', 'normal', '「《調律のメトロノーム》ね。気まぐれな時計には、一番効くお仕置きだわ」'),
       ]),
       B('hs_dk_c_slowmo', { partIds: ['mod_slowmo_unit'], priority: 3 }, [
-        L('shion', 'normal', '「《氷結の懐中時計》で刹那をスローに引き延ばす戦術ね。決定的な局面で切り札になるわ」'),
+        L('shion', 'normal', '「《氷結の懐中時計》は、使いどころがすべてよ。慌てて切らないでね」'),
       ]),
       B('hs_dk_c_peek', { partIds: ['mod_peek_unit'], priority: 3 }, [
-        L('shion', 'smile', '「《透視の単眼鏡》で必要な一瞬だけ情報を得る……最小コストで最大の見通しを得る賢いやり方ね」'),
+        L('shion', 'smile', '「《透視の単眼鏡》ね。一瞬だけ覗いて、あとは自分を信じる。上品な使い方だわ」'),
       ]),
       B('hs_dk_c_multi', { deckTags: ['multiColor'], priority: 2 }, [
-        L('shion', 'smile', '「複数色をバランス良く分散させた多角化ポートフォリオね。どんな局面にも対応できる手堅さがあるわ」'),
+        L('shion', 'smile', '「色とりどりの札ね。ひとつに賭けないのは、賢い人のやり方よ」'),
       ]),
       B('hs_dk_c_ur', { deckTags: ['hasUr'], priority: 2 }, [
-        L('shion', 'smile', '「4枠を費やすURカードを主軸に据えた主力集中型の編成ね。王者の風格を感じるわ」'),
+        L('shion', 'smile', '「伝説級の札を主役に据えたのね。堂々としていて、とても似合っているわ」'),
       ]),
     ],
 
     // --- 13 Closings ---
     closings: [
       B('hs_cl_first_00', { bondTiers: ['first'] }, [
-        L('shion', 'normal', '「ささやかな調律を施しておいたわ。結果を楽しみにしているわね」'),
+        L('shion', 'normal', '「さあ、時間よ。結果を楽しみにしているわね」'),
       ]),
       B('hs_cl_first_01', { bondTiers: ['first'] }, [
         L('shion', 'smile', '「準備は整ったわ。期待以上のパフォーマンスを見せてちょうだい、ジン」'),
@@ -3009,10 +3499,28 @@
         L('shion', 'blush', '「いってらっしゃい、私の大切な人。……時計の呪いなんかに、あなたを絶対に渡したりしないわ」'),
       ]),
       B('hs_cl_inti_02', { bondTiers: ['intimate'] }, [
-        L('shion', 'smile', '「あなたがどんな深淵に挑もうと、私の調律がいつもそばについているわ。安心して突き進みなさい」'),
+        L('shion', 'smile', '「あなたがどんな深みに潜ろうと、私はここで待っているわ。安心して行ってらっしゃい」'),
       ]),
       B('hs_cl_inti_03', { bondTiers: ['intimate'] }, [
         L('shion', 'blush', '「すべてを終えて戻ったら、最高の祝杯を開けましょう。……指切りよ、ジン」'),
+      ]),
+      B('hs_cl_inti_04', { bondTiers: ['intimate'] }, [
+        L('shion', 'smile', '「珈琲のおかわりは、戻ってからにしましょう。豆は挽いて待っているわ」'),
+      ]),
+      B('hs_cl_inti_05', { bondTiers: ['intimate'] }, [
+        L('shion', 'blush', '「行ってらっしゃい。……扉が閉まるまでは、見ていてもいいでしょう？」'),
+      ]),
+      B('hs_cl_inti_06', { bondTiers: ['intimate'] }, [
+        L('shion', 'serious', '「約束をひとつだけ。何秒かかってもいいから、必ず帰ってきて」'),
+      ]),
+      B('hs_cl_inti_07', { bondTiers: ['intimate'] }, [
+        L('shion', 'smile', '「次の予定は空けてあるわ。あなた以外の名前を書く気はないの」'),
+      ]),
+      B('hs_cl_inti_08', { bondTiers: ['intimate'] }, [
+        L('shion', 'blush', '「……困ったわね。見送る言葉まで、うまく選べなくなってしまったみたい」'),
+      ]),
+      B('hs_cl_inti_09', { bondTiers: ['intimate'] }, [
+        L('shion', 'normal', '「無理はしないこと。これは社長命令で……それから、私のお願い」'),
       ]),
     ],
   };
@@ -3020,37 +3528,50 @@
   // Extra universal heroine episodes so EVERY heroine individually exceeds 90+ episodes even in a single fixed hour & season!
   natsumePool.episodes.push(
     B('hn_ep_u83', { minAffection: 2 }, [
-      L('natsume', 'normal', '「屋台の奥に小さな鏡を吊るしたの。私の身だしなみ用よ……アンタが入ってきたのがすぐ見えるなんて副産物だからね！」'),
+      L('natsume', 'normal', '「屋台の奥に小さな鏡を吊るしたの。私の身だしなみ用よ。……アンタが入ってくるのが見えるのは、ただのおまけ！」'),
+      L('jin', 'smirk', '「じゃあ今度から、鏡に手を振ってから入るか」'),
     ]),
     B('hn_ep_u84', {}, [
       L('natsume', 'worry', '「親指の爪、少し伸びてない？ 竜頭に引っかかったら危ないから、あとで爪切り貸してあげるわ」'),
+      L('jin', 'normal', '「爪まで見てんのか。……お袋より細けえな」'),
     ]),
     B('hn_ep_u85', {}, [
       L('natsume', 'smile', '「生姜糖を少し溶かした番茶にしてみたの。喉も潤うし、お腹の底からじんわり温まるでしょ」'),
+      L('jin', 'normal', '「効くな。腹に火が入ったみてえだ」'),
     ]),
     B('hn_ep_u86', { minAffection: 3 }, [
       L('natsume', 'blush', '「アンタが他の誰にも見せない真剣な横顔、この屋台で一番近くから見られるのは……ま、悪くない特権ね」'),
+      L('jin', 'normal', '「見せもんじゃねえが……ま、お前ならいいか」'),
     ]),
     B('hn_ep_u87', {}, [
       L('natsume', 'normal', '「パチンコのゴム、実は一番奥の棚を狙いやすいように昨日ほんの少しだけ短く詰めておいたのよ」'),
+      L('jin', 'smirk', '「急に当たりが増えたと思ったら、お前の仕業か」'),
+      L('natsume', 'blush', '「気づくのが遅いのよ！」'),
     ]),
     B('hn_ep_u88', {}, [
       L('natsume', 'worry', '「靴紐が緩んでるわよ！ 石畳でつまずいて時計を落としたりしたら目も当てられないんだから、今結び直しなさい！」'),
+      L('jin', 'normal', '「へいへい。……転んでも時計は離さねえよ」'),
+      L('natsume', 'worry', '「自分の心配をしなさいって言ってるの！」'),
     ]),
     B('hn_ep_u89', { minAffection: 3 }, [
       L('natsume', 'blush', '「昔は路地裏のごろつきなんて絶対に関わらないって決めてたのに……アンタだけはほんと計算外よ」'),
+      L('jin', 'smirk', '「俺だって、小言つきの射的屋に通うとは思ってなかったさ」'),
     ]),
     B('hn_ep_u90', {}, [
       L('natsume', 'normal', '「景品の空き箱を積み直して風除けを作ったの。これで少しは屋台の中も寒くないでしょ」'),
+      L('jin', 'normal', '「風が来ねえな。……お前、器用だよな」'),
     ]),
     B('hn_ep_u91', { minAffection: 2 }, [
       L('natsume', 'smile', '「アンタが落としていった空き缶の的、記念に一個だけ棚の裏に取ってあるのよ。最初に当てたやつね」'),
+      L('jin', 'normal', '「あんなへこんだ缶をか。物好きだな、お前も」'),
     ]),
     B('hn_ep_u92', {}, [
       L('natsume', 'worry', '「無理に笑って誤魔化さなくていいわよ。疲れてる時は、黙ってお茶を啜ってるだけで十分なんだから」'),
+      L('jin', 'normal', '「……助かる。もう少しだけ、このままで」'),
     ]),
     B('hn_ep_u93', { minAffection: 4 }, [
       L('natsume', 'blush', '「……ねえ、次のステージも勝てたら、頭くらい撫でて……な、何でもない！ 私が撫でてあげるって言おうとしたのっ！」'),
+      L('jin', 'smirk', '「どっちでもいいぜ。勝って戻ってから決めるか」'),
     ]),
     B('hn_ep_u94', { farewell: true }, [
       L('natsume', 'normal', '「よし、湯呑みも空になったわね！ 迷いを全部ここに置いて、スッキリした顔で行ってきなさい！」'),
@@ -3060,56 +3581,74 @@
   rokkaPool.episodes.push(
     B('hr_ep_u74', {}, [
       L('rokka', 'normal', '「地下アリーナの鉄柱に付いてる焦げ跡、あれは開店初日にアタシが嬉しくなって特大ボムを投げすぎた勲章さ！」'),
+      L('jin', 'smirk', '「勲章じゃなくて、始末書を書くとこだろ」'),
     ]),
     B('hr_ep_u75', {}, [
       L('rokka', 'laugh', '「火薬の調合スプーンで計った特製プロテインだ！ ……冗談だよ、ただのココアだ、甘くて美味いぞ！」'),
+      L('jin', 'normal', '「火薬のスプーンですくったのは本当なのか？」'),
+      L('rokka', 'laugh', '「洗ってあるって！ ……たぶんな！」'),
     ]),
     B('hr_ep_u76', {}, [
       L('rokka', 'annoyed', '「時計の鎖が手首に擦れて赤くなってるじゃねえか。ほら、柔らかい革紐を巻いといてやるから貸してみな」'),
+      L('jin', 'normal', '「……意外と優しい結び方をするんだな」'),
     ]),
     B('hr_ep_u77', {}, [
-      L('rokka', 'laugh', '「360°どこに投げてもハズレなしってルール、考えたの我ながら天才的だと思わねえか？ 爽快感が一番だからな！」'),
+      L('rokka', 'laugh', '「どこに投げても必ず何か当たる。これを思いついた時のアタシ、我ながら天才だと思ったね！」'),
+      L('jin', 'smirk', '「そのぶん、儲からねえことも思い出せ」'),
     ]),
     B('hr_ep_u78', {}, [
       L('rokka', 'normal', '「閃光が弾けた直後の0.5秒間って、世界がスローモーションに見えることがあるんだ。アンタの終盤戦もそんな感覚だろ？」'),
+      L('jin', 'normal', '「ああ。止まって見える時がある。……あれは、癖になるな」'),
     ]),
     B('hr_ep_u79', {}, [
       L('rokka', 'blush', '「アンタと喋ってると、つい声がデカくなっちまうな。……楽しいからしょうがねえだろ、笑うなよ！」'),
+      L('jin', 'smirk', '「笑ってねえよ。耳が鳴ってるだけだ」'),
     ]),
     B('hr_ep_u80', {}, [
       L('rokka', 'normal', '「不発弾の処理で一番大事なのは、自分の鼓動を信じて余計な震えを止めること。アンタなら一発で合格だ」'),
+      L('jin', 'normal', '「不発弾は勘弁だ。だが、覚えとくよ」'),
     ]),
     B('hr_ep_u81', {}, [
       L('rokka', 'laugh', '「ナツメが真面目に帳簿をつけてる横で、アタシはいつもどんぶり勘定さ！ 楽しけりゃ黒字ってな！」'),
+      L('jin', 'normal', '「今度ナツメに帳簿を見てもらえ。泣くぞ、あいつ」'),
     ]),
     B('hr_ep_u82', {}, [
       L('rokka', 'annoyed', '「目が乾いてるならこの目薬を差してけ！ スーッとする強力メンソールだから一発で視界が開けるぜ！」'),
+      L('jin', 'normal', '「っ……！ 開きすぎだ、何も見えねえ！」'),
     ]),
     B('hr_ep_u83', {}, [
       L('rokka', 'normal', '「真鍮磨きのクロスがあったから、アンタの時計の縁だけサッと拭いといたぜ。輝きが増しただろ？」'),
+      L('jin', 'normal', '「お、本当だ。……こいつも、まんざらでもなさそうだぜ」'),
     ]),
     B('hr_ep_u84', { minAffection: 4 }, [
       L('rokka', 'blush', '「相棒って呼び方、けっこう気に入ってるんだ。……それ以上の呼び方は、全部終わるまで取っといてやるよ」'),
+      L('jin', 'normal', '「……なら、さっさと全部終わらせねえとな」'),
     ]),
     B('hr_ep_u85', {}, [
       L('rokka', 'laugh', '「燻製チーズがちょうどいい具合に仕上がったとこさ！ 一口食ってみな、香ばしくて力が出るぜ！」'),
+      L('jin', 'smirk', '「燻してる煙は、火薬のじゃねえだろうな。……うまいな、これ」'),
     ]),
     B('hr_ep_u86', {}, [
-      L('rokka', 'normal', '「地下の気圧計を見てると天気が崩れるのが分かるんだ。どんな風向きでもアンタの親指だけは快晴で行けよ！」'),
+      L('rokka', 'normal', '「気圧計が下がってきた。上はそろそろ荒れるな。ま、地下には関係ねえけどよ」'),
+      L('jin', 'normal', '「なら、もう少しゆっくりしていくか」'),
     ]),
     B('hr_ep_u87', {}, [
       L('rokka', 'annoyed', '「変に守りに入ってちまちま止めるなよ！ アンタの魅力は、ここぞで踏み込む度胸なんだからな！」'),
+      L('jin', 'normal', '「お前に言われると、守ってるのが馬鹿らしくなるな」'),
     ]),
     B('hr_ep_u88', { minAffection: 2 }, [
-      L('rokka', 'laugh', '「いつかその時計を黙らせたら、祝いに360°全部ケーキと酒瓶を並べてクラッカーボムを投げてやろうぜ！」'),
+      L('rokka', 'laugh', '「いつかその時計を黙らせたら、ケーキと酒瓶をずらっと並べて、クラッカーボムで祝おうぜ！」'),
+      L('jin', 'smirk', '「並べたそばから吹き飛ばす気だろ」'),
     ]),
     B('hr_ep_u89', {}, [
       L('rokka', 'normal', '「オイルの粘度をほんの少し変えるだけで、バネの返りが別物になる。今日の調合はアンタの癖にぴったり合わせてあるぜ」'),
+      L('jin', 'normal', '「道理で、最近やけに指になじむと思った」'),
     ]),
     B('hr_ep_u90', { minAffection: 4 }, [
       L('rokka', 'blush', '「アンタが階段を上がっていく背中を見るたび、『絶対勝って戻れよ』って念じてるアタシも大概お人好しだよな」'),
+      L('jin', 'normal', '「背中に何か刺さると思ったら、お前の念か」'),
     ]),
-    B('hr_ep_u91', {}, [
+    B('hr_ep_u91', { farewell: true }, [
       L('rokka', 'laugh', '「ハハッ、いいツラ構えだ！ 魔時計の方が尻尾を巻いて逃げ出しそうじゃねえか！」'),
     ]),
     B('hr_ep_u92', { farewell: true }, [
@@ -3123,57 +3662,78 @@
   shionPool.episodes.push(
     B('hs_ep_u74', {}, [
       L('shion', 'normal', '「社長室の壁に掛かっている古い設計図、実はあなたの懐中時計の初期スケッチの写しなのよ。見事な歯車配列でしょう？」'),
+      L('jin', 'normal', '「……こんなに歯車が詰まってんのか。見なきゃよかった」'),
     ]),
     B('hs_ep_u75', {}, [
-      L('shion', 'smile', '「一息つく時はカップの縁を見つめてごらんなさい。波紋が完全に消えたら、あなたの心拍も整った証拠よ」'),
+      L('shion', 'smile', '「カップの縁を見ていてごらんなさい。……ほら、波紋が消えた。あなたの手も、もう震えていないわ」'),
+      L('jin', 'normal', '「震えてたのか、俺」'),
     ]),
     B('hs_ep_u76', { minAffection: 4 }, [
       L('shion', 'blush', '「他の誰にも見せない弱音や疲れがあるなら、この防音の部屋でだけ吐き出してくれて構わないのよ」'),
+      L('jin', 'normal', '「……なら、少しだけ。黙っててもいいか」'),
+      L('shion', 'smile', '「ええ。好きなだけ」'),
     ]),
     B('hs_ep_u77', {}, [
-      L('shion', 'normal', '「複製ラインの稼働ログを見ていたけれど、あなたの選んだ原版カードのセンス、なかなか合理的で美しいわ」'),
+      L('shion', 'normal', '「あなたが複製に選んだ札を見ていたの。無駄がなくて、なかなかいい趣味だわ」'),
+      L('jin', 'smirk', '「あんたに趣味を褒められる日が来るとはな」'),
     ]),
     B('hs_ep_u78', {}, [
-      L('shion', 'serious', '「魔時計は持ち主の孤独につけ込む習性があるわ。自分が一人ではないと意識しておくことが最大の防御よ」'),
+      L('shion', 'serious', '「魔時計は、持ち主の孤独につけ込むの。……忘れないで。あなたは、一人ではないわ」'),
+      L('jin', 'normal', '「ああ。最近は、うるさい味方が増えたからな」'),
     ]),
     B('hs_ep_u79', {}, [
-      L('shion', 'smile', '「焼き立てのフィナンシェが届いたところよ。バターの香りは張り詰めた神経を柔らかくしてくれるわ」'),
+      L('shion', 'smile', '「焼き立てのフィナンシェが届いたところよ。いい時に来たわね」'),
+      L('jin', 'normal', '「廊下から匂ってた。……それで足が速くなったわけじゃねえぞ」'),
     ]),
     B('hs_ep_u80', {}, [
-      L('shion', 'normal', '「一族の文献によれば、時計が吐き出す金貨は過去に喰われた持ち主たちの未練が結晶化したものらしいわ。賢く使い切るのが供養よ」'),
+      L('shion', 'serious', '「文献によれば、時計が吐き出す金貨は、過去に喰われた持ち主たちの未練が固まったものらしいわ」'),
+      L('jin', 'normal', '「……使いづらくなるようなことを言うなよ」'),
+      L('shion', 'serious', '「賢く使い切るの。それが供養よ」'),
     ]),
     B('hs_ep_u81', { minAffection: 4 }, [
       L('shion', 'blush', '「私のデスクの向かいに、あなた専用の革椅子をひとつ新調させようかしら。……半分以上、本気よ」'),
+      L('jin', 'normal', '「丸椅子でいいぞ。革は落ち着かねえ」'),
     ]),
     B('hs_ep_u82', {}, [
-      L('shion', 'normal', '「指先のわずかな震えを鎮めるツボが掌の中央にあるの。親指でゆっくり三秒押してみてごらんなさい」'),
+      L('shion', 'normal', '「手を貸して。掌の真ん中を、ゆっくり三秒。……震えが止まるでしょう？」'),
+      L('jin', 'normal', '「……三秒より、少し長くなかったか」'),
     ]),
     B('hs_ep_u83', {}, [
       L('shion', 'smile', '「経営もストップウォッチも同じよ。撤退ラインと勝負所を見極めた者だけが最後に笑うの」'),
+      L('jin', 'smirk', '「撤退ラインねえ。引いたことがねえから分からねえな」'),
+      L('shion', 'serious', '「それを心配しているのよ」'),
     ]),
     B('hs_ep_u84', {}, [
-      L('shion', 'serious', '「時計の針音に自分の呼吸を合わせるのではなく、あなたの呼吸に時計を従わせるイメージを持ちなさい」'),
+      L('shion', 'serious', '「針の音に、あなたが合わせることはないの。時計の方を、あなたに従わせなさい」'),
+      L('jin', 'smirk', '「聞いたか、相棒。お前が合わせる番だとよ」'),
     ]),
     B('hs_ep_u85', { minAffection: 2 }, [
-      L('shion', 'blush', '「あなたがエレベーターを降りてくるたび、秘書が『社長の表情が柔らかくなった』と噂しているらしいわ。困ったものね」'),
+      L('shion', 'blush', '「あなたが来る日は社長の機嫌がいい、と秘書が噂しているらしいわ。困ったものね」'),
+      L('jin', 'smirk', '「困ってる顔には見えねえがな」'),
     ]),
     B('hs_ep_u86', {}, [
       L('shion', 'normal', '「超音波洗浄機で鎖の隙間の汚れだけ落としておいたわ。手触りが一段と滑らかになったでしょう？」'),
+      L('jin', 'normal', '「本当だ、引っかからねえ。……いつの間に外したんだ」'),
     ]),
     B('hs_ep_u87', { minAffection: 2 }, [
-      L('shion', 'smile', '「どんなハイリスクな局面でも、あなたの瞳の奥には冷静な計算が残っている。私が一番信頼している部分よ」'),
+      L('shion', 'smile', '「どんな瀬戸際でも、あなたの目はちゃんと計算している。私が一番信頼しているところよ」'),
+      L('jin', 'normal', '「計算っつうか、怖がってるだけさ」'),
     ]),
     B('hs_ep_u88', {}, [
-      L('shion', 'normal', '「ハーブキャンディを一粒ポケットに忍ばせておいたわ。喉が渇いた時に舐めなさい」'),
+      L('shion', 'normal', '「ハーブキャンディを一粒、ポケットに入れておいたわ。喉が渇いたら舐めなさい」'),
+      L('jin', 'smirk', '「社長に飴をもらうごろつきか。様になんねえな」'),
     ]),
     B('hs_ep_u89', { minAffection: 4 }, [
       L('shion', 'blush', '「……あまり私を心配させないでね。冷静な経営者の仮面が剥がれてしまいそうだから」'),
+      L('jin', 'normal', '「剥がれたとこも、見てみたいけどな」'),
+      L('shion', 'blush', '「……意地の悪い人」'),
     ]),
-    B('hs_ep_u90', {}, [
+    B('hs_ep_u90', { farewell: true }, [
       L('shion', 'smile', '「見事な集中状態ね。今のあなたなら、どんな過酷なノルマも優雅にクリアしてみせるはずよ」'),
     ]),
     B('hs_ep_u91', {}, [
-      L('shion', 'normal', '「時計のテンプの振り角を微調整しておいたわ。次の一戦、きっと指に吸い付くような手応えがあるはずよ」'),
+      L('shion', 'normal', '「歯車の振れを少し直しておいたわ。指に吸い付くような手応えになっているはずよ」'),
+      L('jin', 'normal', '「お、軽い。……あんた、時計屋でも食っていけるな」'),
     ]),
     B('hs_ep_u92', { farewell: true }, [
       L('shion', 'smile', '「さあ、休憩はここまで。最高の投資リターンを持ち帰ってちょうだいね、ジン」'),

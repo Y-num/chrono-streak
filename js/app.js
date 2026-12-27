@@ -8720,8 +8720,8 @@
         saveMeta();
         renderTopHud();
         openStoryScene({
-          kicker: `INTERMISSION — ${ch.name}`,
-          title: `${ch.role}・${ch.name}`,
+          kicker: ch.role,
+          title: ch.name,
           lines: visit.lines,
           rewardText: null,
           canAutoSkip: false,
