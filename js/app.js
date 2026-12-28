@@ -5656,6 +5656,7 @@
     $('stage-choice-modal').classList.remove('is-open');
     $('swap-modal').classList.remove('is-open');
     $('hangout-modal').classList.remove('is-open');
+    $('random-event-modal').classList.remove('is-open');
     $('story-modal').classList.remove('is-open');
     state.lastRunEnding = null;
 
@@ -8590,6 +8591,7 @@
     }
     const defaultCtx = sceneContext || {
       isUra: Boolean(state.run && state.run.mode === 'ura'),
+      stageNum: (state.run && state.run.round) || 1,
     };
     state.activeStory = {
       kicker,
@@ -8751,6 +8753,7 @@
           sceneContext: {
             sceneType: 'hangout',
             isUra: run.mode === 'ura',
+            stageNum: run.round || 1,
             season: visit.season,
             timeOfDay: visit.timeOfDay,
             bondTier: visit.bondTier,
@@ -8790,6 +8793,62 @@
     if (typeof cb === 'function') cb();
   }
 
+  function openRandomEventIntermission(onDone) {
+    const run = state.run;
+    const meta = state.meta;
+    if (!run || run.eventsEnabled === false || !Engine.areStoryEventsEnabled(meta) || !Engine.rollMidRunRandomEvent) {
+      if (typeof onDone === 'function') onDone();
+      return;
+    }
+    const ev = Engine.rollMidRunRandomEvent(run, meta);
+    if (!ev || !Array.isArray(ev.choices) || ev.choices.length === 0) {
+      if (typeof onDone === 'function') onDone();
+      return;
+    }
+
+    $('random-event-kicker').textContent = ev.kicker || 'RANDOM EVENT';
+    $('random-event-title').textContent = `${ev.icon || '🎲'} ${ev.title}`;
+    $('random-event-desc').textContent = ev.text || '';
+    const choicesEl = $('random-event-choices');
+    choicesEl.innerHTML = '';
+
+    for (const ch of ev.choices) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'random-event-choice-btn';
+      const demeritHtml =
+        ch.noEffect || !ch.demeritText || ch.demeritText === 'なし'
+          ? ''
+          : `<div class="random-event-choice-demerit">▲ ${ch.demeritText}</div>`;
+      btn.innerHTML = `
+        <div class="random-event-choice-title">▶ ${ch.label}</div>
+        <div class="random-event-choice-merit">◎ ${ch.meritText || '変化なし'}</div>
+        ${demeritHtml}
+      `;
+      btn.addEventListener('click', () => {
+        Audio.playUiClick();
+        $('random-event-modal').classList.remove('is-open');
+        const res = Engine.applyRandomEventChoice(run, meta, ev.id, ch.id);
+        if (res && res.ok) {
+          if (res.newlyUnlocked && res.newlyUnlocked.length > 0) {
+            Audio.playModuleUnlock();
+          } else if (!res.noEffect) {
+            Audio.playCoin();
+          }
+          saveMeta();
+          renderTopHud();
+          if (res.summaryText && !res.noEffect) {
+            showToast(res.summaryText);
+          }
+        }
+        if (typeof onDone === 'function') onDone();
+      });
+      choicesEl.appendChild(btn);
+    }
+
+    $('random-event-modal').classList.add('is-open');
+  }
+
   function transitionToNextStageWithStory() {
     const run = state.run;
     const meta = state.meta;
@@ -8805,7 +8864,9 @@
       return;
     }
     const openIntermissionThenNext = () => {
-      openHangoutIntermission(goNextRound);
+      openRandomEventIntermission(() => {
+        openHangoutIntermission(goNextRound);
+      });
     };
 
     if (run.mode === 'normal' && clearedStage >= 1 && clearedStage <= 9) {
@@ -8849,6 +8910,7 @@
           sceneContext: {
             sceneType: 'intermission',
             isUra: false,
+            stageNum: clearedStage,
             season: scene.season,
             timeOfDay: scene.timeOfDay,
           },
@@ -8879,6 +8941,7 @@
           sceneContext: {
             sceneType: 'intermission',
             isUra: true,
+            stageNum: clearedStage,
             season: scene.season,
             timeOfDay: scene.timeOfDay,
           },

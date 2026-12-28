@@ -2552,15 +2552,15 @@
       run.stats.stageAbsErrorSum = 0;
     }
 
-    // Expire any previous stage's one-stage Hangout Buff while keeping a newly picked buff for clampedStage!
+    // Expire any previous stage's one-stage Hangout / Random Event Buff while keeping newly picked buffs for clampedStage!
     if (run.hangoutBuff && run.hangoutBuff.activeForStage && run.hangoutBuff.activeForStage < clampedStage) {
       run.hangoutBuff = null;
     }
-    const activeHb =
-      run.hangoutBuff && (!run.hangoutBuff.activeForStage || run.hangoutBuff.activeForStage === clampedStage)
-        ? run.hangoutBuff
-        : null;
-    const hbQuotaMult = activeHb && activeHb.quotaMult ? Number(activeHb.quotaMult) : 1.0;
+    if (run.randomEventBuff && run.randomEventBuff.activeForStage && run.randomEventBuff.activeForStage < clampedStage) {
+      run.randomEventBuff = null;
+    }
+    const evMods = getCombinedEventStageMods(run, clampedStage);
+    const hbQuotaMult = evMods.quotaMult || 1.0;
 
     if (run.mode === 'ura') {
       const prevId = run.uraGimmick ? run.uraGimmick.id : null;
@@ -2670,22 +2670,25 @@
         if (isVictory) {
           completeRunCooldowns(run, meta);
         }
-        // Settle active Hangout clear bonuses (balls / RP / PT) when clearing this stage!
-        const hbNow = getActiveHangoutBuff(run, run.round);
-        if (hbNow) {
-          if (hbNow.clearBonusBalls > 0) {
-            meta.balls = (meta.balls || 0) + hbNow.clearBonusBalls;
+        // Settle active Hangout & Random Event clear bonuses (balls / RP / PT) when clearing this stage!
+        for (const bNow of [getActiveHangoutBuff(run, run.round), getActiveRandomEventBuff(run, run.round)]) {
+          if (!bNow) continue;
+          if (bNow.clearBonusBalls > 0) {
+            meta.balls = (meta.balls || 0) + bNow.clearBonusBalls;
           }
-          if (hbNow.clearBonusRp > 0 && isCardCloneUnlocked(meta)) {
-            meta.recyclePoints = (meta.recyclePoints || 0) + hbNow.clearBonusRp;
-          } else if (hbNow.clearBonusPt > 0) {
-            awardMetaPoints(meta, hbNow.clearBonusPt);
+          if (bNow.clearBonusRp > 0 && isCardCloneUnlocked(meta)) {
+            meta.recyclePoints = (meta.recyclePoints || 0) + bNow.clearBonusRp;
+          } else if (bNow.clearBonusPt > 0) {
+            awardMetaPoints(meta, bNow.clearBonusPt);
           }
         }
       }
-      // Hangout buff applies only to one stage; expire it upon stage clear!
+      // Hangout & one-stage Random Event buffs apply only to one stage; expire upon stage clear!
       if (run.hangoutBuff && (!run.hangoutBuff.activeForStage || run.hangoutBuff.activeForStage <= run.round)) {
         run.hangoutBuff = null;
+      }
+      if (run.randomEventBuff && (!run.randomEventBuff.activeForStage || run.randomEventBuff.activeForStage <= run.round)) {
+        run.randomEventBuff = null;
       }
 
       // Ura Mode: instead of 4-choice card draft, force 3..10 balls mandatory Shateki after clearing stages 1..9!
@@ -3093,6 +3096,12 @@
         ? meta.equippedGems.slice(0, meta.gemSlotsUnlocked || 0).map((gid) => ({ id: gid, used: false }))
         : [];
 
+    // Reset heroine affection hearts to 0 at the start of every new run!
+    if (meta) {
+      if (!meta.story) meta.story = createDefaultStoryState();
+      meta.story.affection = { natsume: 0, rokka: 0, shion: 0 };
+    }
+
     const run = {
       mode: runMode,
       runCondition: null,
@@ -3115,10 +3124,21 @@
       forgedSpecs,
       everUsedCard: Object.values(parts).some((lv) => lv > 0),
       eventsEnabled: areStoryEventsEnabled(meta),
+      affection: { natsume: 0, rokka: 0, shion: 0 },
       lastVisitedChar: null,
       lastClearedStageStats: null,
       demerits: {},
       hangoutBuff: null,
+      randomEventBuff: null,
+      permanentEventMods: {
+        baseScoreDelta: 0,
+        scoreMult: 1.0,
+        speedMult: 1.0,
+        okWindowDelta: 0,
+        magnetDelta: 0,
+        quotaMult: 1.0,
+      },
+      seenRandomEventIds: [],
       visitedChars: { natsume: 0, rokka: 0, shion: 0 },
       claimedStoryStages: {},
       seenEventIds: [],
@@ -3575,6 +3595,95 @@
     return run.hangoutBuff;
   }
 
+  function getActiveRandomEventBuff(run, stageNum = null) {
+    if (!run || run.eventsEnabled === false || !run.randomEventBuff || isNakedActive(run)) return null;
+    const st = stageNum !== null && stageNum !== undefined ? Number(stageNum) : Number(run.round) || 1;
+    if (run.randomEventBuff.activeForStage && run.randomEventBuff.activeForStage !== st) return null;
+    return run.randomEventBuff;
+  }
+
+  function getCombinedEventStageMods(run, stageNum = null) {
+    const out = {
+      okWindowDelta: 0,
+      earlyWindowDelta: 0,
+      lateWindowDelta: 0,
+      magnetDelta: 0,
+      speedMult: 1.0,
+      quotaMult: 1.0,
+      forcedBlackoutSec: 0,
+      baseScoreDelta: 0,
+      nearBaseBonus: 0,
+      earlyStopBonus: 0,
+      lateStopBonus: 0,
+      justExtraBase: 0,
+      scoreMult: 1.0,
+      safeScoreMult: 1.0,
+      sloppyScoreMult: 1.0,
+    };
+    if (!run || run.eventsEnabled === false || isNakedActive(run)) return out;
+    const hb = getActiveHangoutBuff(run, stageNum);
+    const rb = getActiveRandomEventBuff(run, stageNum);
+    const pm = run.permanentEventMods || null;
+    for (const src of [hb, rb, pm]) {
+      if (!src) continue;
+      out.okWindowDelta += Number(src.okWindowDelta) || 0;
+      out.earlyWindowDelta += Number(src.earlyWindowDelta) || 0;
+      out.lateWindowDelta += Number(src.lateWindowDelta) || 0;
+      out.magnetDelta += Number(src.magnetDelta) || 0;
+      if (src.speedMult) out.speedMult *= Number(src.speedMult);
+      if (src.quotaMult) out.quotaMult *= Number(src.quotaMult);
+      if ((src.forcedBlackoutSec || 0) > out.forcedBlackoutSec) {
+        out.forcedBlackoutSec = Number(src.forcedBlackoutSec);
+      }
+      out.baseScoreDelta += Number(src.baseScoreDelta) || 0;
+      out.nearBaseBonus += Number(src.nearBaseBonus) || 0;
+      out.earlyStopBonus += Number(src.earlyStopBonus) || 0;
+      out.lateStopBonus += Number(src.lateStopBonus) || 0;
+      out.justExtraBase += Number(src.justExtraBase) || 0;
+      if (src.scoreMult) out.scoreMult *= Number(src.scoreMult);
+      if (src.safeScoreMult) out.safeScoreMult *= Number(src.safeScoreMult);
+      if (src.sloppyScoreMult) out.sloppyScoreMult *= Number(src.sloppyScoreMult);
+    }
+    return out;
+  }
+
+  function getLoveDynamicsHeartBonus(run) {
+    if (!run) return 0;
+    const pow = getPartEffectivePower(run, 'eco_love_dynamics');
+    return Math.max(0, Math.floor(pow));
+  }
+
+  function getRunTotalAffection(run, meta = null) {
+    const src =
+      (run && run.affection) ||
+      (meta && meta.story && meta.story.affection) ||
+      null;
+    if (!src) return 0;
+    return Math.max(0, (Number(src.natsume) || 0) + (Number(src.rokka) || 0) + (Number(src.shion) || 0));
+  }
+
+  function gainHeroineAffection(run, meta, charId, baseDelta = 1) {
+    if (!['natsume', 'rokka', 'shion'].includes(charId)) return 0;
+    let delta = Math.trunc(Number(baseDelta) || 0);
+    if (delta > 0) {
+      delta += getLoveDynamicsHeartBonus(run);
+    }
+    if (meta) {
+      if (!meta.story) meta.story = createDefaultStoryState();
+      if (!meta.story.affection) meta.story.affection = { natsume: 0, rokka: 0, shion: 0 };
+      meta.story.affection[charId] = Math.max(0, (Number(meta.story.affection[charId]) || 0) + delta);
+    }
+    if (run) {
+      if (!run.affection) run.affection = { natsume: 0, rokka: 0, shion: 0 };
+      if (meta && meta.story && meta.story.affection) {
+        run.affection[charId] = meta.story.affection[charId];
+      } else {
+        run.affection[charId] = Math.max(0, (Number(run.affection[charId]) || 0) + delta);
+      }
+    }
+    return delta;
+  }
+
   function getEquippedForgedEntries(run) {
     if (!run || !run.parts || isNakedActive(run)) return [];
     const out = [];
@@ -3652,9 +3761,8 @@
       const m = (entry.chimera.mods && entry.chimera.mods.magnetDelta) || 0;
       forgedMag += m * entry.goldMult;
     }
-    const hb = getActiveHangoutBuff(run);
-    const hbMag = (hb && hb.magnetDelta) || 0;
-    return Math.max(0, round3(partMag + synMag + charmMag + forgedMag + hbMag - shakyPenalty));
+    const evMag = getCombinedEventStageMods(run).magnetDelta || 0;
+    return Math.max(0, round3(partMag + synMag + charmMag + forgedMag + evMag - shakyPenalty));
   }
 
   function getPeekConfig(run) {
@@ -3758,10 +3866,10 @@
         }
       }
 
-      const hb = getActiveHangoutBuff(run, r);
-      const hbOk = (hb && hb.okWindowDelta) || 0;
-      const hbEarly = (hb && hb.earlyWindowDelta) || 0;
-      const hbLate = (hb && hb.lateWindowDelta) || 0;
+      const evWin = getCombinedEventStageMods(run, r);
+      const hbOk = evWin.okWindowDelta || 0;
+      const hbEarly = evWin.earlyWindowDelta || 0;
+      const hbLate = evWin.lateWindowDelta || 0;
 
       let early = Math.max(
         0.02,
@@ -3946,10 +4054,10 @@
       }
     }
 
-    // 💬 Intermission Hangout Buff speed multiplier
-    const hb = getActiveHangoutBuff(run, roundConfig.round);
-    if (hb && hb.speedMult) {
-      speed *= hb.speedMult;
+    // 💬 Intermission Hangout & Random Event speed multiplier
+    const evSpeed = getCombinedEventStageMods(run, roundConfig.round).speedMult || 1.0;
+    if (Math.abs(evSpeed - 1.0) > 0.001) {
+      speed *= evSpeed;
     }
 
     return clamp(speed, 0.22, 2.5);
@@ -4031,9 +4139,9 @@
         if (dm.type === 'early_blackout' && dm.value > extraBlackoutSec) extraBlackoutSec = dm.value;
       }
     }
-    const hbDisp = getActiveHangoutBuff(run, roundConfig.round);
-    if (hbDisp && hbDisp.forcedBlackoutSec && hbDisp.forcedBlackoutSec > extraBlackoutSec) {
-      extraBlackoutSec = hbDisp.forcedBlackoutSec;
+    const evDisp = getCombinedEventStageMods(run, roundConfig.round);
+    if (evDisp.forcedBlackoutSec && evDisp.forcedBlackoutSec > extraBlackoutSec) {
+      extraBlackoutSec = evDisp.forcedBlackoutSec;
     }
     const blindVeilActive =
       !peeking &&
@@ -4657,6 +4765,18 @@
         triggeredParts.push('eco_light_load');
       }
 
+      // 🟡SR ラブダイナミクス: total heroine affection hearts earned in this run boost base score!
+      const lovePow = getPartEffectivePower(run, 'eco_love_dynamics');
+      if (lovePow > 0) {
+        const hearts = Math.min(10, getRunTotalAffection(run));
+        if (hearts > 0) {
+          const v = hearts * (12 + (lovePow - 1) * 6);
+          subtotal += v;
+          breakdown.push({ label: `好感♥×${hearts}`, value: `+${v}`, type: 'relic' });
+          triggeredParts.push('eco_love_dynamics');
+        }
+      }
+
       // Stage 5 Precision Trial: fair 1.00x clock — GREAT+ gets bonus base pts, SAFE still keeps combo at half score!
       if (roundConfig.precisionTrial) {
         if ((grade === 'JUST' || grade === 'PERFECT' || grade === 'GREAT') && roundConfig.trialGreatBonus > 0) {
@@ -4685,24 +4805,28 @@
         triggeredParts.push(entry.id);
       }
 
-      // 💬 Intermission Hangout Buff flat base score bonuses
-      const hbScore = getActiveHangoutBuff(run, roundConfig.round);
-      if (hbScore) {
-        if (hbScore.baseScoreDelta) {
-          subtotal += hbScore.baseScoreDelta;
-          breakdown.push({ label: '💬雑談', value: `${hbScore.baseScoreDelta > 0 ? '+' : ''}${hbScore.baseScoreDelta}`, type: 'relic' });
+      // 💬 Intermission Hangout & Random Event flat base score bonuses
+      const evScore = getCombinedEventStageMods(run, roundConfig.round);
+      if (evScore) {
+        if (evScore.baseScoreDelta) {
+          subtotal += evScore.baseScoreDelta;
+          breakdown.push({ label: '💬道中', value: `${evScore.baseScoreDelta > 0 ? '+' : ''}${evScore.baseScoreDelta}`, type: 'relic' });
         }
-        if (hbScore.nearBaseBonus && (absDelta <= 0.07 || grade === 'JUST')) {
-          subtotal += hbScore.nearBaseBonus;
-          breakdown.push({ label: '💬照準', value: `+${hbScore.nearBaseBonus}`, type: 'relic' });
+        if (evScore.nearBaseBonus && (absDelta <= 0.07 || grade === 'JUST')) {
+          subtotal += evScore.nearBaseBonus;
+          breakdown.push({ label: '💬照準', value: `+${evScore.nearBaseBonus}`, type: 'relic' });
         }
-        if (hbScore.earlyStopBonus && rawDelta <= 0) {
-          subtotal += hbScore.earlyStopBonus;
-          breakdown.push({ label: '💬早撃', value: `+${hbScore.earlyStopBonus}`, type: 'relic' });
+        if (evScore.earlyStopBonus && rawDelta <= 0) {
+          subtotal += evScore.earlyStopBonus;
+          breakdown.push({ label: '💬早撃', value: `+${evScore.earlyStopBonus}`, type: 'relic' });
         }
-        if (hbScore.justExtraBase && grade === 'JUST') {
-          subtotal += hbScore.justExtraBase;
-          breakdown.push({ label: '💬極致', value: `+${hbScore.justExtraBase}`, type: 'relic' });
+        if (evScore.lateStopBonus && rawDelta >= 0) {
+          subtotal += evScore.lateStopBonus;
+          breakdown.push({ label: '💬後出', value: `+${evScore.lateStopBonus}`, type: 'relic' });
+        }
+        if (evScore.justExtraBase && grade === 'JUST') {
+          subtotal += evScore.justExtraBase;
+          breakdown.push({ label: '💬極致', value: `+${evScore.justExtraBase}`, type: 'relic' });
         }
       }
 
@@ -4869,18 +4993,18 @@
         }
       }
 
-      // 💬 Intermission Hangout Buff score multipliers & demerit penalties
-      if (hbScore) {
-        if (hbScore.scoreMult && Math.abs(hbScore.scoreMult - 1.0) > 0.005) {
-          mult *= hbScore.scoreMult;
+      // 💬 Intermission Hangout & Random Event score multipliers & demerit penalties
+      if (evScore) {
+        if (evScore.scoreMult && Math.abs(evScore.scoreMult - 1.0) > 0.005) {
+          mult *= evScore.scoreMult;
         }
-        if (hbScore.safeScoreMult && grade === 'SAFE') {
-          mult *= hbScore.safeScoreMult;
-          breakdown.push({ label: '💬セーフ減', value: `×${hbScore.safeScoreMult}`, type: 'skill' });
+        if (evScore.safeScoreMult && Math.abs(evScore.safeScoreMult - 1.0) > 0.005 && grade === 'SAFE') {
+          mult *= evScore.safeScoreMult;
+          breakdown.push({ label: '💬セーフ減', value: `×${round2(evScore.safeScoreMult)}`, type: 'skill' });
         }
-        if (hbScore.sloppyScoreMult && absDelta > 0.11 && grade !== 'JUST') {
-          mult *= hbScore.sloppyScoreMult;
-          breakdown.push({ label: '💬雑止減', value: `×${hbScore.sloppyScoreMult}`, type: 'skill' });
+        if (evScore.sloppyScoreMult && Math.abs(evScore.sloppyScoreMult - 1.0) > 0.005 && absDelta > 0.11 && grade !== 'JUST') {
+          mult *= evScore.sloppyScoreMult;
+          breakdown.push({ label: '💬雑止減', value: `×${round2(evScore.sloppyScoreMult)}`, type: 'skill' });
         }
       }
 
@@ -5680,6 +5804,18 @@
         label: '幕間バフ',
         totalText: hbSummary.name,
         detail: `◎${hbSummary.meritText} ／ ▲${hbSummary.demeritText}`,
+        tone: naked ? 'disabled' : 'buff',
+        active: true,
+      });
+    }
+    const rbSummary = getActiveRandomEventBuff(run, round);
+    if (rbSummary) {
+      categories.push({
+        key: 'random_event',
+        icon: rbSummary.icon || '🎲',
+        label: '道中イベント',
+        totalText: rbSummary.name,
+        detail: `◎${rbSummary.meritText} ／ ▲${rbSummary.demeritText}`,
         tone: naked ? 'disabled' : 'buff',
         active: true,
       });
@@ -7685,8 +7821,24 @@
     const timeOfDay = (ctx && ctx.timeOfDay) || resolveTimeOfDaySlot(new Date().getHours());
     const bondTier = (ctx && ctx.bondTier) || '';
 
+    // Jin starts every run as a penniless alley vagrant in tattered rags ('default'),
+    // then gradually dresses slightly better ('street' -> seasonal coat/vest) as Watch rewards pile up!
+    if (charId === 'jin') {
+      const stg = Number((ctx && ctx.stageNum) || 1);
+      const isUra = Boolean(ctx && ctx.isUra);
+      if (!isUra && stg <= 3) {
+        return 'default';
+      }
+      if (!isUra && stg <= 6) {
+        return cDef.outfits.street ? 'street' : 'default';
+      }
+      if (season === 'winter' && cDef.outfits.winter) return 'winter';
+      if (season === 'summer' && cDef.outfits.summer) return 'summer';
+      return cDef.outfits.street ? 'street' : 'default';
+    }
+
     if (season === 'winter' && cDef.outfits.winter) {
-      if (charId !== 'jin' && timeOfDay === 'late_night' && bondTier === 'intimate' && cDef.outfits.casual) {
+      if (timeOfDay === 'late_night' && bondTier === 'intimate' && cDef.outfits.casual) {
         return 'casual';
       }
       return 'winter';
@@ -7696,7 +7848,6 @@
     }
 
     if (
-      charId !== 'jin' &&
       cDef.outfits.casual &&
       (timeOfDay === 'late_night' || (bondTier === 'intimate' && timeOfDay === 'night'))
     ) {
@@ -8211,11 +8362,7 @@
       };
     }
 
-    if (meta) {
-      if (!meta.story) meta.story = createDefaultStoryState();
-      if (!meta.story.affection) meta.story.affection = { natsume: 0, rokka: 0, shion: 0 };
-      meta.story.affection[charId] = (meta.story.affection[charId] || 0) + 1;
-    }
+    const affectionGain = gainHeroineAffection(run, meta, charId, 1);
 
     const prevChar = run ? run.lastVisitedChar : null;
     let nextStage = 2;
@@ -8347,6 +8494,7 @@
       ok: true,
       character: charDef,
       affection,
+      affectionGain,
       bondTier,
       relationKey,
       timingProfile: timing.profile,
@@ -8393,6 +8541,274 @@
       alreadyClaimed: false,
       stage: st,
       reward,
+    };
+  }
+
+  function rollMidRunRandomEvent(run, meta = null, rng = Math.random, opts = {}) {
+    if ((meta && !areStoryEventsEnabled(meta)) || !run || run.eventsEnabled === false) {
+      return null;
+    }
+    const pool = Array.isArray(Data.RANDOM_RUN_EVENTS) ? Data.RANDOM_RUN_EVENTS : [];
+    if (pool.length === 0) return null;
+
+    const force = Boolean(opts && opts.force);
+    const seen = new Set(Array.isArray(run.seenRandomEventIds) ? run.seenRandomEventIds : []);
+    // Trigger ~70% of intermissions, and guarantee an event by Stage 2 if none appeared yet!
+    const mustTrigger = force || ((run.round || 1) >= 2 && seen.size === 0);
+    const chance = opts && typeof opts.chance === 'number' ? opts.chance : 0.7;
+    if (!mustTrigger && rng() >= chance) {
+      return null;
+    }
+
+    let candidates = pool.filter((ev) => !seen.has(ev.id));
+    if (candidates.length === 0) {
+      candidates = [...pool];
+    }
+    const picked = candidates[Math.floor(rng() * candidates.length)] || candidates[0];
+    if (!picked) return null;
+    if (!Array.isArray(run.seenRandomEventIds)) run.seenRandomEventIds = [];
+    if (!run.seenRandomEventIds.includes(picked.id)) {
+      run.seenRandomEventIds.push(picked.id);
+    }
+    return picked;
+  }
+
+  function applyRandomEventChoice(run, meta, eventId, choiceId, rng = Math.random) {
+    if ((meta && !areStoryEventsEnabled(meta)) || !run || run.eventsEnabled === false) {
+      if (run) run.randomEventBuff = null;
+      return { ok: false, reason: 'events_disabled', message: 'イベントOFF中は利用できません' };
+    }
+    const ev = Data.RANDOM_RUN_EVENT_MAP && Data.RANDOM_RUN_EVENT_MAP[eventId];
+    if (!ev) return { ok: false, reason: 'invalid_event', message: 'イベントが見つかりません' };
+    const choice = (ev.choices || []).find((c) => c.id === choiceId) || ev.choices[0];
+    if (!choice) return { ok: false, reason: 'invalid_choice', message: '選択肢が見つかりません' };
+
+    const nextStage = (run.round || 1) + 1;
+    if (choice.noEffect) {
+      return {
+        ok: true,
+        eventId: ev.id,
+        choiceId: choice.id,
+        noEffect: true,
+        summaryText: `${ev.icon} 何もせず先へ進んだ`,
+        newlyUnlocked: [],
+      };
+    }
+
+    let eff = choice;
+    let customToast = null;
+    if (choice.coinFlip) {
+      const won = rng() < 0.5;
+      eff = won ? choice.coinFlip.win : choice.coinFlip.lose;
+      customToast = eff.toast || null;
+    }
+
+    const stageBuff = { ...(eff.stageBuff || {}) };
+    let meritLabel = choice.meritText || '';
+    let demeritLabel = choice.demeritText || '';
+    const notes = [];
+
+    // Lives & Rewind adjustments
+    const maxLives = getMaxLivesForRun(run);
+    if (eff.livesDelta) {
+      const prevL = run.lives || 1;
+      run.lives = clamp(prevL + eff.livesDelta, 1, maxLives);
+      if (run.lives !== prevL) notes.push(`赤♥${eff.livesDelta > 0 ? '+' : ''}${run.lives - prevL}`);
+    }
+    if (eff.sacrificeLifeOrQuota) {
+      if ((run.lives || 1) > 1) {
+        run.lives -= 1;
+        notes.push('赤♥-1');
+      } else {
+        stageBuff.quotaMult = (stageBuff.quotaMult || 1.0) * Number(eff.sacrificeLifeOrQuota);
+        notes.push(`ノルマ+${Math.round((Number(eff.sacrificeLifeOrQuota) - 1) * 100)}%`);
+      }
+    }
+    if (eff.sacrificeLifeOrBlackout) {
+      if ((run.lives || 1) > 1) {
+        run.lives -= 1;
+        notes.push('赤♥-1');
+      } else {
+        stageBuff.forcedBlackoutSec = Math.max(stageBuff.forcedBlackoutSec || 0, Number(eff.sacrificeLifeOrBlackout));
+        notes.push(`残り${eff.sacrificeLifeOrBlackout}s暗転`);
+      }
+    }
+    if (eff.rewindDelta) {
+      run.rewindCharges = Math.max(0, (run.rewindCharges || 0) + eff.rewindDelta);
+      notes.push(`水色♥+${eff.rewindDelta}`);
+    }
+
+    // Meta currencies & items
+    if (eff.ptDelta && meta) {
+      awardMetaPoints(meta, eff.ptDelta);
+      run.runPointsEarned = (run.runPointsEarned || 0) + eff.ptDelta;
+      notes.push(`+${eff.ptDelta}PT`);
+    }
+    if (eff.ptCostOrQuota) {
+      const cost = Number(eff.ptCostOrQuota.pt) || 0;
+      if (meta && (meta.points || 0) >= cost) {
+        meta.points -= cost;
+        notes.push(`-${cost}PT`);
+      } else {
+        const qm = Number(eff.ptCostOrQuota.quotaMult) || 1.15;
+        stageBuff.quotaMult = (stageBuff.quotaMult || 1.0) * qm;
+        notes.push(`ノルマ+${Math.round((qm - 1) * 100)}%`);
+      }
+    }
+    if (eff.ptCostOrScoreMult) {
+      const cost = Number(eff.ptCostOrScoreMult.pt) || 0;
+      if (meta && (meta.points || 0) >= cost) {
+        meta.points -= cost;
+        notes.push(`-${cost}PT`);
+      } else {
+        const sm = Number(eff.ptCostOrScoreMult.scoreMult) || 0.9;
+        stageBuff.scoreMult = (stageBuff.scoreMult || 1.0) * sm;
+        notes.push(`スコア×${sm}`);
+      }
+    }
+    if (eff.rpOrPtDelta && meta) {
+      if (isCardCloneUnlocked(meta)) {
+        meta.recyclePoints = (meta.recyclePoints || 0) + (eff.rpOrPtDelta.rp || 0);
+        notes.push(`♻+${eff.rpOrPtDelta.rp}RP`);
+      } else {
+        const pt = eff.rpOrPtDelta.pt || 0;
+        awardMetaPoints(meta, pt);
+        run.runPointsEarned = (run.runPointsEarned || 0) + pt;
+        notes.push(`+${pt}PT`);
+      }
+    }
+    if (eff.ballsDelta && meta) {
+      meta.balls = Math.max(0, (meta.balls || 0) + eff.ballsDelta);
+      notes.push(`⚪玉+${eff.ballsDelta}`);
+    }
+    if (eff.ticketsDelta && meta) {
+      meta.freeTickets = Math.max(0, (meta.freeTickets || 0) + eff.ticketsDelta);
+      notes.push(`🎟券+${eff.ticketsDelta}`);
+    }
+
+    // Heroine affection hearts (synergizes directly with Love Dynamics!)
+    const unlockedHeroines = ['natsume', 'rokka', 'shion'].filter((cid) => isStoryCharacterUnlocked(meta, cid));
+    if (eff.allUnlockedHeartsDelta && unlockedHeroines.length > 0) {
+      let gainedEach = 0;
+      for (const cid of unlockedHeroines) {
+        gainedEach = gainHeroineAffection(run, meta, cid, eff.allUnlockedHeartsDelta);
+      }
+      notes.push(`全員♥+${gainedEach}`);
+    }
+    if (eff.randomUnlockedHeartsDelta && unlockedHeroines.length > 0) {
+      const targetCid = unlockedHeroines[Math.floor(rng() * unlockedHeroines.length)] || unlockedHeroines[0];
+      const gained = gainHeroineAffection(run, meta, targetCid, eff.randomUnlockedHeartsDelta);
+      const cName = (Data.STORY_CHARACTERS[targetCid] && Data.STORY_CHARACTERS[targetCid].name) || targetCid;
+      notes.push(`${cName}♥+${gained}`);
+    }
+    if (eff.randomHeartLoss && unlockedHeroines.length > 0) {
+      const withHearts = unlockedHeroines.filter((cid) => {
+        const cur = (run.affection && run.affection[cid]) || (meta && meta.story && meta.story.affection && meta.story.affection[cid]) || 0;
+        return cur > 0;
+      });
+      if (withHearts.length > 0) {
+        const targetCid = withHearts[Math.floor(rng() * withHearts.length)] || withHearts[0];
+        gainHeroineAffection(run, meta, targetCid, -Math.abs(eff.randomHeartLoss));
+        const cName = (Data.STORY_CHARACTERS[targetCid] && Data.STORY_CHARACTERS[targetCid].name) || targetCid;
+        notes.push(`${cName}♥-${Math.abs(eff.randomHeartLoss)}`);
+      }
+    }
+
+    // Card upgrade / slot expansion / instant card
+    if (eff.slotCapacityDelta) {
+      run.slotCapacity = Math.max(1, getRunSlotCapacity(run) + eff.slotCapacityDelta);
+      notes.push(`枠+${eff.slotCapacityDelta}`);
+    }
+    if (eff.upgradeRandomEquippedOrPermBase) {
+      const upgradable = Object.entries(run.parts || {})
+        .filter(([pid, lv]) => {
+          const p = (run.forgedSpecs && run.forgedSpecs[pid]) || Data.PART_MAP[pid];
+          return lv > 0 && p && lv < (p.maxLv || 1);
+        })
+        .map(([pid]) => pid);
+      if (upgradable.length > 0) {
+        const pickPid = upgradable[Math.floor(rng() * upgradable.length)];
+        run.parts[pickPid] += 1;
+        const pName = ((run.forgedSpecs && run.forgedSpecs[pickPid]) || Data.PART_MAP[pickPid]).name;
+        notes.push(`${pName} LvUP!`);
+      } else {
+        if (!run.permanentEventMods) {
+          run.permanentEventMods = { baseScoreDelta: 0, scoreMult: 1, speedMult: 1, okWindowDelta: 0, magnetDelta: 0, quotaMult: 1 };
+        }
+        run.permanentEventMods.baseScoreDelta =
+          (run.permanentEventMods.baseScoreDelta || 0) + Number(eff.upgradeRandomEquippedOrPermBase);
+        notes.push(`永続基礎点+${eff.upgradeRandomEquippedOrPermBase}`);
+      }
+    }
+    if (eff.grantRandomInstantCard) {
+      const unlockedPool = Data.PARTS.filter(
+        (p) => !meta || !Array.isArray(meta.unlockedParts) || meta.unlockedParts.includes(p.id) || p.defaultUnlocked
+      );
+      const fitPool = unlockedPool.filter((p) => {
+        const curLv = getPartLevel(run, p.id);
+        if (curLv > 0) return curLv < (p.maxLv || 1);
+        return canFitCardInRun(run, p.id);
+      });
+      if (fitPool.length > 0) {
+        const pickedCard = fitPool[Math.floor(rng() * fitPool.length)];
+        const inst = awardInstantRunCard(run, pickedCard.id);
+        if (inst && inst.applied) {
+          notes.push(`🃏${pickedCard.name}獲得`);
+        }
+      } else {
+        run.rewindCharges = (run.rewindCharges || 0) + 1;
+        if (meta) awardMetaPoints(meta, 75);
+        notes.push('枠満杯還元：水色♥+1 / +75PT');
+      }
+    }
+
+    // Permanent run modifiers
+    if (eff.permanentMods) {
+      if (!run.permanentEventMods) {
+        run.permanentEventMods = { baseScoreDelta: 0, scoreMult: 1, speedMult: 1, okWindowDelta: 0, magnetDelta: 0, quotaMult: 1 };
+      }
+      const pm = run.permanentEventMods;
+      if (eff.permanentMods.baseScoreDelta) pm.baseScoreDelta = (pm.baseScoreDelta || 0) + eff.permanentMods.baseScoreDelta;
+      if (eff.permanentMods.okWindowDelta) pm.okWindowDelta = round3((pm.okWindowDelta || 0) + eff.permanentMods.okWindowDelta);
+      if (eff.permanentMods.magnetDelta) pm.magnetDelta = round3((pm.magnetDelta || 0) + eff.permanentMods.magnetDelta);
+      if (eff.permanentMods.scoreMult) pm.scoreMult = round3((pm.scoreMult || 1) * eff.permanentMods.scoreMult);
+      if (eff.permanentMods.speedMult) pm.speedMult = round3((pm.speedMult || 1) * eff.permanentMods.speedMult);
+      if (eff.permanentMods.quotaMult) pm.quotaMult = round3((pm.quotaMult || 1) * eff.permanentMods.quotaMult);
+    }
+
+    // Next-stage buff/debuff
+    if (Object.keys(stageBuff).length > 0) {
+      run.randomEventBuff = {
+        id: `${ev.id}_${choice.id}`,
+        eventId: ev.id,
+        choiceId: choice.id,
+        icon: ev.icon || '🎲',
+        name: `${ev.icon || '🎲'} ${ev.title}`,
+        meritText: meritLabel,
+        demeritText: demeritLabel,
+        activeForStage: nextStage,
+        ...stageBuff,
+      };
+    }
+
+    const newlyUnlocked = meta ? evaluateUnlocks(run, meta) : [];
+    if (newlyUnlocked.length > 0) {
+      if (!Array.isArray(run.runUnlockedMilestones)) run.runUnlockedMilestones = [];
+      for (const ms of newlyUnlocked) {
+        if (!run.runUnlockedMilestones.some((x) => x.id === ms.id)) {
+          run.runUnlockedMilestones.push(ms);
+        }
+      }
+    }
+
+    return {
+      ok: true,
+      eventId: ev.id,
+      choiceId: choice.id,
+      buff: run.randomEventBuff,
+      notes,
+      summaryText: customToast || `${ev.icon} ${ev.title}：${notes.length > 0 ? notes.join(' / ') : choice.label}`,
+      newlyUnlocked,
     };
   }
 
@@ -8716,6 +9132,13 @@
     forgeChimeraCard,
     getEquippedForgedEntries,
     getActiveHangoutBuff,
+    getActiveRandomEventBuff,
+    getCombinedEventStageMods,
+    getLoveDynamicsHeartBonus,
+    getRunTotalAffection,
+    gainHeroineAffection,
+    rollMidRunRandomEvent,
+    applyRandomEventChoice,
     areStoryEventsEnabled,
     setStoryEventsEnabled,
     isShatekiShopUnlocked,

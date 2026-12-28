@@ -15,10 +15,10 @@ const ROOT = path.resolve(__dirname, '..');
 const Data = globalThis.ChronoData;
 const Engine = globalThis.ChronoEngine;
 
-test('all 46 MTG cards have valid 5-color archetypes, typeLine, flavor, statBadge, and are reachable', () => {
-  assert.equal(Data.PARTS.length, 46);
-  assert.equal(Data.PARTS[0].cardNo, '01/46');
-  assert.equal(Data.PARTS[45].cardNo, '46/46');
+test('all 47 MTG cards have valid 5-color archetypes, typeLine, flavor, statBadge, and are reachable', () => {
+  assert.equal(Data.PARTS.length, 47);
+  assert.equal(Data.PARTS[0].cardNo, '01/47');
+  assert.equal(Data.PARTS[46].cardNo, '47/47');
 
   const archCounts = { early: 0, mid: 0, late: 0, precision: 0, risk: 0 };
   for (const p of Data.PARTS) {
@@ -36,7 +36,7 @@ test('all 46 MTG cards have valid 5-color archetypes, typeLine, flavor, statBadg
   for (const ms of Data.UNLOCK_MILESTONES) {
     for (const pid of ms.unlockParts || []) reachable.add(pid);
   }
-  assert.equal(reachable.size, 46);
+  assert.equal(reachable.size, 47);
 });
 
 test('display & needle rules: mod_whole_sec at 1.00s, mod_tenth_digit at 0.55s, mod_analog_hand full needle (3-slot SSR cost), mod_full_display 1.40x & -0.06s', () => {
@@ -3743,7 +3743,7 @@ test('v88: Counterfeit Chimera Card Mixer (RP-revealed & unlocked, random rarity
   const freshAfter = Engine.normalizeMeta(Engine.createDefaultMeta());
   assert.equal(Engine.isForgerRevealed(freshAfter), false);
   assert.equal(Engine.isForgerUnlocked(freshAfter), false);
-  assert.equal(Data.PARTS.length, 46, 'Canonical Data.PARTS stays strictly 46 cards');
+  assert.equal(Data.PARTS.length, 47, 'Canonical Data.PARTS stays strictly 47 cards');
 
   // 4) Escalating Stage Story Rewards + Hangout Character Unlock Gating + Next-Stage Merit/Demerit Buffs
   let prevPt = 0;
@@ -4507,10 +4507,10 @@ test('v94 今日の一刻: same prompt for everyone, one try a day, no double re
   assert.doesNotThrow(() => Daily.normalize({ key: 5, stops: 'x', best: 'y' }));
 });
 
-test('v96 portraits & outfits: all 69 128x128 expression and outfit PNGs exist, resolve by season/time/epilogue/pref, and keep locked characters hidden', () => {
+test('v96 portraits & outfits: all 75 128x128 expression and outfit PNGs exist, resolve by stage/season/time/epilogue/pref, and keep locked characters hidden', () => {
   const chars = Data.STORY_CHARACTERS;
   const expectedOutfits = {
-    jin: ['default', 'summer', 'winter', 'craftsman', 'suit'],
+    jin: ['default', 'street', 'summer', 'winter', 'craftsman'],
     natsume: ['default', 'casual', 'summer', 'winter'],
     rokka: ['default', 'casual', 'summer', 'winter'],
     shion: ['default', 'casual', 'summer', 'winter'],
@@ -4531,8 +4531,8 @@ test('v96 portraits & outfits: all 69 128x128 expression and outfit PNGs exist, 
     }
   }
 
-  // Every single referenced portrait PNG (69 unique files) exists and is a valid 128x128 PNG!
-  assert.equal(uniquePngPaths.size, 69, '69 unique 128x128 portrait & outfit PNGs wired');
+  // Every single referenced portrait PNG (75 unique files) exists and is a valid 128x128 PNG!
+  assert.equal(uniquePngPaths.size, 75, '75 unique 128x128 portrait & outfit PNGs wired');
   for (const rel of uniquePngPaths) {
     const full = path.join(ROOT, rel);
     assert.ok(fs.existsSync(full), `Missing portrait PNG: ${rel}`);
@@ -4544,6 +4544,10 @@ test('v96 portraits & outfits: all 69 128x128 expression and outfit PNGs exist, 
     assert.equal(height, 128, `${rel} height is 128`);
   }
 
+  // Suit portraits are completely removed per design ('スーツはやりすぎです')
+  assert.equal(fs.existsSync(path.join(ROOT, 'assets/pixel/portraits/jin_suit_smirk.png')), false);
+  assert.equal(fs.existsSync(path.join(ROOT, 'assets/pixel/portraits/jin_suit_bright.png')), false);
+
   // Hidden-until-unlocked safety for character outfits & Watch spoiler states
   const fresh = Engine.createDefaultMeta();
   assert.equal(Engine.getAvailableCharacterOutfits(fresh, 'rokka').length, 0, 'Locked Rokka outfits hidden');
@@ -4554,7 +4558,7 @@ test('v96 portraits & outfits: all 69 128x128 expression and outfit PNGs exist, 
     'Watch shattered & sealed states hidden on fresh save'
   );
 
-  // Automatic context outfit resolution (season, late-night/intimate casual, debut default, Ura shattered watch)
+  // Automatic context outfit resolution (Jin vagrant -> street -> seasonal/craftsman; Heroine seasonal/casual; Ura shattered watch)
   assert.equal(
     Engine.resolveStoryPortrait({ speaker: 'natsume', expr: 'smile' }, { sceneType: 'shop_unlock', season: 'winter' }, fresh).outfitId,
     'default',
@@ -4565,8 +4569,19 @@ test('v96 portraits & outfits: all 69 128x128 expression and outfit PNGs exist, 
     'assets/pixel/portraits/natsume_summer_smile.png'
   );
   assert.equal(
-    Engine.resolveStoryPortrait({ speaker: 'jin', expr: 'smirk' }, { sceneType: 'intermission', season: 'winter', timeOfDay: 'night' }, fresh).src,
-    'assets/pixel/portraits/jin_winter_smirk.png'
+    Engine.resolveStoryPortrait({ speaker: 'jin', expr: 'smirk' }, { sceneType: 'intermission', stageNum: 1, season: 'winter' }, fresh).src,
+    'assets/pixel/portraits/jin_smirk.png',
+    'Jin starts in tattered vagrant rags on Stage 1..3 even in winter'
+  );
+  assert.equal(
+    Engine.resolveStoryPortrait({ speaker: 'jin', expr: 'smirk' }, { sceneType: 'intermission', stageNum: 5, season: 'winter' }, fresh).src,
+    'assets/pixel/portraits/jin_street_smirk.png',
+    'Jin upgrades to second-hand street coat in Stages 4..6'
+  );
+  assert.equal(
+    Engine.resolveStoryPortrait({ speaker: 'jin', expr: 'smirk' }, { sceneType: 'intermission', stageNum: 8, season: 'winter', timeOfDay: 'night' }, fresh).src,
+    'assets/pixel/portraits/jin_winter_smirk.png',
+    'Jin wears warm winter coat & scarf in late stages once earning serious Watch gold'
   );
   assert.equal(
     Engine.resolveStoryPortrait({ speaker: 'shion', expr: 'blush' }, { sceneType: 'hangout', season: 'autumn', timeOfDay: 'late_night', bondTier: 'intimate' }, fresh).src,
@@ -4578,11 +4593,11 @@ test('v96 portraits & outfits: all 69 128x128 expression and outfit PNGs exist, 
   );
 
   // Manual player outfit preference overrides auto season (while keeping Jin possessed eyes safe!) + persists across save/load
-  Engine.setCharacterOutfitPref(fresh, 'jin', 'suit');
+  Engine.setCharacterOutfitPref(fresh, 'jin', 'craftsman');
   Engine.setCharacterOutfitPref(fresh, 'natsume', 'casual');
   assert.equal(
     Engine.resolveStoryPortrait({ speaker: 'jin', expr: 'bright' }, { sceneType: 'intermission', season: 'summer' }, fresh).src,
-    'assets/pixel/portraits/jin_suit_bright.png'
+    'assets/pixel/portraits/jin_craftsman_bright.png'
   );
   assert.equal(
     Engine.resolveStoryPortrait({ speaker: 'jin', expr: 'possessed' }, { sceneType: 'intermission', season: 'summer' }, fresh).src,
@@ -4595,13 +4610,13 @@ test('v96 portraits & outfits: all 69 128x128 expression and outfit PNGs exist, 
   );
   const reloaded = Engine.importSaveCode(Engine.exportSaveCode(fresh));
   assert.equal(reloaded.ok, true);
-  assert.equal(reloaded.meta.story.outfitPrefs.jin, 'suit');
+  assert.equal(reloaded.meta.story.outfitPrefs.jin, 'craftsman');
   assert.equal(reloaded.meta.story.outfitPrefs.natsume, 'casual');
 
-  // Good End & Reconcile Epilogues showcase explicit reformed outfits & sealed watch
+  // Good End & Reconcile Epilogues showcase modest decent workwear (craftsman, no suit!) & sealed watch
   const shionEp = Data.STORY_SCENES.endings.good.epilogues.shion.lines;
   assert.equal(Engine.resolveStoryPortrait(shionEp[0]).src, 'assets/pixel/portraits/shion_casual_smile.png');
-  assert.equal(Engine.resolveStoryPortrait(shionEp[1]).src, 'assets/pixel/portraits/jin_suit_smirk.png');
+  assert.equal(Engine.resolveStoryPortrait(shionEp[1]).src, 'assets/pixel/portraits/jin_craftsman_bright.png');
   const recLines = Data.STORY_SCENES.endings.reconcile.lines;
   assert.equal(Engine.resolveStoryPortrait(recLines[3]).src, 'assets/pixel/portraits/watch_sealed.png');
   assert.equal(Engine.resolveStoryPortrait(recLines[4]).src, 'assets/pixel/portraits/jin_craftsman_bright.png');
@@ -4624,5 +4639,91 @@ test('v96 portraits & outfits: all 69 128x128 expression and outfit PNGs exist, 
     const res = Engine.resolveStoryPortrait(ln);
     assert.ok(fs.existsSync(path.join(ROOT, res.src)), `STORY_SCENES line resolved missing PNG ${res.src}`);
   }
+});
+
+test('v97: Heroine hearts reset to 0 on every new run, Love Dynamics boosts heart gains & base score, and 24 Mid-Run Random Events apply varied Merit+Demerit choices', () => {
+  const meta = Engine.createDebugUnlockedMeta();
+  assert.deepEqual(meta.story.affection, { natsume: 3, rokka: 3, shion: 3 });
+
+  // 1) Starting a new run resets all heroine affection hearts to 0!
+  const run1 = Engine.createNewRun(meta);
+  assert.deepEqual(meta.story.affection, { natsume: 0, rokka: 0, shion: 0 }, 'Hearts reset to 0 on new run start');
+  assert.deepEqual(run1.affection, { natsume: 0, rokka: 0, shion: 0 });
+
+  // Without Love Dynamics, visiting Natsume grants +1 heart
+  const vPlain = Engine.applyHangoutVisit(run1, meta, 'natsume', () => 0.1);
+  assert.equal(vPlain.ok, true);
+  assert.equal(vPlain.affectionGain, 1);
+  assert.equal(meta.story.affection.natsume, 1);
+
+  // Starting another new run resets hearts right back to 0!
+  const run2 = Engine.createNewRun(meta);
+  assert.deepEqual(meta.story.affection, { natsume: 0, rokka: 0, shion: 0 }, 'Hearts reset to 0 again on next run');
+
+  // 2) Equipping Love Dynamics (ラブダイナミクス) boosts heart gains (+1/Lv) AND scales stopwatch base score!
+  const ldCard = Data.PART_MAP.eco_love_dynamics;
+  assert.ok(ldCard && ldCard.name === 'ラブダイナミクス');
+  assert.equal(fs.existsSync(path.join(ROOT, 'assets/pixel/cards/eco_love_dynamics.png')), true);
+
+  const rc = { round: 2, target: 3.0, baseSpeed: 1.0, speedMode: 'constant' };
+  const baseNoLove = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc, run: run2, rng: () => 0.5 }).pointsEarned;
+
+  Engine.applyStageChoice(run2, 'eco_love_dynamics', { forceIgnoreSlots: true }); // Lv1 -> +1 extra heart per gain
+  Engine.applyStageChoice(run2, 'eco_love_dynamics', { forceIgnoreSlots: true }); // Lv2 -> +2 extra hearts per gain!
+  assert.equal(Engine.getLoveDynamicsHeartBonus(run2), 2);
+
+  const vBoosted = Engine.applyHangoutVisit(run2, meta, 'natsume', () => 0.1);
+  assert.equal(vBoosted.affectionGain, 3, 'Lv2 Love Dynamics turns +1 visit into +3 hearts!');
+  assert.equal(meta.story.affection.natsume, 3);
+  assert.equal(Engine.getRunTotalAffection(run2), 3);
+
+  const withLove = Engine.evaluateAttempt({ rawElapsed: 3.0, roundConfig: rc, run: run2, rng: () => 0.5 });
+  assert.ok(withLove.triggeredParts.includes('eco_love_dynamics'), 'Love Dynamics triggers during stopwatch scoring');
+  assert.ok(withLove.pointsEarned > baseNoLove, `Love Dynamics boosts score (${withLove.pointsEarned} > ${baseNoLove})`);
+
+  // 3) 24 Mid-Run Random Events: non-repeating in run, varied Merit+Demerit choices, synergizes with Love Dynamics, blocked when Events OFF!
+  assert.equal(Array.isArray(Data.RANDOM_RUN_EVENTS) && Data.RANDOM_RUN_EVENTS.length >= 24, true, 'At least 24 random events defined');
+  const seenIds = new Set();
+  for (let i = 0; i < Data.RANDOM_RUN_EVENTS.length; i++) {
+    const ev = Engine.rollMidRunRandomEvent(run2, meta, () => 0.05, { force: true });
+    assert.ok(ev && ev.id && Array.isArray(ev.choices) && ev.choices.length >= 2);
+    assert.equal(seenIds.has(ev.id), false, `Random event ${ev.id} never repeats in the same run`);
+    seenIds.add(ev.id);
+  }
+  assert.equal(seenIds.size, Data.RANDOM_RUN_EVENTS.length);
+
+  // Test speed+score Merit/Demerit choice (rev_alley_tinker -> fast_gear: x1.45 score, +20% clock speed for next stage)
+  run2.round = 2;
+  run2.hangoutBuff = null;
+  const chGear = Engine.applyRandomEventChoice(run2, meta, 'rev_alley_tinker', 'fast_gear', () => 0.2);
+  assert.equal(chGear.ok, true);
+  assert.equal(run2.randomEventBuff.activeForStage, 3);
+  Engine.initStageState(run2, 3, () => 0.5);
+  const rc3 = Engine.generateRoundConfig(3, run2, () => 0.5);
+  assert.ok(Engine.computeClockSpeed(rc3, 0.5, run2, null) >= 1.19, 'Random event demerit accelerates Stage 3 clock');
+
+  // Test heart-granting random event choice (rev_lost_ribbon_cat -> deliver_cat) multiplied by Lv2 Love Dynamics!
+  const beforeTotalHearts = Engine.getRunTotalAffection(run2);
+  const chCat = Engine.applyRandomEventChoice(run2, meta, 'rev_lost_ribbon_cat', 'deliver_cat', () => 0.2);
+  assert.equal(chCat.ok, true);
+  assert.equal(
+    Engine.getRunTotalAffection(run2) - beforeTotalHearts,
+    3 * 3,
+    'Delivering cat grants (1 base + 2 Love Dynamics) = +3 hearts to all 3 unlocked heroines!'
+  );
+
+  // Test slot expansion + permanent window demerit choice (rev_rune_engraver -> expand_slot)
+  const capBefore = Engine.getRunSlotCapacity(run2);
+  const winBefore = Engine.getEffectiveWindows(3, run2).early;
+  const chSlot = Engine.applyRandomEventChoice(run2, meta, 'rev_rune_engraver', 'expand_slot', () => 0.2);
+  assert.equal(chSlot.ok, true);
+  assert.equal(Engine.getRunSlotCapacity(run2), capBefore + 1);
+  assert.ok(Engine.getEffectiveWindows(3, run2).early < winBefore, 'Permanent -0.02s OK window demerit applied');
+
+  // Strict Event OFF guard: random events neither roll nor apply buffs when events are disabled!
+  Engine.setStoryEventsEnabled(meta, false);
+  const runOff = Engine.createNewRun(meta);
+  assert.equal(Engine.rollMidRunRandomEvent(runOff, meta, () => 0.0, { force: true }), null);
+  assert.equal(Engine.applyRandomEventChoice(runOff, meta, 'rev_alley_tinker', 'fast_gear').reason, 'events_disabled');
 });
 

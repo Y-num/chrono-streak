@@ -1325,6 +1325,10 @@
       L('watch', 'normal', '『《身軽の心得》ときたか。懐が空いてるほど指が軽くなる。札を我慢するのも、立派な腕前ってことさ』'),
       L('jin', 'smirk', '「懐が空なのには慣れてる。年季が違うぜ」'),
     ]),
+    B('wd_c_eco_love_dynamics', { partIds: ['eco_love_dynamics'], priority: 4 }, [
+      L('watch', 'laugh', '『ククッ、《ラブダイナミクス》なんざ仕込みやがって！ 街の娘っ子どもと仲良くなるほど俺の歯車まで熱くなるたぁ、色男ぶるじゃねえか』'),
+      L('jin', 'smirk', '「うるせえ、人との縁だって立派な武器だろうが」'),
+    ]),
   ];
 
   // ==================== 4. HEROINE HANGOUT POOLS: NATSUME (TSUNDERE SHATEKI GIRL — 204 BLOCKS) ====================
@@ -2039,6 +2043,9 @@
       B('hn_dk_c_guard_slv', { deckTags: ['hasGuard'], priority: 2 }, [
         L('natsume', 'smile', '「ガードスリーブでちゃんと札を保護してるのね。物を大事に使うのはいいことよ、見直したわ」'),
       ]),
+      B('hn_dk_c_love', { partIds: ['eco_love_dynamics'], priority: 4 }, [
+        L('natsume', 'pout', '「ちょ、ちょっと何よその《ラブダイナミクス》って札！ 誰と仲良くなる気よ……べ、別に気にしてなんかないけど！」'),
+      ]),
     ],
 
     // --- 16 Closings ---
@@ -2747,6 +2754,9 @@
       B('hr_dk_c_charm', { deckTags: ['hasCharm'], priority: 2 }, [
         L('rokka', 'normal', '「時計の横に光ってるリューズキャップ、いいツラ構えだ。押し心地も一段と重いだろう？」'),
       ]),
+      B('hr_dk_c_love', { partIds: ['eco_love_dynamics'], priority: 4 }, [
+        L('rokka', 'blush', '「おいおい、《ラブダイナミクス》なんて色気づいた札を挿してやがるな！ ……べ、別にアタシ相手に使ってるわけじゃねえだろ！」'),
+      ]),
     ],
 
     // --- 14 Closings ---
@@ -2819,7 +2829,7 @@
       ]),
       B('hs_op_first_01', { relations: ['first'] }, [
         L('shion', 'normal', '「10.00秒の扉をくぐる資格を持つ客人はあなただけよ。遠慮せずソファに掛けなさい」'),
-        L('jin', 'normal', '「座っていいのか、これ。俺のコートより高そうなんだが」'),
+        L('jin', 'normal', '「座っていいのか、これ。俺の着てるモン全部足しても買えなさそうだぞ」'),
       ]),
       B('hs_op_first_02', { relations: ['first'] }, [
         L('shion', 'smile', '「秘書には誰も通すなと言ってあるわ。さあ、時計を見せてちょうだい」'),
@@ -3102,8 +3112,8 @@
         L('jin', 'normal', '「……肩の力が抜けるな。毒じゃねえよな、これ」'),
       ]),
       B('hs_ep_u16', { minAffection: 3 }, [
-        L('shion', 'gentle', '「ネクタイは嫌いかしら？ ……いつかあなたに似合うチャコールグレーのスーツを仕立ててみたいと、ふと思っただけよ」'),
-        L('jin', 'smirk', '「勘弁してくれ、窮屈な襟元じゃ親指のキレが鈍っちまうぜ」'),
+        L('shion', 'gentle', '「だいぶ顔つきも身なりも精悍になってきたわね。いつか仕立てのいいシャツでも贈らせてちょうだい、きっと似合うわ」'),
+        L('jin', 'smirk', '「スーツみてえな堅苦しいのじゃなけりゃ、ありがたく貰っとくさ」'),
       ]),
       B('hs_ep_u17', { progressTags: ['complications_unlocked'] }, [
         L('shion', 'smile', '「ミニッツリピーター、パーペチュアルカレンダー、トゥールビヨン。その時計には、時計師の夢が三つとも詰まっているのよ」'),
@@ -3463,6 +3473,9 @@
       ]),
       B('hs_dk_c_ur', { deckTags: ['hasUr'], priority: 2 }, [
         L('shion', 'smile', '「伝説級の札を主役に据えたのね。堂々としていて、とても似合っているわ」'),
+      ]),
+      B('hs_dk_c_love', { partIds: ['eco_love_dynamics'], priority: 4 }, [
+        L('shion', 'smirk', '「《ラブダイナミクス》……人の想いを歯車の推進力に変える札ね。ふふ、投資先はひとりに絞っておいた方がいいわよ？」'),
       ]),
     ],
 

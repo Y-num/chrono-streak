@@ -14410,6 +14410,61 @@ button .shateki-emblem-icon {
   justify-content: center;
 }
 
+.random-event-desc {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #f1f5f9;
+  padding: 8px 10px;
+  border-radius: 4px;
+  border: 1px solid rgba(232, 185, 89, 0.32);
+  background: rgba(10, 10, 18, 0.88);
+  margin-bottom: 10px;
+}
+
+.random-event-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.random-event-choice-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 4px;
+  border: 1.5px solid rgba(232, 185, 89, 0.48);
+  background: linear-gradient(165deg, rgba(32, 23, 16, 0.95), rgba(14, 15, 26, 0.96));
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+}
+
+.random-event-choice-btn:hover {
+  border-color: #fde047;
+  transform: translateY(-1px);
+}
+
+.random-event-choice-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #fef08a;
+}
+
+.random-event-choice-merit {
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: #86efac;
+}
+
+.random-event-choice-demerit {
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: #fda4af;
+}
+
 .hangout-char-btn:hover {
   border-color: #fde047;
   transform: translateY(-1px);
