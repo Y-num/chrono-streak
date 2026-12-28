@@ -8806,11 +8806,82 @@
       return;
     }
 
+    // Same clothes as the story scenes of this stage.
+    const story = Engine.analyzeStoryContext ? Engine.analyzeStoryContext(run, meta) : {};
+    const sceneCtx = {
+      sceneType: 'intermission',
+      isUra: run.mode === 'ura',
+      stageNum: run.round || 1,
+      season: story.season,
+      timeOfDay: story.timeOfDay,
+    };
+    const showJin = (expr) => {
+      $('random-event-jin-img').src = resolveStoryPortrait({ speaker: 'jin', expr: expr || 'normal' }, sceneCtx).src;
+    };
+    const showNpc = (expr) => {
+      const npc = ev.npcChar
+        ? resolveStoryPortrait({ speaker: ev.npcChar, expr: expr || ev.npcExpr || 'normal' }, sceneCtx)
+        : (Data.EVENT_NPCS && Data.EVENT_NPCS[ev.npc]) || null;
+      const img = $('random-event-npc-img');
+      img.parentElement.style.display = npc ? '' : 'none';
+      if (!npc) return;
+      img.src = npc.src;
+      $('random-event-npc-name').textContent = npc.speakerName || npc.name;
+    };
+
     $('random-event-kicker').textContent = ev.kicker || 'RANDOM EVENT';
     $('random-event-title').textContent = `${ev.icon || '🎲'} ${ev.title}`;
-    $('random-event-desc').textContent = ev.text || '';
+    const descEl = $('random-event-desc');
+    descEl.textContent = ev.text || '';
+    descEl.className = 'random-event-desc';
+    showNpc();
+    showJin(ev.jin);
     const choicesEl = $('random-event-choices');
     choicesEl.innerHTML = '';
+
+    const finish = () => {
+      $('random-event-modal').classList.remove('is-open');
+      if (typeof onDone === 'function') onDone();
+    };
+
+    // Second page: what came of the choice.
+    const showResult = (res) => {
+      showJin(res.jinExpr || ev.jin);
+      if (ev.npcChar) showNpc(res.npcExpr);
+      descEl.textContent = res.resultText;
+      descEl.classList.add(`is-${res.tone}`);
+      choicesEl.innerHTML = '';
+      if (res.notes.length > 0 || res.meritText || res.demeritText) {
+        const box = document.createElement('div');
+        box.className = 'random-event-result';
+        const addRow = (cls, text) => {
+          const row = document.createElement('div');
+          row.className = cls;
+          row.textContent = text;
+          box.appendChild(row);
+        };
+        if (res.meritText && res.meritText !== 'なし') addRow('random-event-choice-merit', `◎ ${res.meritText}`);
+        if (res.demeritText && res.demeritText !== 'なし') addRow('random-event-choice-demerit', `▲ ${res.demeritText}`);
+        if (res.notes.length > 0) addRow('random-event-notes', `→ ${res.notes.join(' / ')}`);
+        choicesEl.appendChild(box);
+      }
+      if (res.continues) {
+        const more = document.createElement('div');
+        more.className = 'random-event-continues';
+        more.textContent = '🔗 この話には、まだ続きがありそうだ……';
+        choicesEl.appendChild(more);
+      }
+      const next = document.createElement('button');
+      next.type = 'button';
+      next.className = 'primary-cta random-event-next';
+      next.textContent = '先へ進む ▶';
+      next.addEventListener('click', () => {
+        Audio.playUiClick();
+        finish();
+      });
+      choicesEl.appendChild(next);
+      next.focus({ preventScroll: true });
+    };
 
     for (const ch of ev.choices) {
       const btn = document.createElement('button');
@@ -8827,21 +8898,27 @@
       `;
       btn.addEventListener('click', () => {
         Audio.playUiClick();
-        $('random-event-modal').classList.remove('is-open');
         const res = Engine.applyRandomEventChoice(run, meta, ev.id, ch.id);
-        if (res && res.ok) {
-          if (res.newlyUnlocked && res.newlyUnlocked.length > 0) {
-            Audio.playModuleUnlock();
-          } else if (!res.noEffect) {
-            Audio.playCoin();
-          }
-          saveMeta();
-          renderTopHud();
-          if (res.summaryText && !res.noEffect) {
-            showToast(res.summaryText);
-          }
+        if (!res || !res.ok) {
+          finish();
+          return;
         }
-        if (typeof onDone === 'function') onDone();
+        if (res.newlyUnlocked && res.newlyUnlocked.length > 0) {
+          Audio.playModuleUnlock();
+        } else if (!res.noEffect && res.tone !== 'bad') {
+          Audio.playCoin();
+        }
+        saveMeta();
+        renderTopHud();
+        // Gambles without their own story text still get a result page, so the outcome is never missed.
+        if (!res.resultText && ch.coinFlip) res.resultText = res.summaryText;
+        if (!res.resultText && res.continues) res.resultText = `${ch.label}ことにした。`;
+        if (res.resultText) {
+          showResult({ ...res, npcExpr: ch.npcExprAfter });
+          return;
+        }
+        if (res.summaryText && !res.noEffect) showToast(res.summaryText);
+        finish();
       });
       choicesEl.appendChild(btn);
     }

@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="assets/icons/favicon.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=97" />
+  <link rel="stylesheet" href="css/style.css?v=98" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -1187,7 +1187,17 @@
           <h2 class="modal-title" id="random-event-title">🎲 路地裏の出来事</h2>
         </div>
       </div>
-      <div class="random-event-desc" id="random-event-desc"></div>
+      <div class="random-event-stage" id="random-event-stage">
+        <figure class="random-event-figure">
+          <img class="px-sprite random-event-portrait" id="random-event-npc-img" src="assets/pixel/events/tinker.png" alt="" />
+          <figcaption class="random-event-name" id="random-event-npc-name"></figcaption>
+        </figure>
+        <figure class="random-event-figure is-jin">
+          <img class="px-sprite random-event-portrait" id="random-event-jin-img" src="assets/pixel/portraits/jin_normal.png" alt="" />
+          <figcaption class="random-event-name">ジン</figcaption>
+        </figure>
+      </div>
+      <div class="random-event-desc" id="random-event-desc" aria-live="polite"></div>
       <div class="random-event-choices" id="random-event-choices"></div>
     </div>
   </div>
@@ -1223,15 +1233,16 @@
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
 
-  <script defer src="js/build_config.js?v=97"></script>
-  <script defer src="js/data.js?v=97"></script>
-  <script defer src="js/story_events.js?v=97"></script>
-  <script defer src="js/engine.js?v=97"></script>
-  <script defer src="js/audio.js?v=97"></script>
-  <script defer src="js/effects.js?v=97"></script>
-  <script defer src="js/shateki.js?v=97"></script>
-  <script defer src="js/bomb_arena.js?v=97"></script>
-  <script defer src="js/daily.js?v=97"></script>
-  <script defer src="js/app.js?v=97"></script>
+  <script defer src="js/build_config.js?v=98"></script>
+  <script defer src="js/data.js?v=98"></script>
+  <script defer src="js/story_events.js?v=98"></script>
+  <script defer src="js/random_events.js?v=98"></script>
+  <script defer src="js/engine.js?v=98"></script>
+  <script defer src="js/audio.js?v=98"></script>
+  <script defer src="js/effects.js?v=98"></script>
+  <script defer src="js/shateki.js?v=98"></script>
+  <script defer src="js/bomb_arena.js?v=98"></script>
+  <script defer src="js/daily.js?v=98"></script>
+  <script defer src="js/app.js?v=98"></script>
 </body>
 </html>

@@ -14410,6 +14410,89 @@ button .shateki-emblem-icon {
   justify-content: center;
 }
 
+/* The card scrolls as a whole when portraits + three choices do not fit (short landscape screens). */
+.random-event-card {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(232, 185, 89, 0.55) transparent;
+}
+
+.random-event-stage {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.random-event-figure {
+  position: relative;
+  flex: 0 0 auto;
+  width: 128px;
+  height: 128px;
+  margin: 0;
+  border: 2px solid #d4a13c;
+  border-radius: 4px;
+  background: #141823;
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.8);
+  overflow: hidden;
+}
+
+.random-event-figure.is-jin {
+  border-color: #e8b959;
+}
+
+.random-event-portrait {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+
+.random-event-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 2px 4px;
+  font-size: 10px;
+  line-height: 1.3;
+  text-align: center;
+  color: #fde68a;
+  background: rgba(8, 8, 14, 0.78);
+}
+
+.random-event-desc.is-good { border-color: rgba(134, 239, 172, 0.7); }
+.random-event-desc.is-bad { border-color: rgba(253, 164, 175, 0.75); }
+.random-event-desc.is-hint { border-color: rgba(125, 211, 252, 0.8); }
+
+.random-event-result {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: rgba(10, 10, 18, 0.88);
+}
+
+.random-event-notes,
+.random-event-continues {
+  font-size: 11px;
+  line-height: 1.5;
+  color: #fef08a;
+}
+
+.random-event-continues {
+  text-align: center;
+  color: #7dd3fc;
+}
+
+@media (max-height: 560px) {
+  .random-event-figure {
+    width: 84px;
+    height: 84px;
+  }
+}
+
 .random-event-desc {
   font-size: 12px;
   line-height: 1.6;

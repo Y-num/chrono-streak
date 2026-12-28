@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 import '../js/data.js';
 import '../js/story_events.js';
+import '../js/random_events.js';
 import '../js/engine.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -15,10 +16,10 @@ const ROOT = path.resolve(__dirname, '..');
 const Data = globalThis.ChronoData;
 const Engine = globalThis.ChronoEngine;
 
-test('all 47 MTG cards have valid 5-color archetypes, typeLine, flavor, statBadge, and are reachable', () => {
-  assert.equal(Data.PARTS.length, 47);
-  assert.equal(Data.PARTS[0].cardNo, '01/47');
-  assert.equal(Data.PARTS[46].cardNo, '47/47');
+test('all 52 MTG cards have valid 5-color archetypes, typeLine, flavor, statBadge, and are reachable', () => {
+  assert.equal(Data.PARTS.length, 52);
+  assert.equal(Data.PARTS[0].cardNo, '01/52');
+  assert.equal(Data.PARTS[51].cardNo, '52/52');
 
   const archCounts = { early: 0, mid: 0, late: 0, precision: 0, risk: 0 };
   for (const p of Data.PARTS) {
@@ -36,7 +37,7 @@ test('all 47 MTG cards have valid 5-color archetypes, typeLine, flavor, statBadg
   for (const ms of Data.UNLOCK_MILESTONES) {
     for (const pid of ms.unlockParts || []) reachable.add(pid);
   }
-  assert.equal(reachable.size, 47);
+  assert.equal(reachable.size, 52);
 });
 
 test('display & needle rules: mod_whole_sec at 1.00s, mod_tenth_digit at 0.55s, mod_analog_hand full needle (3-slot SSR cost), mod_full_display 1.40x & -0.06s', () => {
@@ -3743,7 +3744,7 @@ test('v88: Counterfeit Chimera Card Mixer (RP-revealed & unlocked, random rarity
   const freshAfter = Engine.normalizeMeta(Engine.createDefaultMeta());
   assert.equal(Engine.isForgerRevealed(freshAfter), false);
   assert.equal(Engine.isForgerUnlocked(freshAfter), false);
-  assert.equal(Data.PARTS.length, 47, 'Canonical Data.PARTS stays strictly 47 cards');
+  assert.equal(Data.PARTS.length, 52, 'Canonical Data.PARTS stays strictly 52 cards');
 
   // 4) Escalating Stage Story Rewards + Hangout Character Unlock Gating + Next-Stage Merit/Demerit Buffs
   let prevPt = 0;
@@ -4684,13 +4685,14 @@ test('v97: Heroine hearts reset to 0 on every new run, Love Dynamics boosts hear
   // 3) 24 Mid-Run Random Events: non-repeating in run, varied Merit+Demerit choices, synergizes with Love Dynamics, blocked when Events OFF!
   assert.equal(Array.isArray(Data.RANDOM_RUN_EVENTS) && Data.RANDOM_RUN_EVENTS.length >= 24, true, 'At least 24 random events defined');
   const seenIds = new Set();
-  for (let i = 0; i < Data.RANDOM_RUN_EVENTS.length; i++) {
+  const openPool = Data.RANDOM_RUN_EVENTS.filter((ev) => !ev.chainOnly && Engine.isRandomEventEligible(ev, run2, meta));
+  for (let i = 0; i < openPool.length; i++) {
     const ev = Engine.rollMidRunRandomEvent(run2, meta, () => 0.05, { force: true });
     assert.ok(ev && ev.id && Array.isArray(ev.choices) && ev.choices.length >= 2);
     assert.equal(seenIds.has(ev.id), false, `Random event ${ev.id} never repeats in the same run`);
     seenIds.add(ev.id);
   }
-  assert.equal(seenIds.size, Data.RANDOM_RUN_EVENTS.length);
+  assert.equal(seenIds.size, openPool.length);
 
   // Test speed+score Merit/Demerit choice (rev_alley_tinker -> fast_gear: x1.45 score, +20% clock speed for next stage)
   run2.round = 2;
@@ -4727,3 +4729,213 @@ test('v97: Heroine hearts reset to 0 on every new run, Love Dynamics boosts hear
   assert.equal(Engine.applyRandomEventChoice(runOff, meta, 'rev_alley_tinker', 'fast_gear').reason, 'events_disabled');
 });
 
+
+const eventEffects = (choice) => [
+  choice,
+  ...(choice.outcomes || []),
+  ...(choice.coinFlip ? [choice.coinFlip.win, choice.coinFlip.lose] : []),
+];
+
+test('v98 events: every event has portraits on disk, valid chain links, and texts that state the real numbers', () => {
+  const ids = Data.RANDOM_RUN_EVENTS.map((ev) => ev.id);
+  assert.equal(new Set(ids).size, ids.length, 'Event ids are unique');
+  assert.ok(ids.length >= 65, `65+ events, got ${ids.length}`);
+  assert.equal(Object.keys(Data.RANDOM_RUN_EVENT_MAP).length, ids.length);
+
+  const chainTargets = new Set();
+  for (const ev of Data.RANDOM_RUN_EVENTS) {
+    const npcSrc = ev.npcChar
+      ? Engine.resolveStoryPortrait({ speaker: ev.npcChar, expr: ev.npcExpr }).src
+      : Data.EVENT_NPCS[ev.npc] && Data.EVENT_NPCS[ev.npc].src;
+    assert.ok(npcSrc && fs.existsSync(path.join(ROOT, npcSrc)), `${ev.id} counterpart picture exists (${npcSrc})`);
+    const jinExprs = Data.STORY_CHARACTERS.jin.exprLabels;
+    assert.ok(jinExprs[ev.jin], `${ev.id} has a Jin expression`);
+    assert.ok(ev.choices.length >= 2 && ev.choices.length <= 3, `${ev.id} has 2-3 choices`);
+
+    for (const ch of ev.choices) {
+      const tag = `${ev.id}/${ch.id}`;
+      for (const eff of eventEffects(ch)) {
+        if (eff.jinExpr) assert.ok(jinExprs[eff.jinExpr], `${tag} result expression`);
+        if (eff.chain) {
+          assert.ok(Data.RANDOM_RUN_EVENT_MAP[eff.chain], `${tag} -> ${eff.chain} exists`);
+          assert.equal(Data.RANDOM_RUN_EVENT_MAP[eff.chain].chainOnly, true);
+          assert.ok(eff.resultText || !ev.id.startsWith('rev_') || ev.kicker, tag);
+          chainTargets.add(eff.chain);
+        }
+        const curse = eff.addCurse || (eff.ptCostOrCurse && eff.ptCostOrCurse.curse);
+        if (curse && curse !== 'random') {
+          assert.ok(Data.DEMERIT_MAP[curse], `${tag} curse exists`);
+          const txt = `${ch.meritText}${ch.demeritText}${eff.demeritText || ''}`;
+          assert.ok(txt.includes(Data.DEMERIT_MAP[curse].name), `${tag} names its curse`);
+        }
+
+        // The text shown to the player must contain each number that is applied.
+        const text = [ch.meritText, ch.demeritText, eff.meritText, eff.demeritText].filter(Boolean).join(' ');
+        const own = eff === ch ? text : `${eff.meritText || ''} ${eff.demeritText || ''} ${eff.toast || ''}` + text;
+        const pct = (m) => {
+          const v = Math.round((m - 1) * 100);
+          return `${v > 0 ? '+' : ''}${v}%`;
+        };
+        for (const mods of [eff.stageBuff, eff.permanentMods, ...(eff.timedMods || [])].filter(Boolean)) {
+          for (const k of ['okWindowDelta', 'earlyWindowDelta', 'lateWindowDelta', 'magnetDelta']) {
+            if (mods[k]) assert.ok(own.includes(`${mods[k] > 0 ? '+' : ''}${mods[k]}`), `${tag} states ${k} ${mods[k]}`);
+          }
+          for (const k of ['speedMult', 'quotaMult']) {
+            if (mods[k]) assert.ok(own.includes(pct(mods[k])), `${tag} states ${k} ${pct(mods[k])}`);
+          }
+          if (mods.scoreMult) {
+            const m = mods.scoreMult;
+            assert.ok(own.includes(`×${m.toFixed(2)}`) || own.includes(`×${m}`) || own.includes(pct(m)), `${tag} states score ×${m}`);
+          }
+          for (const k of ['baseScoreDelta', 'nearBaseBonus', 'earlyStopBonus', 'lateStopBonus', 'justExtraBase']) {
+            if (mods[k]) assert.ok(own.includes(`${mods[k] > 0 ? '+' : ''}${mods[k]}`), `${tag} states ${k} ${mods[k]}`);
+          }
+          if (mods.forcedBlackoutSec) assert.ok(own.includes(String(mods.forcedBlackoutSec)), `${tag} states blackout`);
+        }
+        if (eff.ptDelta) assert.ok(own.includes(`+${eff.ptDelta}PT`) || !ch.meritText.includes('PT'), `${tag} states PT gain`);
+      }
+    }
+  }
+  const followUps = Data.RANDOM_RUN_EVENTS.filter((ev) => ev.chainOnly).map((ev) => ev.id);
+  assert.deepEqual([...chainTargets].sort(), [...followUps].sort(), 'Every follow-up is reachable and every link lands on one');
+});
+
+test('v98 events: the 70% rate is unchanged, chains reuse it, and hints appear only while the secret is locked', () => {
+  const fresh = Engine.createDefaultMeta();
+  const run = Engine.createNewRun(fresh);
+  run.round = 3;
+  run.seenRandomEventIds = ['x'];
+  assert.equal(Engine.rollMidRunRandomEvent(run, fresh, () => 0.7), null, 'A roll of 0.70 is a miss');
+  assert.ok(Engine.rollMidRunRandomEvent(run, fresh, () => 0.69), 'A roll of 0.69 is a hit');
+
+  // Hints: locked -> in the pool, unlocked -> gone. Rokka and Shion stay hidden until unlocked.
+  const eligible = (m) => new Set(Data.RANDOM_RUN_EVENTS.filter((ev) => Engine.isRandomEventEligible(ev, run, m)).map((ev) => ev.id));
+  const hintIds = Data.RANDOM_RUN_EVENTS.filter((ev) => ev.requires && ev.requires.lockedFeature).map((ev) => ev.id);
+  assert.equal(hintIds.length, 6);
+  const locked = eligible(fresh);
+  assert.ok(hintIds.every((id) => locked.has(id)));
+  assert.equal(locked.has('rev_rokka_test_shot') || locked.has('rev_shion_contract'), false);
+  const debug = Engine.createDebugUnlockedMeta();
+  const open = eligible(debug);
+  assert.ok(hintIds.every((id) => !open.has(id)));
+  assert.ok(open.has('rev_rokka_test_shot') && open.has('rev_shion_contract'));
+
+  // Chain: borrow -> two stages later the collector takes the place of a fresh event, still behind the 70% roll.
+  const r = Engine.createNewRun(fresh);
+  r.round = 2;
+  r.seenRandomEventIds = ['rev_loan_shark'];
+  const res = Engine.applyRandomEventChoice(r, fresh, 'rev_loan_shark', 'borrow');
+  assert.equal(res.continues, true);
+  assert.ok(res.resultText);
+  r.round = 3;
+  assert.equal(Engine.rollMidRunRandomEvent(r, fresh, () => 0.1).chainOnly, undefined, 'Not due yet');
+  r.round = 4;
+  assert.equal(Engine.rollMidRunRandomEvent(r, fresh, () => 0.9), null, 'A due chain does not raise the rate');
+  assert.equal(Engine.rollMidRunRandomEvent(r, fresh, () => 0.1).id, 'rev_loan_collector');
+  assert.equal(r.pendingEventChains.length, 0);
+
+  // Weighted results: the same choice can go well or badly.
+  fresh.points = 0;
+  const win = Engine.applyRandomEventChoice(r, fresh, 'rev_loan_collector', 'run_away', () => 0.1);
+  assert.equal(win.tone, 'good');
+  assert.equal(fresh.points, 60);
+  r.lives = 3;
+  const lose = Engine.applyRandomEventChoice(r, fresh, 'rev_loan_collector', 'run_away', () => 0.9);
+  assert.equal(lose.tone, 'bad');
+  assert.equal(r.lives, 2);
+  assert.equal(r.demerits.cur_tax_debt, 1);
+
+  // Purifying removes that curse again; with none left it heals.
+  fresh.points = 500;
+  Engine.applyRandomEventChoice(r, fresh, 'rev_curse_priest', 'purify', () => 0.1);
+  assert.equal(r.demerits.cur_tax_debt, undefined);
+  Engine.applyRandomEventChoice(r, fresh, 'rev_curse_priest', 'purify', () => 0.1);
+  assert.equal(r.lives, 3);
+
+  // Multi-stage effects cover exactly the promised stages.
+  const t = Engine.createNewRun(fresh);
+  t.round = 1;
+  Engine.applyRandomEventChoice(t, fresh, 'rev_oil_seller', 'light_oil');
+  const at = (st) => Engine.getCombinedEventStageMods(t, st).scoreMult;
+  assert.deepEqual([at(1), at(2), at(3), at(4)], [1, 1.22, 1.22, 1]);
+
+  // Reforging keeps slot cost and level, and never touches cards brought from the title.
+  const f = Engine.createNewRun(fresh);
+  Engine.applyStageChoice(f, 'ast_wide_bezel');
+  Engine.applyStageChoice(f, 'ast_wide_bezel');
+  Engine.applyRandomEventChoice(f, fresh, 'rev_card_mender', 'reforge', () => 0.3);
+  assert.equal(f.parts.ast_wide_bezel, undefined);
+  const [newId] = Object.keys(f.parts);
+  assert.equal(Data.PART_MAP[newId].rarity, 'R');
+  assert.equal(f.parts[newId], Math.min(2, Data.PART_MAP[newId].maxLv));
+  const carried = Engine.createNewRun(fresh);
+  carried.parts = { ast_wide_bezel: 1 };
+  carried.carriedIn = [{ partId: 'ast_wide_bezel', sleeve: null }];
+  Engine.applyRandomEventChoice(carried, fresh, 'rev_card_mender', 'reforge', () => 0.3);
+  assert.deepEqual(carried.parts, { ast_wide_bezel: 1 });
+  assert.equal(carried.permanentEventMods.baseScoreDelta, 18);
+});
+
+test('v98 event cards: one per color, with art, and each does what its text says', () => {
+  const cards = Data.PARTS.filter((p) => p.eventCard);
+  assert.deepEqual(cards.map((p) => p.archetype).sort(), ['early', 'late', 'mid', 'precision', 'risk']);
+  for (const p of cards) assert.ok(fs.existsSync(path.join(ROOT, `assets/pixel/cards/${p.id}.png`)), `${p.id} art exists`);
+
+  const meta = Engine.createDebugUnlockedMeta();
+  const newRun = (cardId, lv = 1) => {
+    const run = Engine.createNewRun(meta, { consumeDeck: false, mode: 'normal' });
+    run.parts = {};
+    run.goldParts = {};
+    run.goldToggleInstruments = 0;
+    run.carriedIn = [];
+    run.demerits = {};
+    run.round = 2;
+    if (cardId) run.parts[cardId] = lv;
+    return run;
+  };
+  const rc = { round: 3, target: 3.0, baseSpeed: 1.0, speedMode: 'constant' };
+  const score = (run) => Engine.evaluateAttempt({ rawElapsed: 3.05, roundConfig: rc, run, rng: () => 0.99 });
+
+  // 寄り道の切符: only on the stage right after an event, even when Jin walked away
+  const ticket = newRun('eco_detour_ticket');
+  assert.equal(score(ticket).triggeredParts.includes('eco_detour_ticket'), false);
+  Engine.applyRandomEventChoice(ticket, meta, 'rev_alley_tinker', 'leave');
+  ticket.round = 3;
+  assert.ok(score(ticket).triggeredParts.includes('eco_detour_ticket'));
+
+  // 追い風の羅針盤 / 厄除けの根付: +30% on the good side, -25% on the bad side
+  const tail = newRun('eco_tailwind_compass');
+  Engine.applyRandomEventChoice(tail, meta, 'rev_alley_tinker', 'fast_gear');
+  const tm = Engine.getCombinedEventStageMods(tail, 3);
+  assert.equal(tm.scoreMult, 1.585);
+  assert.equal(tm.speedMult, 1.2);
+  const ward = newRun('ast_ward_netsuke');
+  Engine.applyRandomEventChoice(ward, meta, 'rev_alley_tinker', 'fast_gear');
+  const wm = Engine.getCombinedEventStageMods(ward, 3);
+  assert.equal(wm.scoreMult, 1.45);
+  assert.equal(wm.speedMult, 1.15);
+
+  // 災禍の契約: x1.45 under a drawback or a curse, nothing otherwise
+  const pact = newRun('eco_calamity_pact');
+  const calm = score(pact);
+  assert.equal(calm.triggeredParts.includes('eco_calamity_pact'), false);
+  Engine.awardDemeritRunCard(pact, 'cur_shaky_dial');
+  const cursed = score(pact);
+  assert.ok(cursed.triggeredParts.includes('eco_calamity_pact'));
+  assert.ok(Math.abs(cursed.pointsEarned / calm.pointsEarned - 1.45) < 0.03);
+
+  // 語り部の手帳: an event every intermission, +8% per event up to 8
+  const tale = newRun('eco_storyteller_note');
+  tale.seenRandomEventIds = ['x'];
+  assert.ok(Engine.rollMidRunRandomEvent(tale, meta, () => 0.95));
+  const base = score(tale).pointsEarned;
+  tale.eventsResolved = 20;
+  assert.ok(Math.abs(score(tale).pointsEarned / base - 1.64) < 0.03);
+
+  // Events OFF: event cards are never offered in the draft
+  const off = newRun(null);
+  off.eventsEnabled = false;
+  for (let i = 0; i < 60; i++) {
+    assert.equal(Engine.rollStageChoices(off, meta, 4).some((c) => c.part.eventCard), false);
+  }
+});

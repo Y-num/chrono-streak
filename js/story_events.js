@@ -1329,6 +1329,26 @@
       L('watch', 'laugh', '『ククッ、《ラブダイナミクス》なんざ仕込みやがって！ 街の娘っ子どもと仲良くなるほど俺の歯車まで熱くなるたぁ、色男ぶるじゃねえか』'),
       L('jin', 'smirk', '「うるせえ、人との縁だって立派な武器だろうが」'),
     ]),
+    B('wd_c_eco_detour_ticket', { partIds: ['eco_detour_ticket'], priority: 3 }, [
+      L('watch', 'normal', '『《寄り道の切符》ねえ。面倒ごとに首を突っ込んだ直後ほど指が冴えるとは、お前らしい札だ』'),
+      L('jin', 'smirk', '「真っ直ぐ歩けたためしがねえからな」'),
+    ]),
+    B('wd_c_eco_tailwind_compass', { partIds: ['eco_tailwind_compass'], priority: 3 }, [
+      L('watch', 'normal', '『《追い風の羅針盤》か。道で拾った幸運を、ひと回り大きく膨らませてくれる代物だぜ』'),
+      L('jin', 'normal', '「風向きがいいうちに、稼げるだけ稼ぐさ」'),
+    ]),
+    B('wd_c_ast_ward_netsuke', { partIds: ['ast_ward_netsuke'], priority: 3 }, [
+      L('watch', 'normal', '『《厄除けの根付》なんぞぶら下げて、可愛いもんだな。もっとも、俺みたいな厄には効かねえぞ』'),
+      L('jin', 'smirk', '「だろうな。一番効いてほしい相手なんだが」'),
+    ]),
+    B('wd_c_eco_calamity_pact', { partIds: ['eco_calamity_pact'], priority: 4 }, [
+      L('watch', 'laugh', '『ククッ、《災禍の契約》！ 酷い目に遭うほど稼げる札だ。今夜は不幸を歓迎しようじゃねえか』'),
+      L('jin', 'normal', '「不幸なら間に合ってる。……やっと使い道ができたな」'),
+    ]),
+    B('wd_c_eco_storyteller_note', { partIds: ['eco_storyteller_note'], priority: 4 }, [
+      L('watch', 'normal', '『《語り部の手帳》を開いたな。もう静かな夜は来ねえぞ。角を曲がるたび、必ず何かが起きる』'),
+      L('jin', 'smirk', '「退屈で死ぬよりはましだ。せいぜい書き留めてやるよ」'),
+    ]),
   ];
 
   // ==================== 4. HEROINE HANGOUT POOLS: NATSUME (TSUNDERE SHATEKI GIRL — 204 BLOCKS) ====================
