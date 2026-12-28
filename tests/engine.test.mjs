@@ -4939,3 +4939,41 @@ test('v98 event cards: one per color, with art, and each does what its text says
     assert.equal(Engine.rollStageChoices(off, meta, 4).some((c) => c.part.eventCard), false);
   }
 });
+
+test('v99: all 44 random-event portraits and 75 character portraits are genuine 128x128 16-bit pixel-art PNGs with 1:1 native CSS frames', () => {
+  const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const eventPortraitPaths = [...new Set(Object.values(Data.EVENT_NPCS || {}).map((n) => n && n.src).filter(Boolean))];
+  assert.equal(eventPortraitPaths.length, 44, 'All 44 random-event NPC/vignette portraits are covered');
+
+  for (const rel of eventPortraitPaths) {
+    const abs = path.join(ROOT, rel);
+    assert.equal(fs.existsSync(abs), true, `Missing event portrait: ${rel}`);
+    const buf = fs.readFileSync(abs);
+    assert.equal(buf.subarray(0, 8).equals(PNG_SIG), true, `Invalid PNG header: ${rel}`);
+    assert.equal(buf.readUInt32BE(16), 128, `Width must be 128px: ${rel}`);
+    assert.equal(buf.readUInt32BE(20), 128, `Height must be 128px: ${rel}`);
+    assert.ok(buf.length >= 20000, `Event portrait ${rel} (${buf.length}B) looks like a low-detail placeholder (<20KB)`);
+  }
+
+  const portraitDir = path.join(ROOT, 'assets/pixel/portraits');
+  const portraitFiles = fs.readdirSync(portraitDir).filter((f) => f.endsWith('.png'));
+  assert.equal(portraitFiles.length, 75, 'All 75 main character expression & outfit portraits exist');
+  for (const pf of portraitFiles) {
+    const abs = path.join(portraitDir, pf);
+    const buf = fs.readFileSync(abs);
+    assert.equal(buf.subarray(0, 8).equals(PNG_SIG), true, `Invalid PNG header: ${pf}`);
+    assert.equal(buf.readUInt32BE(16), 128, `Width must be 128px: ${pf}`);
+    assert.equal(buf.readUInt32BE(20), 128, `Height must be 128px: ${pf}`);
+    assert.ok(buf.length >= 10000, `Character portrait ${pf} (${buf.length}B) too small`);
+  }
+
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  assert.ok(
+    /\.story-portrait-box\s*\{[^}]*box-sizing:\s*content-box;[^}]*width:\s*128px;[^}]*height:\s*128px;/s.test(css),
+    'Story portrait box renders 128x128 1:1 content-box without border-box row-dropping'
+  );
+  assert.ok(
+    /\.random-event-figure\s*\{[^}]*box-sizing:\s*content-box;[^}]*width:\s*128px;[^}]*height:\s*128px;/s.test(css),
+    'Random event figure renders 128x128 1:1 content-box without border-box row-dropping'
+  );
+});
