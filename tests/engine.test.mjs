@@ -4802,7 +4802,7 @@ test('v98 events: every event has portraits on disk, valid chain links, and text
   assert.deepEqual([...chainTargets].sort(), [...followUps].sort(), 'Every follow-up is reachable and every link lands on one');
 });
 
-test('v98 events: the 70% rate is unchanged, chains reuse it, and hints appear only while the secret is locked', () => {
+test('v98 events: the 70% rate is unchanged, started chains always go on, and hints appear only while the secret is locked', () => {
   const fresh = Engine.createDefaultMeta();
   const run = Engine.createNewRun(fresh);
   run.round = 3;
@@ -4826,7 +4826,7 @@ test('v98 events: the 70% rate is unchanged, chains reuse it, and hints appear o
   assert.ok(hintIds.every((id) => !open.has(id)));
   assert.ok(open.has('rev_rokka_test_shot') && open.has('rev_shion_contract'));
 
-  // Chain: borrow -> two stages later the collector takes the place of a fresh event, still behind the 70% roll.
+  // Chain: borrow -> two stages later the collector is on every map, whatever the 70% roll says.
   const r = Engine.createNewRun(fresh);
   r.round = 2;
   r.seenRandomEventIds = ['rev_loan_shark'];
@@ -4837,7 +4837,7 @@ test('v98 events: the 70% rate is unchanged, chains reuse it, and hints appear o
   r.round = 3;
   assert.ok(spotsAt(r, 0.1).every((s) => !s.isChain), 'Not due yet');
   r.round = 4;
-  assert.equal(spotsAt(r, 0.9).length, 0, 'A due chain does not raise the rate');
+  assert.deepEqual(spotsAt(r, 0.9).map((s) => s.event.id), ['rev_loan_collector'], 'A started chain needs no roll; a second event still does');
   assert.equal(spotsAt(r, 0.1)[0].event.id, 'rev_loan_collector');
   Engine.leaveIntermissionMap(r, fresh, { eventId: 'rev_loan_collector' });
   assert.equal(r.pendingEventChains.length, 0);
@@ -5055,4 +5055,130 @@ test('v100: card counts written into the page match the real number of cards', (
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   assert.ok(html.includes(`data-tab="all" type="button">全${Data.PARTS.length}<`));
   assert.ok(html.includes(`全${Data.PARTS.length}種カード`));
+});
+
+test('v101 chains: three parts each, going on has a price, stopping is possible, and every ending pays for the rest of the run', () => {
+  const chainEvents = Data.RANDOM_RUN_EVENTS.filter((ev) => ev.episodes);
+  assert.equal(chainEvents.filter((ev) => ev.episode === 1).length, 7);
+  const leadsOn = (ch) => Boolean(ch.chain || (ch.outcomes || []).some((o) => o.chain));
+  for (const ev of Data.RANDOM_RUN_EVENTS) {
+    assert.equal(Boolean(ev.episodes), ev.kind === 'chain', ev.id);
+    if (ev.chainOnly) assert.ok(ev.episode > 1, `${ev.id} belongs to a story`);
+  }
+  for (const ev of chainEvents) {
+    assert.equal(ev.episodes, 3);
+    for (const ch of ev.choices) {
+      const tag = `${ev.id}/${ch.id}`;
+      for (const eff of eventEffects(ch)) {
+        if (eff.chain) assert.equal(Data.RANDOM_RUN_EVENT_MAP[eff.chain].episode, ev.episode + 1, `${tag} leads to the next part`);
+      }
+      if (leadsOn(ch)) assert.ok(ch.demeritText && ch.demeritText !== 'なし', `${tag}: going on has a price`);
+      if (ev.episode === 3) {
+        assert.equal(leadsOn(ch), false);
+        const best = ch.outcomes ? ch.outcomes.find((o) => o.tone === 'good') : ch;
+        assert.ok(
+          best.permanentMods || best.slotCapacityDelta || best.grantCharm || best.upgradeCount || best.rewindDelta >= 2,
+          `${tag}: an ending pays for the rest of the run`
+        );
+      }
+    }
+    if (ev.episode === 2) {
+      assert.ok(ev.choices.some(leadsOn), `${ev.id} can go on`);
+      assert.ok(ev.choices.some((ch) => !leadsOn(ch)), `${ev.id} can be ended here`);
+    }
+  }
+});
+
+test('v101 map: the two spots differ in kind, started stories stay on the map, and none is offered that cannot end', () => {
+  for (const kind of ['card', 'buff', 'chain', 'threat']) {
+    assert.ok(fs.existsSync(path.join(ROOT, Data.EVENT_KINDS[kind].icon)), `${kind} icon exists`);
+  }
+  const count = (kind) => Data.RANDOM_RUN_EVENTS.filter((ev) => !ev.chainOnly && ev.kind === kind).length;
+  assert.ok(count('card') >= 10 && count('buff') >= 10 && count('chain') === 7);
+  assert.equal(Data.RANDOM_RUN_EVENT_MAP.rev_cap_stall.kind, 'card');
+  assert.equal(Data.RANDOM_RUN_EVENT_MAP.rev_night_soba.kind, 'buff');
+
+  const meta = Engine.createDebugUnlockedMeta();
+  let seed = 5;
+  const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const run = Engine.createNewRun(meta);
+  for (let i = 0; i < 300; i++) {
+    run.round = 1 + (i % 9);
+    const [a, b] = Engine.getIntermissionMap(run, meta, rng, { force: true }).spots.map((s) => s.event);
+    assert.notEqual(a.kind, b.kind);
+    for (const ev of [a, b]) if (ev.kind === 'chain') assert.ok(run.round <= 6, `${ev.id} at stage ${run.round}`);
+  }
+
+  // Passed by again and again, the next part is still there; it goes once the ending is out of reach.
+  run.mapEventsOffered = true;
+  run.pendingEventChains = [{ eventId: 'rev_cat_return', fromEventId: 'rev_lost_ribbon_cat', dueStage: 6 }];
+  const at = (round) => {
+    run.round = round;
+    const map = Engine.getIntermissionMap(run, meta, () => 0.99);
+    Engine.leaveIntermissionMap(run, meta);
+    return map.spots.map((s) => [s.event.id, s.lastChance]);
+  };
+  assert.deepEqual([at(5), at(6), at(7), at(8), at(9)], [[], [['rev_cat_return', false]], [['rev_cat_return', false]], [['rev_cat_return', true]], []]);
+
+  // A shorter demo run has fewer maps, so stories have to start earlier.
+  const demo = Engine.createNewRun(meta, { demoMaxStages: 5 });
+  const opener = Data.RANDOM_RUN_EVENT_MAP.rev_rusty_key;
+  demo.round = 2;
+  assert.equal(Engine.isRandomEventEligible(opener, demo, meta), true);
+  demo.round = 3;
+  assert.equal(Engine.isRandomEventEligible(opener, demo, meta), false);
+});
+
+test('v101 effects: caps, several cards, several level-ups and lifting all curses', () => {
+  const meta = Engine.createDebugUnlockedMeta();
+  const newRun = () => {
+    const run = Engine.createNewRun(meta, { consumeDeck: false, mode: 'normal' });
+    run.parts = {};
+    run.goldParts = {};
+    run.demerits = {};
+    run.round = 4;
+    return run;
+  };
+  const cards = (run) => Object.keys(run.parts).filter((id) => run.parts[id] > 0);
+
+  const cap = newRun();
+  const boxed = meta.charmBox.length;
+  const res = Engine.applyRandomEventChoice(cap, meta, 'rev_child_workshop', 'take_cap');
+  assert.equal(cap.instantCharms.length, 1);
+  assert.equal(cap.instantCharms[0].charm.rarity, 'UR');
+  assert.ok(res.notes.some((n) => n.includes(cap.instantCharms[0].charm.name)));
+  assert.equal(meta.charmBox.length, boxed, 'The cap is for this run only');
+
+  // Effects for the rest of the run are listed for the player.
+  const lasting = newRun();
+  Engine.applyRandomEventChoice(lasting, meta, 'rev_loan_ledger', 'write_double');
+  const row = Engine.computeActiveBuffSummary(lasting, Engine.generateRoundConfig(5, lasting)).categories.find((c) => c.key === 'permanent_event');
+  assert.equal(row.detail, '獲得スコア ×1.50 / ノルマ +10%');
+  const totalScoreMult = (r) =>
+    Number(Engine.computeActiveBuffSummary(r, Engine.generateRoundConfig(5, r)).categories.find((c) => c.key === 'scoreMult').totalText.slice(1));
+  assert.ok(Math.abs(totalScoreMult(lasting) / totalScoreMult(newRun()) - 1.5) < 0.02, 'The total in the buff list includes events');
+
+  const slots = Engine.getRunSlotCapacity(cap);
+  Engine.applyRandomEventChoice(cap, meta, 'rev_noble_manor', 'collection_card');
+  assert.equal(Engine.getRunSlotCapacity(cap), slots + 1);
+  assert.ok(cards(cap).length >= 1 && cards(cap).every((id) => Data.PART_MAP[id].rarity !== 'R'));
+
+  const bench = newRun();
+  bench.parts = { eco_streak_pt: 1 };
+  Engine.applyRandomEventChoice(bench, meta, 'rev_child_workshop', 'use_bench');
+  assert.equal(bench.parts.eco_streak_pt, 4);
+
+  const cursed = newRun();
+  Engine.awardDemeritRunCard(cursed, 'cur_tax_debt');
+  Engine.awardDemeritRunCard(cursed, 'cur_rust_gear');
+  Engine.applyRandomEventChoice(cursed, meta, 'rev_jizo_procession', 'bow_down');
+  assert.deepEqual(cursed.demerits, {});
+  assert.equal(cursed.permanentEventMods.magnetDelta, 0.025);
+
+  // Only an ending counts as a story seen through.
+  const before = meta.funStats.eventChainsFinished;
+  Engine.applyRandomEventChoice(newRun(), meta, 'rev_cat_return', 'take_present');
+  assert.equal(meta.funStats.eventChainsFinished, before);
+  Engine.applyRandomEventChoice(newRun(), meta, 'rev_cat_parliament', 'nine_lives');
+  assert.equal(meta.funStats.eventChainsFinished, before + 1);
 });

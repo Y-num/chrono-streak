@@ -3725,6 +3725,21 @@
     return out;
   }
 
+  // What events have changed for the rest of the run, for the buff list.
+  function describePermanentEventMods(run) {
+    const pm = (run && run.permanentEventMods) || {};
+    const signed = (v, unit) => `${v > 0 ? '+' : ''}${v}${unit}`;
+    const pct = (m) => signed(Math.round((m - 1) * 100), '%');
+    const out = [];
+    if (pm.scoreMult && pm.scoreMult !== 1) out.push(`獲得スコア ×${pm.scoreMult.toFixed(2)}`);
+    if (pm.baseScoreDelta) out.push(`基礎点 ${signed(pm.baseScoreDelta, '')}`);
+    if (pm.okWindowDelta) out.push(`OK範囲 ${signed(pm.okWindowDelta, 's')}`);
+    if (pm.magnetDelta) out.push(`自動ズレ補正 ${signed(pm.magnetDelta, 's')}`);
+    if (pm.speedMult && pm.speedMult !== 1) out.push(`時計スピード ${pct(pm.speedMult)}`);
+    if (pm.quotaMult && pm.quotaMult !== 1) out.push(`ノルマ ${pct(pm.quotaMult)}`);
+    return out;
+  }
+
   function isStageAfterEvent(run, stageNum = null) {
     if (!run || run.eventsEnabled === false || !run.lastEventStage) return false;
     const st = stageNum !== null && stageNum !== undefined ? Number(stageNum) : Number(run.round) || 1;
@@ -5813,7 +5828,8 @@
       passMult *= 2.0;
       condNotes.push('🔔0.22次プレイ×2.0');
     }
-    passMult = round2(passMult);
+    const eventMods = getCombinedEventStageMods(run, round);
+    passMult = round2(passMult * eventMods.scoreMult);
 
     const blindPow = getPartEffectivePower(run, 'eco_blind_master');
     if (blindPow > 0) condNotes.push(`心眼×${round2(1.38 + (blindPow - 1) * 0.25)}`);
@@ -5837,7 +5853,7 @@
     });
 
     // 5. Flat Score & Bonus Balls
-    let flatGuaranteed = 0;
+    let flatGuaranteed = eventMods.baseScoreDelta;
     const flatNotes = [];
     if (hasPart(run, 'mod_half_flash')) flatGuaranteed += 10;
     if (hasPart(run, 'ast_rewind') && run.lives >= 3) flatGuaranteed += 20;
@@ -5880,10 +5896,10 @@
       key: 'flatBonus',
       icon: 'PT',
       label: '加算＆玉',
-      totalText: flatGuaranteed > 0 ? `+${flatGuaranteed}点` : flatNotes.length ? '条件発動' : '+0点',
-      detail: flatNotes.length ? flatNotes.join(' / ') : flatGuaranteed > 0 ? 'クリア時基礎加算' : '加算効果なし',
-      tone: naked ? 'disabled' : flatGuaranteed > 0 || flatNotes.length ? 'buff' : 'neutral',
-      active: flatGuaranteed > 0 || flatNotes.length > 0,
+      totalText: flatGuaranteed !== 0 ? `${flatGuaranteed > 0 ? '+' : ''}${flatGuaranteed}点` : flatNotes.length ? '条件発動' : '+0点',
+      detail: flatNotes.length ? flatNotes.join(' / ') : flatGuaranteed !== 0 ? 'クリア時基礎加算' : '加算効果なし',
+      tone: naked ? 'disabled' : flatGuaranteed < 0 ? 'curse' : flatGuaranteed > 0 || flatNotes.length ? 'buff' : 'neutral',
+      active: flatGuaranteed !== 0 || flatNotes.length > 0,
     });
 
     // 6. Visual, Needle & Active Skills
@@ -5968,6 +5984,18 @@
         totalText: t.name,
         detail: t.text,
         tone: naked ? 'disabled' : hasHarmfulEventMods(t) ? 'warn' : 'buff',
+        active: true,
+      });
+    }
+    const lasting = run.eventsEnabled === false ? [] : describePermanentEventMods(run);
+    if (lasting.length > 0) {
+      categories.push({
+        key: 'permanent_event',
+        icon: '🔗',
+        label: 'イベントの永続効果',
+        totalText: 'ランの最後まで',
+        detail: lasting.join(' / '),
+        tone: naked ? 'disabled' : 'buff',
         active: true,
       });
     }
@@ -8696,7 +8724,15 @@
   }
 
   // Who/when a random event may appear for. Hint events use `lockedFeature` so they vanish once the secret is found.
+  // Maps left after this one before the run ends, minus the parts still to come. Below 0: the ending is out of reach.
+  function getStorySlack(ev, run) {
+    const lastMap = ((run && (run.demoMaxStages || run.maxStages)) || 10) - 1;
+    return lastMap - ((run && run.round) || 1) - (ev.episodes - ev.episode);
+  }
+
   function isRandomEventEligible(ev, run, meta = null) {
+    // No story starts, or asks for a price, when its ending can no longer be reached.
+    if (ev && ev.episodes && getStorySlack(ev, run) < 0) return false;
     const req = (ev && ev.requires) || null;
     if (!req) return true;
     const round = (run && run.round) || 1;
@@ -8734,7 +8770,14 @@
     const spots = run.intermissionMap.eventIds.map((id) => {
       const event = Data.RANDOM_RUN_EVENT_MAP[id];
       const chain = chains.find((c) => c.eventId === id) || null;
-      return { event, place: Data.TOWN_PLACES[event.place], isChain: Boolean(chain), forced: Boolean(chain && event.pursues && chain.dodged) };
+      return {
+        event,
+        place: Data.TOWN_PLACES[event.place],
+        isChain: Boolean(chain),
+        forced: Boolean(chain && event.pursues && chain.dodged),
+        // Passing it by now would put the ending out of reach.
+        lastChance: Boolean(chain && getStorySlack(event, run) === 0),
+      };
     });
     const shops = getAvailableHangoutCharacters(meta).map((character) => ({
       character,
@@ -8750,25 +8793,31 @@
     // Always an event by the second map, and always with 🟣SSR 語り部の手帳.
     const mustTrigger =
       Boolean(opts.force) || (round >= 2 && !run.mapEventsOffered) || hasPart(run, 'eco_storyteller_note');
-    if (!mustTrigger && rng() >= 0.7) return [];
+    const isHit = mustTrigger || rng() < 0.7;
 
+    // A story that was started keeps going: its next part is on every map until Jin goes there,
+    // even when the roll misses. One that has caught up with Jin goes first.
     const picked = [];
-    // A chain follow-up that is due takes one of the spots, so chains never raise the event rate.
-    // One that has caught up with Jin goes first.
-    const due = (run.pendingEventChains || []).filter((c) => c.dueStage <= round);
-    const chain = due.find((c) => c.dodged && Data.RANDOM_RUN_EVENT_MAP[c.eventId].pursues) || due[0];
-    if (chain) picked.push(Data.RANDOM_RUN_EVENT_MAP[chain.eventId]);
+    const canAdd = (ev) => picked.length < MAP_EVENT_SPOTS && !picked.some((p) => p.place === ev.place);
+    const due = (run.pendingEventChains || [])
+      .filter((c) => c.dueStage <= round)
+      .map((c) => ({ event: Data.RANDOM_RUN_EVENT_MAP[c.eventId], dodged: c.dodged }))
+      .filter((c) => isRandomEventEligible(c.event, run, meta));
+    for (const c of [...due.filter((x) => x.dodged && x.event.pursues), ...due]) {
+      if (canAdd(c.event)) picked.push(c.event);
+    }
 
+    // The two spots are of different kinds, so the choice between them matters.
     const seen = new Set(run.seenRandomEventIds || []);
     const base = Data.RANDOM_RUN_EVENTS.filter((ev) => !ev.chainOnly && isRandomEventEligible(ev, run, meta));
-    while (picked.length < MAP_EVENT_SPOTS) {
-      const open = base.filter((ev) => !picked.some((p) => p.place === ev.place));
+    while (isHit && picked.length < MAP_EVENT_SPOTS) {
+      const open = base.filter((ev) => canAdd(ev) && !picked.some((p) => p.kind === ev.kind));
       const fresh = open.filter((ev) => !seen.has(ev.id));
       const candidates = fresh.length > 0 ? fresh : open;
       if (candidates.length === 0) break;
       picked.push(pickWeighted(candidates, rng));
     }
-    run.mapEventsOffered = true;
+    if (picked.length > 0) run.mapEventsOffered = true;
     return picked.map((ev) => ev.id);
   }
 
@@ -8857,14 +8906,15 @@
     }
     const chainId = eff.chain || choice.chain || null;
     const continues = Boolean(chainId && Data.RANDOM_RUN_EVENT_MAP[chainId]);
+    const chainDelay = eff.chainDelay || choice.chainDelay || 1;
     if (continues) {
       if (!Array.isArray(run.pendingEventChains)) run.pendingEventChains = [];
       run.pendingEventChains.push({
         eventId: chainId,
         fromEventId: ev.id,
-        dueStage: round + (eff.chainDelay || choice.chainDelay || 1),
+        dueStage: round + chainDelay,
       });
-    } else if (ev.chainOnly && meta) {
+    } else if (ev.episode && ev.episode === ev.episodes && meta) {
       meta.funStats.eventChainsFinished = (meta.funStats.eventChainsFinished || 0) + 1;
     }
 
@@ -8876,6 +8926,7 @@
       tone: eff.tone || choice.tone || 'neutral',
       jinExpr: eff.jinExpr || choice.jinExpr || null,
       continues,
+      continuesIn: continues ? chainDelay : 0,
     };
     const collectUnlocks = () => {
       const list = meta ? evaluateUnlocks(run, meta) : [];
@@ -8990,6 +9041,11 @@
     }
 
     // Curse cards (run-only)
+    if (eff.removeAllCurses) {
+      const count = Object.values(run.demerits || {}).filter((lv) => lv > 0).length;
+      run.demerits = {};
+      if (count > 0) notes.push(`呪い${count}枚をすべて解除`);
+    }
     if (eff.addCurse) addCurse(eff.addCurse);
     if (eff.removeCurseOrLife) {
       const owned = Object.keys(run.demerits || {}).filter((id) => run.demerits[id] > 0);
@@ -9060,18 +9116,16 @@
       run.slotCapacity = Math.max(1, getRunSlotCapacity(run) + eff.slotCapacityDelta);
       notes.push(`枠+${eff.slotCapacityDelta}`);
     }
-    if (eff.upgradeRandomEquippedOrPermBase) {
-      const upgradable = Object.entries(run.parts || {})
-        .filter(([pid, lv]) => {
-          const p = (run.forgedSpecs && run.forgedSpecs[pid]) || Data.PART_MAP[pid];
-          return lv > 0 && p && lv < (p.maxLv || 1);
-        })
-        .map(([pid]) => pid);
+    for (let n = eff.upgradeRandomEquippedOrPermBase ? eff.upgradeCount || 1 : 0; n > 0; n--) {
+      const specOf = (pid) => (run.forgedSpecs && run.forgedSpecs[pid]) || Data.PART_MAP[pid];
+      const upgradable = Object.keys(run.parts || {}).filter((pid) => {
+        const p = specOf(pid);
+        return run.parts[pid] > 0 && p && run.parts[pid] < (p.maxLv || 1);
+      });
       if (upgradable.length > 0) {
         const pickPid = upgradable[Math.floor(rng() * upgradable.length)];
         run.parts[pickPid] += 1;
-        const pName = ((run.forgedSpecs && run.forgedSpecs[pickPid]) || Data.PART_MAP[pickPid]).name;
-        notes.push(`${pName} LvUP!`);
+        notes.push(`${specOf(pickPid).name} LvUP!`);
       } else {
         addPermBase(Number(eff.upgradeRandomEquippedOrPermBase));
       }
@@ -9081,14 +9135,12 @@
       if (tr) notes.push(`${tr.from.name} → ${tr.to.name}`);
       else addPermBase(Number(eff.transformCardOrPermBase));
     }
-    if (eff.grantRandomInstantCard) {
-      const unlockedPool = Data.PARTS.filter(
-        (p) => !meta || !Array.isArray(meta.unlockedParts) || meta.unlockedParts.includes(p.id) || p.defaultUnlocked
-      );
-      const fitPool = unlockedPool.filter((p) => {
+    for (let n = Number(eff.grantRandomInstantCard) || 0; n > 0; n--) {
+      const fitPool = Data.PARTS.filter((p) => {
+        if (meta && Array.isArray(meta.unlockedParts) && !meta.unlockedParts.includes(p.id) && !p.defaultUnlocked) return false;
+        if (eff.grantCardRarities && !eff.grantCardRarities.includes(p.rarity)) return false;
         const curLv = getPartLevel(run, p.id);
-        if (curLv > 0) return curLv < (p.maxLv || 1);
-        return canFitCardInRun(run, p.id);
+        return curLv > 0 ? curLv < (p.maxLv || 1) : canFitCardInRun(run, p.id);
       });
       if (fitPool.length > 0) {
         const pickedCard = fitPool[Math.floor(rng() * fitPool.length)];
@@ -9101,6 +9153,10 @@
         if (meta) awardMetaPoints(meta, 75);
         notes.push('枠満杯還元：水色♥+1 / +75PT');
       }
+    }
+    if (eff.grantCharm) {
+      const { charm } = awardInstantRunCharm(run, { rarity: eff.grantCharm === true ? null : eff.grantCharm, templateId: eff.grantCharmTemplate, rng });
+      notes.push(`🧢${charm.rarity}「${charm.name}」獲得（${charm.stats.map(formatCharmStat).join('・')}）`);
     }
     if (eff.permanentMods) {
       const pm = permMods();

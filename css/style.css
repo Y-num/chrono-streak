@@ -14440,6 +14440,7 @@ button .shateki-emblem-icon {
   gap: 2px;
   min-width: 48px;
   padding: 0;
+  overflow: visible;
   border: 0;
   background: none;
   color: #f8fafc;
@@ -14447,6 +14448,7 @@ button .shateki-emblem-icon {
   touch-action: manipulation;
 }
 
+.town-map-pin.is-buff { --pin-color: #86efac; }
 .town-map-pin.is-chain { --pin-color: #7dd3fc; }
 .town-map-pin.is-threat { --pin-color: #fb7185; }
 
@@ -14463,11 +14465,26 @@ button .shateki-emblem-icon {
   overflow: hidden;
 }
 
-.town-map-pin:not(.is-shop) .town-map-mark {
-  color: #1b130e;
-  background: var(--pin-color);
-  font-family: var(--mono);
-  font-weight: 700;
+/* Event spots: the icon says what kind of event it is. */
+.town-map-pin:not(.is-shop) .town-map-mark img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.town-map-badge {
+  position: absolute;
+  top: -4px;
+  left: calc(50% + 12px);
+  padding: 1px 4px;
+  border: 1px solid var(--pin-color);
+  border-radius: 3px;
+  font-size: 12px;
+  line-height: 1.2;
+  color: #f8fafc;
+  background: #14100e;
+  white-space: nowrap;
 }
 
 .town-map-mark img {
@@ -14527,6 +14544,7 @@ button .shateki-emblem-icon {
 }
 
 .town-map-info p { margin: 3px 0 5px; }
+.town-map-info .town-map-hint { color: #cbd5e1; }
 
 .town-map-place {
   display: flex;
@@ -14547,6 +14565,7 @@ button .shateki-emblem-icon {
 }
 
 .town-map-tag.is-shop { color: #fda4af; }
+.town-map-tag.is-buff { color: #86efac; }
 .town-map-tag.is-chain { color: #7dd3fc; }
 .town-map-tag.is-threat { color: #fb7185; }
 
@@ -14719,6 +14738,21 @@ button .shateki-emblem-icon {
   font-size: 10.5px;
   line-height: 1.4;
   color: #86efac;
+}
+
+.random-event-choice-story {
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: #cbd5e1;
+}
+.random-event-choice-story.is-more { color: #7dd3fc; }
+
+.random-event-kind {
+  width: 20px;
+  height: 20px;
+  margin-right: 5px;
+  vertical-align: -5px;
+  image-rendering: pixelated;
 }
 
 .random-event-choice-demerit {

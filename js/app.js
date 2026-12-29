@@ -8680,6 +8680,22 @@
   }
 
   // The town map between stages. Jin has time for one stop: a heroine's shop, an event, or none.
+  const getEventIconKind = (event) => (event.pursues ? 'threat' : event.kind);
+
+  const getEpisodeLabel = (event) =>
+    event.episode === event.episodes ? '最終話' : `第${event.episode}話 / 全${event.episodes}話`;
+
+  // What to expect from this kind of event, without giving the event itself away.
+  function getEventHint(event, lastChance) {
+    if (!event.episodes) return Data.EVENT_KINDS[event.kind].hint;
+    if (event.episode === event.episodes) {
+      return `このランの最後まで効く、大きな見返りがある。${lastChance ? '行けるのは今回が最後。' : ''}`;
+    }
+    if (event.pursues) return '避けられるのは一度だけ。代償を払えば、最終話へ進める。';
+    if (event.episode === 1) return '続きのある話。途中で代償を払い、最終話まで行けば大きな見返りがある。';
+    return `代償を払って最終話へ進むか、ここで降りるか。${lastChance ? '今回を逃すと最終話に間に合わない。' : ''}`;
+  }
+
   function openIntermissionMap(onDone) {
     const run = state.run;
     const meta = state.meta;
@@ -8767,16 +8783,21 @@
         character: ch,
         go: () => visitShop(ch),
       })),
-      ...map.spots.map(({ event, place, isChain, forced }) => ({
-        id: event.id,
-        place,
-        kind: event.pursues ? 'threat' : isChain ? 'chain' : 'event',
-        icon: event.pursues ? '!!' : isChain ? '…' : '!',
-        closed: map.forced && !forced,
-        tag: event.pursues ? '因縁' : isChain ? 'あの話の続き' : '道中イベント',
-        text: event.lure,
-        go: () => visitEvent(event),
-      })),
+      ...map.spots.map(({ event, place, forced, lastChance }) => {
+        const kind = getEventIconKind(event);
+        return {
+          id: event.id,
+          place,
+          kind,
+          icon: Data.EVENT_KINDS[kind].icon,
+          closed: map.forced && !forced,
+          tag: `${Data.EVENT_KINDS[kind].name}${event.episodes ? ` ${getEpisodeLabel(event)}` : ''}`,
+          badge: event.episodes ? `${event.episode}/${event.episodes}` : '',
+          text: event.lure,
+          hint: getEventHint(event, lastChance),
+          go: () => visitEvent(event),
+        };
+      }),
     ];
 
     const drawRoute = (place) => {
@@ -8813,6 +8834,12 @@
       const text = document.createElement('p');
       text.textContent = stop.text;
       info.append(head, text);
+      if (stop.hint) {
+        const hint = document.createElement('p');
+        hint.className = 'town-map-hint';
+        hint.textContent = stop.hint;
+        info.appendChild(hint);
+      }
       if (stop.character) {
         const ch = stop.character;
         const auto = Engine.getCharacterOutfitPref(meta, ch.id) === 'auto';
@@ -8852,18 +8879,20 @@
       if (stop.color) pin.style.setProperty('--pin-color', stop.color);
       const mark = document.createElement('span');
       mark.className = 'town-map-mark';
-      if (stop.portrait) {
-        const img = document.createElement('img');
-        img.src = stop.portrait().src;
-        img.alt = '';
-        mark.appendChild(img);
-      } else {
-        mark.textContent = stop.icon;
-      }
+      const img = document.createElement('img');
+      img.src = stop.portrait ? stop.portrait().src : stop.icon;
+      img.alt = '';
+      mark.appendChild(img);
       const label = document.createElement('span');
       label.className = 'town-map-label';
       label.textContent = stop.place.name;
       pin.append(mark, label);
+      if (stop.badge) {
+        const badge = document.createElement('span');
+        badge.className = 'town-map-badge';
+        badge.textContent = stop.badge;
+        pin.appendChild(badge);
+      }
       pin.addEventListener('click', () => {
         Audio.playUiClick();
         select(stop, pin);
@@ -8913,7 +8942,14 @@
       $('random-event-npc-name').textContent = npc.speakerName || npc.name;
     };
 
-    $('random-event-kicker').textContent = `${Data.TOWN_PLACES[ev.place].name} — ${ev.kicker.split(' — ')[1]}`;
+    const kindIcon = document.createElement('img');
+    kindIcon.className = 'random-event-kind';
+    kindIcon.src = Data.EVENT_KINDS[getEventIconKind(ev)].icon;
+    kindIcon.alt = '';
+    $('random-event-kicker').replaceChildren(
+      kindIcon,
+      `${Data.TOWN_PLACES[ev.place].name} — ${ev.kicker.split(' — ')[1]}`
+    );
     $('random-event-title').textContent = `${ev.icon || '🎲'} ${ev.title}`;
     const descEl = $('random-event-desc');
     const arrive = document.createElement('p');
@@ -8957,7 +8993,7 @@
       if (res.continues) {
         const more = document.createElement('div');
         more.className = 'random-event-continues';
-        more.textContent = '🔗 この話には、まだ続きがありそうだ……';
+        more.textContent = `🔗 この話には続きがある。${res.continuesIn > 1 ? `${res.continuesIn}ステージ後` : '次'}の地図に現れる。`;
         choicesEl.appendChild(more);
       }
       const next = document.createElement('button');
@@ -8972,10 +9008,20 @@
       next.focus({ preventScroll: true });
     };
 
+    // Where a choice takes the story. Not told when the choice keeps its consequences to itself.
+    const getStoryNote = (ch) => {
+      if (!ev.episodes || ev.episode === ev.episodes || ch.teaser === 'demerit') return '';
+      const next = ev.episode + 1 === ev.episodes ? '最終話' : `第${ev.episode + 1}話`;
+      if (ch.chain) return `🔗 ${next}へ続く`;
+      if ((ch.outcomes || []).some((o) => o.chain)) return `🔗 うまくいけば${next}へ続く`;
+      return ev.episode > 1 ? '■ この話はここで終わる' : '';
+    };
+
     for (const ch of ev.choices) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'random-event-choice-btn';
+      const storyNote = getStoryNote(ch);
       const demeritHtml =
         ch.noEffect || !ch.demeritText || ch.demeritText === 'なし'
           ? ''
@@ -8984,6 +9030,7 @@
         <div class="random-event-choice-title">▶ ${ch.label}</div>
         <div class="random-event-choice-merit">◎ ${ch.meritText || '変化なし'}</div>
         ${demeritHtml}
+        ${storyNote ? `<div class="random-event-choice-story${storyNote.startsWith('🔗') ? ' is-more' : ''}">${storyNote}</div>` : ''}
       `;
       btn.addEventListener('click', () => {
         Audio.playUiClick();
