@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="assets/icons/favicon.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=99" />
+  <link rel="stylesheet" href="css/style.css?v=100" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -412,7 +412,7 @@
               <div class="deck-controls-top">
                 <div class="deck-tabs" id="deck-tabs">
                   <button class="deck-tab is-active" data-tab="stock" type="button">在庫</button>
-                  <button class="deck-tab" data-tab="all" type="button">全46</button>
+                  <button class="deck-tab" data-tab="all" type="button">全52</button>
                   <button class="deck-tab" data-tab="early" type="button">🟢初動</button>
                   <button class="deck-tab" data-tab="mid" type="button">🔵中盤</button>
                   <button class="deck-tab" data-tab="late" type="button">🟣終盤</button>
@@ -934,7 +934,7 @@
 
           <div class="demo-cta-box" id="summary-demo-cta" style="display:none;">
             <div class="demo-cta-title">✨ 体験版（STAGE 5）クリア！製品版のご案内</div>
-            <div class="demo-cta-desc">製品版では STAGE 6〜10・全46種カード・裏ステージ・5種ジェム・三大機構・360°ボム射的・カード複製会社がすべて収録・解放可能になります！下のボタンで現在のカード・PT・キャップをそのまま製品版へ引き継げます。</div>
+            <div class="demo-cta-desc">製品版では STAGE 6〜10・全52種カード・裏ステージ・5種ジェム・三大機構・360°ボム射的・カード複製会社がすべて収録・解放可能になります！下のボタンで現在のカード・PT・キャップをそのまま製品版へ引き継げます。</div>
             <div class="demo-cta-actions" id="summary-demo-store-links"></div>
             <div class="demo-cta-actions">
               <button class="secondary-btn" id="btn-demo-open-transfer" type="button">💾 引き継ぎコードを発行</button>
@@ -1005,11 +1005,11 @@
     <div class="modal-card stats-modal-card">
       <div class="modal-head">
         <h2 class="modal-title px-inline-label" id="stats-title"><img src="assets/pixel/icons/ui_stats.png" alt="" class="px-sprite px-ui-icon" />失敗傾向・タイミング統計</h2>
-        <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;justify-content:flex-end;">
+        <button class="icon-btn" id="btn-close-stats" type="button" aria-label="閉じる">✕</button>
+        <div class="stats-head-actions">
           <button class="rates-btn" id="btn-open-save-transfer" type="button" title="セーブデータのバックアップ・引き継ぎ">💾 データ引継</button>
           <button class="rates-btn" id="btn-reset-stats" type="button" title="統計データをリセット">🗑 統計リセット</button>
           <button class="rates-btn rates-btn--danger" id="btn-delete-save" type="button" title="全セーブデータを完全削除">⚠️ データ削除</button>
-          <button class="icon-btn" id="btn-close-stats" type="button">✕</button>
         </div>
       </div>
 
@@ -1202,19 +1202,24 @@
     </div>
   </div>
 
-  <!-- ==================== STAGE INTERMISSION "ふらっと話しに行く" HANGOUT MODAL ==================== -->
-  <div class="modal-backdrop hangout-backdrop" id="hangout-modal" role="dialog" aria-modal="true" aria-labelledby="hangout-title">
-    <div class="modal-card hangout-modal-card">
-      <div class="modal-head">
-        <div>
-          <div class="story-kicker" id="hangout-kicker">INTERMISSION — 幕間の寄り道</div>
-          <h2 class="modal-title" id="hangout-title">💬 ふらっと話しに行く？</h2>
-        </div>
+  <!-- ==================== STAGE INTERMISSION: TOWN MAP ==================== -->
+  <div class="modal-backdrop hangout-backdrop" id="town-map-modal" role="dialog" aria-modal="true" aria-labelledby="town-map-title">
+    <div class="modal-card town-map-card">
+      <div class="town-map-head">
+        <div class="story-kicker" id="town-map-kicker">INTERMISSION</div>
+        <h2 class="modal-title" id="town-map-title">🗺 どこへ寄る？</h2>
+        <p class="town-map-lead" id="town-map-lead"></p>
       </div>
-      <div class="hangout-sub" style="display:none;"></div>
-      <div class="hangout-char-list" id="hangout-char-list"></div>
-      <div class="closeup-actions">
-        <button class="secondary-btn" id="btn-hangout-skip" type="button">▶ そのまま進む</button>
+      <div class="town-map">
+        <svg class="town-map-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <path id="town-map-route" d="" />
+        </svg>
+        <span class="town-map-here">現在地</span>
+        <div id="town-map-pins"></div>
+      </div>
+      <div class="town-map-side">
+        <div class="town-map-panel" id="town-map-panel" aria-live="polite"></div>
+        <button class="secondary-btn town-map-skip" id="btn-town-map-skip" type="button">どこにも寄らず次のステージへ ▶</button>
       </div>
     </div>
   </div>
@@ -1233,16 +1238,16 @@
   <!-- TOAST -->
   <div class="toast" id="toast"></div>
 
-  <script defer src="js/build_config.js?v=99"></script>
-  <script defer src="js/data.js?v=99"></script>
-  <script defer src="js/story_events.js?v=99"></script>
-  <script defer src="js/random_events.js?v=99"></script>
-  <script defer src="js/engine.js?v=99"></script>
-  <script defer src="js/audio.js?v=99"></script>
-  <script defer src="js/effects.js?v=99"></script>
-  <script defer src="js/shateki.js?v=99"></script>
-  <script defer src="js/bomb_arena.js?v=99"></script>
-  <script defer src="js/daily.js?v=99"></script>
-  <script defer src="js/app.js?v=99"></script>
+  <script defer src="js/build_config.js?v=100"></script>
+  <script defer src="js/data.js?v=100"></script>
+  <script defer src="js/story_events.js?v=100"></script>
+  <script defer src="js/random_events.js?v=100"></script>
+  <script defer src="js/engine.js?v=100"></script>
+  <script defer src="js/audio.js?v=100"></script>
+  <script defer src="js/effects.js?v=100"></script>
+  <script defer src="js/shateki.js?v=100"></script>
+  <script defer src="js/bomb_arena.js?v=100"></script>
+  <script defer src="js/daily.js?v=100"></script>
+  <script defer src="js/app.js?v=100"></script>
 </body>
 </html>

@@ -4687,7 +4687,8 @@ test('v97: Heroine hearts reset to 0 on every new run, Love Dynamics boosts hear
   const seenIds = new Set();
   const openPool = Data.RANDOM_RUN_EVENTS.filter((ev) => !ev.chainOnly && Engine.isRandomEventEligible(ev, run2, meta));
   for (let i = 0; i < openPool.length; i++) {
-    const ev = Engine.rollMidRunRandomEvent(run2, meta, () => 0.05, { force: true });
+    const map = Engine.getIntermissionMap(run2, meta, () => 0.05, { force: true });
+    const ev = Engine.leaveIntermissionMap(run2, meta, { eventId: map.spots[0].event.id }).event;
     assert.ok(ev && ev.id && Array.isArray(ev.choices) && ev.choices.length >= 2);
     assert.equal(seenIds.has(ev.id), false, `Random event ${ev.id} never repeats in the same run`);
     seenIds.add(ev.id);
@@ -4725,7 +4726,7 @@ test('v97: Heroine hearts reset to 0 on every new run, Love Dynamics boosts hear
   // Strict Event OFF guard: random events neither roll nor apply buffs when events are disabled!
   Engine.setStoryEventsEnabled(meta, false);
   const runOff = Engine.createNewRun(meta);
-  assert.equal(Engine.rollMidRunRandomEvent(runOff, meta, () => 0.0, { force: true }), null);
+  assert.equal(Engine.getIntermissionMap(runOff, meta, () => 0.0, { force: true }), null);
   assert.equal(Engine.applyRandomEventChoice(runOff, meta, 'rev_alley_tinker', 'fast_gear').reason, 'events_disabled');
 });
 
@@ -4756,10 +4757,11 @@ test('v98 events: every event has portraits on disk, valid chain links, and text
       const tag = `${ev.id}/${ch.id}`;
       for (const eff of eventEffects(ch)) {
         if (eff.jinExpr) assert.ok(jinExprs[eff.jinExpr], `${tag} result expression`);
+        if (!ch.noEffect && !ch.outcomes && !ch.coinFlip) assert.ok(ch.resultText, `${tag} shows what came of it`);
+        if ((ch.outcomes || ch.coinFlip) && eff !== ch) assert.ok(eff.resultText || ch.resultText, `${tag} shows each outcome`);
         if (eff.chain) {
           assert.ok(Data.RANDOM_RUN_EVENT_MAP[eff.chain], `${tag} -> ${eff.chain} exists`);
           assert.equal(Data.RANDOM_RUN_EVENT_MAP[eff.chain].chainOnly, true);
-          assert.ok(eff.resultText || !ev.id.startsWith('rev_') || ev.kicker, tag);
           chainTargets.add(eff.chain);
         }
         const curse = eff.addCurse || (eff.ptCostOrCurse && eff.ptCostOrCurse.curse);
@@ -4804,9 +4806,13 @@ test('v98 events: the 70% rate is unchanged, chains reuse it, and hints appear o
   const fresh = Engine.createDefaultMeta();
   const run = Engine.createNewRun(fresh);
   run.round = 3;
-  run.seenRandomEventIds = ['x'];
-  assert.equal(Engine.rollMidRunRandomEvent(run, fresh, () => 0.7), null, 'A roll of 0.70 is a miss');
-  assert.ok(Engine.rollMidRunRandomEvent(run, fresh, () => 0.69), 'A roll of 0.69 is a hit');
+  run.mapEventsOffered = true;
+  const spotsAt = (r, roll) => {
+    r.intermissionMap = null;
+    return Engine.getIntermissionMap(r, fresh, () => roll).spots;
+  };
+  assert.equal(spotsAt(run, 0.7).length, 0, 'A roll of 0.70 is a miss');
+  assert.equal(spotsAt(run, 0.69).length, 2, 'A roll of 0.69 is a hit');
 
   // Hints: locked -> in the pool, unlocked -> gone. Rokka and Shion stay hidden until unlocked.
   const eligible = (m) => new Set(Data.RANDOM_RUN_EVENTS.filter((ev) => Engine.isRandomEventEligible(ev, run, m)).map((ev) => ev.id));
@@ -4824,14 +4830,16 @@ test('v98 events: the 70% rate is unchanged, chains reuse it, and hints appear o
   const r = Engine.createNewRun(fresh);
   r.round = 2;
   r.seenRandomEventIds = ['rev_loan_shark'];
+  r.mapEventsOffered = true;
   const res = Engine.applyRandomEventChoice(r, fresh, 'rev_loan_shark', 'borrow');
   assert.equal(res.continues, true);
   assert.ok(res.resultText);
   r.round = 3;
-  assert.equal(Engine.rollMidRunRandomEvent(r, fresh, () => 0.1).chainOnly, undefined, 'Not due yet');
+  assert.ok(spotsAt(r, 0.1).every((s) => !s.isChain), 'Not due yet');
   r.round = 4;
-  assert.equal(Engine.rollMidRunRandomEvent(r, fresh, () => 0.9), null, 'A due chain does not raise the rate');
-  assert.equal(Engine.rollMidRunRandomEvent(r, fresh, () => 0.1).id, 'rev_loan_collector');
+  assert.equal(spotsAt(r, 0.9).length, 0, 'A due chain does not raise the rate');
+  assert.equal(spotsAt(r, 0.1)[0].event.id, 'rev_loan_collector');
+  Engine.leaveIntermissionMap(r, fresh, { eventId: 'rev_loan_collector' });
   assert.equal(r.pendingEventChains.length, 0);
 
   // Weighted results: the same choice can go well or badly.
@@ -4926,8 +4934,8 @@ test('v98 event cards: one per color, with art, and each does what its text says
 
   // 語り部の手帳: an event every intermission, +8% per event up to 8
   const tale = newRun('eco_storyteller_note');
-  tale.seenRandomEventIds = ['x'];
-  assert.ok(Engine.rollMidRunRandomEvent(tale, meta, () => 0.95));
+  tale.mapEventsOffered = true;
+  assert.equal(Engine.getIntermissionMap(tale, meta, () => 0.95).spots.length, 2);
   const base = score(tale).pointsEarned;
   tale.eventsResolved = 20;
   assert.ok(Math.abs(score(tale).pointsEarned / base - 1.64) < 0.03);
@@ -4976,4 +4984,75 @@ test('v99: all 44 random-event portraits and 75 character portraits are genuine 
     /\.random-event-figure\s*\{[^}]*box-sizing:\s*content-box;[^}]*width:\s*128px;[^}]*height:\s*128px;/s.test(css),
     'Random event figure renders 128x128 1:1 content-box without border-box row-dropping'
   );
+});
+
+test('v100 map: every event has a place, a sign on the map and a lead-in, and the map is one stop only', () => {
+  for (const ev of Data.RANDOM_RUN_EVENTS) {
+    assert.ok(Data.TOWN_PLACES[ev.place] && !Data.TOWN_PLACES[ev.place].char, `${ev.id} happens at an event place`);
+    assert.ok(ev.lure && ev.lure.length <= 45, `${ev.id} has a sign on the map`);
+    assert.ok(ev.arrive && ev.arrive !== ev.text, `${ev.id} has a lead-in`);
+    assert.ok(ev.kicker.includes(' — '), `${ev.id} kicker names the scene`);
+    if (ev.pursues) assert.ok(ev.chainOnly, `${ev.id}: only consequences may corner the player`);
+  }
+  assert.ok(fs.existsSync(path.join(ROOT, 'assets/pixel/ui/town_map.png')));
+
+  const meta = Engine.createDebugUnlockedMeta();
+  const run = Engine.createNewRun(meta);
+  run.round = 3;
+  let seed = 11;
+  const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+  // Two spots at two places, all three shops; reopening the map changes nothing.
+  for (let i = 0; i < 200; i++) {
+    const m = Engine.getIntermissionMap(run, meta, rng, { force: true });
+    assert.equal(m.spots.length, 2);
+    assert.notEqual(m.spots[0].place.id, m.spots[1].place.id);
+    assert.deepEqual(m.shops.map((s) => s.character.id), ['natsume', 'rokka', 'shion']);
+    for (const s of m.shops) {
+      assert.equal(s.place.char, s.character.id);
+      assert.equal(s.away, m.spots.some((x) => x.event.npcChar === s.character.id));
+    }
+    assert.deepEqual(Engine.getIntermissionMap(run, meta, rng), m);
+  }
+
+  // A shop is closed while its keeper is out on an event; an event that was passed by may come back.
+  run.intermissionMap = { round: 3, eventIds: ['rev_natsume_errand', 'rev_quick_rival'] };
+  assert.equal(Engine.leaveIntermissionMap(run, meta, { charId: 'natsume' }).reason, 'shop_closed');
+  assert.equal(Engine.leaveIntermissionMap(run, meta, { eventId: 'rev_night_soba' }).reason, 'not_on_map');
+  assert.deepEqual(Engine.leaveIntermissionMap(run, meta, { charId: 'rokka' }), { ok: true, event: null });
+  assert.equal(run.seenRandomEventIds.length, 0);
+  assert.equal(Engine.leaveIntermissionMap(run, meta, { eventId: 'rev_quick_rival' }).event.id, 'rev_quick_rival');
+  assert.deepEqual(run.seenRandomEventIds, ['rev_quick_rival']);
+});
+
+test('v100 map: trouble can be dodged once, then it blocks every other road; good follow-ups just wait', () => {
+  const meta = Engine.createDebugUnlockedMeta();
+  const run = Engine.createNewRun(meta);
+  run.mapEventsOffered = true;
+  const open = (round) => {
+    run.round = round;
+    return Engine.getIntermissionMap(run, meta, () => 0.1);
+  };
+  run.pendingEventChains = [
+    { eventId: 'rev_cat_return', fromEventId: 'rev_lost_ribbon_cat', dueStage: 3 },
+    { eventId: 'rev_loan_collector', fromEventId: 'rev_loan_shark', dueStage: 4 },
+  ];
+  assert.deepEqual([open(3).spots[0].event.id, open(3).forced], ['rev_cat_return', false]);
+  assert.equal(Engine.leaveIntermissionMap(run, meta).ok, true);
+  assert.deepEqual([open(4).spots[0].event.id, open(4).forced], ['rev_cat_return', false], 'A kind follow-up never forces');
+  Engine.leaveIntermissionMap(run, meta, { eventId: 'rev_cat_return' });
+  assert.deepEqual([open(5).spots[0].event.id, open(5).forced], ['rev_loan_collector', false]);
+  assert.equal(Engine.leaveIntermissionMap(run, meta, { charId: 'shion' }).ok, true);
+  assert.deepEqual([open(6).spots[0].event.id, open(6).forced], ['rev_loan_collector', true]);
+  assert.equal(Engine.leaveIntermissionMap(run, meta).reason, 'cornered');
+  assert.equal(Engine.leaveIntermissionMap(run, meta, { charId: 'shion' }).reason, 'cornered');
+  assert.equal(Engine.leaveIntermissionMap(run, meta, { eventId: open(6).spots[1].event.id }).reason, 'cornered');
+  assert.equal(Engine.leaveIntermissionMap(run, meta, { eventId: 'rev_loan_collector' }).ok, true);
+  assert.equal(run.pendingEventChains.length, 0);
+});
+
+test('v100: card counts written into the page match the real number of cards', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.ok(html.includes(`data-tab="all" type="button">全${Data.PARTS.length}<`));
+  assert.ok(html.includes(`全${Data.PARTS.length}種カード`));
 });

@@ -3146,6 +3146,8 @@
         quotaMult: 1.0,
       },
       seenRandomEventIds: [],
+      intermissionMap: null,
+      mapEventsOffered: false,
       timedEventMods: [],
       pendingEventChains: [],
       eventsResolved: 0,
@@ -8705,6 +8707,9 @@
     return true;
   }
 
+  // Event spots on one map, at different places so there is a real choice.
+  const MAP_EVENT_SPOTS = 2;
+
   function pickWeighted(list, rng) {
     const weightOf = (x) => (typeof x.weight === 'number' ? Math.max(0, x.weight) : 1);
     const total = list.reduce((sum, x) => sum + weightOf(x), 0);
@@ -8716,43 +8721,76 @@
     return list[list.length - 1];
   }
 
-  function rollMidRunRandomEvent(run, meta = null, rng = Math.random, opts = {}) {
-    if ((meta && !areStoryEventsEnabled(meta)) || !run || run.eventsEnabled === false) {
-      return null;
-    }
-    const pool = Array.isArray(Data.RANDOM_RUN_EVENTS) ? Data.RANDOM_RUN_EVENTS : [];
-    if (pool.length === 0) return null;
-
-    if (!Array.isArray(run.seenRandomEventIds)) run.seenRandomEventIds = [];
-    const seen = new Set(run.seenRandomEventIds);
+  // The town map shown between stages: heroine shops, plus event spots on about 70% of maps.
+  // Jin has time for one stop, so nothing happens that the player did not walk to.
+  // Reopening the map of the same stage returns the same spots.
+  function getIntermissionMap(run, meta = null, rng = Math.random, opts = {}) {
+    if ((meta && !areStoryEventsEnabled(meta)) || !run || run.eventsEnabled === false) return null;
     const round = run.round || 1;
-    // Trigger ~70% of intermissions, and guarantee an event by Stage 2 if none appeared yet!
-    // 🟣SSR 語り部の手帳 makes every intermission bring an event.
-    const mustTrigger =
-      Boolean(opts && opts.force) || (round >= 2 && seen.size === 0) || hasPart(run, 'eco_storyteller_note');
-    const chance = opts && typeof opts.chance === 'number' ? opts.chance : 0.7;
-    if (!mustTrigger && rng() >= chance) {
-      return null;
+    if (!run.intermissionMap || run.intermissionMap.round !== round || opts.force) {
+      run.intermissionMap = { round, eventIds: rollMapEventIds(run, meta, rng, opts) };
     }
+    const chains = run.pendingEventChains || [];
+    const spots = run.intermissionMap.eventIds.map((id) => {
+      const event = Data.RANDOM_RUN_EVENT_MAP[id];
+      const chain = chains.find((c) => c.eventId === id) || null;
+      return { event, place: Data.TOWN_PLACES[event.place], isChain: Boolean(chain), forced: Boolean(chain && event.pursues && chain.dodged) };
+    });
+    const shops = getAvailableHangoutCharacters(meta).map((character) => ({
+      character,
+      place: Object.values(Data.TOWN_PLACES).find((p) => p.char === character.id),
+      // She cannot mind the shop while she is out in town.
+      away: spots.some((s) => s.event.npcChar === character.id),
+    }));
+    return { spots, shops, forced: spots.some((s) => s.forced) };
+  }
 
-    // A chain follow-up that is due takes the place of a fresh event, so chains never raise the event rate.
-    let picked = null;
-    const chains = Array.isArray(run.pendingEventChains) ? run.pendingEventChains : [];
-    const dueIdx = chains.findIndex((c) => c && c.dueStage <= round && Data.RANDOM_RUN_EVENT_MAP[c.eventId]);
-    if (dueIdx >= 0) {
-      picked = Data.RANDOM_RUN_EVENT_MAP[chains[dueIdx].eventId];
-      run.pendingEventChains = chains.filter((_, i) => i !== dueIdx);
-    } else {
-      const base = pool.filter((ev) => !ev.chainOnly && isRandomEventEligible(ev, run, meta));
-      const fresh = base.filter((ev) => !seen.has(ev.id));
-      const candidates = fresh.length > 0 ? fresh : base;
-      if (candidates.length === 0) return null;
-      picked = pickWeighted(candidates, rng);
+  function rollMapEventIds(run, meta, rng, opts) {
+    const round = run.round || 1;
+    // Always an event by the second map, and always with 🟣SSR 語り部の手帳.
+    const mustTrigger =
+      Boolean(opts.force) || (round >= 2 && !run.mapEventsOffered) || hasPart(run, 'eco_storyteller_note');
+    if (!mustTrigger && rng() >= 0.7) return [];
+
+    const picked = [];
+    // A chain follow-up that is due takes one of the spots, so chains never raise the event rate.
+    // One that has caught up with Jin goes first.
+    const due = (run.pendingEventChains || []).filter((c) => c.dueStage <= round);
+    const chain = due.find((c) => c.dodged && Data.RANDOM_RUN_EVENT_MAP[c.eventId].pursues) || due[0];
+    if (chain) picked.push(Data.RANDOM_RUN_EVENT_MAP[chain.eventId]);
+
+    const seen = new Set(run.seenRandomEventIds || []);
+    const base = Data.RANDOM_RUN_EVENTS.filter((ev) => !ev.chainOnly && isRandomEventEligible(ev, run, meta));
+    while (picked.length < MAP_EVENT_SPOTS) {
+      const open = base.filter((ev) => !picked.some((p) => p.place === ev.place));
+      const fresh = open.filter((ev) => !seen.has(ev.id));
+      const candidates = fresh.length > 0 ? fresh : open;
+      if (candidates.length === 0) break;
+      picked.push(pickWeighted(candidates, rng));
     }
-    if (!run.seenRandomEventIds.includes(picked.id)) {
-      run.seenRandomEventIds.push(picked.id);
+    run.mapEventsOffered = true;
+    return picked.map((ev) => ev.id);
+  }
+
+  // Leaves the map for one stop: { eventId }, { charId } or {} to walk straight on.
+  // Returns the event to play when the stop is one.
+  function leaveIntermissionMap(run, meta, stop = {}) {
+    const map = getIntermissionMap(run, meta);
+    if (!map) return { ok: false, reason: 'events_disabled' };
+    const spot = stop.eventId ? map.spots.find((s) => s.event.id === stop.eventId) : null;
+    if (stop.eventId && !spot) return { ok: false, reason: 'not_on_map' };
+    if (map.forced && !(spot && spot.forced)) return { ok: false, reason: 'cornered' };
+    if (stop.charId && !map.shops.some((s) => s.character.id === stop.charId && !s.away)) {
+      return { ok: false, reason: 'shop_closed' };
     }
-    return picked;
+    if (spot) {
+      if (!run.seenRandomEventIds.includes(spot.event.id)) run.seenRandomEventIds.push(spot.event.id);
+      run.pendingEventChains = run.pendingEventChains.filter((c) => c.eventId !== spot.event.id);
+    }
+    for (const c of run.pendingEventChains) {
+      if (map.spots.some((s) => s.event.id === c.eventId)) c.dodged = true;
+    }
+    return { ok: true, event: spot ? spot.event : null };
   }
 
   // Swaps one card drafted in this run for a random card of the same slot cost and level.
@@ -9442,7 +9480,8 @@
     getLoveDynamicsHeartBonus,
     getRunTotalAffection,
     gainHeroineAffection,
-    rollMidRunRandomEvent,
+    getIntermissionMap,
+    leaveIntermissionMap,
     applyRandomEventChoice,
     isRandomEventEligible,
     getActiveTimedEventMods,

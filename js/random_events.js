@@ -97,6 +97,101 @@
     }
   }
 
+  // ==================== INTERMISSION MAP ====================
+  // x / y are percentages on assets/pixel/ui/town_map.png. `char` marks a heroine's shop.
+  const TOWN_PLACES = Object.fromEntries(
+    [
+      { id: 'shateki', name: '射的屋', x: 13, y: 55, char: 'natsume' },
+      { id: 'bomb', name: '爆弾屋', x: 87, y: 50, char: 'rokka' },
+      { id: 'clone', name: '複製会社', x: 15, y: 21, char: 'shion' },
+      { id: 'plaza', name: '時計塔広場', x: 47, y: 25 },
+      { id: 'shrine', name: '祠の小道', x: 80, y: 20 },
+      { id: 'alley', name: '裏路地', x: 32, y: 46 },
+      { id: 'market', name: '闇市通り', x: 62, y: 48 },
+      { id: 'stalls', name: '屋台横丁', x: 41, y: 68 },
+      { id: 'viaduct', name: '高架下', x: 17, y: 84 },
+      { id: 'harbor', name: '倉庫街', x: 66, y: 74 },
+      { id: 'canal', name: '地下水路', x: 87, y: 82 },
+    ].map((p) => [p.id, p])
+  );
+  const TOWN_START = { x: 45, y: 91 };
+
+  // Every event has a place, a sign of it that can be seen from the map (`lure`),
+  // and a line that brings Jin there (`arrive`), so no event starts out of nowhere.
+  const EVENT_SCENES = {
+    rev_alley_tinker: ['market', '時計を直す槌の音が聞こえる。この街で時計をいじれる奴は多くない。', '槌の音をたどると、歯車を山と積んだ屋台に行き着いた。'],
+    rev_needle_peddler: ['market', '黒い標本箱を抱えた行商人が、客を選びながら歩いている。', '後をつけると、行商人は角で足を止めて振り返った。待っていたらしい。'],
+    rev_back_doctor: ['alley', '指が少し震える。裏路地の奥に、赤い十字の灯りがひとつ。', '灯りの下の戸を叩くと、薬の匂いと一緒に戸が開いた。'],
+    rev_blood_hourglass: ['shrine', '小道の奥が、うっすら赤く光っている。', '赤い光を頼りに、草の伸びた小道を奥まで進んだ。'],
+    rev_lost_ribbon_cat: ['alley', '猫の鳴き声がする。ずいぶん近くで、誰かを呼ぶように。', '鳴き声を追って裏路地へ入ると、鈴の音が足元で止まった。'],
+    rev_flower_girl: ['stalls', '屋台の匂いに混じって、花の香りが流れてくる。', '香りの元は、屋台の間に立つ娘の籠だった。'],
+    rev_alley_informant: ['alley', '壁際の男が、こちらに向かって小さく指を曲げた。', '誘いに乗って壁際に並ぶ。男は前を向いたまま口を開いた。'],
+    rev_rune_engraver: ['market', '青白い火花が、闇市の奥で断続的に散っている。', '火花に引かれて覗き込むと、タガネを握った男と目が合った。'],
+    rev_pickpocket_pouch: ['market', '闇市通りが騒がしい。「泥棒だ！」と叫ぶ声がする。', '人垣を抜けた途端、痩せた影が肩をかすめて走り抜けた。'],
+    rev_monocle_gambler: ['stalls', '屋台の隅に人だかり。老人が金貨を弾くたびに、どよめきが起きる。', '人だかりの隙間に入ると、ちょうど向かいの席が空いた。'],
+    rev_fog_urchin: ['alley', '子供の笑い声と、水を撒くような音がする。', '路地へ入った途端、物陰から小さな影が飛び出してきた。'],
+    rev_dice_den: ['harbor', '倉庫の戸の隙間から、灯りと怒鳴り声が漏れている。', '戸を押すと、煙草の煙の向こうで一斉に顔が上がった。'],
+    rev_broken_changer: ['market', '通りの端で、機械がバチバチと嫌な音を立てている。', '音の主は、店じまいした露店の横に置かれた機械だった。'],
+    rev_steam_valve: ['canal', '水路の入口から、白い蒸気が絶え間なく上がっている。', '熱気に顔をしかめながら、蒸気の出どころまで下りてみた。'],
+    rev_stone_jizo: ['shrine', '小道に線香の煙が見える。誰かがお参りしたばかりらしい。', '煙の先に人影はなく、古い地蔵がひとつ立っているだけだった。'],
+    rev_magnet_merchant: ['market', '釘や缶の蓋が、ひとりでに同じ方へ転がっていく。', '転がる釘についていくと、一台の荷車にたどり着いた。'],
+    rev_night_soba: ['stalls', '腹が鳴った。横丁の方から、出汁の匂いがする。', '匂いのする赤提灯の前で、足が勝手に止まった。'],
+    rev_lead_caster: ['harbor', '倉庫の一角で、溶けた鉛が赤く光っている。', '熱と光に近づくと、男が柄杓を持ったまま顔を上げた。'],
+    rev_drunk_noble: ['stalls', '身なりのいい紳士が、横丁を右へ左へふらついている。', '危なっかしいので、少し離れて後ろを歩いてみた。'],
+    rev_echo_tunnel: ['canal', '水路の奥から、懐中時計そっくりの音が返ってくる。', '音の正体を確かめに、灯りを一つ借りて暗がりへ下りた。'],
+    rev_rusty_vending: ['viaduct', '高架の下で、ひとつだけ灯りが瞬いている。', '瞬く灯りは、捨てられたような自販機のものだった。'],
+    rev_thumb_wrestler: ['harbor', '荷下ろしを終えた男たちが、樽を囲んで盛り上がっている。', '樽のそばを通ると、大男が目ざとくこちらの手を見た。'],
+    rev_moon_glassmaker: ['plaza', '広場の隅で、月明かりを集めたように何かが光っている。', '光っていたのは、布の上に並んだ小さなレンズだった。'],
+    rev_carrier_pigeon: ['plaza', '時計塔の上を、白い鳩が一羽だけ回っている。', '広場に立つと、鳩はまっすぐこちらへ降りてきた。'],
+    rev_fortune_teller: ['plaza', '広場の石段に、紫の布を掛けた小さな机が出ている。', '前を通り過ぎようとしたら、「そこの、時計の人」と呼び止められた。'],
+    rev_card_mender: ['market', '金床を打つ音に合わせて、札が一枚ずつ赤く光っている。', '並んだ客の最後が済み、彫金師がこちらの懐へ目をやった。'],
+    rev_curse_priest: ['shrine', '数珠の鳴る音が、祠の方からゆっくり近づいてくる。', '小道の途中で、数珠の音がぴたりと止まった。'],
+    rev_dead_clocktower: ['plaza', '止まっているはずの時計塔で、歯車の音がした。', '広場を横切って塔の足元へ立つと、懐の時計が熱を持った。'],
+    rev_street_musician: ['plaza', '広場からヴァイオリンが聞こえる。拍がまるで狂わない。', '音に合わせて歩くうち、いつの間にか楽師の前まで来ていた。'],
+    rev_rain_eaves: ['market', '闇市の空だけ、雲が低い。店じまいを始めた露店もある。', '露店を冷やかしていると、頬に一粒、冷たいものが落ちた。'],
+    rev_shadow_auction: ['harbor', '倉庫に、仮面をつけた客が一人ずつ消えていく。', '列の最後についていくと、誰にも止められず地下へ下りられた。'],
+    rev_quick_rival: ['plaza', '時計塔の下で、若い男が何度も懐中時計を止めている。', '見物していると、男の手が止まり、視線がこちらへ向いた。'],
+    rev_dawn_bakery: ['stalls', '焼きたてのパンの匂い。横丁の端で、もう窯に火が入っている。', '匂いをたどって裏へ回ると、ちょうど戸が開いた。'],
+    rev_oil_seller: ['market', '「時計の油、いらんかね」と、のんびりした売り声がする。', '呼び止めると、行商人は嬉しそうに樽を下ろした。'],
+    rev_twisted_mirror: ['alley', '路地の突き当たりに、自分とよく似た人影が立っている。', '近づいてわかった。人影は、大きな鏡に映った自分だった。'],
+    rev_night_tax: ['harbor', '倉庫街の門に机が置かれ、誰かが帳面をめくっている。', '門を抜けようとすると、机の向こうの男が立ち上がった。'],
+    rev_sleeping_guard: ['harbor', '倉庫街の裏門。いつもいる門番が、今日はやけに静かだ。', '裏門へ回ると、静かな理由はすぐにわかった。'],
+    rev_music_box: ['viaduct', '高架下のごみ捨て場から、か細い子守唄が聞こえる。', 'がらくたをかき分けると、音が少しずつ大きくなった。'],
+    rev_hint_soot_apprentice: ['harbor', '倉庫街でまた小さな爆発音。続いて、情けない悲鳴。', '煙の晴れた倉庫の前に、若い男が一人残されていた。'],
+    rev_hint_burnt_wall: ['alley', '路地の壁が一面、真っ黒に焦げているのが見える。', '焦げ跡はまだ新しい。手をかざすと、かすかに温かかった。'],
+    rev_hint_rumbling_grate: ['canal', '水路のあたりで、地面がときどき小さく揺れる。', '揺れの中心を探して歩くと、靴の裏が熱くなってきた。'],
+    rev_hint_twin_dealers: ['market', '同じ声が二つ、通りの両側から客を呼んでいる。', '声の間まで進むと、二人は同時にこちらを向いた。'],
+    rev_hint_job_poster: ['viaduct', '電柱の前で、通行人が首をかしげては去っていく。', '人がいなくなるのを待って、電柱の正面に立ってみた。'],
+    rev_hint_grey_recruiter: ['plaza', '広場で、灰色の外套の男が通行人の時計ばかり見ている。', '横を通ると、男は懐の時計に目を留めて歩み寄ってきた。'],
+    rev_natsume_errand: ['stalls', '横丁の人混みを、積み上がった箱が歩いている。声に聞き覚えがある。', '箱の山の後ろから、見慣れた顔がのぞいた。'],
+    rev_rokka_test_shot: ['harbor', '倉庫街の空き地に、見覚えのある赤い髪。足元には黒い粉。', '「そこで止まれ！」と言われて止まった場所が、的の真ん前だった。'],
+    rev_shion_contract: ['plaza', '広場の灯りの下に、銀の髪の人影。誰かを待っているようだ。', '近づくと、相手は最初から知っていたように微笑んだ。'],
+    rev_loan_shark: ['alley', '「金に困ってる顔だね」。路地の奥から、猫なで声がする。', '声の方へ行くと、小さな机と、椅子が一つ用意してあった。'],
+    rev_loan_collector: ['alley', 'あの金貸しが、証文を片手に人を探している。たぶん、自分を。', '路地で足音が増えた。前に一人、後ろに二人。'],
+    rev_lost_child: ['stalls', '横丁の賑わいの陰から、小さな泣き声が聞こえる。', '屋台の裏へ回ると、積まれた樽の間に誰かいる。'],
+    rev_child_mother: ['stalls', '親子連れが、横丁で「靴を探してくれた人」を尋ね歩いている。', '赤提灯の下で、子供がこちらを指さして声を上げた。'],
+    rev_child_still_there: ['stalls', '横丁の同じ場所から、また小さな泣き声がする。', '小銭を渡したあの晩のことが気になって、屋台の裏へ回った。'],
+    rev_child_rumor: ['stalls', '横丁の客が、こちらを見て声をひそめた。あの子供の話らしい。', '屋台の前を通るだけで、背中に視線が刺さる。'],
+    rev_rusty_key: ['canal', '水路の側溝で、灯りを弾いて何かが光っている。', '光を見失わないように、濡れた石段を下りていった。'],
+    rev_locked_door: ['canal', '拾った鍵の『地下七号』。水路の地図に、同じ番号の区画がある。', '番号を数えながら水路を進む。五号、六号。階段はその先にあった。'],
+    rev_hidden_vault: ['canal', '地下七号の扉は、まだ開いたままだ。奥を見ていない。', '静かに開いた扉をくぐり、細い通路を奥まで進んだ。'],
+    rev_vault_alarm: ['canal', '蹴破った地下七号の扉。騒ぎになる前に、中を見ておきたい。', '壊れた扉をまたぐと、奥の部屋は思ったより荒れていた。'],
+    rev_strange_letter: ['viaduct', '高架下の柱の陰から、誰かがずっとこちらを見ている。', '柱の裏には誰もいない。ただ、すれ違いざまに肩がぶつかった気がした。'],
+    rev_bridge_meeting: ['canal', '『明晩、橋の下で』。手紙の約束の晩が来た。', '手紙を懐に、水路にかかる橋の下へ下りた。'],
+    rev_letter_friend: ['canal', '橋の下に、今夜は灯りがともっている。手紙の主だろうか。', '灯りを目印に、もう一度橋の下へ向かった。'],
+    rev_letter_enemy: ['viaduct', '高架下に、またあの視線がある。今度は隠れる気もないらしい。', '柱に近づくと、人影は背を向けて去った。懐が妙に重い。'],
+    rev_cat_return: ['alley', '聞き覚えのある鈴の音が、裏路地で鳴っている。', '鈴の音は、前に猫と会った角で止まった。'],
+    rev_cat_grudge: ['alley', '裏路地で、低いうなり声がする。首輪の金貨が、懐でやけに重い。', '路地に入ると、うなり声が一斉にやんだ。'],
+    rev_noble_search: ['harbor', '倉庫街の壁に、新しい張り紙。『金鎖の小箱』の文字が見える。', '張り紙を読もうと近づいたところで、背後に気配がした。'],
+    rev_noble_thanks: ['plaza', '時計塔の下で、あの夜の紳士が誰かを待っている。', '広場に入ると、紳士の方が先に気づいて帽子を取った。'],
+    rev_jizo_blessing: ['shrine', '供え物をした地蔵のあたりに、季節外れの傘が見える。', '気になって、もう一度あの小道を歩いてみた。'],
+    rev_jizo_wrath: ['shrine', '団子を食べてから、腹の具合がおかしい。小道の奥から視線を感じる。', '足早に小道を抜けようとしたが、地蔵の前だけは避けて通れない。'],
+  };
+  // Trouble Jin brought on himself. It can be dodged once; the next time it blocks every other road.
+  const PURSUING_EVENTS = new Set([
+    'rev_loan_collector', 'rev_child_rumor', 'rev_letter_enemy', 'rev_cat_grudge', 'rev_noble_search', 'rev_jizo_wrath',
+  ]);
+
   const leave = (label = '断って立ち去る', extra = {}) => ({
     id: 'leave',
     label,
@@ -1653,7 +1748,199 @@
     },
   ];
 
+  // What the player sees right after a choice whose result is fixed: [Jin's expression, text, tone].
+  // Choices written with their own `resultText`, or with `outcomes`, are not listed here.
+  const CHOICE_AFTERMATH = {
+    rev_alley_tinker: {
+      fast_gear: ['smirk', '老職人がルーペを外した。「速いぞ。振り落とされるなよ」懐で、時計が前より早口に鳴っている。'],
+      heavy_gear: ['normal', '一つ噛むたび、ごとり、と腹に響く。「急がん時計は、急がん客に似合う」と老職人は笑った。'],
+    },
+    rev_needle_peddler: {
+      razor_needle: ['serious', '針は、光の加減で消えて見えるほど細かった。「瞬きは、止めてからにしな」'],
+      thick_brass: ['normal', '太い針は、暗がりでもよく見えた。「派手さはないがね。帰ってくるのは、こっちを選んだ客だよ」'],
+    },
+    rev_back_doctor: {
+      red_ampoule: ['surprise', '胸の奥で、心臓が二つに増えたような音がした。「効くだろう。効きすぎる、とも言うがね」'],
+      blue_sedative: ['tired', '指の震えが嘘のように引いた。ついでに、別の何かも一緒に引いた気がする。'],
+    },
+    rev_blood_hourglass: {
+      offer_blood: ['serious', '赤い砂が一粒増え、逆さに流れていく。懐の時計が、満足そうに喉を鳴らした。'],
+      pray_quietly: ['normal', '目を閉じているあいだ、砂の音だけが聞こえていた。どれくらい経ったのか、よく分からない。'],
+    },
+    rev_lost_ribbon_cat: {
+      deliver_cat: ['bright', '腕の中の猫は、道案内でもするように右へ左へ鼻を向けた。店の戸口から、明るい声が上がった。', 'good'],
+      swipe_coin: ['tired', '金貨は軽く外れた。黒猫は鳴きもせず、こちらの顔をじっと見てから、塀の向こうへ消えた。', 'bad'],
+    },
+    rev_flower_girl: {
+      buy_bouquet: ['bright', '「きっと喜びますよ」花は次の角で、もう渡す相手が決まっていた。袖口に、まだ甘い香りが残っている。', 'good'],
+    },
+    rev_alley_informant: {
+      buy_gossip: ['smirk', '男は一軒ぶんだけ、やけに詳しく話した。教わった通りの包みを届けると、店先の顔がほころんだ。'],
+      ask_watch_rumor: ['serious', '「持ち主はみんな、最後に同じ時刻で止まってる」男はそれきり黙り、帽子を深くかぶり直した。'],
+    },
+    rev_rune_engraver: {
+      upgrade_card: ['smirk', '火花が収まると、彫り跡が前より一段深くなっていた。「前のより、ちょいと凶暴だぜ」'],
+      expand_slot: ['surprise', 'めきり、と嫌な音がした。「入ったろ？ ……多少歪んだが、時計ってのはそういうもんだ」'],
+    },
+    rev_pickpocket_pouch: {
+      grab_card: ['surprise', '一枚抜いて角を曲がった途端、背中で怒号が弾けた。走りながら、文字盤を確かめる暇もない。'],
+      take_change: ['smirk', '膝をついて拾っていると、追手が脇を駆け抜けていった。こちらには目もくれない。'],
+    },
+    rev_monocle_gambler: {
+      bet_early: ['smirk', '「せっかちは嫌いじゃない」金貨は老人の手の甲で、早い方の面を見せて止まった。'],
+      bet_late: ['normal', '「待てる男か。珍しいね」老人は金貨を伏せたまま、結果を見ようともしなかった。'],
+    },
+    rev_fog_urchin: {
+      keep_fog: ['smirk', '霞の向こうで、針の音だけがはっきりしている。「見えない方が、集中できるってもんだ」'],
+      wipe_clean: ['tired', '袖で三度、息を吹きかけてもう三度。ガラスは前より澄んだが、月の位置もだいぶ動いていた。'],
+    },
+    rev_dice_den: {
+      safe_bet: ['normal', '「しけた張り方だねえ」と笑われながら、小銭だけ積み上げて席を立った。笑った男は、素寒貧だった。'],
+    },
+    rev_broken_changer: {
+      kick_machine: ['surprise', '硬貨が滝のように落ちた。続いて、耳をつんざく警報。両手をポケットに突っ込んで走る。'],
+      salvage_spring: ['smirk', '蓋の裏に、場違いなほど上等なバネが眠っていた。機械は最後に一度だけ、ちん、と鳴った。'],
+    },
+    rev_steam_valve: {
+      turn_valve: ['serious', '白い蒸気が噴き上がり、鉄格子に銀色の雫が並んだ。集め終える頃には、手のひらが真っ赤だった。'],
+      cool_pipe: ['bright', '頭から水をかぶると、街の音が一段遠くなった。今なら、秒針の足取りまで数えられそうだ。'],
+    },
+    rev_stone_jizo: {
+      offer_coin: ['normal', '手を合わせるあいだ、煙が真っ直ぐに昇っていた。帰り際、誰かに名前を呼ばれた気がした。', 'good'],
+      eat_dango: ['smirk', '甘じょっぱくて、うまい。最後の一本を飲み込んだところで、地蔵と目が合った。……合った、ような。'],
+    },
+    rev_magnet_merchant: {
+      attract_magnet: ['surprise', '針が、目には見えない指に引かれるように動いた。「な？ 面白いだろう」店主の前歯も、鉄だった。'],
+      repel_magnet: ['smirk', '狙った場所から、針がふいと逃げる。「じゃじゃ馬だよ。乗りこなせりゃ、でかいがね」'],
+    },
+    rev_night_soba: {
+      eat_large: ['laugh', '丼の底が見えた頃には、ベルトの穴が一つ足りなくなっていた。親父は黙って蕎麦湯を注いだ。', 'good'],
+      extra_spice: ['surprise', '一口目で、眠気も迷いも吹き飛んだ。「それを食う客は、十年ぶりだ」視界が涙で滲んでいる。'],
+    },
+    rev_lead_caster: {
+      heavy_balls: ['bright', 'まだ温かい玉を三つ、ポケットへ落とした。歩くたびに、ごつ、ごつ、と腿を叩いてくる。'],
+      carve_crown: ['serious', '親指を当てると、溝がぴたりと吸いついた。「雑に扱うなよ。そいつは、雑な客を嫌う」'],
+    },
+    rev_drunk_noble: {
+      pocket_it: ['smirk', '金鎖は、懐の時計の隣で小さく鳴った。向こうの軒先の灯りが、ひとつ、ふっと消える。', 'bad'],
+      return_it: ['bright', '「君は、いい男だ」同じ話を三度聞かされた。振り返ると、軒先の人影が小さく手を振っている。', 'good'],
+    },
+    rev_echo_tunnel: {
+      listen_echo: ['serious', '何重にも膨れた音の中から、本物の一つだけを拾う。出口の光が見えても、まだ耳の奥で鳴っていた。'],
+      plug_ears: ['tired', '外へ出て手を離すと、街は驚くほど静かだった。時計までが、少し声を落としている。'],
+    },
+    rev_rusty_vending: {
+      black_can: ['surprise', '苦いとも甘いとも言えない味がした。空き缶の底に『返品不可』と刻んである。もう遅い。'],
+      sweet_milk: ['bright', '子供の頃の味だった。缶が思いのほか温かくて、いつもの店へ半分持っていくことにした。', 'good'],
+    },
+    rev_thumb_wrestler: {
+      accept_duel: ['laugh', '樽が軋み、野次馬が沸く。引き分けだった。「その親指、海じゃもったいねえな！」'],
+      be_referee: ['smirk', '一番、二番、三番。勝敗を告げるたび、帽子に小銭が落ちる。声が嗄れる頃には、いい重さになった。'],
+    },
+    rev_moon_glassmaker: {
+      magnify_lens: ['bright', '文字盤が、皿のように大きく見える。「狙いやすいだろう。その分、欲も大きく見えるがね」'],
+      prism_lens: ['surprise', '針が七色に割れて見えた。どれが本物かは、止めてみるまで分からない。'],
+    },
+    rev_carrier_pigeon: {
+      peek_cipher: ['smirk', '『玉、二つ余り。裏口』――ありがたく頂戴した。鳩が、何か言いたげに首を傾げている。'],
+      feed_pigeon: ['bright', 'パン屑をたいらげると、鳩は屋根を越えて飛んでいった。その日は、通りの店がやけに愛想よく見えた。', 'good'],
+    },
+    rev_fortune_teller: {
+      ask_disaster: ['serious', '占い師は札を伏せたまま言った。「一度だけ、やり直せる。それを忘れてしまうのが、あんたの災いさ」'],
+    },
+    rev_card_mender: {
+      reforge: ['surprise', '水に沈めると、じゅっと悲鳴が上がった。引き上げた物を見て、彫金師が口笛を吹く。「へえ、そう来たか」'],
+      polish: ['normal', '磨かれた札は、街灯の下で鏡のように光った。指まで滑りやすくなったのは、ご愛敬だ。'],
+    },
+    rev_curse_priest: {
+      purify: ['bright', '数珠が三度鳴り、背中から何かが剥がれ落ちた。「見ん方がよいぞ」と僧は足元を袖で隠した。', 'good'],
+      take_relic: ['tired', '包みを受け取った途端、時計の音に砂を噛むような響きが混じった。僧は、もう背中を向けている。'],
+    },
+    rev_dead_clocktower: {
+      tune_pendulum: ['serious', '重い振り子が、数年ぶりに一往復した。その拍が、いつまでも足の裏に残っている。'],
+      ring_bell: ['laugh', '街じゅうの窓が一斉に開いた。何か叫んでいるようだが、耳鳴りで一つも聞こえない。'],
+    },
+    rev_street_musician: {
+      match_tempo: ['bright', '一、二、三。気がつくと、懐の時計まで三拍子で歩いている。楽師が弓の先で、小さく頷いた。'],
+      request_song: ['bright', '古い流行歌だった。通りの向こうで窓が開き、知った声が続きを口ずさんでいる。', 'good'],
+    },
+    rev_rain_eaves: {
+      wait: ['normal', '雨音を数えるうちに、少し眠ったらしい。膝には、誰のものか分からない毛布が掛かっていた。'],
+    },
+    rev_shadow_auction: {
+      shill: ['smirk', '三度手を挙げ、三度とも降りた。壇上の紳士が、片目だけで礼を言う。'],
+    },
+    rev_quick_rival: {
+      accept: ['smirk', '「言い訳は聞かないぜ」「そっちこそ」二つの時計が、同じ拍で鳴り始めた。'],
+      watch_hands: ['serious', '親指が沈む直前、小指がわずかに浮く。男は気づいて、黒手袋を引き上げた。「……見物料、高くつくぜ」'],
+    },
+    rev_dawn_bakery: {
+      eat_now: ['laugh', '焦げた端がいちばんうまい。腹が満ちると、東の空の白さが急にまぶしくなってきた。', 'good'],
+      share: ['bright', '籠を差し出すと、寝起きの顔が三秒かけて笑顔になった。「……形、ひどいね」と言いながら、二つ目に手が伸びる。', 'good'],
+    },
+    rev_oil_seller: {
+      heavy_oil: ['normal', '油が歯車を伝い、時計はあくびのような音を立てた。「慌てなさんな、って油さ」'],
+      light_oil: ['surprise', '一滴差した途端、秒針が駆け出した。「おっと、二滴はいけないよ。戻ってこなくなる」'],
+    },
+    rev_twisted_mirror: {
+      early_self: ['smirk', '鏡の自分が笑った。つられて笑う。どちらが先だったかは、もう分からなかった。'],
+      late_self: ['normal', '一呼吸おいて、鏡の自分が頷いた。待っていれば、ちゃんとついてくるらしい。'],
+    },
+    rev_night_tax: {
+      pay: ['tired', '判を押された紙切れは、門という門で効いた。男は最後まで、一度も瞬きをしなかった。'],
+    },
+    rev_sleeping_guard: {
+      wake_up: ['normal', '「なんだ、早く言えよ」門は開いた。ただし、娘の自慢話を最初から最後まで聞いたあとで。'],
+    },
+    rev_music_box: {
+      take_spring: ['tired', 'ゼンマイを抜くと、子守唄は途中で途切れた。手の中のバネが、まだ続きを鳴らしたがっている。'],
+    },
+    rev_hint_soot_apprentice: {
+      take_powder: ['smirk', '「どうせ師匠に怒られるんだ、持ってってくれ」渡された玉は、かすかに焦げ臭かった。'],
+    },
+    rev_hint_burnt_wall: {
+      pick_coins: ['normal', '小銭は、まだ生ぬるかった。落書きの数字は、結局読めないままだ。'],
+    },
+    rev_hint_rumbling_grate: {
+      warm_hands: ['bright', 'かじかんだ指に、血が戻ってくる。地面の下では、誰かがまだ上機嫌に笑っていた。'],
+    },
+    rev_hint_twin_dealers: {
+      buy_pair: ['smirk', '「二枚で一枚の値段」「一枚は、おまけ」受け取った札を数えると、なぜか一枚しかなかった。'],
+    },
+    rev_hint_job_poster: {
+      use_paper: ['normal', '古い紙は、よく磨けた。文字盤に映った『求ム』の字が、裏返しに一瞬だけ光った。'],
+    },
+    rev_hint_grey_recruiter: {
+      take_fee: ['tired', '一つも答えていないのに、男は満足そうに紙を畳んだ。「ご協力、ありがとうございました」'],
+    },
+    rev_rokka_test_shot: {
+      help_adjust: ['smirk', '「アンタ、筋がいいな」鼻の頭を煤で汚したロッカが、余った玉を放ってよこした。', 'good'],
+    },
+    rev_loan_shark: {
+      day_job: ['tired', '並んだ名前のうち、半分には赤い線が引いてあった。借りなくてよかった、と三回思った。'],
+    },
+    rev_rusty_key: {
+      sell_key: ['normal', '屑鉄屋は番号札を見て、少しだけ高い値をつけた。理由は、訊いても教えてくれなかった。'],
+    },
+    rev_hidden_vault: {
+      take_cash: ['laugh', '詰め込みすぎて、階段で二度よろけた。職人の道具たちが、棚の上から静かに見送っている。'],
+    },
+    rev_strange_letter: {
+      burn_letter: ['smirk', '灰は風に乗り、橋の方へ飛んでいった。待ち人には、それで伝わるだろう。'],
+    },
+  };
+
   Data.RANDOM_RUN_EVENTS.push(...standalone, ...hints, ...heroines, ...chains);
-  for (const ev of Data.RANDOM_RUN_EVENTS) Data.RANDOM_RUN_EVENT_MAP[ev.id] = ev;
+  for (const ev of Data.RANDOM_RUN_EVENTS) {
+    [ev.place, ev.lure, ev.arrive] = EVENT_SCENES[ev.id];
+    if (PURSUING_EVENTS.has(ev.id)) ev.pursues = true;
+    for (const ch of ev.choices) {
+      const after = CHOICE_AFTERMATH[ev.id] && CHOICE_AFTERMATH[ev.id][ch.id];
+      if (after) [ch.jinExpr, ch.resultText, ch.tone = 'neutral'] = after;
+    }
+    Data.RANDOM_RUN_EVENT_MAP[ev.id] = ev;
+  }
   Data.EVENT_NPCS = EVENT_NPCS;
+  Data.TOWN_PLACES = TOWN_PLACES;
+  Data.TOWN_START = TOWN_START;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

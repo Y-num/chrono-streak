@@ -97,7 +97,6 @@
     justPlacedSlotIdx: -1,
     forgerSelectedIds: [],
     activeStory: null,
-    pendingHangoutDone: null,
     lastRunEnding: null,
     lastTappedCardEl: null,
     lastTappedCardRect: null,
@@ -3149,7 +3148,7 @@
         row.innerHTML = `
           <div class="cc-recycle-pick-left">
             ${cardSpriteHtml(p, 'px-icon-xs')}
-            <span style="color:${rar.color};font-family:var(--mono);font-size:9px;font-weight:700;">${rar.label}</span>
+            <span style="color:${rar.color};font-family:var(--mono);font-size:9.5px;font-weight:700;">${rar.label}</span>
             <strong class="cc-recycle-pick-name">${p.name}</strong>
           </div>
           <div class="cc-recycle-pick-btns">
@@ -3226,7 +3225,7 @@
           slot.innerHTML = `
             ${cardSpriteHtml(p, 'px-icon-sm')}
             <span class="cc-forger-slot-name" style="color:${rar.color};">[${rar.label}] ${p.name}</span>
-            <span style="font-size:9px;color:#fda4af;">タップで外す</span>
+            <span style="font-size:9.5px;color:#fda4af;">タップで外す</span>
           `;
           slot.addEventListener('click', () => {
             Audio.playUiClick();
@@ -3382,7 +3381,7 @@
           if (gem) {
             box.className = 'gem-slot-box is-filled';
             box.style.borderColor = gem.color;
-            box.innerHTML = `${gemSpriteHtml(gem, 'gem-sprite-md')}<strong style="font-size:9.5px;">${gem.name}</strong><span style="font-size:8.5px;color:#fda4af;">タップで外す</span>`;
+            box.innerHTML = `${gemSpriteHtml(gem, 'gem-sprite-md')}<strong style="font-size:9.5px;">${gem.name}</strong><span style="font-size:9.5px;color:#fda4af;">タップで外す</span>`;
             box.addEventListener('click', () => {
               Audio.playUiClick();
               Engine.unequipGem(meta, i);
@@ -3397,7 +3396,7 @@
             }));
           } else {
             box.className = 'gem-slot-box is-open';
-            box.innerHTML = `<span>💎 枠${i + 1}</span><span style="font-size:9px;color:#94a3b8;">空き</span>`;
+            box.innerHTML = `<span>💎 枠${i + 1}</span><span style="font-size:9.5px;color:#94a3b8;">空き</span>`;
           }
         }
         eqRow.appendChild(box);
@@ -3416,7 +3415,7 @@
         card.innerHTML = `
           ${gemSpriteHtml(gem, 'gem-sprite-lg')}
           <span style="font-weight:700;line-height:1.2;">${gem.shortName || gem.name}</span>
-          <span style="font-family:var(--mono);font-size:9px;color:${
+          <span style="font-family:var(--mono);font-size:9.5px;color:${
             isEquipped ? '#fde047' : owned ? '#86efac' : '#94a3b8'
           };">${isEquipped ? '✓ 装着中' : owned ? '所持済・非消耗' : '未入手'}</span>
         `;
@@ -5655,7 +5654,7 @@
     cancelStopwatchLoop();
     $('stage-choice-modal').classList.remove('is-open');
     $('swap-modal').classList.remove('is-open');
-    $('hangout-modal').classList.remove('is-open');
+    $('town-map-modal').classList.remove('is-open');
     $('random-event-modal').classList.remove('is-open');
     $('story-modal').classList.remove('is-open');
     state.lastRunEnding = null;
@@ -6988,7 +6987,7 @@
       const curLv = (state.run && state.run.parts && state.run.parts[p.id]) || 0;
       const cost = Engine.getCardSlotCost(p);
       const needsSwap = !Engine.canFitCardInRun(state.run, p.id);
-      const lvLabel = c.isNew ? `NEW·${cost}枠` : `Lv.${curLv}→${c.nextLv}(0枠)`;
+      const lvLabel = c.isNew ? 'NEW' : `Lv.${curLv}→${c.nextLv}`;
       const curArchCnt = archInfo.counts[p.archetype] || 0;
       const triggersResonance = c.isNew && curArchCnt === arch.resonanceThreshold - 1;
       const vec = dealVectors[idx % dealVectors.length];
@@ -7010,7 +7009,7 @@
           <div class="card-face card-face--front mtg-card mtg-card--${arch.colorKey} mtg-rar--${p.rarity}${p.isForged ? ' is-forged-card' : ''}">
             <div class="mtg-head">
               <span class="mtg-name">${isEquipped ? '<span class="equip-e-inline" title="装備中">E</span>' : ''}${p.name}</span>
-              <span class="mtg-mana">${arch.mana}<span style="color:${rar.color};">${rar.label}</span><span class="slot-cost-pip">${cost}枠</span></span>
+              <span class="mtg-mana">${arch.mana}<span style="color:${rar.color};">${rar.label}</span><span class="slot-cost-pip">${c.isNew ? cost : 0}枠</span></span>
             </div>
             <div class="mtg-art mtg-art--lg">
               ${
@@ -7025,7 +7024,7 @@
               ${cardSpriteHtml(p, 'px-icon-lg')}
             </div>
             <div class="mtg-type-line">
-              <span>${p.typeLine}</span>
+              <span>${p.typeLine.replace('ビルド', '')}</span>
               <span style="color:var(--amber);font-family:var(--mono);">${lvLabel}</span>
             </div>
             <div class="mtg-rules-wrap">
@@ -8680,131 +8679,216 @@
     });
   }
 
-  function openHangoutIntermission(onDone) {
-    const meta = state.meta;
+  // The town map between stages. Jin has time for one stop: a heroine's shop, an event, or none.
+  function openIntermissionMap(onDone) {
     const run = state.run;
-    if (!run || run.eventsEnabled === false || !Engine.areStoryEventsEnabled(meta)) {
-      if (run) run.hangoutBuff = null;
-      if (typeof onDone === 'function') onDone();
+    const meta = state.meta;
+    const map = Engine.getIntermissionMap(run, meta);
+    if (!map || (map.spots.length === 0 && map.shops.length === 0)) {
+      onDone();
       return;
     }
-    const unlockedChars = Engine.getAvailableHangoutCharacters(meta);
-    if (!run || unlockedChars.length === 0) {
-      if (typeof onDone === 'function') onDone();
-      return;
-    }
-    state.pendingHangoutDone = onDone;
-    const nextSt = (run.round || 1) + 1;
-    $('hangout-kicker').textContent = `INTERMISSION — STAGE ${nextSt} へ進む前に`;
-    const listEl = $('hangout-char-list');
-    listEl.innerHTML = '';
 
-    const previewCtx = Engine.analyzeStoryContext ? Engine.analyzeStoryContext(run, meta) : {};
+    const story = Engine.analyzeStoryContext(run, meta);
+    const shopPortrait = (ch) =>
+      resolveStoryPortrait(
+        { speaker: ch.id, expr: 'smile' },
+        {
+          sceneType: 'hangout',
+          isUra: run.mode === 'ura',
+          season: story.season,
+          timeOfDay: story.timeOfDay,
+          bondTier: ch.affection <= 0 ? 'first' : ch.affection <= 2 ? 'close' : 'intimate',
+        }
+      );
 
-    for (const ch of unlockedChars) {
-      const bondTier = ch.affection <= 0 ? 'first' : ch.affection <= 2 ? 'close' : 'intimate';
-      const charCtx = {
-        sceneType: 'hangout',
-        isUra: run.mode === 'ura',
-        season: previewCtx.season,
-        timeOfDay: previewCtx.timeOfDay,
-        bondTier,
-      };
-      const resolvedP = resolveStoryPortrait({ speaker: ch.id, expr: 'smile' }, charCtx);
-      const prefId = Engine.getCharacterOutfitPref ? Engine.getCharacterOutfitPref(meta, ch.id) : 'auto';
-      const prefBadge = prefId === 'auto' ? `自動(${resolvedP.outfitLabel || '通常'})` : (resolvedP.outfitLabel || '通常');
-      const rowWrap = document.createElement('div');
-      rowWrap.className = 'hangout-char-row';
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'hangout-char-btn';
-      btn.style.borderColor = ch.color;
-      btn.innerHTML = `
-        <img class="px-sprite hangout-char-thumb" src="${resolvedP.src}" alt="${ch.name}" style="border-color:${ch.color};" />
-        <div class="hangout-char-info">
-          <div class="hangout-char-top">
-            <span class="hangout-char-name" style="color:${ch.color};">${ch.shopLabel || ch.name}（${ch.name}）</span>
-            <span class="hangout-aff-pill">♥×${ch.affection}</span>
-          </div>
-          <div class="hangout-char-role">${ch.role}</div>
-        </div>
-      `;
-      btn.addEventListener('click', () => {
-        Audio.playUiClick();
-        $('hangout-modal').classList.remove('is-open');
-        const doneCb = state.pendingHangoutDone;
-        state.pendingHangoutDone = null;
-        const visit = Engine.applyHangoutVisit(run, meta, ch.id);
-        if (!visit.ok) {
-          showToast(visit.message || '訪問できません');
-          if (typeof doneCb === 'function') doneCb();
-          return;
-        }
-        if (visit.newlyUnlocked && visit.newlyUnlocked.length > 0) {
-          Audio.playModuleUnlock();
-        }
-        saveMeta();
-        renderTopHud();
-        openStoryScene({
-          kicker: ch.role,
-          title: ch.name,
-          lines: visit.lines,
-          rewardText: null,
-          sceneContext: {
-            sceneType: 'hangout',
-            isUra: run.mode === 'ura',
-            stageNum: run.round || 1,
-            season: visit.season,
-            timeOfDay: visit.timeOfDay,
-            bondTier: visit.bondTier,
-          },
-          canAutoSkip: false,
-          onComplete: doneCb,
-        });
+    $('town-map-kicker').textContent = `INTERMISSION — STAGE ${(run.round || 1) + 1} へ進む前に`;
+    $('town-map-lead').textContent = map.forced
+      ? '避けても避けても、あの話がついてくる。今夜は向き合うしかない。'
+      : map.spots.length > 0
+        ? '次の刻まで、寄れるのは一か所だけだ。'
+        : '今夜の街は静かだ。店なら開いている。';
+
+    const close = () => $('town-map-modal').classList.remove('is-open');
+    const pinsEl = $('town-map-pins');
+    const panelEl = $('town-map-panel');
+    pinsEl.innerHTML = '';
+    panelEl.innerHTML = '';
+
+    const visitShop = (ch) => {
+      const left = Engine.leaveIntermissionMap(run, meta, { charId: ch.id });
+      if (!left.ok) return;
+      close();
+      const visit = Engine.applyHangoutVisit(run, meta, ch.id);
+      if (!visit.ok) {
+        showToast(visit.message || '訪問できません');
+        onDone();
+        return;
+      }
+      if (visit.newlyUnlocked && visit.newlyUnlocked.length > 0) Audio.playModuleUnlock();
+      saveMeta();
+      renderTopHud();
+      openStoryScene({
+        kicker: ch.role,
+        title: ch.name,
+        lines: visit.lines,
+        rewardText: null,
+        sceneContext: {
+          sceneType: 'hangout',
+          isUra: run.mode === 'ura',
+          stageNum: run.round || 1,
+          season: visit.season,
+          timeOfDay: visit.timeOfDay,
+          bondTier: visit.bondTier,
+        },
+        canAutoSkip: false,
+        onComplete: onDone,
       });
+    };
+    const visitEvent = (ev) => {
+      const left = Engine.leaveIntermissionMap(run, meta, { eventId: ev.id });
+      if (!left.ok) return;
+      close();
+      openRandomEvent(left.event, onDone);
+    };
 
-      const outfitBtn = document.createElement('button');
-      outfitBtn.type = 'button';
-      outfitBtn.className = 'rates-btn hangout-outfit-btn';
-      outfitBtn.textContent = `👗 ${prefBadge}`;
-      outfitBtn.title = '衣装を切り替え';
-      outfitBtn.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        Audio.playUiClick();
-        if (Engine.cycleCharacterOutfitPref) {
+    const stops = [
+      ...map.shops.map(({ character: ch, place, away }) => ({
+        id: ch.id,
+        place,
+        kind: 'shop',
+        color: ch.color,
+        closed: away || map.forced,
+        tag: `${ch.name} ♥×${ch.affection}`,
+        text: away
+          ? '灯りは点いているが、店は留守だ。『すぐ戻る』の札が揺れている。'
+          : `${ch.name}に会いに行く。話せば♥が増え、次のステージに影響が出る。`,
+        portrait: () => shopPortrait(ch),
+        character: ch,
+        go: () => visitShop(ch),
+      })),
+      ...map.spots.map(({ event, place, isChain, forced }) => ({
+        id: event.id,
+        place,
+        kind: event.pursues ? 'threat' : isChain ? 'chain' : 'event',
+        icon: event.pursues ? '!!' : isChain ? '…' : '!',
+        closed: map.forced && !forced,
+        tag: event.pursues ? '因縁' : isChain ? 'あの話の続き' : '道中イベント',
+        text: event.lure,
+        go: () => visitEvent(event),
+      })),
+    ];
+
+    const drawRoute = (place) => {
+      const from = Data.TOWN_START;
+      const midY = (from.y + place.y) / 2;
+      $('town-map-route').setAttribute('d', `M${from.x} ${from.y} L${from.x} ${midY} L${place.x} ${midY} L${place.x} ${place.y}`);
+    };
+
+    const select = (stop, pin) => {
+      for (const el of pinsEl.children) el.classList.toggle('is-selected', el === pin);
+      drawRoute(stop.place);
+      panelEl.innerHTML = '';
+
+      const portrait = stop.portrait && stop.portrait();
+      const thumb = document.createElement('div');
+      thumb.className = 'town-map-thumb';
+      if (portrait) {
+        thumb.style.backgroundImage = `url("${portrait.src}")`;
+      } else {
+        // A close-up of the place on the map itself.
+        thumb.classList.add('is-place');
+        thumb.style.backgroundPosition = `${((stop.place.x - 9) / 82) * 100}% ${((stop.place.y - 16) / 76) * 100}%`;
+      }
+
+      const info = document.createElement('div');
+      info.className = 'town-map-info';
+      const head = document.createElement('div');
+      head.className = 'town-map-place';
+      head.textContent = stop.place.name;
+      const tag = document.createElement('span');
+      tag.className = `town-map-tag is-${stop.kind}`;
+      tag.textContent = stop.tag;
+      head.appendChild(tag);
+      const text = document.createElement('p');
+      text.textContent = stop.text;
+      info.append(head, text);
+      if (stop.character) {
+        const ch = stop.character;
+        const auto = Engine.getCharacterOutfitPref(meta, ch.id) === 'auto';
+        const outfit = document.createElement('button');
+        outfit.type = 'button';
+        outfit.className = 'rates-btn town-map-outfit';
+        outfit.textContent = `👗 ${auto ? `自動(${portrait.outfitLabel || '通常'})` : portrait.outfitLabel || '通常'}`;
+        outfit.title = '衣装を切り替え';
+        outfit.addEventListener('click', () => {
+          Audio.playUiClick();
           Engine.cycleCharacterOutfitPref(meta, ch.id);
           saveMeta();
-          openHangoutIntermission(state.pendingHangoutDone);
-        }
+          pin.querySelector('img').src = stop.portrait().src;
+          select(stop, pin);
+        });
+        info.appendChild(outfit);
+      }
+
+      const go = document.createElement('button');
+      go.type = 'button';
+      go.className = 'primary-cta town-map-go';
+      go.disabled = stop.closed;
+      go.textContent = stop.closed ? '今は行けない' : 'ここへ行く ▶';
+      go.addEventListener('click', () => {
+        Audio.playUiClick();
+        stop.go();
       });
+      panelEl.append(thumb, info, go);
+    };
 
-      rowWrap.appendChild(btn);
-      rowWrap.appendChild(outfitBtn);
-      listEl.appendChild(rowWrap);
-    }
+    const pins = stops.map((stop) => {
+      const pin = document.createElement('button');
+      pin.type = 'button';
+      pin.className = `town-map-pin is-${stop.kind}${stop.closed ? ' is-closed' : ''}`;
+      pin.style.left = `${stop.place.x}%`;
+      pin.style.top = `${stop.place.y}%`;
+      if (stop.color) pin.style.setProperty('--pin-color', stop.color);
+      const mark = document.createElement('span');
+      mark.className = 'town-map-mark';
+      if (stop.portrait) {
+        const img = document.createElement('img');
+        img.src = stop.portrait().src;
+        img.alt = '';
+        mark.appendChild(img);
+      } else {
+        mark.textContent = stop.icon;
+      }
+      const label = document.createElement('span');
+      label.className = 'town-map-label';
+      label.textContent = stop.place.name;
+      pin.append(mark, label);
+      pin.addEventListener('click', () => {
+        Audio.playUiClick();
+        select(stop, pin);
+      });
+      pinsEl.appendChild(pin);
+      return pin;
+    });
 
-    $('hangout-modal').classList.add('is-open');
+    const straight = $('btn-town-map-skip');
+    straight.disabled = map.forced;
+    straight.onclick = () => {
+      Audio.playUiClick();
+      if (!Engine.leaveIntermissionMap(run, meta).ok) return;
+      close();
+      onDone();
+    };
+
+    const firstOpen = Math.max(0, stops.findIndex((s) => !s.closed && s.kind !== 'shop'));
+    select(stops[firstOpen], pins[firstOpen]);
+    $('town-map-modal').classList.add('is-open');
   }
 
-  function skipHangoutIntermission() {
-    $('hangout-modal').classList.remove('is-open');
-    const cb = state.pendingHangoutDone;
-    state.pendingHangoutDone = null;
-    if (typeof cb === 'function') cb();
-  }
-
-  function openRandomEventIntermission(onDone) {
+  function openRandomEvent(ev, onDone) {
     const run = state.run;
     const meta = state.meta;
-    if (!run || run.eventsEnabled === false || !Engine.areStoryEventsEnabled(meta) || !Engine.rollMidRunRandomEvent) {
-      if (typeof onDone === 'function') onDone();
-      return;
-    }
-    const ev = Engine.rollMidRunRandomEvent(run, meta);
-    if (!ev || !Array.isArray(ev.choices) || ev.choices.length === 0) {
-      if (typeof onDone === 'function') onDone();
-      return;
-    }
 
     // Same clothes as the story scenes of this stage.
     const story = Engine.analyzeStoryContext ? Engine.analyzeStoryContext(run, meta) : {};
@@ -8829,10 +8913,15 @@
       $('random-event-npc-name').textContent = npc.speakerName || npc.name;
     };
 
-    $('random-event-kicker').textContent = ev.kicker || 'RANDOM EVENT';
+    $('random-event-kicker').textContent = `${Data.TOWN_PLACES[ev.place].name} — ${ev.kicker.split(' — ')[1]}`;
     $('random-event-title').textContent = `${ev.icon || '🎲'} ${ev.title}`;
     const descEl = $('random-event-desc');
-    descEl.textContent = ev.text || '';
+    const arrive = document.createElement('p');
+    arrive.className = 'random-event-arrive';
+    arrive.textContent = ev.arrive;
+    const scene = document.createElement('p');
+    scene.textContent = ev.text;
+    descEl.replaceChildren(arrive, scene);
     descEl.className = 'random-event-desc';
     showNpc();
     showJin(ev.jin);
@@ -8910,20 +8999,50 @@
         }
         saveMeta();
         renderTopHud();
-        // Gambles without their own story text still get a result page, so the outcome is never missed.
-        if (!res.resultText && ch.coinFlip) res.resultText = res.summaryText;
-        if (!res.resultText && res.continues) res.resultText = `${ch.label}ことにした。`;
-        if (res.resultText) {
-          showResult({ ...res, npcExpr: ch.npcExprAfter });
-          return;
-        }
-        if (res.summaryText && !res.noEffect) showToast(res.summaryText);
-        finish();
+        // Only walking away has no result text: every other choice shows what came of it.
+        if (res.resultText) showResult({ ...res, npcExpr: ch.npcExprAfter });
+        else finish();
       });
       choicesEl.appendChild(btn);
     }
 
     $('random-event-modal').classList.add('is-open');
+  }
+
+  // Keys for the story, event and town map pages. True while any page is open, so that
+  // Space / Enter never reach the stopwatch or the summary screen behind it.
+  function handleStoryKeys(e) {
+    const isOpen = (id) => $(id).classList.contains('is-open');
+    const confirm = e.code === 'Space' || e.code === 'Enter';
+    const press = (el) => {
+      e.preventDefault();
+      if (el && !el.disabled && el.offsetParent) el.click();
+    };
+    const onButtonIn = (id) => document.activeElement.tagName === 'BUTTON' && $(id).contains(document.activeElement);
+
+    if (isOpen('story-modal')) {
+      if (e.code === 'Escape') press($('btn-story-skip'));
+      else if (confirm && !onButtonIn('story-modal')) press($('btn-story-next'));
+    } else if (isOpen('random-event-modal')) {
+      const idx = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
+      if (idx >= 0) press($('random-event-choices').querySelectorAll('.random-event-choice-btn')[idx]);
+    } else if (isOpen('town-map-modal')) {
+      const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.code];
+      if (step) {
+        const pins = [...$('town-map-pins').children];
+        const cur = pins.findIndex((p) => p.classList.contains('is-selected'));
+        const pin = pins[(cur + step + pins.length) % pins.length];
+        press(pin);
+        pin.focus({ preventScroll: true });
+      } else if (confirm && document.activeElement !== $('btn-town-map-skip')) {
+        press($('town-map-panel').querySelector('.town-map-go'));
+      }
+    } else if (isOpen('story-archive-modal')) {
+      if (e.code === 'Escape') press($('btn-close-story-archive'));
+    } else {
+      return Boolean(document.querySelector('.modal-backdrop.is-open'));
+    }
+    return true;
   }
 
   function transitionToNextStageWithStory() {
@@ -8941,9 +9060,7 @@
       return;
     }
     const openIntermissionThenNext = () => {
-      openRandomEventIntermission(() => {
-        openHangoutIntermission(goNextRound);
-      });
+      openIntermissionMap(goNextRound);
     };
 
     if (run.mode === 'normal' && clearedStage >= 1 && clearedStage <= 9) {
@@ -9829,9 +9946,6 @@
       renderActiveStoryLine();
       showToast(`📖 既読ストーリーの自動スキップを ${state.meta.story.autoSkipSeen ? 'ON' : 'OFF'} にしました`);
     });
-    $('btn-hangout-skip').addEventListener('click', () => {
-      skipHangoutIntermission();
-    });
     $('btn-open-story-log').addEventListener('click', () => {
       openStoryArchiveModal();
     });
@@ -10261,6 +10375,7 @@
         }
         return;
       }
+      if (handleStoryKeys(e)) return;
 
       if (state.screen === 'play') {
         if (e.code === 'Space' || e.code === 'Enter') {
@@ -10278,7 +10393,8 @@
           activateSlowmo();
         }
       } else if (state.screen === 'summary') {
-        if (e.code === 'Space' || e.code === 'Enter') {
+        const onButton = document.activeElement && document.activeElement.tagName === 'BUTTON';
+        if (!onButton && (e.code === 'Space' || e.code === 'Enter')) {
           e.preventDefault();
           startNewRun();
         }

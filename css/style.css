@@ -278,7 +278,7 @@ button {
 }
 
 .brand-sub {
-  font-size: 9px;
+  font-size: 9.5px;
   color: var(--text-dim);
 }
 
@@ -1300,7 +1300,7 @@ button {
 
 .machine-tap-badge {
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: 9.5px;
   color: #0b0d12;
   background: var(--amber);
   padding: 1px 6px;
@@ -1700,7 +1700,7 @@ button {
 
 .dc-rar {
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: 9.5px;
   padding: 1px 5px;
   flex-shrink: 0;
 }
@@ -2083,7 +2083,7 @@ button {
 }
 
 .oc-rar { font-family: var(--mono); font-size: 9.5px; padding: 1px 6px; }
-.oc-lv-tag { font-family: var(--mono); font-size: 9px; padding: 1px 5px; background: rgba(255, 184, 0, 0.2); border: 1px solid var(--amber); color: #fde68a; }
+.oc-lv-tag { font-family: var(--mono); font-size: 9.5px; padding: 1px 5px; background: rgba(255, 184, 0, 0.2); border: 1px solid var(--amber); color: #fde68a; }
 
 .oc-art-frame {
   width: 66px;
@@ -2344,9 +2344,9 @@ button {
   .target-time { font-size: 19px; }
   .window-box { padding: 3px 7px; }
   .window-value { font-size: 13px; }
-  .window-next { font-size: 9px; }
+  .window-next { font-size: 9.5px; }
 
-  .led-pill { padding: 1px 4px; font-size: 9px; }
+  .led-pill { padding: 1px 4px; font-size: 9.5px; }
   .led-dot { width: 5px; height: 5px; }
 
   .dial-frame {
@@ -2354,12 +2354,12 @@ button {
     height: clamp(134px, 24dvh, 210px);
   }
   .dial-digits { font-size: clamp(22px, 3.8dvh, 32px); }
-  .dial-mode-tag { font-size: 8.5px; }
+  .dial-mode-tag { font-size: 9.5px; }
   .dial-subreadout { font-size: 10px; }
   .dial-grade-badge { bottom: 11%; font-size: 9.5px; padding: 1px 7px; }
 
   .precision-bar { height: 13px; }
-  .precision-bar-labels { font-size: 9px; }
+  .precision-bar-labels { font-size: 9.5px; }
   .breakdown-strip { height: 24px; padding: 0 5px; }
   .b-chip { font-size: 9.5px; padding: 1px 5px; }
 
@@ -2382,7 +2382,7 @@ button {
   .pixel-gacha-hero { padding: 6px 7px; gap: 8px; }
   .pixel-machine-img { width: 62px; height: 62px; }
   .pixel-machine-btn { padding: 3px; }
-  .machine-tap-badge { font-size: 8px; padding: 1px 4px; }
+  .machine-tap-badge { font-size: 9.5px; padding: 1px 4px; }
   .dome-capsules { display: none; } /* Shown right inside pixel gacha_machine.png dome! */
   .pixel-machine-side { gap: 4px; }
   .pity-label { font-size: 9.5px; }
@@ -2445,7 +2445,7 @@ button {
   .oc-art-frame { width: 52px; height: 52px; }
   .px-icon-lg { width: 46px; height: 46px; }
   .oc-name { font-size: 10.5px; }
-  .oc-desc { font-size: 9px; -webkit-line-clamp: 2; }
+  .oc-desc { font-size: 9.5px; -webkit-line-clamp: 2; }
 
   /* Summary Compact */
   .summary-box { padding: 12px; gap: 7px; }
@@ -3168,7 +3168,7 @@ button {
   border: 1px solid var(--border-strong);
   background: #0d1222;
   color: var(--text-dim);
-  font-size: 9px;
+  font-size: 9.5px;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -3185,7 +3185,7 @@ button {
 
 .gold-x5-tag {
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: 9.5px;
   padding: 0 4px;
   background: var(--amber);
   color: #100d07;
@@ -3273,7 +3273,7 @@ button {
   justify-content: space-between;
   gap: 4px;
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: 9.5px;
   position: relative;
   z-index: 3;
 }
@@ -3285,7 +3285,7 @@ button {
 
 .collect-stars {
   letter-spacing: -1px;
-  font-size: 9px;
+  font-size: 9.5px;
 }
 
 .collect-art-bg {
@@ -3299,7 +3299,7 @@ button {
   position: absolute;
   bottom: 2px;
   right: 3px;
-  font-size: 8px;
+  font-size: 9.5px;
   padding: 0 4px;
   background: rgba(9, 11, 18, 0.85);
   border: 1px solid rgba(255, 255, 255, 0.2);
@@ -3550,14 +3550,14 @@ button {
     height: 22px;
   }
   .charm-mount-hint {
-    font-size: 8.5px;
+    font-size: 9.5px;
   }
   .eq-charm-slot {
     padding: 4px 5px;
     min-height: 48px;
   }
   .charm-bonus-summary {
-    font-size: 9px;
+    font-size: 9.5px;
   }
   .charm-box-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3565,7 +3565,7 @@ button {
     gap: 6px;
   }
   .charm-stat-chip {
-    font-size: 8.5px;
+    font-size: 9.5px;
   }
   .dial-charm-pin {
     width: 28px;
@@ -3885,7 +3885,7 @@ button {
   align-items: center;
   gap: 2px;
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: 9.5px;
   flex-shrink: 0;
 }
 
@@ -3916,7 +3916,7 @@ button {
   top: 2px;
   right: 3px;
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: 9.5px;
   padding: 0 4px;
   background: rgba(6, 8, 15, 0.88);
   border: 1px solid var(--mint);
@@ -3933,7 +3933,7 @@ button {
   top: 2px;
   left: 3px;
   font-family: var(--mono);
-  font-size: 8px;
+  font-size: 9.5px;
   font-weight: 700;
   padding: 0 4px;
   background: rgba(12, 20, 42, 0.94);
@@ -3964,7 +3964,7 @@ button {
   background: linear-gradient(180deg, rgba(248, 241, 224, 0.13), rgba(8, 10, 18, 0.78));
   border: 1px solid var(--mtg-pinline, rgba(255, 255, 255, 0.25));
   border-radius: 2px;
-  font-size: 8.5px;
+  font-size: 9.5px;
   color: #e2e8f0;
   white-space: nowrap;
   overflow: hidden;
@@ -4029,7 +4029,7 @@ button {
   bottom: 0;
   padding: 6px 4px 1px;
   text-align: center;
-  font-size: 8.5px;
+  font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.04em;
   color: #fde047;
@@ -4080,7 +4080,7 @@ button {
 }
 
 .mtg-flavor {
-  font-size: 8.5px;
+  font-size: 9.5px;
   font-style: italic;
   color: #94a3b8;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
@@ -4100,13 +4100,13 @@ button {
 
 .mtg-no {
   font-family: var(--mono);
-  font-size: 8px;
+  font-size: 9.5px;
   color: var(--text-muted);
 }
 
 .mtg-pt-box {
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 700;
   padding: 1px 5px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.15), #090b12);
@@ -4140,13 +4140,13 @@ button {
   .mtg-name { font-size: 9.5px; }
   .mtg-art { height: 42px; }
   .mtg-art--lg { height: 48px; }
-  .mtg-type-line { font-size: 7.5px; }
+  .mtg-type-line { font-size: 9.5px; }
   .mtg-rules-text {
-    font-size: 8.5px;
+    font-size: 9.5px;
     line-height: 1.28;
   }
   .mtg-flavor { display: none; }
-  .mtg-pt-box { font-size: 8px; padding: 0 4px; }
+  .mtg-pt-box { font-size: 9.5px; padding: 0 4px; }
 }
 
 /* ==========================================================================
@@ -4338,7 +4338,7 @@ button {
 }
 
 .dial-mode-tag {
-  font-size: 8.5px;
+  font-size: 9.5px;
   height: 11px;
   line-height: 11px;
   text-shadow: 0 1px 0 #05070d;
@@ -4431,7 +4431,7 @@ button {
   position: absolute;
   top: 2px;
   left: 3px;
-  font-size: 8.5px;
+  font-size: 9.5px;
   font-weight: 700;
   padding: 1px 5px;
   background: linear-gradient(90deg, #ffb800, #fde047);
@@ -4481,7 +4481,7 @@ button {
     font-size: 10.5px;
   }
   .mtg-sub-fx {
-    font-size: 8.8px;
+    font-size: 9.5px;
   }
 }
 
@@ -4667,7 +4667,7 @@ button {
 
 @media (max-width: 880px) {
   .spread-title { font-size: 9.5px; }
-  .spread-cost { font-size: 9px; }
+  .spread-cost { font-size: 9.5px; }
   .dial-charm-sprite { width: 28px; height: 28px; }
   .chain-link { width: 3.5px; height: 5px; }
   .preview-charm-pendulum img { width: 18px; height: 18px; }
@@ -4843,7 +4843,7 @@ button {
   display: flex;
   justify-content: space-between;
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: 9.5px;
   color: var(--text-muted);
 }
 
@@ -5207,7 +5207,7 @@ button {
 
 .slot-cost-pip {
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: 9.5px;
   padding: 0 4px;
   background: rgba(9, 11, 18, 0.85);
   border: 1px solid rgba(255, 255, 255, 0.35);
@@ -5278,7 +5278,7 @@ button {
 }
 
 .swap-origin-tag {
-  font-size: 9px;
+  font-size: 9.5px;
   padding: 1px 4px;
   border: 1px solid rgba(255, 255, 255, 0.3);
   color: #cbd5e1;
@@ -5638,7 +5638,7 @@ button {
     font-size: 10.5px;
   }
   .target-ok-inline .window-next {
-    font-size: 9px;
+    font-size: 9.5px;
   }
   .title-screen {
     gap: clamp(14px, 3.2dvh, 24px);
@@ -5672,7 +5672,7 @@ button {
   }
   .quota-combo-badge,
   .quota-tries-text {
-    font-size: 9px;
+    font-size: 9.5px;
   }
   .quota-bar-track {
     height: 6px;
@@ -6179,6 +6179,8 @@ button {
 .shateki-forced-next {
   padding: 6px 14px !important;
   font-size: 12px !important;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 @media (max-width: 640px) {
@@ -6781,7 +6783,7 @@ body::after {
     font-size: 8.5px !important;
   }
   .watch-comp-pill {
-    font-size: 9px;
+    font-size: 9.5px;
     padding: 1px 5px 1px 3px;
   }
   .watch-comp-icon {
@@ -6979,7 +6981,7 @@ body::after {
   background: #140d09;
   border: 1px solid #9e783d;
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 700;
   color: #ffd670;
   text-align: center;
@@ -7131,7 +7133,7 @@ body::after {
     font-size: 9.5px;
   }
   .buff-tab-badge {
-    font-size: 8.5px;
+    font-size: 9.5px;
     min-width: 15px;
   }
 }
@@ -7781,7 +7783,7 @@ body::after {
 }
 
 .unified-watch-col .charm-mount-hint {
-  font-size: 9px;
+  font-size: 9.5px;
   text-align: center;
   color: #e6cfa0;
   line-height: 1.2;
@@ -7889,7 +7891,7 @@ body::after {
     height: 66px;
   }
   .unified-watch-col .charm-mount-hint {
-    font-size: 8px;
+    font-size: 9.5px;
     max-width: 68px;
   }
   .unified-slots-col {
@@ -8067,7 +8069,7 @@ body::after {
 }
 
 .b-chip {
-  font-size: 9px !important;
+  font-size: 9.5px !important;
   padding: 1px 5px !important;
   line-height: 1.25;
   white-space: nowrap;
@@ -8131,10 +8133,10 @@ body::after {
     gap: 2px;
   }
   #screen-play .buff-tab-label {
-    font-size: 9px;
+    font-size: 9.5px;
   }
   #screen-play .buff-tab-badge {
-    font-size: 8px;
+    font-size: 9.5px;
     min-width: 14px;
     padding: 0 2px;
   }
@@ -8164,11 +8166,11 @@ body::after {
     margin-bottom: 1px !important;
   }
   #screen-play .res-badge {
-    font-size: 9px !important;
+    font-size: 9.5px !important;
     padding: 1px 5px !important;
   }
   #screen-play .speed-chip {
-    font-size: 9px;
+    font-size: 9.5px;
     padding: 1px 5px;
   }
 }
@@ -8281,7 +8283,7 @@ body::after {
 .sr-badge {
   flex-shrink: 0;
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 700;
   padding: 1px 4px;
   border-radius: 2px;
@@ -8400,7 +8402,7 @@ body::after {
     font-size: 9.5px;
   }
   .run-cond-desc {
-    font-size: 9px;
+    font-size: 9.5px;
   }
 }
 
@@ -8483,12 +8485,12 @@ body::after {
   }
 
   .starter-slot .slot-sleeve-btn {
-    font-size: 9px;
+    font-size: 9.5px;
     padding: 2px 5px;
   }
 
   .starter-slot .slot-label {
-    font-size: 9px;
+    font-size: 9.5px;
   }
 
   .starter-slot .slot-card-name {
@@ -8604,7 +8606,7 @@ body::after {
 
   .deck-card.mtg-card .mtg-pt-box {
     font-family: var(--font);
-    font-size: 9px;
+    font-size: 9.5px;
     padding: 1px 4px;
     max-width: 46%;
     min-width: 0;
@@ -8689,7 +8691,7 @@ body::after {
     height: 60px;
   }
   .equip-loadout-caps .charm-mount-hint {
-    font-size: 8.5px;
+    font-size: 9.5px;
     text-align: center;
     max-width: 66px;
   }
@@ -8708,7 +8710,7 @@ body::after {
   padding: 0 3px;
   margin-right: 3px;
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: 9.5px;
   font-weight: 700;
   line-height: 1;
   color: #ffffff;
@@ -8727,7 +8729,7 @@ body::after {
   z-index: 4;
   padding: 1px 5px;
   font-family: var(--font);
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.03em;
   color: #ffffff;
@@ -8746,7 +8748,7 @@ body::after {
   min-width: 15px;
   padding: 0 4px;
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: 9.5px;
   font-weight: 700;
   text-align: center;
   color: #ffffff;
@@ -9297,7 +9299,7 @@ body::after {
   background: #231912;
   color: #fde68a;
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -9368,7 +9370,7 @@ body::after {
   display: inline-block;
   padding: 0 4px;
   border-radius: 2px;
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 700;
   font-family: var(--mono);
 }
@@ -9520,7 +9522,7 @@ body::after {
   background: rgba(11, 24, 17, 0.9);
   color: #a7f3d0;
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -9534,7 +9536,7 @@ body::after {
 
 .cc-sleeve-ratio-note {
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: 9.5px;
   color: #86efac;
 }
 
@@ -9562,7 +9564,7 @@ body::after {
   background: rgba(20, 83, 45, 0.85);
   color: #bbf7d0;
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: 9.5px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -9584,7 +9586,7 @@ body::after {
   z-index: 4;
   padding: 0 4px;
   font-family: var(--mono);
-  font-size: 8px;
+  font-size: 9.5px;
   font-weight: 700;
   color: #ecfdf5;
   background: rgba(16, 86, 48, 0.92);
@@ -9652,7 +9654,7 @@ body::after {
   padding: 0 5px;
   border-radius: 2px;
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: 9.5px;
   font-weight: 700;
   background: rgba(180, 118, 24, 0.25);
   border: 1px solid #f59e0b;
@@ -9663,7 +9665,7 @@ body::after {
   padding: 0 5px;
   border-radius: 2px;
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: 9.5px;
   font-weight: 700;
   background: rgba(14, 116, 144, 0.3);
   border: 1px solid #38bdf8;
@@ -9780,7 +9782,7 @@ body::after {
 }
 
 .cc-res-sustain {
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 700;
   color: #86efac;
   background: rgba(20, 83, 45, 0.65);
@@ -9800,7 +9802,7 @@ body::after {
 }
 
 .cc-res-next {
-  font-size: 8.5px;
+  font-size: 9.5px;
   color: #94a3b8;
   line-height: 1.3;
   flex: 1;
@@ -9852,7 +9854,7 @@ body::after {
   background: #17120e;
   color: #cbd5e1;
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -9875,7 +9877,7 @@ body::after {
 }
 
 .cc-sustain-note {
-  font-size: 9px;
+  font-size: 9.5px;
   padding: 3px 6px;
   border-radius: 2px;
   line-height: 1.35;
@@ -10138,7 +10140,7 @@ button .shateki-emblem-icon {
     font-size: 9.5px;
   }
   .spread-cost {
-    font-size: 8.8px;
+    font-size: 9.5px;
   }
 }
 
@@ -10213,7 +10215,7 @@ button .shateki-emblem-icon {
 
 .cc-leg-chip {
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 700;
 }
 
@@ -10225,7 +10227,7 @@ button .shateki-emblem-icon {
 .cc-flow-scroll-hint {
   margin-left: auto;
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: 9.5px;
   color: #fde68a;
 }
 
@@ -10375,13 +10377,13 @@ button .shateki-emblem-icon {
 }
 
 .cc-node-desc {
-  font-size: 9.2px;
+  font-size: 9.5px;
   color: #94a3b8;
   line-height: 1.35;
 }
 
 .cc-node-sustain-pill {
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 700;
   padding: 3px 6px;
   border-radius: 2px;
@@ -10467,7 +10469,7 @@ button .shateki-emblem-icon {
   overflow: hidden;
   border: 1px solid rgba(148, 163, 184, 0.35);
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: 9.5px;
   font-weight: 700;
 }
 
@@ -10492,7 +10494,7 @@ button .shateki-emblem-icon {
 }
 
 .cc-manual-feed-label {
-  font-size: 9px;
+  font-size: 9.5px;
   font-family: var(--mono);
   color: #94a3b8;
   margin-top: 4px;
@@ -10541,7 +10543,7 @@ button .shateki-emblem-icon {
   border-left: 1.5px dashed #fef08a;
   padding-left: 3px;
   font-family: var(--mono);
-  font-size: 8px;
+  font-size: 9.5px;
   color: #fef08a;
   line-height: 11px;
 }
@@ -10693,7 +10695,7 @@ button .shateki-emblem-icon {
 }
 
 .cc-tn-short {
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 700;
   text-align: center;
   line-height: 1.2;
@@ -10701,7 +10703,7 @@ button .shateki-emblem-icon {
 
 .cc-tn-cost {
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: 9.5px;
   color: #fde68a;
 }
 
@@ -11009,7 +11011,7 @@ button .shateki-emblem-icon {
 
 .cc-inv-sub {
   color: #94a3b8;
-  font-size: 8.5px;
+  font-size: 9.5px;
 }
 
 .cc-inv-btn {
@@ -11201,7 +11203,7 @@ button .shateki-emblem-icon {
 
 /* --- 3. Slim, Uncluttered Top HUD --- */
 .hud-unit {
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 700;
   opacity: 0.78;
   margin-left: 1px;
@@ -11512,7 +11514,7 @@ button .shateki-emblem-icon {
 
 .cc-flow-legend {
   padding: 3px 7px !important;
-  font-size: 9px !important;
+  font-size: 9.5px !important;
   gap: 7px !important;
 }
 
@@ -13081,7 +13083,7 @@ button .shateki-emblem-icon {
   }
   .deck-card.card-3d .mtg-pt-box {
     font-family: var(--font);
-    font-size: 9px;
+    font-size: 9.5px;
     padding: 1px 4px;
     max-width: 46%;
     min-width: 0;
@@ -13461,7 +13463,7 @@ button .shateki-emblem-icon {
   transform: translateX(-50%) rotateY(0deg);
   z-index: 9;
   font-family: var(--mono);
-  font-size: 8px;
+  font-size: 9.5px;
   font-weight: 800;
   padding: 1px 6px;
   border-radius: 2px;
@@ -13539,7 +13541,7 @@ button .shateki-emblem-icon {
 /* 3. Swap Modal Guard Warning Badge & Dedicated Confirmation Warning Popup */
 .swap-guard-warn-pill {
   display: inline-block;
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 800;
   padding: 1px 5px;
   border-radius: 2px;
@@ -13691,6 +13693,13 @@ button .shateki-emblem-icon {
   flex-wrap: wrap;
   row-gap: 6px;
 }
+.stats-head-actions {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+}
 
 /* 7. Starter slot top row: never clip ✕ button when long sleeve label is active */
 .starter-slot .slot-top-row {
@@ -13786,24 +13795,24 @@ button .shateki-emblem-icon {
 
   .deck-card.card-3d .mtg-mana,
   .vs-mtg-btn.card-3d .mtg-mana {
-    font-size: 8.5px !important;
+    font-size: 9.5px !important;
     gap: 1px !important;
   }
 
   .deck-card.card-3d .slot-cost-pip,
   .vs-mtg-btn.card-3d .slot-cost-pip {
-    font-size: 8px !important;
+    font-size: 9.5px !important;
     padding: 0 3px !important;
   }
 
   .deck-card.card-3d .dc-btn {
-    font-size: 9px !important;
+    font-size: 9.5px !important;
     padding: 3px 4px !important;
   }
 
   .deck-card.card-3d .mtg-pt-box,
   .vs-mtg-btn.card-3d .mtg-pt-box {
-    font-size: 8.5px !important;
+    font-size: 9.5px !important;
     padding: 1px 4px !important;
     max-width: 43%;
   }
@@ -13825,7 +13834,7 @@ button .shateki-emblem-icon {
 /* 9. Commercial Release: Trial Demo Badge, Demo Clear CTA Box & Save Transfer Modal */
 .title-edition-badge {
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: 9.5px;
   letter-spacing: 0.08em;
   color: #fde68a;
   background: rgba(232, 185, 89, 0.16);
@@ -14369,50 +14378,204 @@ button .shateki-emblem-icon {
   max-width: 500px;
 }
 
-.hangout-sub {
-  font-size: 11px;
-  line-height: 1.5;
-  color: #cbd5e1;
-  margin-bottom: 8px;
+/* Town map between stages */
+.town-map-card {
+  width: min(500px, 95vw);
+  max-width: 500px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(232, 185, 89, 0.55) transparent;
 }
 
-.hangout-char-list {
+.town-map-lead {
+  margin: 4px 0 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #e2e8f0;
+}
+
+.town-map {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border: 2px solid #d4a13c;
+  border-radius: 4px;
+  background: url('../assets/pixel/ui/town_map.png') center / 100% 100%;
+  image-rendering: pixelated;
+}
+
+.town-map-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.town-map-lines path {
+  fill: none;
+  stroke: #fde68a;
+  stroke-width: 2.5px;
+  stroke-dasharray: 5 5;
+  vector-effect: non-scaling-stroke;
+}
+
+.town-map-here {
+  position: absolute;
+  left: 45%;
+  top: 91%;
+  transform: translate(-50%, -50%);
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 12px;
+  color: #1b130e;
+  background: #e8b959;
+}
+
+.town-map-pin {
+  --pin-color: #fde68a;
+  position: absolute;
+  transform: translate(-50%, -50%);
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  margin-bottom: 10px;
-}
-
-.hangout-char-row {
-  display: flex;
-  align-items: stretch;
-  gap: 6px;
-}
-
-.hangout-char-btn {
-  display: flex;
   align-items: center;
-  gap: 10px;
-  flex: 1;
-  min-width: 0;
-  width: 100%;
-  padding: 8px 10px;
-  border-radius: 4px;
-  border: 1.5px solid rgba(232, 185, 89, 0.45);
-  background: linear-gradient(165deg, rgba(30, 22, 16, 0.94), rgba(14, 15, 26, 0.95));
+  gap: 2px;
+  min-width: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
   color: #f8fafc;
-  text-align: left;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
-.hangout-outfit-btn {
-  flex-shrink: 0;
-  padding: 4px 8px;
-  font-size: 10px;
+.town-map-pin.is-chain { --pin-color: #7dd3fc; }
+.town-map-pin.is-threat { --pin-color: #fb7185; }
+
+.town-map-mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--pin-color);
+  border-radius: 50%;
+  background: #1b130e;
+  font-size: 17px;
+  line-height: 1;
+  overflow: hidden;
+}
+
+.town-map-pin:not(.is-shop) .town-map-mark {
+  color: #1b130e;
+  background: var(--pin-color);
+  font-family: var(--mono);
+  font-weight: 700;
+}
+
+.town-map-mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: auto;
+}
+
+.town-map-label {
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 12px;
+  line-height: 1.4;
   white-space: nowrap;
-  display: inline-flex;
+  background: rgba(8, 8, 14, 0.86);
+}
+
+.town-map-pin:hover .town-map-mark,
+.town-map-pin.is-selected .town-map-mark {
+  box-shadow: 0 0 0 3px rgba(8, 8, 14, 0.9), 0 0 0 5px var(--pin-color);
+}
+
+.town-map-pin.is-selected { z-index: 1; }
+.town-map-pin.is-selected .town-map-label { color: #1b130e; background: var(--pin-color); }
+.town-map-pin.is-closed .town-map-mark { filter: grayscale(1) brightness(0.6); }
+
+.town-map-panel {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 8px 10px;
+  margin: 8px 0;
+  /* Room for the longest text plus the outfit button, so the buttons below do not jump. */
+  min-height: 146px;
+  align-content: space-between;
+}
+
+.town-map-thumb {
+  width: 72px;
+  height: 72px;
+  border: 1.5px solid #d4a13c;
+  border-radius: 4px;
+  background: #140e0a center / cover;
+  image-rendering: pixelated;
+}
+
+.town-map-thumb.is-place {
+  background-image: url('../assets/pixel/ui/town_map.png');
+  background-size: 422px 317px;
+}
+
+.town-map-info {
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #f1f5f9;
+}
+
+.town-map-info p { margin: 3px 0 5px; }
+
+.town-map-place {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
+  gap: 3px 8px;
+  font-weight: 700;
+  color: #fef08a;
+}
+
+.town-map-tag {
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #fde68a;
+}
+
+.town-map-tag.is-shop { color: #fda4af; }
+.town-map-tag.is-chain { color: #7dd3fc; }
+.town-map-tag.is-threat { color: #fb7185; }
+
+.town-map-outfit {
+  padding: 3px 8px;
+  font-size: 12px;
+}
+
+.town-map-go { grid-column: 1 / -1; }
+.town-map-skip { width: 100%; }
+
+.town-map-go:disabled,
+.town-map-skip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-height: 560px) and (orientation: landscape) {
+  .town-map-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 0 12px;
+    width: min(760px, 96vw);
+    max-width: 760px;
+  }
+  .town-map { grid-row: 1 / 3; align-self: start; }
+  .town-map-head { grid-column: 2; }
+  .town-map-side { grid-column: 2; }
 }
 
 /* The card scrolls as a whole when portraits + three choices do not fit (short landscape screens). */
@@ -14513,6 +14676,13 @@ button .shateki-emblem-icon {
   margin-bottom: 10px;
 }
 
+.random-event-desc p { margin: 0; }
+
+.random-event-desc .random-event-arrive {
+  margin-bottom: 6px;
+  color: #b8b2a6;
+}
+
 .random-event-choices {
   display: flex;
   flex-direction: column;
@@ -14555,59 +14725,6 @@ button .shateki-emblem-icon {
   font-size: 10.5px;
   line-height: 1.4;
   color: #fda4af;
-}
-
-.hangout-char-btn:hover {
-  border-color: #fde047;
-  transform: translateY(-1px);
-}
-
-.hangout-char-thumb {
-  width: 56px;
-  height: 56px;
-  border-radius: 4px;
-  border: 1.5px solid #d4a13c;
-  object-fit: cover;
-  flex-shrink: 0;
-  image-rendering: auto;
-  background: #140e0a;
-}
-
-.hangout-char-info {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.hangout-char-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.hangout-char-name {
-  font-size: 12.5px;
-  font-weight: 700;
-}
-
-.hangout-aff-pill {
-  font-family: var(--mono);
-  font-size: 10px;
-  color: #fda4af;
-}
-
-.hangout-char-role {
-  font-size: 10.5px;
-  color: #fde68a;
-}
-
-.hangout-char-rel {
-  font-size: 9.5px;
-  color: #94a3b8;
-  line-height: 1.35;
 }
 
 .story-archive-card {
@@ -14993,3 +15110,136 @@ button .shateki-emblem-icon {
 .daily-pip.is-miss { border-bottom-color: #64748b; }
 .daily-cta { width: 100%; touch-action: manipulation; }
 .daily-cta.is-running { border-color: #fb7185; }
+
+/* ==========================================================================
+   V100: LEGIBILITY & TOUCH POLISH
+   ========================================================================== */
+/* The stopwatch chain hangs behind the stage header, never over its numbers. */
+#screen-play .round-banner,
+#screen-play .gimmick-banner,
+#screen-play .quota-strip {
+  position: relative;
+  z-index: 5;
+}
+
+/* Card choice: the stat badge always shows in full, the card number gives way. */
+.vs-mtg-btn.card-3d .mtg-pt-box {
+  max-width: none !important;
+  flex-shrink: 0;
+}
+.vs-mtg-btn.card-3d .mtg-no {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.icon-btn--xs { min-width: 26px; }
+.sr-name { white-space: normal; }
+.sum-stat { min-width: 0; }
+.sum-stat-val { white-space: nowrap; }
+
+@media (max-width: 480px) {
+  .vs-build-progress { gap: 3px; flex-wrap: nowrap; }
+  .vbp-pill { padding: 1px 3px; white-space: nowrap; }
+  .summary-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  /* Story header: buttons on their own row, so titles are not squeezed into a corner. */
+  .story-top-bar { flex-direction: column-reverse; align-items: stretch; }
+  .story-top-actions { justify-content: flex-end; }
+}
+
+/* Fingers need more than a 25px strip. */
+@media (max-width: 880px), (pointer: coarse) {
+  .subpage-btn,
+  .box-mode-btn,
+  .preset-btn,
+  .deck-tab,
+  .rates-btn,
+  .icon-btn--xs,
+  .story-skip-btn { min-height: 32px; }
+  .icon-btn--xs { min-width: 32px; }
+  .cc-pill-btn,
+  .cc-tiny-btn,
+  .cc-inv-btn,
+  .slot-sleeve-btn { min-height: 28px; }
+  .cc-pill-btn { padding-inline: 4px; }
+}
+
+/* Phone held sideways: watch on the left, numbers and buttons beside it, build on the right. */
+@media (max-height: 560px) and (max-width: 1000px) and (orientation: landscape) {
+  #screen-play .play-grid { flex-direction: row; }
+  #screen-play .chrono-panel {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    column-gap: 10px;
+  }
+  #screen-play .chrono-panel > * { grid-column: 2; }
+  #screen-play .dial-arena {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    height: 100%;
+  }
+  #screen-play .controls-deck {
+    grid-row: 4;
+    align-self: end;
+  }
+  #screen-play .build-panel {
+    flex: 0 0 160px;
+    height: 100%;
+    max-height: none !important;
+    overflow: hidden auto;
+  }
+  #screen-play .build-panel .parts-grid {
+    flex-wrap: wrap !important;
+    align-content: flex-start !important;
+    overflow: hidden auto !important;
+  }
+  #screen-play .build-panel .part-chip { max-width: 100%; }
+  #screen-play .build-panel .resonance-strip { flex-wrap: wrap; }
+
+  .vs-choice-head {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px 8px;
+  }
+  .vs-choice-title { display: none; }
+  .vs-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    flex: 1 1 auto;
+  }
+  .vs-mtg-btn.card-3d {
+    max-width: 156px !important;
+    max-height: calc(96dvh - 130px) !important;
+  }
+  #screen-play .build-panel .inventory-head {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 5px;
+  }
+  .target-above-trigger .target-label { white-space: nowrap; }
+  #screen-play .stage-shateki-btn { padding-inline: 4px; font-size: 11px; }
+
+  /* Card preview: buttons beside the card, so its rules text keeps the height. */
+  .closeup-shell {
+    flex-direction: row !important;
+    align-items: center;
+    max-width: min(92vw, 480px) !important;
+  }
+  .closeup-card-host { flex: 1 1 0; min-width: 0; }
+  .closeup-actions { flex: 0 0 150px; flex-direction: column; }
+  .closeup-actions > button { flex: 0 0 auto !important; width: 100%; }
+  .closeup-card-3d,
+  .collect-card.closeup-card {
+    aspect-ratio: auto;
+    height: 86dvh !important;
+    max-height: 86dvh !important;
+  }
+  .closeup-card-3d .closeup-art { height: 72px !important; min-height: 0 !important; flex: 0 0 72px !important; }
+}
