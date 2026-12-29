@@ -701,30 +701,7 @@
       Data.STORY_SCENES &&
       Data.STORY_SCENES.shatekiUnlock
     ) {
-      if (!state.meta.story) {
-        state.meta.story = {
-          eventsEnabled: true,
-          seenOpening: false,
-          seenShatekiUnlock: true,
-          seenNormalStages: {},
-          seenUraStages: {},
-          seenEndings: {},
-          affection: { natsume: 0, rokka: 0, shion: 0 },
-          recentEventIds: [],
-          autoSkipSeen: false,
-        };
-      } else {
-        state.meta.story.seenShatekiUnlock = true;
-      }
-      saveMeta();
-      const su = Data.STORY_SCENES.shatekiUnlock;
-      openStoryScene({
-        kicker: su.kicker,
-        title: su.title,
-        lines: su.lines,
-        sceneContext: { sceneType: 'shop_unlock' },
-        canAutoSkip: false,
-      });
+      playShatekiUnlockScene();
     }
     if (isForced && state.run) {
       const balls = state.run.forcedShatekiBallsLeft || 0;
@@ -7147,6 +7124,15 @@
   function openStageChoiceModal(lastResult, gainedLife = false) {
     clearPendingPhaseTimer();
     clearPlayReadoutUi();
+    if (needsCardIntro()) {
+      // The first cards ever: say what they are before asking to pick one.
+      state.phase = 'choosing';
+      state.stageChoices = [];
+      playNormalStageScene(state.run.round, () =>
+        playShatekiUnlockScene(() => openStageChoiceModal(lastResult, gainedLife))
+      );
+      return;
+    }
     const cfg = Data.SHATEKI_CONFIG;
     const choices = Engine.rollStageChoices(state.run, state.meta, cfg.stageChoiceCount);
     if (choices.length === 0) {
@@ -9092,6 +9078,59 @@
     return true;
   }
 
+  function needsCardIntro() {
+    const { run, meta } = state;
+    return (
+      run.mode === 'normal' &&
+      run.round === 1 &&
+      run.eventsEnabled !== false &&
+      Engine.areStoryEventsEnabled(meta) &&
+      !(meta.story && meta.story.seenShatekiUnlock)
+    );
+  }
+
+  // Natsume opens her shop, and the watch explains the cards.
+  function playShatekiUnlockScene(onComplete = null) {
+    const { meta } = state;
+    if (!meta.story) meta.story = Engine.createDefaultStoryState();
+    meta.story.seenShatekiUnlock = true;
+    saveMeta();
+    const su = Data.STORY_SCENES.shatekiUnlock;
+    openStoryScene({
+      kicker: su.kicker,
+      title: su.title,
+      lines: su.lines,
+      sceneContext: { sceneType: 'shop_unlock' },
+      onComplete,
+    });
+  }
+
+  function playNormalStageScene(clearedStage, onComplete) {
+    const { run, meta } = state;
+    const wasSeen = Boolean(
+      meta && meta.story && meta.story.seenNormalStages && meta.story.seenNormalStages[String(clearedStage)]
+    );
+    run.stageSceneShown = clearedStage;
+    Engine.claimStageStoryReward(run, meta, clearedStage);
+    saveMeta();
+    renderTopHud();
+    const scene = Engine.buildStageIntermissionScene(run, meta, clearedStage, { firstTimeStage: !wasSeen });
+    openStoryScene({
+      kicker: scene && scene.kicker,
+      title: scene && scene.title,
+      lines: (scene && scene.lines) || [],
+      sceneContext: {
+        sceneType: 'intermission',
+        isUra: false,
+        stageNum: clearedStage,
+        season: scene && scene.season,
+        timeOfDay: scene && scene.timeOfDay,
+      },
+      canAutoSkip: wasSeen,
+      onComplete,
+    });
+  }
+
   function transitionToNextStageWithStory() {
     const run = state.run;
     const meta = state.meta;
@@ -9111,56 +9150,9 @@
     };
 
     if (run.mode === 'normal' && clearedStage >= 1 && clearedStage <= 9) {
-      const wasSeen = Boolean(
-        meta && meta.story && meta.story.seenNormalStages && meta.story.seenNormalStages[String(clearedStage)]
-      );
-      Engine.claimStageStoryReward(run, meta, clearedStage);
-      saveMeta();
-      renderTopHud();
-      const scene = Engine.buildStageIntermissionScene(run, meta, clearedStage, { firstTimeStage: !wasSeen });
-      const shouldPlayShatekiUnlock =
-        clearedStage === 1 &&
-        !(meta && meta.story && meta.story.seenShatekiUnlock) &&
-        Boolean(Data.STORY_SCENES && Data.STORY_SCENES.shatekiUnlock);
-      const afterStageScene = () => {
-        if (shouldPlayShatekiUnlock) {
-          if (meta && meta.story) {
-            meta.story.seenShatekiUnlock = true;
-            saveMeta();
-          }
-          const su = Data.STORY_SCENES.shatekiUnlock;
-          openStoryScene({
-            kicker: su.kicker,
-            title: su.title,
-            lines: su.lines,
-            rewardText: null,
-            sceneContext: { sceneType: 'shop_unlock' },
-            canAutoSkip: false,
-            onComplete: openIntermissionThenNext,
-          });
-          return;
-        }
-        openIntermissionThenNext();
-      };
-      if (scene && Array.isArray(scene.lines) && scene.lines.length > 0) {
-        openStoryScene({
-          kicker: scene.kicker,
-          title: scene.title,
-          lines: scene.lines,
-          rewardText: null,
-          sceneContext: {
-            sceneType: 'intermission',
-            isUra: false,
-            stageNum: clearedStage,
-            season: scene.season,
-            timeOfDay: scene.timeOfDay,
-          },
-          canAutoSkip: wasSeen,
-          onComplete: afterStageScene,
-        });
-        return;
-      }
-      afterStageScene();
+      // Already told before the first card choice.
+      if (run.stageSceneShown === clearedStage) openIntermissionThenNext();
+      else playNormalStageScene(clearedStage, openIntermissionThenNext);
       return;
     }
 

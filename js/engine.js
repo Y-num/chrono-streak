@@ -9539,6 +9539,7 @@
     getIntermissionMap,
     leaveIntermissionMap,
     applyRandomEventChoice,
+    createDefaultStoryState,
     isRandomEventEligible,
     getActiveTimedEventMods,
     isUnderEventHardship,

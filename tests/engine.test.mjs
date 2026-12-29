@@ -5182,3 +5182,15 @@ test('v101 effects: caps, several cards, several level-ups and lifting all curse
   Engine.applyRandomEventChoice(newRun(), meta, 'rev_cat_parliament', 'nine_lives');
   assert.equal(meta.funStats.eventChainsFinished, before + 1);
 });
+
+test('v102: the first card choice comes after the scene that explains cards', () => {
+  const appJs = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+  const start = appJs.indexOf('function openStageChoiceModal(');
+  const body = appJs.slice(start, appJs.indexOf('\n  }\n', start));
+  assert.ok(body.indexOf('needsCardIntro()') > 0);
+  assert.ok(body.indexOf('needsCardIntro()') < body.indexOf('rollStageChoices('), 'Explained before the cards are dealt');
+  assert.ok(body.includes('playShatekiUnlockScene(() => openStageChoiceModal('));
+  const text = Data.STORY_SCENES.shatekiUnlock.lines.map((l) => l.text).join('');
+  assert.ok(text.includes('四枚') && text.includes('一枚だけ') && text.includes('枠') && text.includes('同じ色'));
+  assert.equal(Data.SHATEKI_CONFIG.stageChoiceCount, 4, 'The scene promises four cards');
+});
