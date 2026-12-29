@@ -14674,7 +14674,7 @@ button .shateki-emblem-icon {
   color: #7dd3fc;
 }
 
-@media (max-height: 560px) {
+@media (max-height: 720px) {
   .random-event-figure {
     width: 84px;
     height: 84px;
@@ -14696,6 +14696,48 @@ button .shateki-emblem-icon {
 }
 
 .random-event-desc p { margin: 0; }
+
+.random-event-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+  padding: 0 2px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fde68a;
+}
+.random-event-status .is-life { color: #fda4af; }
+.random-event-status .is-rewind { color: #7dd3fc; }
+.random-event-status .is-curse { color: #d8b4fe; }
+
+.modal-backdrop.is-settling button { pointer-events: none; }
+
+/* Keys 1-4 pick a choice; say so where there is a keyboard. */
+@media (hover: hover) and (pointer: fine) {
+  .random-event-choices { counter-reset: choice; }
+  .random-event-choice-btn { position: relative; counter-increment: choice; }
+  .random-event-choice-btn::after {
+    content: counter(choice);
+    position: absolute;
+    top: 7px;
+    right: 9px;
+    min-width: 16px;
+    border: 1px solid rgba(232, 185, 89, 0.5);
+    border-radius: 3px;
+    font-size: 10px;
+    line-height: 14px;
+    text-align: center;
+    color: #e8b959;
+  }
+  .random-event-choice-title { padding-right: 22px; }
+}
+
+.random-event-choice-warn {
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: #fcd34d;
+}
 
 .random-event-desc .random-event-arrive {
   margin-bottom: 6px;
@@ -15169,6 +15211,13 @@ button .shateki-emblem-icon {
 }
 
 .icon-btn--xs { min-width: 26px; }
+/* Wide enough that a long notice takes two or three lines, not six over the score. */
+.toast { width: max-content; max-width: min(92vw, 460px); text-wrap: balance; }
+.modal-head .icon-btn { flex-shrink: 0; min-width: 36px; min-height: 34px; }
+
+/* The tab stays slim, but a thumb may land beside it. */
+#screen-play .buff-drawer-tab { position: relative; }
+#screen-play .buff-drawer-tab::after { content: ''; position: absolute; inset: -10px -16px -10px 0; }
 .sr-name { white-space: normal; }
 .sum-stat { min-width: 0; }
 .sum-stat-val { white-space: nowrap; }
@@ -15193,6 +15242,11 @@ button .shateki-emblem-icon {
   .icon-btn--xs,
   .story-skip-btn { min-height: 32px; }
   .icon-btn--xs { min-width: 32px; }
+  .hud-actions .icon-btn,
+  .title-daily-btn,
+  .inv-tab-btn { min-height: 34px; }
+  .hud-actions .icon-btn { min-width: 38px; }
+  .bomb-slider-field input[type='range'] { height: 32px; }
   .cc-pill-btn,
   .cc-tiny-btn,
   .cc-inv-btn,
@@ -15252,6 +15306,19 @@ button .shateki-emblem-icon {
     max-width: 156px !important;
     max-height: calc(96dvh - 130px) !important;
   }
+  /* Story on the left, choices beside it: nothing to choose may start below the fold. */
+  .random-event-card {
+    width: min(780px, 96vw);
+    max-width: 780px;
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
+    column-gap: 14px;
+  }
+  .random-event-card > * { grid-column: 1; }
+  .random-event-card > .random-event-choices { grid-column: 2; grid-row: 1 / -1; }
+  .random-event-stage { justify-content: flex-start; margin-bottom: 8px; }
+
   #screen-play .build-panel .inventory-head {
     flex-direction: column !important;
     align-items: stretch !important;

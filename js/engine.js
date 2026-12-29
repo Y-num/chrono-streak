@@ -5751,7 +5751,7 @@
     if (nearPinExtra > 0) magDetails.push(`ニアピン時 +${nearPinExtra.toFixed(3)}s`);
     if (alertExtra > 0) magDetails.push(`蒼輪点灯時 +${alertExtra.toFixed(3)}s`);
     const shakyLv = getDemeritLevel(run, 'cur_shaky_dial');
-    if (shakyLv > 0) magDetails.push(`呪い -${(shakyLv * 0.025).toFixed(3)}s`);
+    if (shakyLv > 0) magDetails.push(`デメリット -${(shakyLv * 0.025).toFixed(3)}s`);
     categories.push({
       key: 'magnet',
       icon: '🧲',
@@ -6030,8 +6030,8 @@
       categories.push({
         key: 'curses',
         icon: naked ? '🚫' : '⛓',
-        label: naked ? 'ギミック' : '呪い・制約',
-        totalText: naked ? '全無効' : `${demeritEntries.length}呪い`,
+        label: naked ? 'ギミック' : 'デメリット・制約',
+        totalText: naked ? '全無効' : `${demeritEntries.length}枚`,
         detail: notes.join(' / '),
         tone: 'curse',
         active: true,
@@ -8723,13 +8723,13 @@
     };
   }
 
-  // Who/when a random event may appear for. Hint events use `lockedFeature` so they vanish once the secret is found.
   // Maps left after this one before the run ends, minus the parts still to come. Below 0: the ending is out of reach.
   function getStorySlack(ev, run) {
     const lastMap = ((run && (run.demoMaxStages || run.maxStages)) || 10) - 1;
     return lastMap - ((run && run.round) || 1) - (ev.episodes - ev.episode);
   }
 
+  // Who/when a random event may appear for. Hint events use `lockedFeature` so they vanish once the secret is found.
   function isRandomEventEligible(ev, run, meta = null) {
     // No story starts, or asks for a price, when its ending can no longer be reached.
     if (ev && ev.episodes && getStorySlack(ev, run) < 0) return false;
@@ -8873,6 +8873,28 @@
     return { from, to, lv };
   }
 
+  // What the player should know before choosing: a price that cannot be paid, or a cure with nothing to cure.
+  function getEventChoiceWarnings(run, meta, choice) {
+    const effects = [choice, ...(choice.outcomes || [])];
+    const lives = run.lives || 1;
+    const fullLives = lives >= getMaxLivesForRun(run);
+    const points = (meta && meta.points) || 0;
+    const price = Math.max(
+      0,
+      ...effects.map((e) => Number((e.ptCostOrQuota || e.ptCostOrScoreMult || e.ptCostOrCurse || {}).pt) || 0)
+    );
+    const curses = Object.values(run.demerits || {}).filter((lv) => lv > 0).length;
+    const warnings = [];
+    if (points < price) warnings.push(`${price - points}PT足りない`);
+    if (lives <= 1 && effects.some((e) => e.sacrificeLifeOrQuota || e.sacrificeLifeOrBlackout)) {
+      warnings.push('残機1なので、♥の代わりの代償を払う');
+    }
+    if (fullLives && effects.some((e) => e.livesDelta > 0)) warnings.push('残機は上限なので、♥は増えない');
+    if (fullLives && curses === 0 && choice.removeCurseOrLife) warnings.push('今は解除も回復も必要ない');
+    if (curses === 0 && choice.removeAllCurses) warnings.push('今はデメリットカードを持っていない');
+    return warnings;
+  }
+
   function applyRandomEventChoice(run, meta, eventId, choiceId, rng = Math.random) {
     if ((meta && !areStoryEventsEnabled(meta)) || !run || run.eventsEnabled === false) {
       if (run) run.randomEventBuff = null;
@@ -8968,7 +8990,7 @@
         notes.push('赤♥-1');
       } else {
         stageBuff.quotaMult = (stageBuff.quotaMult || 1.0) * Number(eff.sacrificeLifeOrQuota);
-        notes.push(`ノルマ+${Math.round((Number(eff.sacrificeLifeOrQuota) - 1) * 100)}%`);
+        notes.push(`次ステージのノルマ+${Math.round((Number(eff.sacrificeLifeOrQuota) - 1) * 100)}%`);
       }
     }
     if (eff.sacrificeLifeOrBlackout) {
@@ -8977,7 +8999,7 @@
         notes.push('赤♥-1');
       } else {
         stageBuff.forcedBlackoutSec = Math.max(stageBuff.forcedBlackoutSec || 0, Number(eff.sacrificeLifeOrBlackout));
-        notes.push(`残り${eff.sacrificeLifeOrBlackout}s暗転`);
+        notes.push(`次ステージ残り${eff.sacrificeLifeOrBlackout}秒から暗転`);
       }
     }
     if (eff.rewindDelta) {
@@ -8994,7 +9016,10 @@
       notes.push(`+${pt}PT`);
     };
     const payPt = (cost) => {
-      if (!meta || (meta.points || 0) < cost) return false;
+      if (!meta || (meta.points || 0) < cost) {
+        if (choice.unpaidText) Object.assign(resultInfo, { resultText: choice.unpaidText, tone: 'neutral', jinExpr: 'tired' });
+        return false;
+      }
       meta.points -= cost;
       notes.push(`-${cost}PT`);
       return true;
@@ -9003,21 +9028,21 @@
       const pool = Data.DEMERIT_CARDS || [];
       const id = curseId === 'random' ? (pool[Math.floor(rng() * pool.length)] || {}).id : curseId;
       const res = awardDemeritRunCard(run, id);
-      if (res.ok) notes.push(`${res.curse.icon}呪い「${res.curse.name}」`);
+      if (res.ok) notes.push(`${res.curse.icon}デメリット「${res.curse.name}」`);
     };
     if (eff.ptDelta) gainPt(eff.ptDelta);
     if (eff.ptCostOrQuota) {
       if (!payPt(Number(eff.ptCostOrQuota.pt) || 0)) {
         const qm = Number(eff.ptCostOrQuota.quotaMult) || 1.15;
         stageBuff.quotaMult = (stageBuff.quotaMult || 1.0) * qm;
-        notes.push(`ノルマ+${Math.round((qm - 1) * 100)}%`);
+        notes.push(`次ステージのノルマ+${Math.round((qm - 1) * 100)}%`);
       }
     }
     if (eff.ptCostOrScoreMult) {
       if (!payPt(Number(eff.ptCostOrScoreMult.pt) || 0)) {
         const sm = Number(eff.ptCostOrScoreMult.scoreMult) || 0.9;
         stageBuff.scoreMult = (stageBuff.scoreMult || 1.0) * sm;
-        notes.push(`スコア×${sm}`);
+        notes.push(`次ステージ獲得スコア×${sm}`);
       }
     }
     if (eff.ptCostOrCurse) {
@@ -9044,7 +9069,7 @@
     if (eff.removeAllCurses) {
       const count = Object.values(run.demerits || {}).filter((lv) => lv > 0).length;
       run.demerits = {};
-      if (count > 0) notes.push(`呪い${count}枚をすべて解除`);
+      if (count > 0) notes.push(`デメリットカード${count}枚をすべて解除`);
     }
     if (eff.addCurse) addCurse(eff.addCurse);
     if (eff.removeCurseOrLife) {
@@ -9054,7 +9079,7 @@
         run.demerits[id] -= 1;
         if (run.demerits[id] <= 0) delete run.demerits[id];
         const c = Data.DEMERIT_MAP && Data.DEMERIT_MAP[id];
-        notes.push(`呪い「${(c && c.name) || id}」を1段階解除`);
+        notes.push(`デメリット「${(c && c.name) || id}」を1段階解除`);
       } else {
         const prevL = run.lives || 1;
         run.lives = clamp(prevL + 1, 1, Math.max(prevL, maxLives));
@@ -9108,7 +9133,7 @@
     const addPermBase = (v) => {
       const pm = permMods();
       pm.baseScoreDelta = (pm.baseScoreDelta || 0) + v;
-      notes.push(`永続基礎点+${v}`);
+      notes.push(`このラン中ずっと基礎点+${v}`);
     };
 
     // Card upgrade / slot expansion / instant card
@@ -9181,7 +9206,6 @@
         fromStage: round + from,
         toStage: round + to,
       });
-      notes.push(text);
     }
 
     // Next-stage buff/debuff
@@ -9204,7 +9228,9 @@
       ...resultInfo,
       buff: run.randomEventBuff,
       meritText: choice.teaser === 'merit' ? null : eff.meritText || null,
-      demeritText: choice.teaser === 'demerit' ? null : eff.demeritText || null,
+      // The price is left out: the notes say what was really paid.
+      demeritText:
+        choice.teaser === 'demerit' ? null : (eff.demeritText || '').replace(/^-\d+PT 消費（[^）]*）( ＆ )?/, '') || null,
       notes,
       summaryText: customToast || `${ev.icon} ${ev.title}：${notes.length > 0 ? notes.join(' / ') : choice.label}`,
       newlyUnlocked: collectUnlocks(),
@@ -9539,6 +9565,7 @@
     getIntermissionMap,
     leaveIntermissionMap,
     applyRandomEventChoice,
+    getEventChoiceWarnings,
     createDefaultStoryState,
     isRandomEventEligible,
     getActiveTimedEventMods,

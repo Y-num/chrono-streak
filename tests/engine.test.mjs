@@ -3508,7 +3508,7 @@ test('v86: Global consistency audit — milestone card names/colors match PARTS,
   assert.ok(byKey.assists && byKey.assists.detail.includes('旅立ちの鐘'), 'Buff drawer includes 旅立ちの鐘');
   assert.ok(byKey.assists && byKey.assists.detail.includes('水色♥×2'), 'Buff drawer includes 水色♥×2');
   assert.ok(byKey.curses && byKey.curses.detail.includes('鉛の秒針Lv1'), 'Buff drawer includes active Ura Demerit Curse');
-  assert.equal(byKey.curses.totalText, '1呪い');
+  assert.equal(byKey.curses.totalText, '1枚');
 
   // 4) Crown Cap ptPct & justBonusPt describe Stage Score honestly without hidden 0.5x mismatch or PT currency confusion
   assert.equal(Data.CHARM_STAT_DEFS.ptPct.format(40), '獲得スコア +40%');
@@ -5193,4 +5193,62 @@ test('v102: the first card choice comes after the scene that explains cards', ()
   const text = Data.STORY_SCENES.shatekiUnlock.lines.map((l) => l.text).join('');
   assert.ok(text.includes('四枚') && text.includes('一枚だけ') && text.includes('枠') && text.includes('同じ色'));
   assert.equal(Data.SHATEKI_CONFIG.stageChoiceCount, 4, 'The scene promises four cards');
+});
+
+test('v103 wording: event lines use one set of terms, say how long they last, and fit the place they happen in', () => {
+  for (const ev of Data.RANDOM_RUN_EVENTS) {
+    const effects = ev.choices.flatMap((ch) => eventEffects(ch));
+    for (const text of effects.flatMap((e) => [e.meritText, e.demeritText]).filter(Boolean)) {
+      assert.doesNotMatch(text, /呪い|永続|減速|加速|速度|ラブダイナミクス|(?<!PT)不足時/, `${ev.id}: ${text}`);
+      assert.doesNotMatch(text, /\S＆|＆\S/, `${ev.id} spacing: ${text}`);
+      if (/OK範囲|時計スピード|獲得スコア|基礎点|ノルマ|ズレ補正|暗転|枠容量/.test(text.replace(/「[^」]*」/g, ''))) {
+        assert.match(text, /次ステージ|のあいだ|このラン中/, `${ev.id} says when: ${text}`);
+      }
+    }
+    // An event that has been given a place on the map does not claim to be in an alley elsewhere.
+    if (ev.place !== 'alley') assert.doesNotMatch(`${ev.kicker}${ev.title}${ev.text}`, /路地/, `${ev.id} is at ${ev.place}`);
+    // The three parts of a story carry the same name.
+    if (ev.episode > 1) assert.match(ev.kicker, ev.episode === ev.episodes ? /・最終話$/ : /・その後$/);
+  }
+  const storyName = (ev) => ev.kicker.split(' — ')[1].split('・')[0];
+  for (const ev of Data.RANDOM_RUN_EVENTS) {
+    for (const next of ev.choices.flatMap((ch) => eventEffects(ch)).map((e) => e.chain).filter(Boolean)) {
+      assert.equal(storyName(Data.RANDOM_RUN_EVENT_MAP[next]), storyName(ev), `${ev.id} -> ${next}`);
+    }
+  }
+});
+
+test('v103 events: what cannot be paid is not told as paid, and the player is warned before choosing', () => {
+  for (const ev of Data.RANDOM_RUN_EVENTS) {
+    for (const ch of ev.choices) {
+      if (!(ch.ptCostOrQuota || ch.ptCostOrScoreMult || ch.ptCostOrCurse)) continue;
+      assert.ok(ch.unpaidText, `${ev.id}/${ch.id} has a text for an empty purse`);
+      const start = (points) => {
+        const meta = Engine.createDefaultMeta();
+        meta.points = points;
+        return { meta, run: Engine.createNewRun(meta) };
+      };
+      const rich = start(9999);
+      assert.equal(Engine.applyRandomEventChoice(rich.run, rich.meta, ev.id, ch.id).resultText, ch.resultText);
+      const poor = start(0);
+      assert.ok(Engine.getEventChoiceWarnings(poor.run, poor.meta, ch).some((w) => /PT足りない/.test(w)), ch.id);
+      assert.equal(Engine.applyRandomEventChoice(poor.run, poor.meta, ev.id, ch.id).resultText, ch.unpaidText);
+      assert.equal(poor.meta.points < 0, false);
+    }
+  }
+  const meta = Engine.createDefaultMeta();
+  const run = Engine.createNewRun(meta);
+  const pick = (id, choice) => Data.RANDOM_RUN_EVENT_MAP[id].choices.find((c) => c.id === choice);
+  run.lives = Engine.getMaxLivesForRun(run);
+  assert.equal(Engine.getEventChoiceWarnings(run, meta, pick('rev_night_soba', 'eat_large')).length, 1, 'full lives');
+  run.lives = 1;
+  assert.equal(Engine.getEventChoiceWarnings(run, meta, pick('rev_night_soba', 'eat_large')).length, 0);
+  assert.equal(Engine.getEventChoiceWarnings(run, meta, pick('rev_cap_diver', 'dive')).length, 1, 'last life');
+  assert.equal(Engine.getEventChoiceWarnings(run, meta, pick('rev_jizo_procession', 'bow_down')).length, 1, 'no curse to lift');
+});
+
+test('v103 play: with no stops left, the target on show is the one just played', () => {
+  const app = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+  assert.match(app, /if \(!keepTarget\) state\.roundConfig = Engine\.generateRoundConfig/);
+  assert.equal(app.split("keepTarget: stageRes.outcome === 'quota_met_final'").length - 1, 2, 'after a hit and after a miss');
 });

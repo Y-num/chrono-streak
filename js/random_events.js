@@ -167,9 +167,9 @@
     rev_rokka_test_shot: ['harbor', '倉庫街の空き地に、見覚えのある赤い髪。足元には黒い粉。', '「そこで止まれ！」と言われて止まった場所が、的の真ん前だった。'],
     rev_shion_contract: ['plaza', '広場の灯りの下に、銀の髪の人影。誰かを待っているようだ。', '近づくと、相手は最初から知っていたように微笑んだ。'],
     rev_loan_shark: ['alley', '「金に困ってる顔だね」。路地の奥から、猫なで声がする。', '声の方へ行くと、小さな机と、椅子が一つ用意してあった。'],
-    rev_loan_collector: ['alley', 'あの金貸しが、証文を片手に人を探している。たぶん、自分を。', '路地で足音が増えた。前に一人、後ろに二人。'],
+    rev_loan_collector: ['alley', 'あの金貸しが、証文を片手に人を探している。たぶん、自分を。', '路地で足音が増えた。前からひとつ、後ろからふたつ。'],
     rev_lost_child: ['stalls', '横丁の賑わいの陰から、小さな泣き声が聞こえる。', '屋台の裏へ回ると、積まれた樽の間に誰かいる。'],
-    rev_child_mother: ['stalls', '親子連れが、横丁で「靴を探してくれた人」を尋ね歩いている。', '赤提灯の下で、子供がこちらを指さして声を上げた。'],
+    rev_child_mother: ['stalls', '親子連れが、横丁で「あの晩の時計のお兄さん」を尋ね歩いている。', '赤提灯の下で、子供がこちらを指さして声を上げた。'],
     rev_child_still_there: ['stalls', '横丁の同じ場所から、また小さな泣き声がする。', '小銭を渡したあの晩のことが気になって、屋台の裏へ回った。'],
     rev_child_rumor: ['stalls', '横丁の客が、こちらを見て声をひそめた。あの子供の話らしい。', '屋台の前を通るだけで、背中に視線が刺さる。'],
     rev_rusty_key: ['canal', '水路の側溝で、灯りを弾いて何かが光っている。', '光を見失わないように、濡れた石段を下りていった。'],
@@ -184,9 +184,9 @@
     rev_cat_grudge: ['alley', '裏路地で、低いうなり声がする。首輪の金貨が、懐でやけに重い。', '路地に入ると、うなり声が一斉にやんだ。'],
     rev_noble_search: ['harbor', '倉庫街の壁に、新しい張り紙。『金鎖の小箱』の文字が見える。', '張り紙を読もうと近づいたところで、背後に気配がした。'],
     rev_noble_thanks: ['plaza', '時計塔の下で、あの夜の紳士が誰かを待っている。', '広場に入ると、紳士の方が先に気づいて帽子を取った。'],
-    rev_jizo_blessing: ['shrine', '供え物をした地蔵のあたりに、季節外れの傘が見える。', '気になって、もう一度あの小道を歩いてみた。'],
+    rev_jizo_blessing: ['shrine', '手を合わせた地蔵のあたりに、季節外れの傘が見える。', '気になって、もう一度あの小道を歩いてみた。'],
     rev_jizo_wrath: ['shrine', '団子を食べてから、腹の具合がおかしい。小道の奥から視線を感じる。', '足早に小道を抜けようとしたが、地蔵の前だけは避けて通れない。'],
-    rev_cap_stall: ['market', '露店の木箱から、金具のぶつかる音がする。「当たり入り」の札つきだ。', '木箱を覗き込むと、見覚えのある針売りが顔を上げた。'],
+    rev_cap_stall: ['market', '露店の木箱から、金具のぶつかる音がする。「当たり入り」の札つきだ。', '木箱を覗き込むと、針売りの行商人が顔を上げた。'],
     rev_sealed_pack: ['viaduct', '高架の柱の陰に、誰かが置いていった木箱がある。', '近づいて蓋の埃を払うと、太い字が出てきた。'],
     rev_three_backs: ['stalls', '「さあ、どれだ」。横丁の隅で、札を混ぜる乾いた音がする。', '音の前で足を止めると、もう三枚が並べられていた。'],
     rev_pawn_window: ['alley', '路地の質屋に、珍しく灯りがついている。', '窓口の格子が、来るのを待っていたように開いた。'],
@@ -198,7 +198,6 @@
     rev_noble_manor: ['plaza', '広場の先の屋敷。あの紳士が、窓辺で誰かを待っている。', '門は開いていた。廊下には、時計の音がひとつもしない。'],
     rev_jizo_procession: ['shrine', '満月の小道から、鈴の音が近づいてくる。約束の晩だ。', '小道の真ん中で、鈴の音の主を待った。'],
   };
-  // Trouble Jin brought on himself. It can be dodged once; the next time it blocks every other road.
   // Each story in order: the opener, what follows (one of several, by choice), and the ending.
   // Going on costs something; the ending pays it back for the rest of the run.
   const CHAIN_STORIES = [
@@ -220,19 +219,20 @@
   ];
   const EVENT_KINDS = {
     card: {
-      name: '札・キャップ',
+      name: 'カード・キャップ',
       icon: 'assets/pixel/icons/ui_ev_card.png',
-      hint: 'カードやキャップが手に入る。デメリットカードが混じることもある。',
+      hint: 'カードやキャップに関わる話。デメリットカードが混じることもある。',
     },
     buff: {
       name: 'バフ・デバフ',
       icon: 'assets/pixel/icons/ui_ev_buff.png',
-      hint: '次のステージからの時計や採点に、良い影響か悪い影響が出る。',
+      hint: '次のステージの時計や採点が、良くも悪くも変わる。',
     },
     chain: { name: '連続', icon: 'assets/pixel/icons/ui_ev_chain.png' },
     threat: { name: '因縁', icon: 'assets/pixel/icons/ui_ev_threat.png' }, // a chain part that cannot be avoided twice
   };
 
+  // Trouble Jin brought on himself. It can be dodged once; the next time it blocks every other road.
   const PURSUING_EVENTS = new Set([
     'rev_loan_collector', 'rev_child_rumor', 'rev_letter_enemy', 'rev_cat_grudge', 'rev_noble_search', 'rev_jizo_wrath',
   ]);
@@ -260,8 +260,8 @@
         {
           id: 'draw_one',
           label: '一枚めくる',
-          meritText: '大吉(30%)：スコア ×1.45 ＆ OK範囲 +0.03s／吉(40%)：OK範囲 +0.04s',
-          demeritText: '凶(30%)：時計スピード +14% ＆ ノルマ +10%',
+          meritText: '30%：大吉で次ステージ獲得スコア ×1.45 ＆ OK範囲 +0.03s／40%：吉でOK範囲 +0.04s',
+          demeritText: '30%：凶で次ステージ時計スピード +14% ＆ ノルマ +10%',
           outcomes: [
             {
               weight: 3,
@@ -312,7 +312,7 @@
         {
           id: 'reforge',
           label: '札を一枚打ち直してもらう',
-          meritText: '道中で手に入れた札1枚が、同じ枠数・同じLvの別の札に変わる（対象がなければ永続で基礎点 +18）',
+          meritText: '道中で手に入れたカード1枚が、同じ枠数・同じLvの別のカードに変わる（対象がなければ、このラン中ずっと基礎点 +18）',
           demeritText: '次ステージのノルマ +8%',
           transformCardOrPermBase: 18,
           stageBuff: { quotaMult: 1.08 },
@@ -340,7 +340,7 @@
         {
           id: 'purify',
           label: '祓ってもらう',
-          meritText: '呪いを1段階解除（呪いがなければ赤♥残機 +1 回復）',
+          meritText: 'デメリットカードを1段階解除（なければ赤♥残機 +1 回復）',
           demeritText: '-60PT 消費（PT不足時は次ステージのノルマ +18%）',
           removeCurseOrLife: true,
           ptCostOrQuota: { pt: 60, quotaMult: 1.18 },
@@ -348,8 +348,8 @@
         {
           id: 'take_relic',
           label: '呪物を預かる',
-          meritText: '+180PT ＆ 🎟無料玉券+1',
-          demeritText: '呪い「錆びた歯車」を受ける（このラン中ずっと時計スピード +14%）',
+          meritText: '+180PT ＆ 🎟無料玉券 +1',
+          demeritText: 'デメリットカード「錆びた歯車」を受ける（このラン中ずっと時計スピード +14%）',
           ptDelta: 180,
           ticketsDelta: 1,
           addCurse: 'cur_rust_gear',
@@ -379,7 +379,7 @@
           id: 'ring_bell',
           label: '大鐘を思いきり鳴らす',
           meritText: '次ステージ獲得スコア ×1.50',
-          demeritText: '耳鳴りで残り0.70秒から文字盤が強制暗転',
+          demeritText: '耳鳴りで次ステージ残り0.70秒から文字盤が強制暗転',
           stageBuff: { scoreMult: 1.5, forcedBlackoutSec: 0.7 },
         },
       ],
@@ -396,7 +396,7 @@
         {
           id: 'match_tempo',
           label: '足で拍を取りながら聴く',
-          meritText: '2ステージのあいだ時計スピード -8% 減速',
+          meritText: '2ステージのあいだ時計スピード -8%',
           demeritText: '次ステージのノルマ +10%',
           stageBuff: { quotaMult: 1.1 },
           timedMods: [{ from: 1, to: 2, speedMult: 0.92, text: '2ステージのあいだ時計スピード -8%' }],
@@ -404,8 +404,8 @@
         {
           id: 'request_song',
           label: '銅貨を弾んで一曲頼む',
-          meritText: '解放済みヒロイン全員の好感度 ♥+1（ラブダイナミクス有効）',
-          demeritText: '-35PT 消費（不足時は次ステージスコア ×0.90）',
+          meritText: '解放済みヒロイン全員の好感度 ♥+1',
+          demeritText: '-35PT 消費（PT不足時は次ステージ獲得スコア ×0.90）',
           ptCostOrScoreMult: { pt: 35, scoreMult: 0.9 },
           allUnlockedHeartsDelta: 1,
         },
@@ -432,8 +432,8 @@
         {
           id: 'dash',
           label: '濡れるのを覚悟で走る',
-          meritText: '半々：体が温まり時計スピード -12% ＆ 基礎点 +24',
-          demeritText: '半々：足を滑らせOK範囲 -0.035s',
+          meritText: '50%：体が温まり次ステージ時計スピード -12% ＆ 基礎点 +24',
+          demeritText: '50%：足を滑らせ次ステージOK範囲 -0.035s',
           outcomes: [
             {
               tone: 'good',
@@ -458,21 +458,22 @@
       icon: '🔨',
       kicker: 'RANDOM EVENT — 闇競り市',
       title: '中身の見えない木箱',
-      text: '地下倉庫で競りが始まっている。壇上の紳士が木箱を叩く。「中身は落札してのお楽しみ。さあ、どなたか！」',
+      text: '地下倉庫で競りが始まっている。壇上の競り人が木箱を叩く。「中身は落札してのお楽しみ。さあ、どなたか！」',
       npc: 'noble',
       jin: 'smirk',
       choices: [
         {
           id: 'bid_box',
           label: '木箱を競り落とす',
-          meritText: '60%：ランダムな札を1枚獲得／25%：水色♥やり直し +1',
-          demeritText: '15%：呪いが出てくる ＆ 必ず -70PT（不足時は次ステージのノルマ +16%）',
+          meritText: '60%：ランダムなカードを1枚獲得／25%：水色♥やり直し +1',
+          demeritText: '-70PT 消費（PT不足時は次ステージのノルマ +16%） ＆ 15%：ランダムなデメリットカード1枚',
           outcomes: [
             {
               weight: 60,
               tone: 'good',
               jinExpr: 'bright',
-              meritText: 'ランダムな札を1枚獲得',
+              meritText: 'ランダムなカードを1枚獲得',
+              demeritText: '-70PT 消費（PT不足時は次ステージのノルマ +16%）',
               resultText: '藁の中から、磨かれた札が一枚。隣の客が悔しそうに舌打ちした。',
               ptCostOrQuota: { pt: 70, quotaMult: 1.16 },
               grantRandomInstantCard: true,
@@ -482,6 +483,7 @@
               tone: 'good',
               jinExpr: 'normal',
               meritText: '水色♥やり直し +1',
+              demeritText: '-70PT 消費（PT不足時は次ステージのノルマ +16%）',
               resultText: '出てきたのは古い護符だった。値段ほどの品かは分からないが、持っておいて損はない。',
               ptCostOrQuota: { pt: 70, quotaMult: 1.16 },
               rewindDelta: 1,
@@ -490,8 +492,8 @@
               weight: 15,
               tone: 'bad',
               jinExpr: 'surprise',
-              demeritText: '呪いを1つ受ける',
-              resultText: '蓋を開けた瞬間、黒い煤が指に絡みついた。壇上の紳士はもう次の品を叩いている。',
+              demeritText: '-70PT 消費（PT不足時は次ステージのノルマ +16%） ＆ ランダムなデメリットカード1枚',
+              resultText: '蓋を開けた瞬間、黒い煤が指に絡みついた。壇上の競り人は、もう次の品を叩いている。',
               ptCostOrQuota: { pt: 70, quotaMult: 1.16 },
               addCurse: 'random',
             },
@@ -513,7 +515,7 @@
       icon: '⚡',
       kicker: 'RANDOM EVENT — 早止めの勝負師',
       title: '黒手袋の挑戦状',
-      text: '黒手袋の若い勝負師が、自分の懐中時計を突きつけてきた。「次の部屋、どっちがきれいに止めるか賭けないか」',
+      text: '黒手袋の若い勝負師が、自分の懐中時計を突きつけてきた。「次の刻、どっちがきれいに止めるか賭けないか」',
       npc: 'rival',
       jin: 'smirk',
       choices: [
@@ -537,7 +539,7 @@
     {
       id: 'rev_dawn_bakery',
       icon: '🥖',
-      kicker: 'RANDOM EVENT — 夜明け前のパン屋',
+      kicker: 'RANDOM EVENT — 仕込み中のパン屋',
       title: '焼き損ないの山',
       text: '粉まみれの職人が、裏口に籠を出したところだった。「形は悪いが味は確かだ。好きなだけ持っていきな」',
       npc: 'baker',
@@ -554,7 +556,7 @@
         {
           id: 'share',
           label: '馴染みの店に差し入れる',
-          meritText: 'ヒロイン1人の好感度 ♥+2（ラブダイナミクス有効）',
+          meritText: 'ヒロイン1人の好感度 ♥+2',
           demeritText: '次ステージのノルマ +8%',
           randomUnlockedHeartsDelta: 2,
           stageBuff: { quotaMult: 1.08 },
@@ -573,7 +575,7 @@
         {
           id: 'heavy_oil',
           label: '重い油を差す',
-          meritText: '2ステージのあいだ時計スピード -12% 減速',
+          meritText: '2ステージのあいだ時計スピード -12%',
           demeritText: '2ステージのあいだ獲得スコア ×0.92',
           timedMods: [
             { from: 1, to: 2, speedMult: 0.88, scoreMult: 0.92, text: '2ステージのあいだ時計スピード -12% ／ 獲得スコア ×0.92' },
@@ -603,14 +605,14 @@
           id: 'early_self',
           label: '先に動く自分に合わせる',
           meritText: '次ステージ早止め側OK範囲 +0.08s ＆ 早止め成功で基礎点 +30',
-          demeritText: '遅止め側OK範囲 -0.04s',
+          demeritText: '次ステージ遅止め側OK範囲 -0.04s',
           stageBuff: { earlyWindowDelta: 0.08, earlyStopBonus: 30, lateWindowDelta: -0.04 },
         },
         {
           id: 'late_self',
           label: '遅れてくる自分に合わせる',
           meritText: '次ステージ遅止め側OK範囲 +0.08s ＆ 遅止め成功で基礎点 +30',
-          demeritText: '早止め側OK範囲 -0.04s',
+          demeritText: '次ステージ早止め側OK範囲 -0.04s',
           stageBuff: { lateWindowDelta: 0.08, lateStopBonus: 30, earlyWindowDelta: -0.04 },
         },
       ],
@@ -636,21 +638,21 @@
           id: 'run',
           label: '脇道へ逃げる',
           meritText: '65%：逃げ切り、落ちていた +60PT を拾う',
-          demeritText: '35%：捕まって呪い「時の重税」を受ける',
+          demeritText: '35%：捕まってデメリットカード「時の重税」を受ける',
           outcomes: [
             {
               weight: 65,
               tone: 'good',
               jinExpr: 'laugh',
               meritText: '+60PT',
-              resultText: '塀を越え、洗濯物をくぐり、路地を三つ曲がった。足元には誰かの落とした小銭まである。',
+              resultText: '塀を越え、荷車をくぐり、倉庫の角を三つ曲がった。足元には誰かの落とした小銭まである。',
               ptDelta: 60,
             },
             {
               weight: 35,
               tone: 'bad',
               jinExpr: 'tired',
-              demeritText: '呪い「時の重税」（このラン中ずっと獲得スコア -16%）',
+              demeritText: 'デメリットカード「時の重税」（このラン中ずっと獲得スコア -16%）',
               resultText: '角を曲がった先に、同じ外套の男が立っていた。「延滞分も加算しておきますね」',
               addCurse: 'cur_tax_debt',
             },
@@ -663,7 +665,7 @@
       icon: '💤',
       kicker: 'RANDOM EVENT — 居眠りの門番',
       title: '近道の鉄柵',
-      text: '大柄な門番が、柵にもたれて大いびきをかいている。ここを抜ければ、次の部屋までだいぶ近い。',
+      text: '大柄な門番が、柵にもたれて大いびきをかいている。ここを抜ければ、だいぶ近道になる。',
       npc: 'docker',
       jin: 'smirk',
       choices: [
@@ -671,7 +673,7 @@
           id: 'sneak',
           label: '足音を殺して抜ける',
           meritText: '60%：近道に成功し次ステージのノルマ -20%',
-          demeritText: '40%：見つかって時計スピード +15% ＆ ノルマ +8%',
+          demeritText: '40%：見つかって次ステージ時計スピード +15% ＆ ノルマ +8%',
           outcomes: [
             {
               weight: 60,
@@ -712,7 +714,7 @@
         {
           id: 'fix_note',
           label: '足りない音を直してやる',
-          meritText: 'このラン中ずっと自動ズレ補正 +0.012s（永続）',
+          meritText: 'このラン中ずっと自動ズレ補正 +0.012s',
           demeritText: '次ステージのノルマ +14%',
           resultText: '最後の一音が鳴った。それだけのことが、なぜかしばらく耳に残った。',
           tone: 'good',
@@ -723,8 +725,8 @@
         {
           id: 'take_spring',
           label: 'ゼンマイを抜いて使う',
-          meritText: 'このラン中ずっと基礎点 +12（永続）',
-          demeritText: 'このラン中ずっと時計スピード +3%（永続）',
+          meritText: 'このラン中ずっと基礎点 +12',
+          demeritText: 'このラン中ずっと時計スピード +3%',
           permanentMods: { baseScoreDelta: 12, speedMult: 1.03 },
         },
       ],
@@ -735,7 +737,7 @@
       icon: '🧢',
       kicker: 'RANDOM EVENT — 試作品の露店',
       title: '山積みの試作キャップ',
-      text: '木箱いっぱいに、刻印のないキャップが積まれている。「当たりも外れも同じ値段さ。ただし、外れは返品お断りだよ」',
+      text: '木箱いっぱいに、刻印のないキャップが積まれている。「探るだけならタダさ。ただし、外れを引いても返品はお断りだよ」',
       npc: 'peddler',
       jin: 'normal',
       choices: [
@@ -754,7 +756,7 @@
           id: 'grab_blind',
           label: '目をつぶって箱に手を入れる',
           meritText: '60%：SSRキャップを1個獲得（このラン中）',
-          demeritText: '40%：ランダムなデメリットカード（呪い）1枚',
+          demeritText: '40%：ランダムなデメリットカード1枚',
           outcomes: [
             {
               weight: 60,
@@ -768,7 +770,7 @@
               weight: 40,
               tone: 'bad',
               jinExpr: 'tired',
-              demeritText: 'ランダムなデメリットカード（呪い）1枚',
+              demeritText: 'ランダムなデメリットカード1枚',
               resultText: '指に貼りついたのは、キャップではなく黒い札だった。「返品はお断り、って言ったろう？」',
               addCurse: 'random',
             },
@@ -780,7 +782,7 @@
     {
       id: 'rev_sealed_pack',
       icon: '📦',
-      kicker: 'RANDOM EVENT — 封をした小箱',
+      kicker: 'RANDOM EVENT — 柱の陰の忘れ物',
       title: '開けるなと書かれた札箱',
       text: '木箱の蓋に、太い字で『開けるな』。隅に小さく『どうしてもと言うなら、一枚だけ』。書いた者の迷いが見える。',
       npc: 'pouch',
@@ -789,7 +791,7 @@
         {
           id: 'take_one',
           label: '言われた通り、一枚だけ',
-          meritText: 'ランダムな札を1枚獲得',
+          meritText: 'ランダムなカードを1枚獲得',
           demeritText: '次ステージOK範囲 -0.025s',
           resultText: '一枚抜いて、蓋を閉めた。箱の中から、かすかに舌打ちが聞こえた。',
           tone: 'good',
@@ -800,8 +802,8 @@
         {
           id: 'take_all',
           label: '全部ひっくり返す',
-          meritText: 'ランダムな札を2枚獲得 ＆ キャップを1個獲得（このラン中）',
-          demeritText: 'ランダムなデメリットカード（呪い）1枚',
+          meritText: 'ランダムなカードを2枚獲得 ＆ キャップを1個獲得（このラン中）',
+          demeritText: 'ランダムなデメリットカード1枚',
           resultText: '札と金具が、石畳に散らばった。最後に落ちてきた黒い一枚だけが、拾う前から手の中にあった。',
           tone: 'bad',
           jinExpr: 'surprise',
@@ -824,13 +826,13 @@
         {
           id: 'flip',
           label: '真ん中をめくる',
-          meritText: '札1枚（1/3）／SRキャップ1個（1/3）',
-          demeritText: 'ランダムなデメリットカード（呪い）1枚（1/3）',
+          meritText: 'カード1枚（1/3）／SRキャップ1個（1/3）',
+          demeritText: 'ランダムなデメリットカード1枚（1/3）',
           outcomes: [
             {
               tone: 'good',
               jinExpr: 'bright',
-              meritText: 'ランダムな札を1枚獲得',
+              meritText: 'ランダムなカードを1枚獲得',
               resultText: '時計の絵が、灯りの下で光った。「おめでとう。そいつは腹を空かせてるから、よく使ってやんな」',
               grantRandomInstantCard: true,
             },
@@ -844,7 +846,7 @@
             {
               tone: 'bad',
               jinExpr: 'tired',
-              demeritText: 'ランダムなデメリットカード（呪い）1枚',
+              demeritText: 'ランダムなデメリットカード1枚',
               resultText: '真っ黒な札だった。老人は申し訳なさそうに肩をすくめた。「約束だからね。持って帰っておくれ」',
               addCurse: 'random',
             },
@@ -873,7 +875,7 @@
         {
           id: 'take_bundle',
           label: '束のまま引き取る',
-          meritText: 'SR以上の札を1枚獲得 ＆ +60PT',
+          meritText: 'SR以上のカードを1枚獲得 ＆ +60PT',
           demeritText: 'デメリットカード「膨張ノルマ」（このラン中ずっとノルマ +15%）',
           resultText: '「引き取ってくれるなら、少し付けるよ」黒い方の札は、懐に入れた途端に少しだけ重くなった。',
           tone: 'bad',
@@ -886,7 +888,7 @@
         {
           id: 'cut_string',
           label: '紐を切る代金を払う',
-          meritText: 'SR以上の札を1枚獲得',
+          meritText: 'SR以上のカードを1枚獲得',
           demeritText: '-130PT 消費（PT不足時はデメリットカード「時の重税」を受ける）',
           resultText: 'ぱちん、と鋏が鳴った。黒い札は棚の奥へ戻され、次の客を待つことになった。',
           tone: 'good',
@@ -903,7 +905,7 @@
       icon: '🪣',
       kicker: 'RANDOM EVENT — 沈んだ金具',
       title: '水底で光る金具',
-      text: '水路の底で、金色の輪がゆっくり回っている。キャップだ。すぐ隣で、黒い札が一枚、海藻のように揺れていた。',
+      text: '水路の底で、金色の輪がゆっくり回っている。キャップだ。すぐ隣で、黒い札が一枚、水草のように揺れていた。',
       npc: 'tunnel',
       jin: 'surprise',
       choices: [
@@ -957,7 +959,7 @@
         {
           id: 'forge_card',
           label: '札を打ってもらう',
-          meritText: '装備中カードが合計 Lv+2（上限・未装備時は1回ごとに永続で基礎点+20）',
+          meritText: '装備中カードが合計 Lv+2（強化できない分は1回ごとに、このラン中ずっと基礎点 +20）',
           demeritText: '次ステージのノルマ +15%',
           resultText: '火の粉が収まると、彫金師は満足げに首を鳴らした。「待たせた分は、働いてくれるさ」',
           tone: 'good',
@@ -969,7 +971,7 @@
         {
           id: 'forge_frame',
           label: '枠を打ってもらう',
-          meritText: 'カード枠容量 +1枠',
+          meritText: 'このラン中ずっとカード枠容量 +1枠',
           demeritText: 'デメリットカード「連撃の枷」（倍々コンボの最大倍率が ×8倍 まで）',
           resultText: '「枠を広げる鉄が足りなくてな。こいつを混ぜた」腰の束が、一枚だけ減っている。',
           tone: 'bad',
@@ -1008,7 +1010,7 @@
         {
           id: 'take_powder',
           label: '余った玉をもらう',
-          meritText: '⚪射的玉 +2個 獲得',
+          meritText: '⚪射的玉 +2',
           demeritText: '次ステージ時計スピード +8%',
           ballsDelta: 2,
           stageBuff: { speedMult: 1.08 },
@@ -1100,7 +1102,7 @@
         {
           id: 'buy_pair',
           label: '二枚まとめて値切る',
-          meritText: 'ランダムな札を1枚獲得',
+          meritText: 'ランダムなカードを1枚獲得',
           demeritText: '-60PT 消費（PT不足時は次ステージのノルマ +18%）',
           ptCostOrQuota: { pt: 60, quotaMult: 1.18 },
           grantRandomInstantCard: true,
@@ -1186,7 +1188,7 @@
         {
           id: 'carry_all',
           label: '黙って全部持ってやる',
-          meritText: 'ナツメの好感度 ♥+2（ラブダイナミクス有効）＆ 突破すると⚪射的玉 +2',
+          meritText: 'ナツメの好感度 ♥+2 ＆ 突破すると⚪射的玉 +2',
           demeritText: '腕が疲れて次ステージOK範囲 -0.025s',
           resultText: '「……べ、別に頼んでないし。でも、その、助かったわ」箱の陰から、小さな声が聞こえた。',
           npcExprAfter: 'blush',
@@ -1223,8 +1225,8 @@
         {
           id: 'stand_still',
           label: '腹をくくって立つ',
-          meritText: 'ロッカの好感度 ♥+2（ラブダイナミクス有効）＆ 次ステージ獲得スコア ×1.30',
-          demeritText: '閃光で残り0.75秒から文字盤が強制暗転',
+          meritText: 'ロッカの好感度 ♥+2 ＆ 次ステージ獲得スコア ×1.30',
+          demeritText: '閃光で次ステージ残り0.75秒から文字盤が強制暗転',
           resultText: '目の前が真っ白になった。煙の向こうで、ロッカが腹を抱えて笑っている。「逃げなかったのはアンタが初めてだ！」',
           npcExprAfter: 'wink',
           jinExpr: 'tired',
@@ -1235,7 +1237,7 @@
         {
           id: 'help_adjust',
           label: '配合を一緒に直す',
-          meritText: 'ロッカの好感度 ♥+1（ラブダイナミクス有効）＆ ⚪射的玉 +2個 獲得',
+          meritText: 'ロッカの好感度 ♥+1 ＆ ⚪射的玉 +2',
           demeritText: '次ステージのノルマ +10%',
           heartsDelta: { rokka: 1 },
           ballsDelta: 2,
@@ -1257,7 +1259,7 @@
         {
           id: 'sign',
           label: '署名する',
-          meritText: '次ステージを突破すると♻+45RP ＆ シオンの好感度 ♥+1（ラブダイナミクス有効）',
+          meritText: '次ステージを突破すると♻+45RP ＆ シオンの好感度 ♥+1',
           demeritText: '次ステージのノルマ +16%',
           resultText: '「成立ね。あなたの失敗は私の損失よ。だから、ちゃんと勝ってきなさい」',
           npcExprAfter: 'smirk',
@@ -1269,7 +1271,7 @@
         {
           id: 'read_fine_print',
           label: '細かい字まで読み込む',
-          meritText: 'シオンの好感度 ♥+2（ラブダイナミクス有効）',
+          meritText: 'シオンの好感度 ♥+2',
           demeritText: '目が疲れて次ステージ獲得スコア ×0.90',
           resultText: '「……三行目の罠に気づいたのね。合格よ。契約書は破いておくわ」',
           npcExprAfter: 'surprise',
@@ -1289,7 +1291,7 @@
     {
       id: 'rev_loan_shark',
       icon: '💰',
-      kicker: 'RANDOM EVENT — 路地裏の金貸し',
+      kicker: 'CHAIN EVENT — 金貸しの証文',
       title: '印だけでいい証文',
       text: '金歯の金貸しが、にこやかに札束を差し出した。「利子？ そんな野暮な。返せる時に返してくれりゃいい。印だけ、ここにね」',
       npc: 'lender',
@@ -1299,7 +1301,7 @@
         {
           id: 'borrow',
           label: '借りる',
-          meritText: '即座に +150PT 獲得',
+          meritText: '+150PT 獲得',
           demeritText: '後日、取り立てが来る',
           resultText: '札束は確かに重い。背中に「またすぐ会おうじゃないか」という声が貼りついた。',
           jinExpr: 'smirk',
@@ -1324,7 +1326,7 @@
       icon: '💰',
       kicker: 'CHAIN EVENT — 金貸しの証文・その後',
       title: '取り立ての夜',
-      text: '「やあ、返せる時が来たようだね」金貸しの後ろに、用心棒が二人。証文の数字は、覚えているより少し増えている。',
+      text: '「やあ、返せる時が来たようだね」行く手には金貸し、背後には用心棒が二人。証文の数字は、覚えているより少し増えている。',
       npc: 'lender',
       jin: 'serious',
       choices: [
@@ -1332,7 +1334,7 @@
           id: 'repay',
           label: '耳を揃えて返す',
           meritText: '次ステージ獲得スコア ×1.15',
-          demeritText: '-180PT 消費（PT不足時は呪い「時の重税」を受ける）',
+          demeritText: '-180PT 消費（PT不足時はデメリットカード「時の重税」を受ける）',
           resultText: '金貸しは札を三回数え、少し残念そうに証文を破った。「律儀だねえ。……あんた、今度うちの帳場に顔を出しな」',
           chain: 'rev_loan_ledger',
           tone: 'good',
@@ -1344,7 +1346,7 @@
           id: 'run_away',
           label: '踏み倒して逃げる',
           meritText: '半々：逃げ切って +60PT',
-          demeritText: '半々：捕まって赤♥残機 -1 ＆ 呪い「時の重税」',
+          demeritText: '半々：捕まって赤♥残機 -1 ＆ デメリットカード「時の重税」',
           outcomes: [
             {
               tone: 'good',
@@ -1356,7 +1358,7 @@
             {
               tone: 'bad',
               jinExpr: 'tired',
-              demeritText: '赤♥残機 -1 ＆ 呪い「時の重税」',
+              demeritText: '赤♥残機 -1 ＆ デメリットカード「時の重税」',
               resultText: '襟首をつかまれ、路地の奥へ引きずられた。証文には新しい数字が書き足された。',
               livesDelta: -1,
               addCurse: 'cur_tax_debt',
@@ -1388,7 +1390,7 @@
         {
           id: 'burn_ledger',
           label: '帳簿ごと火にくべる',
-          meritText: 'デメリットカード（呪い）をすべて解除 ＆ 赤♥残機 +2 回復 ＆ このラン中ずっとノルマ -8%',
+          meritText: 'デメリットカードをすべて解除 ＆ 赤♥残機 +2 回復 ＆ このラン中ずっとノルマ -8%',
           demeritText: 'なし',
           resultText: '「あーあ、やっちまった」金貸しは止めもしなかった。炎の中で、知らない名前がいくつも消えていく。',
           tone: 'good',
@@ -1400,7 +1402,7 @@
         {
           id: 'write_payout',
           label: '『貸した側』に名前を書く',
-          meritText: '+350PT ＆ 🎟無料玉券+2 ＆ このラン中ずっと基礎点 +20',
+          meritText: '+350PT ＆ 🎟無料玉券 +2 ＆ このラン中ずっと基礎点 +20',
           demeritText: 'なし',
           resultText: '「じゃあ、これは返さなきゃならないね」金貸しは渋い顔で、札束をひとつ積んだ。もうひとつ積んだ。',
           tone: 'good',
@@ -1416,9 +1418,9 @@
     {
       id: 'rev_lost_child',
       icon: '🧸',
-      kicker: 'RANDOM EVENT — 泣き声',
+      kicker: 'CHAIN EVENT — 迷子',
       title: '片方だけの靴',
-      text: '樽の陰で、靴を片方なくした子供が泣いている。「おかあさん、いなくなっちゃった……」通りには他に誰もいない。',
+      text: '樽の陰で、靴を片方なくした子供が泣いている。「おかあさん、いなくなっちゃった……」人混みは、誰も気づかずに流れていく。',
       npc: 'child',
       jin: 'normal',
       requires: { maxStage: 6 },
@@ -1426,7 +1428,7 @@
         {
           id: 'search_together',
           label: '手を引いて母親を探す',
-          meritText: '解放済みヒロイン1人の好感度 ♥+1（ラブダイナミクス有効）',
+          meritText: '解放済みヒロイン1人の好感度 ♥+1',
           demeritText: '遠回りで次ステージのノルマ +12%',
           resultText: '小さな手が、思ったより強く握り返してきた。三本目の通りで、子供が声を上げて駆け出した。',
           jinExpr: 'bright',
@@ -1438,7 +1440,7 @@
           id: 'give_coin',
           label: '小銭を握らせて先を急ぐ',
           meritText: '次ステージOK範囲 +0.02s',
-          demeritText: '-20PT 消費（不足時は次ステージスコア ×0.95）',
+          demeritText: '-20PT 消費（PT不足時は次ステージ獲得スコア ×0.95）',
           resultText: '子供は小銭を見つめたまま、動かなかった。角を曲がっても、泣き声はしばらく聞こえていた。',
           jinExpr: 'normal',
           chain: 'rev_child_still_there',
@@ -1471,7 +1473,7 @@
         {
           id: 'accept_gift',
           label: '布包みを受け取る',
-          meritText: 'ランダムな札を1枚獲得 ＆ +50PT',
+          meritText: 'ランダムなカードを1枚獲得 ＆ +50PT',
           demeritText: '次ステージ時計スピード +6%',
           resultText: '亡くなった夫の札だという。「しまい込むより、使ってもらえた方が喜びます」',
           tone: 'good',
@@ -1483,7 +1485,7 @@
         {
           id: 'decline',
           label: '礼は断って、家まで送る',
-          meritText: '解放済みヒロイン全員の好感度 ♥+1（ラブダイナミクス有効）',
+          meritText: '解放済みヒロイン全員の好感度 ♥+1',
           demeritText: '町外れまで歩き次ステージのノルマ +15% ＆ OK範囲 -0.02s',
           resultText: '戸口で、母親が迷うように言った。「夫は、時計職人でした。……よければ今度、工房を見てやってください」',
           tone: 'good',
@@ -1507,7 +1509,7 @@
         {
           id: 'help_now',
           label: '今度こそ一緒に探す',
-          meritText: 'ヒロイン1人の好感度 ♥+1（ラブダイナミクス有効）',
+          meritText: 'ヒロイン1人の好感度 ♥+1',
           demeritText: '時間がかかり次ステージのノルマ +20%',
           resultText: '母親は隣の通りで、夜通し名前を呼んでいた。もっと早く来ていれば、とは誰も言わなかった。「うちの人の工房に、いらしてください」',
           tone: 'good',
@@ -1577,7 +1579,7 @@
           label: '鍵のかかった引き出しを開ける',
           meritText: 'URキャップを1個獲得（このラン中） ＆ 水色♥やり直し +1',
           demeritText: 'なし',
-          resultText: '布に包まれたキャップがひとつ。裏には、まだ生まれていない子の名前が彫ってあった。',
+          resultText: '布に包まれたキャップがひとつ。裏には子供の名前。彫られた日付は、その子が生まれるより前だった。',
           tone: 'good',
           jinExpr: 'surprise',
           grantCharm: 'UR',
@@ -1586,7 +1588,7 @@
         {
           id: 'use_bench',
           label: '作業台を借りて札を鍛える',
-          meritText: '装備中カードが合計 Lv+3（上限・未装備時は1回ごとに永続で基礎点+24）',
+          meritText: '装備中カードが合計 Lv+3（強化できない分は1回ごとに、このラン中ずっと基礎点 +24）',
           demeritText: '夜が明けて次ステージのノルマ +10%',
           resultText: '道具はどれも、手を伸ばした先にあった。子供は途中で眠り、ランプは朝まで消えなかった。',
           tone: 'good',
@@ -1613,9 +1615,9 @@
     {
       id: 'rev_rusty_key',
       icon: '🗝️',
-      kicker: 'RANDOM EVENT — 側溝の光',
+      kicker: 'CHAIN EVENT — 錆びた鍵',
       title: '番号札のついた鍵',
-      text: '側溝の泥の中で、何かが光った。拾い上げると錆びた鍵だ。番号札には『地下七号』とだけ彫ってある。',
+      text: '側溝の泥から拾い上げると、錆びた鍵だった。番号札には『地下七号』とだけ彫ってある。',
       npc: 'key',
       jin: 'surprise',
       requires: { maxStage: 6 },
@@ -1655,7 +1657,7 @@
           id: 'open_slowly',
           label: '鍵をゆっくり回す',
           meritText: '65%：静かに開いて奥へ進める',
-          demeritText: '35%：仕掛けが動き呪い「歪みの磁場」を受ける',
+          demeritText: '35%：仕掛けが動きデメリットカード「歪みの磁場」を受ける',
           outcomes: [
             {
               weight: 65,
@@ -1669,7 +1671,7 @@
               weight: 35,
               tone: 'bad',
               jinExpr: 'surprise',
-              demeritText: '呪い「歪みの磁場」（このラン中ずっと自動ズレ補正 -0.025s）',
+              demeritText: 'デメリットカード「歪みの磁場」（このラン中ずっと自動ズレ補正 -0.025s）',
               resultText: '鍵が手の中で折れ、壁の奥で何かが低く唸った。時計の針が、ぶるりと震える。',
               addCurse: 'cur_shaky_dial',
             },
@@ -1701,7 +1703,7 @@
         {
           id: 'take_frame',
           label: '予備のカード枠を外す',
-          meritText: 'このラン中のカード枠容量 +2枠 ＆ SR以上の札を1枚獲得',
+          meritText: 'このラン中ずっとカード枠容量 +2枠 ＆ SR以上のカードを1枚獲得',
           demeritText: '次ステージのノルマ +10%',
           tone: 'good',
           resultText: '外枠は、測ったように時計に嵌まった。誰かがこの日のために作っておいたみたいに。',
@@ -1713,7 +1715,7 @@
         {
           id: 'take_tools',
           label: '精密工具を持ち出す',
-          meritText: '装備中カードが合計 Lv+2（上限・未装備時は1回ごとに永続で基礎点+24）＆ このラン中ずっと基礎点 +30',
+          meritText: '装備中カードが合計 Lv+2（強化できない分は1回ごとに、このラン中ずっと基礎点 +24） ＆ このラン中ずっと基礎点 +30',
           demeritText: 'なし',
           tone: 'good',
           resultText: '工具の柄には、使い込まれた指の跡が残っていた。',
@@ -1724,7 +1726,7 @@
         {
           id: 'take_cash',
           label: '金目の物だけさらう',
-          meritText: '+350PT ＆ 🎟無料玉券+2 ＆ SSRキャップを1個獲得（このラン中）',
+          meritText: '+350PT ＆ 🎟無料玉券 +2 ＆ SSRキャップを1個獲得（このラン中）',
           demeritText: '荷が重く次ステージ時計スピード +10%',
           ptDelta: 350,
           ticketsDelta: 2,
@@ -1747,7 +1749,7 @@
           id: 'grab_last',
           label: '最後の引き出しをこじ開ける',
           meritText: '55%：URキャップを1個獲得（このラン中） ＆ カード枠容量 +1枠',
-          demeritText: '45%：見つかって赤♥残機 -1 ＆ ランダムなデメリットカード（呪い）1枚',
+          demeritText: '45%：見つかって赤♥残機 -1 ＆ ランダムなデメリットカード1枚',
           outcomes: [
             {
               weight: 55,
@@ -1762,7 +1764,7 @@
               weight: 45,
               tone: 'bad',
               jinExpr: 'tired',
-              demeritText: '赤♥残機 -1 ＆ ランダムなデメリットカード（呪い）1枚',
+              demeritText: '赤♥残機 -1 ＆ ランダムなデメリットカード1枚',
               resultText: '引き出しの底には、黒い札が一枚。階段の上で、灯りがこちらを照らしている。',
               livesDelta: -1,
               addCurse: 'random',
@@ -1772,7 +1774,7 @@
         {
           id: 'flee',
           label: '棚の歯車だけ掴んで逃げる',
-          meritText: 'このラン中ずっと時計スピード -6% 減速 ＆ 基礎点 +12',
+          meritText: 'このラン中ずっと時計スピード -6% ＆ 基礎点 +12',
           demeritText: 'なし',
           resultText: '石炭の投げ込み口から這い出した。服は真っ黒だが、手足は揃っている。歯車も、ちゃんと一つ。',
           jinExpr: 'tired',
@@ -1785,7 +1787,7 @@
     {
       id: 'rev_strange_letter',
       icon: '✉️',
-      kicker: 'RANDOM EVENT — 差出人のない手紙',
+      kicker: 'CHAIN EVENT — 差出人のない手紙',
       title: '懐に入っていた封筒',
       text: 'いつの間にか、上着に封筒が入っていた。『明晩、橋の下で。早すぎる者は信用しない。遅れる者は待たない』',
       npc: 'letter',
@@ -1842,14 +1844,14 @@
           teaser: 'demerit',
           tone: 'good',
           jinExpr: 'smirk',
-          resultText: '鐘が鳴り終わる前に、灯りがひとつ点いた。「いい腕だ。時計を持つ資格はあるらしい」',
+          resultText: '鐘が鳴り終わる前に、霧の奥で灯りがひとつ点いた。「いい腕だ。時計を持つ資格はあるらしい」声だけを残して、灯りは消えた。',
           chain: 'rev_letter_friend',
           stageBuff: { magnetDelta: 0.02 },
         },
         {
           id: 'go_late',
           label: '遅れて様子をうかがう',
-          meritText: '次ステージ時計スピード -5% 減速',
+          meritText: '次ステージ時計スピード -5%',
           demeritText: '相手がどう思うかは分からない',
           teaser: 'demerit',
           jinExpr: 'normal',
@@ -1865,7 +1867,7 @@
       icon: '🎩',
       kicker: 'CHAIN EVENT — 差出人のない手紙・最終話',
       title: '時計師の置き土産',
-      text: '灯りの下にいたのは、片目にルーペを嵌めた老人だった。「その時計を作った男とは、古い付き合いでな」',
+      text: 'あの晩の声の主は、片目にルーペを嵌めた老人だった。「その時計を作った男とは、古い付き合いでな」',
       npc: 'tinker',
       jin: 'normal',
       choices: [
@@ -1940,7 +1942,7 @@
         {
           id: 'take_present',
           label: 'ありがたく受け取る',
-          meritText: '🎟無料玉券+1 ＆ ⚪射的玉 +1個',
+          meritText: '🎟無料玉券 +1 ＆ ⚪射的玉 +1',
           demeritText: 'なし',
           tone: 'good',
           jinExpr: 'laugh',
@@ -2013,7 +2015,7 @@
           demeritText: 'なし',
           tone: 'good',
           jinExpr: 'laugh',
-          resultText: 'にゃあ、と言われただけなのに、なぜか全部わかった気がした。明け方、膝の上には毛が山ほど残っていた。',
+          resultText: 'にゃあ、と言われただけなのに、なぜか全部わかった気がした。目を開けると、膝の上には毛が山ほど残っていた。',
           livesDelta: 2,
           rewindDelta: 2,
         },
@@ -2060,7 +2062,7 @@
           meritText: '次ステージ獲得スコア ×1.12',
           demeritText: '-90PT 消費（PT不足時は次ステージのノルマ +18%） ＆ デメリットカード「錆びた歯車」（このラン中ずっと時計スピード +14%）',
           jinExpr: 'normal',
-          resultText: '「拾得物、ですね」男は表情を変えずに書き留めた。「持ち主が、直接会いたいそうです」去り際に、錆びた歯車をひとつ握らされた。',
+          resultText: '「拾得物、ですね」男は小箱を軽く振り、足りない分をきっちり請求した。「持ち主が、直接会いたいそうです」去り際に、錆びた歯車をひとつ握らされた。',
           chain: 'rev_noble_manor',
           addCurse: 'cur_rust_gear',
           ptCostOrQuota: { pt: 90, quotaMult: 1.18 },
@@ -2070,7 +2072,7 @@
           id: 'bluff',
           label: '知らぬ顔で通り過ぎる',
           meritText: '55%：気づかれず +40PT',
-          demeritText: '45%：見抜かれて呪い「ひび割れハート」を受ける',
+          demeritText: '45%：見抜かれてデメリットカード「ひび割れハート」を受ける',
           outcomes: [
             {
               weight: 55,
@@ -2084,7 +2086,7 @@
               weight: 45,
               tone: 'bad',
               jinExpr: 'tired',
-              demeritText: '呪い「ひび割れハート」（このラン中ずっと残機上限 -1♥）',
+              demeritText: 'デメリットカード「ひび割れハート」（このラン中ずっと残機上限 -1♥）',
               resultText: '「鎖の音が、していますよ」静かな声だった。小箱は没収され、代わりに重い物を持たされた。',
               addCurse: 'cur_fragile_heart',
             },
@@ -2105,11 +2107,11 @@
         {
           id: 'accept_reward',
           label: '謝礼を受け取る',
-          meritText: '+140PT ＆ 🎟無料玉券+1',
+          meritText: '+140PT ＆ 🎟無料玉券 +1',
           demeritText: 'なし',
           tone: 'good',
           jinExpr: 'laugh',
-          resultText: '封筒は、懐に入れたはずだった金鎖よりもずっと軽くて、ずっと気分がよかった。',
+          resultText: '封筒は、あの金鎖よりずっと軽くて、ずっと気分がよかった。',
           ptDelta: 140,
           ticketsDelta: 1,
         },
@@ -2140,7 +2142,7 @@
         {
           id: 'collection_card',
           label: '棚の奥の札を譲ってもらう',
-          meritText: 'カード枠容量 +1枠 ＆ SR以上の札を2枚獲得',
+          meritText: 'このラン中ずっとカード枠容量 +1枠 ＆ SR以上のカードを2枚獲得',
           demeritText: 'なし',
           tone: 'good',
           jinExpr: 'surprise',
@@ -2163,7 +2165,7 @@
         {
           id: 'keep_silence',
           label: '止まったまま、隣で一杯やる',
-          meritText: '解放済みヒロイン全員の好感度 ♥+2（ラブダイナミクス有効） ＆ このラン中ずっと獲得スコア ×1.30',
+          meritText: '解放済みヒロイン全員の好感度 ♥+2 ＆ このラン中ずっと獲得スコア ×1.30',
           demeritText: 'なし',
           tone: 'good',
           jinExpr: 'normal',
@@ -2188,7 +2190,7 @@
         {
           id: 'pray_long',
           label: 'もう一度手を合わせる',
-          meritText: '呪いを1段階解除（呪いがなければ赤♥残機 +1 回復）',
+          meritText: 'デメリットカードを1段階解除（なければ赤♥残機 +1 回復）',
           demeritText: 'なし',
           tone: 'good',
           jinExpr: 'bright',
@@ -2256,7 +2258,7 @@
         {
           id: 'bow_down',
           label: '頭を下げて見送る',
-          meritText: 'デメリットカード（呪い）をすべて解除 ＆ このラン中ずっと自動ズレ補正 +0.025s',
+          meritText: 'デメリットカードをすべて解除 ＆ このラン中ずっと自動ズレ補正 +0.025s',
           demeritText: 'なし',
           tone: 'good',
           jinExpr: 'bright',
@@ -2267,7 +2269,7 @@
         {
           id: 'walk_along',
           label: '列の最後について歩く',
-          meritText: 'このラン中ずっと時計スピード -10% 減速',
+          meritText: 'このラン中ずっと時計スピード -10%',
           demeritText: '夜が明けて次ステージのノルマ +12%',
           tone: 'good',
           jinExpr: 'normal',
@@ -2279,7 +2281,7 @@
           id: 'big_wish',
           label: '図々しく大きな願いを言う',
           meritText: 'このラン中ずっと獲得スコア ×1.60',
-          demeritText: 'ランダムなデメリットカード（呪い）1枚',
+          demeritText: 'ランダムなデメリットカード1枚',
           tone: 'good',
           jinExpr: 'smirk',
           resultText: '六つの石の顔が、いっせいに苦笑いした。願いは聞いてやる、ただし手間賃はもらう。そういう顔だった。',
@@ -2385,7 +2387,7 @@
     },
     rev_carrier_pigeon: {
       peek_cipher: ['smirk', '『玉、二つ余り。裏口』――ありがたく頂戴した。鳩が、何か言いたげに首を傾げている。'],
-      feed_pigeon: ['bright', 'パン屑をたいらげると、鳩は屋根を越えて飛んでいった。その日は、通りの店がやけに愛想よく見えた。', 'good'],
+      feed_pigeon: ['bright', 'パン屑をたいらげると、鳩は屋根を越えて飛んでいった。その晩は、通りの店がやけに愛想よく見えた。', 'good'],
     },
     rev_fortune_teller: {
       ask_disaster: ['serious', '占い師は札を伏せたまま言った。「一度だけ、やり直せる。それを忘れてしまうのが、あんたの災いさ」'],
@@ -2410,15 +2412,15 @@
       wait: ['normal', '雨音を数えるうちに、少し眠ったらしい。膝には、誰のものか分からない毛布が掛かっていた。'],
     },
     rev_shadow_auction: {
-      shill: ['smirk', '三度手を挙げ、三度とも降りた。壇上の紳士が、片目だけで礼を言う。'],
+      shill: ['smirk', '三度手を挙げ、三度とも降りた。壇上の競り人が、片目だけで礼を言う。'],
     },
     rev_quick_rival: {
       accept: ['smirk', '「言い訳は聞かないぜ」「そっちこそ」二つの時計が、同じ拍で鳴り始めた。'],
       watch_hands: ['serious', '親指が沈む直前、小指がわずかに浮く。男は気づいて、黒手袋を引き上げた。「……見物料、高くつくぜ」'],
     },
     rev_dawn_bakery: {
-      eat_now: ['laugh', '焦げた端がいちばんうまい。腹が満ちると、東の空の白さが急にまぶしくなってきた。', 'good'],
-      share: ['bright', '籠を差し出すと、寝起きの顔が三秒かけて笑顔になった。「……形、ひどいね」と言いながら、二つ目に手が伸びる。', 'good'],
+      eat_now: ['laugh', '焦げた端がいちばんうまい。腹が満ちると、窯の熱で瞼まで重くなってきた。', 'good'],
+      share: ['bright', '籠を差し出すと、眠そうな顔が三秒かけて笑顔になった。「……形、ひどいね」と言いながら、二つ目に手が伸びる。', 'good'],
     },
     rev_oil_seller: {
       heavy_oil: ['normal', '油が歯車を伝い、時計はあくびのような音を立てた。「慌てなさんな、って油さ」'],
@@ -2472,16 +2474,75 @@
     },
   };
 
+  // What happens instead when Jin cannot afford the price of a choice (see `ptCostOr...`).
+  const UNPAID_RESULTS = {
+    rev_flower_girl: {
+      buy_bouquet: '財布を覗いたジンを見て、娘が笑った。「お代は、次に来た時でいいですよ」花束は渡せた。借りがひとつ残った。',
+    },
+    rev_stone_jizo: {
+      offer_coin: '賽銭を探ったが、指に触れたのは糸くずだけだ。手だけはきちんと合わせた。地蔵は、何も言わない。',
+    },
+    rev_curse_priest: {
+      purify: '「銭がないなら、汗で払え」境内の草をむしり終えた頃、背中から何かが剥がれ落ちた。',
+    },
+    rev_street_musician: {
+      request_song: '帽子に入れる銅貨がない。楽師は肩をすくめ、それでも一曲弾いた。通りの向こうで、知った声が口ずさんでいる。',
+    },
+    rev_night_tax: {
+      pay: '「では、不足分は時間で」男は判を押し、帳面に何かを書き足した。通行証は本物だが、足取りが重い。',
+    },
+    rev_cap_stall: {
+      buy_labeled: '「足りないねえ。いいよ、残りは働いて返しな」針売りは荷運びの約束を取りつけてから、キャップをリューズへ嵌めた。',
+    },
+    rev_pawn_window: {
+      cut_string: '代金が足りない。質屋は鋏を置き、上等な札だけを滑らせてよこした。「残りはツケだ。証文がわりに、これも持っていきな」',
+    },
+    rev_hint_twin_dealers: {
+      buy_pair: '「足りない」「足りないね」「では、手伝ってもらおう」呼び込みを交代でやらされて、受け取った札は一枚だけだった。',
+    },
+    rev_loan_collector: {
+      repay: '有り金を並べても、証文の数字には届かない。金貸しは黒い札を懐へ滑り込ませた。「残りはこれでいい。……逃げなかったのは、あんたが初めてだ。今度うちの帳場に顔を出しな」',
+    },
+    rev_lost_child: {
+      give_coin: 'ポケットの底をさらい、ありったけの小銭を握らせた。子供は動かない。泣き声は、角を曲がってもしばらく聞こえていた。',
+    },
+    rev_cat_grudge: {
+      return_coin: '金貨は、とうに使ってしまった。頭を下げると、手の甲をきっちり引っかかれた。猫はふいと背を向ける。残りは、働いて返せということらしい。',
+    },
+    rev_noble_search: {
+      confess: '「拾得物、ですね。中身が足りないようですが」払えないと言うと、男は帳面に書き足した。「では、持ち主に直接ご説明を」去り際に、錆びた歯車をひとつ握らされた。',
+    },
+    rev_jizo_wrath: {
+      offer_dango: '団子を買う金がない。屋台で皿を洗い、もらった団子を供えた。腹の痛みが引き、足元に『満月の晩、ここへ』と刻まれた石がひとつ。',
+    },
+  };
+
+  // Name plates for events that borrow a portrait drawn for somebody else.
+  const NPC_NAMES = {
+    rev_shadow_auction: '競り人',
+    rev_oil_seller: '油売り',
+    rev_sleeping_guard: '居眠りの門番',
+    rev_sealed_pack: '封をした木箱',
+    rev_pawn_window: '質屋',
+    rev_cap_diver: '地下水路',
+    rev_bridge_meeting: '霧の橋の下',
+    rev_noble_thanks: '素面の紳士',
+    rev_noble_manor: '時計好きの紳士',
+  };
+
   Data.RANDOM_RUN_EVENTS.push(...standalone, ...hints, ...heroines, ...chains);
   for (const ev of Data.RANDOM_RUN_EVENTS) {
     [ev.place, ev.lure, ev.arrive] = EVENT_SCENES[ev.id];
     if (PURSUING_EVENTS.has(ev.id)) ev.pursues = true;
+    if (NPC_NAMES[ev.id]) ev.npcName = NPC_NAMES[ev.id];
     ev.kind = ev.choices.some((ch) => [ch, ...(ch.outcomes || [])].some((eff) => CARD_EFFECTS.some((k) => eff[k])))
       ? 'card'
       : 'buff';
     for (const ch of ev.choices) {
       const after = CHOICE_AFTERMATH[ev.id] && CHOICE_AFTERMATH[ev.id][ch.id];
       if (after) [ch.jinExpr, ch.resultText, ch.tone = 'neutral'] = after;
+      const unpaid = UNPAID_RESULTS[ev.id] && UNPAID_RESULTS[ev.id][ch.id];
+      if (unpaid) ch.unpaidText = unpaid;
     }
     Data.RANDOM_RUN_EVENT_MAP[ev.id] = ev;
   }

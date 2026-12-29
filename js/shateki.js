@@ -729,7 +729,7 @@
       const isDud = item.kind === 'dud';
       const silent = Boolean(opts && opts.silent);
       const rar = isDemerit
-        ? { label: '呪い', color: '#f43f5e' }
+        ? { label: 'デメリット', color: '#f43f5e' }
         : isDud
         ? { label: 'ハズレ', color: '#94a3b8' }
         : Data.RARITY[item.rarity || 'R'];
@@ -780,7 +780,7 @@
         this.popups.push({
           x: clamp(ball.x, 82, this.width - 82),
           y: Math.max(66, ball.y - 12),
-          text: `💀 呪い: ${item.curse.name}`,
+          text: `💀 デメリット: ${item.curse.name}`,
           sub: item.curse.shortDesc,
           color: '#fb7185',
           life: 1.4,
@@ -1115,7 +1115,7 @@
       const isDemerit = item.kind === 'demerit' && Boolean(item.curse);
       const isDud = item.kind === 'dud';
       const rar = isDemerit
-        ? { label: '呪い', color: '#f43f5e' }
+        ? { label: 'デメリット', color: '#f43f5e' }
         : isDud
         ? { label: 'ハズレ', color: '#94a3b8' }
         : Data.RARITY[item.rarity || 'R'];
@@ -1213,7 +1213,7 @@
         ctx.font = 'bold 8px DotGothic16, monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('呪い', w * 0.5, 8.5, w - 6);
+        ctx.fillText('デメリット', w * 0.5, 8.5, w - 6);
 
         const curseImg = this._getSprite(`assets/pixel/curses/${item.curse.id}.png`);
         if (curseImg) {
@@ -1742,7 +1742,7 @@
           ctx.fillStyle = '#fde047';
         } else if (isForcedMode) {
           cueText = costInfo.canAfford
-            ? `🌑 引っ張って全${costInfo.ballsLeft || 0}玉を一括発射！（呪いを避けろ！）`
+            ? `🌑 引っ張って全${costInfo.ballsLeft || 0}玉を一括発射！（デメリットを避けろ！）`
             : '✅ 一括発射完了！下の「▶ 次ステージへ」を押そう';
         } else if (isRunMode) {
           if (!costInfo.canAfford) {

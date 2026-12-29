@@ -11,7 +11,7 @@
   <link rel="icon" type="image/png" href="assets/icons/favicon.png" />
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
   <title>CHRONO STREAK — ドット絵ストップウォッチ ローグライク</title>
-  <link rel="stylesheet" href="css/style.css?v=102" />
+  <link rel="stylesheet" href="css/style.css?v=103" />
 </head>
 <body>
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
@@ -272,7 +272,7 @@
         </div>
 
         <div class="shateki-run-banner" id="shateki-run-banner" style="display:none;">
-          <span id="shateki-run-banner-text">⚡ この挑戦限定（終了時リセット）｜現在 0/100点</span>
+          <span id="shateki-run-banner-text">⚡ このラン限定（終了時リセット）｜現在 0/100点</span>
           <span class="shateki-run-tries" id="shateki-run-tries">残3回</span>
         </div>
 
@@ -351,11 +351,11 @@
           </div>
           <div class="bomb-sliders-row">
             <label class="bomb-slider-field">
-              <span>360°方向</span>
+              <span>方位</span>
               <input id="bomb-slider-angle" type="range" min="0" max="359" value="0" />
             </label>
             <label class="bomb-slider-field">
-              <span>投擲距離</span>
+              <span>距離</span>
               <input id="bomb-slider-dist" type="range" min="15" max="94" value="62" />
             </label>
           </div>
@@ -989,7 +989,7 @@
     <div class="modal-card">
       <div class="modal-head">
         <h2 class="modal-title px-inline-label"><img src="assets/pixel/icons/ui_cards.png" alt="" class="px-sprite px-ui-icon" />発動中のカード</h2>
-        <button class="icon-btn" id="btn-close-owned" type="button">✕</button>
+        <button class="icon-btn" id="btn-close-owned" type="button" aria-label="閉じる">✕</button>
       </div>
       <div class="rates-list" id="owned-modal-list"></div>
       <div class="deck-pager">
@@ -1061,7 +1061,7 @@
     <div class="modal-card swap-modal-card">
       <div class="modal-head">
         <h2 class="modal-title" id="swap-title">🔄 スロット入れ替え</h2>
-        <button class="icon-btn" id="btn-cancel-swap" type="button">✕</button>
+        <button class="icon-btn" id="btn-cancel-swap" type="button" aria-label="閉じる">✕</button>
       </div>
       <div class="swap-incoming-box" id="swap-incoming-info"></div>
       <div class="swap-status-bar" id="swap-status-text">外すカードを選んで空き枠を作ってください</div>
@@ -1078,7 +1078,7 @@
     <div class="modal-card guard-warn-card">
       <div class="modal-head">
         <h2 class="modal-title" id="guard-discard-title">⚠️ ガードスリーブ保護解除の注意</h2>
-        <button class="icon-btn" id="btn-guard-discard-x" type="button">✕</button>
+        <button class="icon-btn" id="btn-guard-discard-x" type="button" aria-label="閉じる">✕</button>
       </div>
       <div class="guard-warn-body" id="guard-discard-body"></div>
       <div class="closeup-actions">
@@ -1093,7 +1093,7 @@
     <div class="modal-card shateki-reward-card">
       <div class="modal-head">
         <h2 class="modal-title" id="shateki-reward-title">🎁 射的 獲得リザルト</h2>
-        <button class="icon-btn" id="btn-close-shateki-reward" type="button">✕</button>
+        <button class="icon-btn" id="btn-close-shateki-reward" type="button" aria-label="閉じる">✕</button>
       </div>
       <div class="shateki-reward-summary" id="shateki-reward-summary">獲得 0件</div>
       <div class="shateki-reward-list" id="shateki-reward-list"></div>
@@ -1125,7 +1125,7 @@
     <div class="modal-card save-transfer-card">
       <div class="modal-head">
         <h2 class="modal-title" id="save-transfer-title">💾 セーブ引き継ぎ・バックアップ</h2>
-        <button class="icon-btn" id="btn-close-save-transfer" type="button">✕</button>
+        <button class="icon-btn" id="btn-close-save-transfer" type="button" aria-label="閉じる">✕</button>
       </div>
       <div class="save-transfer-body">
         <div class="save-transfer-block">
@@ -1198,6 +1198,7 @@
         </figure>
       </div>
       <div class="random-event-desc" id="random-event-desc" aria-live="polite"></div>
+      <div class="random-event-status" id="random-event-status"></div>
       <div class="random-event-choices" id="random-event-choices"></div>
     </div>
   </div>
@@ -1229,25 +1230,25 @@
     <div class="modal-card story-archive-card">
       <div class="modal-head">
         <h2 class="modal-title" id="story-archive-title">📖 物語・エンディング回想録</h2>
-        <button class="icon-btn" id="btn-close-story-archive" type="button">✕</button>
+        <button class="icon-btn" id="btn-close-story-archive" type="button" aria-label="閉じる">✕</button>
       </div>
       <div class="story-archive-list" id="story-archive-list"></div>
     </div>
   </div>
 
   <!-- TOAST -->
-  <div class="toast" id="toast"></div>
+  <div class="toast" id="toast" role="status"></div>
 
-  <script defer src="js/build_config.js?v=102"></script>
-  <script defer src="js/data.js?v=102"></script>
-  <script defer src="js/story_events.js?v=102"></script>
-  <script defer src="js/random_events.js?v=102"></script>
-  <script defer src="js/engine.js?v=102"></script>
-  <script defer src="js/audio.js?v=102"></script>
-  <script defer src="js/effects.js?v=102"></script>
-  <script defer src="js/shateki.js?v=102"></script>
-  <script defer src="js/bomb_arena.js?v=102"></script>
-  <script defer src="js/daily.js?v=102"></script>
-  <script defer src="js/app.js?v=102"></script>
+  <script defer src="js/build_config.js?v=103"></script>
+  <script defer src="js/data.js?v=103"></script>
+  <script defer src="js/story_events.js?v=103"></script>
+  <script defer src="js/random_events.js?v=103"></script>
+  <script defer src="js/engine.js?v=103"></script>
+  <script defer src="js/audio.js?v=103"></script>
+  <script defer src="js/effects.js?v=103"></script>
+  <script defer src="js/shateki.js?v=103"></script>
+  <script defer src="js/bomb_arena.js?v=103"></script>
+  <script defer src="js/daily.js?v=103"></script>
+  <script defer src="js/app.js?v=103"></script>
 </body>
 </html>

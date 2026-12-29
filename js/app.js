@@ -192,7 +192,7 @@
 
   function curseSpriteHtml(curseOrId, cls = 'px-icon-sm') {
     const cid = typeof curseOrId === 'string' ? curseOrId : curseOrId.id;
-    const alt = typeof curseOrId === 'string' ? '呪い' : curseOrId.name || '呪い';
+    const alt = typeof curseOrId === 'string' ? 'デメリットカード' : curseOrId.name || 'デメリットカード';
     return `<img class="px-sprite ${cls}" src="assets/pixel/curses/${cid}.png" alt="${alt}" loading="lazy" />`;
   }
 
@@ -381,7 +381,7 @@
     el.textContent = msg;
     el.classList.add('is-shown');
     clearTimeout(state.toastTimer);
-    state.toastTimer = setTimeout(() => el.classList.remove('is-shown'), 2400);
+    state.toastTimer = setTimeout(() => el.classList.remove('is-shown'), Math.min(5000, Math.max(2400, msg.length * 70)));
   }
 
   function renderTopHud() {
@@ -763,7 +763,7 @@
         ? '✅ 一括発射完了！次の裏ステージへ進もう'
         : left === 0
         ? `💥 全${total}玉 一括発射中…着弾判定中！`
-        : `強制射的：全${total}玉を一括発射！（呪いはスリーブ無視！）`;
+        : `強制射的：全${total}玉を一括発射！（デメリットカードはスリーブ無視！）`;
       $('btn-shateki-forced-next').style.display = readyNext ? 'inline-flex' : 'none';
     } else if (isRun) {
       $('shateki-balls-pill').textContent = `⚡ 削れる ${budget.spendable}点`;
@@ -895,7 +895,7 @@
     } else if (last.kind === 'demerit') {
       prizeBar.style.display = 'flex';
       const cu = last.curse;
-      prizeEl.innerHTML = `<span style="font-size:15px;">${cu.icon}</span> <strong style="color:#fda4af;">💀【呪い強制取得】${cu.name} Lv.${last.newLv}</strong> <span style="color:#fecdd3;font-size:10px;">${cu.shortDesc}</span>`;
+      prizeEl.innerHTML = `<span style="font-size:15px;">${cu.icon}</span> <strong style="color:#fda4af;">💀【デメリットカード取得】${cu.name} Lv.${last.newLv}</strong> <span style="color:#fecdd3;font-size:10px;">${cu.shortDesc}</span>`;
       equipBtn.disabled = true;
       equipBtn.classList.add('is-done');
       equipBtn.textContent = '💀 強制取得';
@@ -1201,7 +1201,7 @@
     Shateki.refreshShelves(state.meta);
     renderShatekiUi();
     if (res.free) {
-      showToast('🔄 プレイ特典で棚を無料入替しました！');
+      showToast('🔄 ラン特典で棚を無料入替しました！');
     }
   }
 
@@ -1428,7 +1428,7 @@
     const meritCount = loot.filter((x) => x.kind !== 'demerit').length;
     const curseCount = loot.filter((x) => x.kind === 'demerit').length;
     const sumParts = [`獲得 ${meritCount}件`];
-    if (curseCount > 0) sumParts.push(`💀 呪い ${curseCount}件`);
+    if (curseCount > 0) sumParts.push(`💀 デメリット ${curseCount}枚`);
     if (duds > 0) sumParts.push(`✕ ハズレ ${duds}回`);
     $('shateki-reward-summary').textContent = sumParts.join(' ／ ');
 
@@ -1462,7 +1462,7 @@
           <div class="sr-icon">${curseSpriteHtml(item.curse, 'px-icon-sm')}</div>
           <div class="sr-info">
             <div class="sr-head">
-              <span class="sr-badge sr-badge--curse">呪い</span>
+              <span class="sr-badge sr-badge--curse">デメリット</span>
               <strong class="sr-name">${item.curse.name} Lv.${item.newLv}</strong>
             </div>
             <div class="sr-desc">${item.curse.shortDesc}</div>
@@ -5678,7 +5678,7 @@
     }
   }
 
-  function prepareRound(roundNum, preserveLastReadout = false, { resetStage = true, dropWatch = null } = {}) {
+  function prepareRound(roundNum, preserveLastReadout = false, { resetStage = true, dropWatch = null, keepTarget = false } = {}) {
     clearPendingPhaseTimer();
     const run = state.run;
     if (resetStage) {
@@ -5703,7 +5703,8 @@
     state.peekChargesLeft = peekCfg.charges;
     state.slowmoChargesLeft = slowCfg.charges;
 
-    state.roundConfig = Engine.generateRoundConfig(roundNum, run);
+    // With no stops left there is no next target: the one just played stays beside its result.
+    if (!keepTarget) state.roundConfig = Engine.generateRoundConfig(roundNum, run);
     if (resetStage) {
       if (run.mode === 'ura' && run.uraGimmick) {
         if (run.uraGimmick.id === 'naked' && run.nakedNeutralized) {
@@ -6065,7 +6066,7 @@
     const naked = Engine.isNakedActive(run);
     if (targetEl.id === 'parts-grid') {
       $('owned-count').textContent = `${Engine.getRunUsedSlots(run)}/${Engine.getRunSlotCapacity(run)}枠${
-        demeritEntries.length > 0 ? `・呪い${demeritEntries.length}` : ''
+        demeritEntries.length > 0 ? `・デメリット${demeritEntries.length}` : ''
       }`;
       $('btn-open-owned').style.display = entries.length + demeritEntries.length > 0 ? 'inline-block' : 'none';
       const syn = Engine.getActiveArchetypes(run);
@@ -6089,7 +6090,7 @@
       chip.className = 'part-chip is-demerit';
       chip.innerHTML = `${curseSpriteHtml(curse, 'px-icon-xs')}<span>${curse.name}</span><span class="part-lv">${lv}</span>`;
       bindTooltipTrigger(chip, () => ({
-        name: `【デメリット呪い】${curse.name} (Lv.${lv})`,
+        name: `【デメリット】${curse.name} (Lv.${lv})`,
         tag: naked ? 'ネイキッド中無効' : 'スリーブ無視・強制取得',
         tagColor: '#f43f5e',
         desc: `${curse.desc(lv)}${naked ? '\n※現在はネイキッド発動中のため無効化されています' : ''}`,
@@ -6177,7 +6178,7 @@
             <div class="rate-item-row">
               <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;flex-shrink:0;">${curseSpriteHtml(cu, 'px-icon-sm')}</span>
               <div class="rate-item-left">
-                <strong style="color:#fecdd3;">${cu.name} <span style="color:#f43f5e;font-family:var(--mono);font-size:10px;">[デメリット呪い]</span></strong>
+                <strong style="color:#fecdd3;">${cu.name} <span style="color:#f43f5e;font-family:var(--mono);font-size:10px;">[デメリット]</span></strong>
                 <span class="rate-item-sub" style="color:#fda4af;">${cu.desc(entry.lv)}</span>
               </div>
             </div>
@@ -6730,7 +6731,7 @@
         </div>
         <div class="closeup-art" style="border-color:${rar.color};">
           <span class="closeup-corner-badge" style="border-color:${rar.color};color:${rar.color};">${
-            isInstant ? '⚡ この挑戦限定・即装着' : isEquipped ? `👑 ${sideName}装着中` : '📦 所持品'
+            isInstant ? '⚡ このラン限定・即装着' : isEquipped ? `👑 ${sideName}装着中` : '📦 所持品'
           }</span>
           ${charmSpriteHtml(charm, 'px-icon-lg')}
         </div>
@@ -7290,7 +7291,7 @@
         ? selectedGuardCount > 0
           ? `⚠️ 入れ替えOK（入替後 ${afterUsed}/${cap}枠 ※ガード保護${selectedGuardCount}枚は消滅します）`
           : `✓ 入れ替えOK！（入替後 ${afterUsed}/${cap}枠）`
-        : `あと ${shortfall}枠 空けてください（現在 ${used}/${cap}枠 ＋ 獲得 ${inCost}枠 ／ 解除済 -${freed}枠）`;
+        : `あと ${shortfall}枠 空けてください（現在 ${used}/${cap}枠 ＋ 獲得 ${inCost}枠${freed > 0 ? ` − 外す ${freed}枠` : ''}）`;
 
     $('btn-confirm-swap').disabled = shortfall > 0;
 
@@ -8093,7 +8094,7 @@
       ) {
         schedulePhaseTimer(() => {
           if (state.screen === 'play' && state.phase === 'cooldown') {
-            prepareRound(run.round, true, { resetStage: false });
+            prepareRound(run.round, true, { resetStage: false, keepTarget: stageRes.outcome === 'quota_met_final' });
           }
         }, 640);
       } else {
@@ -8161,7 +8162,7 @@
 
         schedulePhaseTimer(() => {
           if (state.screen === 'play' && state.phase === 'cooldown') {
-            prepareRound(run.round, true, { resetStage: false });
+            prepareRound(run.round, true, { resetStage: false, keepTarget: stageRes.outcome === 'quota_met_final' });
           }
         }, 760);
       } else if (stageRes.outcome === 'stage_clear') {
@@ -8899,6 +8900,14 @@
     const firstOpen = Math.max(0, stops.findIndex((s) => !s.closed && s.kind !== 'shop'));
     select(stops[firstOpen], pins[firstOpen]);
     $('town-map-modal').classList.add('is-open');
+    guardDoubleTap($('town-map-modal'));
+  }
+
+  // A page that opens under the finger must not take the second half of a double tap as an answer.
+  function guardDoubleTap(modal) {
+    modal.classList.add('is-settling');
+    clearTimeout(modal.settleTimer);
+    modal.settleTimer = setTimeout(() => modal.classList.remove('is-settling'), 350);
   }
 
   function openRandomEvent(ev, onDone) {
@@ -8925,7 +8934,7 @@
       img.parentElement.style.display = npc ? '' : 'none';
       if (!npc) return;
       img.src = npc.src;
-      $('random-event-npc-name').textContent = npc.speakerName || npc.name;
+      $('random-event-npc-name').textContent = ev.npcName || npc.speakerName || npc.name;
     };
 
     const kindIcon = document.createElement('img');
@@ -8947,6 +8956,25 @@
     descEl.className = 'random-event-desc';
     showNpc();
     showJin(ev.jin);
+    // What Jin has to pay with. Also redrawn after the choice.
+    const showStatus = () => {
+      const curses = Object.values(run.demerits || {}).filter((lv) => lv > 0).length;
+      const items = [
+        ['is-life', `♥ 残機 ${run.lives || 0}/${Engine.getMaxLivesForRun(run)}`],
+        ['is-rewind', `♥ やり直し ${run.rewindCharges || 0}`],
+        ['is-pt', `${meta.points || 0} PT`],
+      ];
+      if (curses > 0) items.push(['is-curse', `デメリット ${curses}`]);
+      $('random-event-status').replaceChildren(
+        ...items.map(([cls, text]) => {
+          const el = document.createElement('span');
+          el.className = cls;
+          el.textContent = text;
+          return el;
+        })
+      );
+    };
+    showStatus();
     const choicesEl = $('random-event-choices');
     choicesEl.innerHTML = '';
 
@@ -8957,6 +8985,8 @@
 
     // Second page: what came of the choice.
     const showResult = (res) => {
+      showStatus();
+      guardDoubleTap($('random-event-modal'));
       showJin(res.jinExpr || ev.jin);
       if (ev.npcChar) showNpc(res.npcExpr);
       descEl.textContent = res.resultText;
@@ -9016,6 +9046,7 @@
         <div class="random-event-choice-title">▶ ${ch.label}</div>
         <div class="random-event-choice-merit">◎ ${ch.meritText || '変化なし'}</div>
         ${demeritHtml}
+        ${Engine.getEventChoiceWarnings(run, meta, ch).map((w) => `<div class="random-event-choice-warn">※ ${w}</div>`).join('')}
         ${storyNote ? `<div class="random-event-choice-story${storyNote.startsWith('🔗') ? ' is-more' : ''}">${storyNote}</div>` : ''}
       `;
       btn.addEventListener('click', () => {
@@ -9040,6 +9071,7 @@
     }
 
     $('random-event-modal').classList.add('is-open');
+    guardDoubleTap($('random-event-modal'));
   }
 
   // Keys for the story, event and town map pages. True while any page is open, so that
@@ -9049,7 +9081,7 @@
     const confirm = e.code === 'Space' || e.code === 'Enter';
     const press = (el) => {
       e.preventDefault();
-      if (el && !el.disabled && el.offsetParent) el.click();
+      if (el && !el.disabled && el.offsetParent && !el.closest('.is-settling')) el.click();
     };
     const onButtonIn = (id) => document.activeElement.tagName === 'BUTTON' && $(id).contains(document.activeElement);
 
